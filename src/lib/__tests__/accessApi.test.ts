@@ -23,9 +23,10 @@ describe('accessApi helpers', () => {
 
   it('AI cap is plain language with the no-charge promise', () => {
     const copy = aiCapPlainLanguage(2_500_000);
-    expect(copy).toContain('2.5 million AI tokens per month');
+    expect(copy).toContain('bounded daily AI allowance');
+    expect(copy).not.toContain('million');
     expect(copy).toContain('nothing is charged');
-    expect(aiCapPlainLanguage(10_000_000)).toContain('10 million');
+    expect(aiCapPlainLanguage(10_000_000)).not.toContain('million');
   });
 
   it('plan labels normalize, unknown reads Free', () => {

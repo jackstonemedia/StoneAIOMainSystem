@@ -12,10 +12,10 @@ const FEATURES = [
 ];
 
 const PLANS = [
-  { name: 'Free', price: '$0', period: 'forever', desc: 'For exploring the platform.', features: ['CRM & contacts', 'AI Agent included', '100,000 AI tokens/month', 'Community support'] },
-  { name: 'Basic', price: '$19', period: '/month', desc: 'For solo service businesses getting organized.', features: ['Everything in Free', '500,000 AI tokens/month', 'Calendar & booking'] },
-  { name: 'Plus', price: '$49', period: '/month', desc: 'For growing businesses that need follow-up.', features: ['Everything in Basic', 'Email marketing + automations', '2,500,000 AI tokens/month', 'Advanced analytics'] },
-  { name: 'Complete', price: '$99', period: '/month', desc: 'For businesses running on Stone AIO.', features: ['Everything in Plus', '10,000,000 AI tokens/month', 'Team workspaces', 'Dedicated support'] },
+  { name: 'Free', price: '$0', period: 'forever', desc: 'For exploring the platform.', features: ['CRM & contacts', 'AI Agent included', 'Starter daily AI allowance', 'Community support'] },
+  { name: 'Basic', price: '$19', period: '/month', desc: 'For solo service businesses getting organized.', features: ['Everything in Free', 'Everyday daily AI allowance', 'Calendar & booking'] },
+  { name: 'Plus', price: '$49', period: '/month', desc: 'For growing businesses that need follow-up.', features: ['Everything in Basic', 'Email marketing + automations', 'Higher daily AI allowance', 'Advanced analytics'] },
+  { name: 'Complete', price: '$99', period: '/month', desc: 'For businesses running on Stone AIO.', features: ['Everything in Plus', 'Highest daily AI allowance', 'Team workspaces', 'Dedicated support'] },
 ];
 
 export default function Landing() {
