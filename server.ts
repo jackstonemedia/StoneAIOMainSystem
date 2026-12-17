@@ -52,6 +52,7 @@ import publicBookingRouter from './api/routes/public-booking.routes.js';
 import publicLandingRouter from './api/routes/public-landing.routes.js';
 import publicFunnelsRouter from './api/routes/public-funnels.routes.js';
 import invitesRouter, { publicInvitesRouter } from './api/routes/invites.routes.js';
+import { accessRouter, publicAccessRouter } from './api/routes/access.routes.js';
 
 // ── Email Marketing Module ─────────────────────────────────────────────────────
 import emailMarketingRouter, { handleUnsubscribeGet, handleUnsubscribePost, handleTrackClick, handleTrackOpen } from './api/routes/email-marketing.routes.js';
@@ -335,6 +336,11 @@ async function startServer() {
   // ── Public invite lookup (no JWT — the invitee may not have an account yet) ──
   app.use('/api/invites', publicInvitesRouter);
 
+  // ── Public access-link preview (no JWT — beta invitee may not have an
+  // account yet; only GET /:token/preview matches, everything else falls
+  // through to resolveWorkspace + the authed access router below) ──
+  app.use('/api/access', publicAccessRouter);
+
   // ── Workspace Resolution (all remaining /api/* routes require JWT) ─────────
   app.use('/api', resolveWorkspace);
   // ── 2FA enforcement (Tranche A fix 17) — after resolveWorkspace, so the
@@ -363,6 +369,7 @@ async function startServer() {
   app.use('/api/gdpr',           gdprRouter);
   app.use('/api/onboarding',     onboardingRouter);
   app.use('/api/feedback',       feedbackRouter);
+  app.use('/api/access',         accessRouter); // redeem/status/admin (preview is public, above)
   app.use('/api/workspaces',     workspacesRouter);
   app.use('/api/invites',         invitesRouter); // accept (authed; lookup is public, above)
   app.use('/api/notifications',  notificationsRouter);
@@ -449,6 +456,17 @@ async function startServer() {
       } catch (err) { console.error('[Inbox Snooze]', err); }
     });
     console.log('✅ Inbox snooze poller: active (5-min interval)');
+
+    // ── Access grant expiry sweep (Phase 3) — entitlement already ignores
+    // lapsed grants (lazy expiry); this marks them expired + audits hourly.
+    cron.schedule('17 * * * *', async () => {
+      try {
+        const { sweepExpiredGrants } = await import('./api/services/billing/access.js');
+        const swept = await sweepExpiredGrants(db as any);
+        if (swept > 0) console.log(`[Access] Expired ${swept} lapsed grant(s)`);
+      } catch (err) { console.error('[Access sweep]', err); }
+    });
+    console.log('✅ Access grant expiry sweep: active (hourly)');
 
     // ── Initialize Native Workflow Engine ──────────────────────────────────────
     try {
