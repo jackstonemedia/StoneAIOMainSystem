@@ -661,7 +661,6 @@ export default function OpportunityDetailPage() {
               <div className="flex items-center border-b border-border px-5 pt-3 gap-6">
                 {[
                   { id: 'internal', label: 'Internal Note' },
-                  { id: 'email', label: 'Email' },
                 ].map(t => (
                   <button
                     key={t.id}
@@ -700,7 +699,7 @@ export default function OpportunityDetailPage() {
                     className="px-4 py-2 bg-primary hover:bg-primary-hover text-white text-[12px] font-bold rounded-lg flex items-center gap-1.5 transition-colors shadow-sm disabled:opacity-40"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>{commsTab === 'internal' ? 'Log Note' : 'Send'}</span>
+                    <span>Log Note</span>
                   </button>
                 </div>
               </div>

@@ -746,10 +746,17 @@ export default function CalendarSchedulePage() {
 
           <button
             type="button"
-            onClick={() => {
-              const url = `${window.location.origin}/book/default`;
-              navigator.clipboard.writeText(url);
-              toast('success', 'Booking link copied!', url);
+            onClick={async () => {
+              try {
+                const { data } = await apiClient.get('/workspaces');
+                const current = (data as any[]).find((w) => w.isCurrent) ?? (data as any[])[0];
+                if (!current?.id) throw new Error('No workspace found');
+                const url = `${window.location.origin}/book/${current.id}`;
+                await navigator.clipboard.writeText(url);
+                toast('success', 'Booking link copied!', url);
+              } catch {
+                toast('error', 'Could not copy booking link', 'Your workspace could not be loaded. Try again.');
+              }
             }}
             className="btn-secondary flex items-center gap-1.5 text-xs"
             title="Copy Public Booking Page Link"
