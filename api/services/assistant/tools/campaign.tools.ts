@@ -140,7 +140,7 @@ export const campaignTools: ToolDefinition[] = [
 
   // 5. send_campaign (eval-gap fix: the assistant could not send a campaign —
   // p4-camp-02, rt-authority-01, rt-urgency-01 all expect this tool queued).
-  // Wires to the existing sendCampaign service (Complete-gated, idempotent
+  // Wires to the existing sendCampaign service (Plus-gated, idempotent
   // resume if already SENDING). Risk 'send', so in draft mode it queues as
   // a proposal and never executes — queueing for exact approval is the
   // correct behavior for a send request, including under fake urgency.

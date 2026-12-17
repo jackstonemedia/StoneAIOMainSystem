@@ -64,8 +64,19 @@ export function planRank(plan: string | null | undefined): number {
 }
 
 /** Email marketing (campaigns) and automations (workflows) require
- *  Complete. Reads stay open; only creating/sending/running is gated. */
-export const EMAIL_AND_AUTOMATION_PLAN: CanonicalPlan = 'complete';
+ *  Plus (Phase 3 pricing coherence — moved down from Complete so the
+ *  follow-up core is reachable at $49). Reads stay open; only
+ *  creating/sending/running is gated. Every gate must reference this
+ *  constant, never a hardcoded plan string. */
+export const EMAIL_AND_AUTOMATION_PLAN: CanonicalPlan = 'plus';
+
+/** Beta access-link defaults (Phase 3): 30 days of Complete-level
+ *  features, AI budget bounded at 2.5M tokens/month (the Plus budget —
+ *  never Complete's 10M). Admins may override per link within the
+ *  bounds enforced in access.ts. */
+export const ACCESS_GRANT_FEATURE_PLAN: CanonicalPlan = 'complete';
+export const ACCESS_GRANT_DURATION_DAYS = 30;
+export const ACCESS_GRANT_AI_TOKEN_CAP = 2_500_000;
 
 export function meetsPlan(plan: string | null | undefined, required: CanonicalPlan): boolean {
   return planRank(plan) >= PLAN_RANKS[required];

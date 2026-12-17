@@ -13,8 +13,8 @@ const FEATURES = [
 const PLANS = [
   { name: 'Free', price: '$0', period: 'forever', desc: 'For exploring the platform.', features: ['CRM & contacts', 'AI Agent included', '100,000 AI tokens/month', 'Community support'] },
   { name: 'Basic', price: '$19', period: '/month', desc: 'For solo service businesses getting organized.', features: ['Everything in Free', '500,000 AI tokens/month', 'Calendar & booking', '7-day free trial'] },
-  { name: 'Plus', price: '$49', period: '/month', desc: 'For growing businesses that need follow-up.', features: ['Everything in Basic', '2,500,000 AI tokens/month', 'Advanced analytics', '7-day free trial'] },
-  { name: 'Complete', price: '$99', period: '/month', desc: 'For businesses running on Stone AIO.', features: ['Everything in Plus', 'Email marketing + automations', '10,000,000 AI tokens/month', '7-day free trial'] },
+  { name: 'Plus', price: '$49', period: '/month', desc: 'For growing businesses that need follow-up.', features: ['Everything in Basic', 'Email marketing + automations', '2,500,000 AI tokens/month', 'Advanced analytics', '7-day free trial'] },
+  { name: 'Complete', price: '$99', period: '/month', desc: 'For businesses running on Stone AIO.', features: ['Everything in Plus', '10,000,000 AI tokens/month', 'Team workspaces', 'Dedicated support', '7-day free trial'] },
 ];
 
 export default function Landing() {

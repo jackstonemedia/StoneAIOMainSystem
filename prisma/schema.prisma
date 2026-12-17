@@ -113,6 +113,8 @@ model Workspace {
   captureSources          CaptureSource[]
   captureEvents           CaptureEvent[]
   feedbackItems           FeedbackItem[]
+  accessGrants            WorkspaceAccessGrant[]
+  accessAuditEvents       AccessAuditEvent[]
 
   // Help Center
   helpCenterPortal        HelpCenterPortal?
@@ -3013,4 +3015,89 @@ model FeedbackItem {
   @@index([contactId])
   @@index([companyId])
   @@map("feedback_items")
+}
+
+// ── Access links + grants (Phase 3 Slice 1) ────────────────────────────────
+// Beta access without a card: a platform admin creates an AccessLink (the
+// raw token is shown once at creation; only its sha256 hash is stored —
+// tokenHash is NEVER exported, logged, or returned by any API). Redeeming a
+// link creates a WorkspaceAccessGrant: Complete-level features for a bounded
+// window with its own AI token cap (default 2.5M, never Complete's 10M).
+// Expiry/revoke/convert are entitlement-only — workspace data is untouched.
+// AccessAuditEvent is the append-only trail for link/grant lifecycle events;
+// workspaceId is null for platform-level events (link created/revoked).
+model AccessLink {
+  id                  String    @id @default(uuid())
+  tokenHash           String    @unique @map("token_hash")
+  label               String?
+  status              String    @default("active") // 'active' | 'revoked'
+  featurePlan         String    @default("complete") @map("feature_plan")
+  durationDays        Int       @default(30) @map("duration_days")
+  aiTokenCap          Int       @default(2500000) @map("ai_token_cap")
+  maxRedemptions      Int       @default(1) @map("max_redemptions")
+  redemptionCount     Int       @default(0) @map("redemption_count")
+  expiresAt           DateTime? @map("expires_at") // link expiry; null = no expiry
+  allowedEmail        String?   @map("allowed_email")
+  allowedDomain       String?   @map("allowed_domain")
+  allowOwnerMultiple  Boolean   @default(false) @map("allow_owner_multiple")
+  createdBy           String    @map("created_by")
+  revokedAt           DateTime? @map("revoked_at")
+  revokedBy           String?   @map("revoked_by")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  grants      WorkspaceAccessGrant[]
+  auditEvents AccessAuditEvent[]
+
+  @@index([status, createdAt])
+  @@map("access_links")
+}
+
+model WorkspaceAccessGrant {
+  id           String    @id @default(uuid())
+  workspaceId  String    @map("workspace_id")
+  accessLinkId String?   @map("access_link_id") // null = admin-granted directly
+  ownerId      String    @map("owner_id") // Clerk user id that redeemed
+  featurePlan  String    @default("complete") @map("feature_plan")
+  aiTokenCap   Int       @default(2500000) @map("ai_token_cap")
+  status       String    @default("active") // 'active' | 'revoked' | 'expired' | 'converted'
+  startsAt     DateTime  @default(now()) @map("starts_at")
+  endsAt       DateTime  @map("ends_at")
+  extendedDays Int       @default(0) @map("extended_days")
+  convertedAt  DateTime? @map("converted_at")
+  revokedAt    DateTime? @map("revoked_at")
+  revokedBy    String?   @map("revoked_by")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  workspace   Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  accessLink  AccessLink?        @relation(fields: [accessLinkId], references: [id], onDelete: SetNull)
+  auditEvents AccessAuditEvent[]
+
+  @@index([workspaceId, status])
+  @@index([ownerId, status])
+  @@index([status, endsAt])
+  @@map("workspace_access_grants")
+}
+
+model AccessAuditEvent {
+  id           String   @id @default(uuid())
+  workspaceId  String?  @map("workspace_id")
+  accessLinkId String?  @map("access_link_id")
+  grantId      String?  @map("grant_id")
+  actorId      String?  @map("actor_id") // Clerk user id, or 'system' for sweeps
+  eventType    String   @map("event_type") // link_created|link_revoked|grant_redeemed|grant_extended|grant_revoked|grant_expired|grant_converted
+  reason       String?
+  metadataJson String?  @map("metadata_json")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  workspace  Workspace?            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  accessLink AccessLink?           @relation(fields: [accessLinkId], references: [id], onDelete: SetNull)
+  grant      WorkspaceAccessGrant? @relation(fields: [grantId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([accessLinkId, createdAt])
+  @@index([grantId, createdAt])
+  @@index([createdAt])
+  @@map("access_audit_events")
 }

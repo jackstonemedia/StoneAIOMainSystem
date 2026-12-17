@@ -147,13 +147,14 @@ describe('POST /api/crm/bulk-email (Tier 2 Fix 6)', () => {
     expect(state.campaigns).toHaveLength(0);
   });
 
-  it('403s with PLAN_REQUIRED on a below-Complete workspace and creates nothing', async () => {
-    state.workspace = { plan: 'pro', subscriptionStatus: 'active' };
+  it('403s with PLAN_REQUIRED on a below-Plus workspace and creates nothing', async () => {
+    state.workspace = { plan: 'basic', subscriptionStatus: 'active' };
     const res = await request(app)
       .post('/api/crm/bulk-email')
       .send({ contactIds: ['ct_alice'] });
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('PLAN_REQUIRED');
+    expect(res.body.requiredPlan).toBe('plus');
     expect(state.campaigns).toHaveLength(0);
     expect(state.recipients).toHaveLength(0);
   });

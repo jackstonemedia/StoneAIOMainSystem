@@ -141,7 +141,7 @@ describe('manual trigger + real trigger_workflow + engine plan gate (Slice 3)', 
     expect(queueCtl.enqueue).not.toHaveBeenCalled();
   });
 
-  it('engine refuses to execute below Complete and runs nothing', async () => {
+  it('engine refuses to execute below Plus and runs nothing', async () => {
     fakeDb.workflows.push(
       rawWorkflow(
         [
@@ -151,7 +151,7 @@ describe('manual trigger + real trigger_workflow + engine plan gate (Slice 3)', 
         [{ source: 't1', target: 'a1' }],
       ),
     );
-    ctl.plan = 'pro';
+    ctl.plan = 'basic';
     await expect(
       engineService.executeWorkflow({
         workspaceId: 'ws1', workflowId: 'wf1',
@@ -162,7 +162,7 @@ describe('manual trigger + real trigger_workflow + engine plan gate (Slice 3)', 
     expect(ctl.executed).toEqual([]);
   });
 
-  it('engine runs a manual-trigger workflow end to end on Complete', async () => {
+  it('engine runs a manual-trigger workflow end to end on Plus', async () => {
     fakeDb.workflows.push(
       rawWorkflow(
         [
@@ -172,7 +172,7 @@ describe('manual trigger + real trigger_workflow + engine plan gate (Slice 3)', 
         [{ source: 't1', target: 'a1' }],
       ),
     );
-    ctl.plan = 'complete';
+    ctl.plan = 'plus';
     const { status } = await engineService.executeWorkflow({
       workspaceId: 'ws1', workflowId: 'wf1',
       triggerData: { manual: true, contactId: 'ct_alice' }, mode: 'manual',

@@ -12,7 +12,9 @@
  * Integration access/refresh tokens, ChannelConnection.credentialsJson,
  * WebhookEndpoint/WorkflowWebhook secrets, AdAccount tokens,
  * InboxChannel.embedToken, WorkflowCredential.dataEncrypted,
- * CaptureSource.secretHash (Phase 2 Slice 1).
+ * CaptureSource.secretHash (Phase 2 Slice 1), AccessLink.tokenHash
+ * (Phase 3 — AccessLink is platform-level, not workspace-scoped, so it
+ * is not in this registry at all; grants + audit events are exported).
  */
 import { db } from '../../../infrastructure/database/client.js';
 
@@ -36,6 +38,8 @@ export const EXPORT_DIRECT_TABLES: ExportTable[] = [
   { key: 'captureSource', delegate: 'captureSource', omit: ["secretHash"] },
   { key: 'captureEvent', delegate: 'captureEvent' },
   { key: 'feedbackItem', delegate: 'feedbackItem' },
+  { key: 'workspaceAccessGrant', delegate: 'workspaceAccessGrant' },
+  { key: 'accessAuditEvent', delegate: 'accessAuditEvent' },
   { key: 'inboxLabel', delegate: 'inboxLabel' },
   { key: 'inboxTeam', delegate: 'inboxTeam' },
   { key: 'cannedResponse', delegate: 'cannedResponse' },

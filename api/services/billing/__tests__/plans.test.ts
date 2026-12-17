@@ -8,6 +8,7 @@ import {
   meetsPlan,
   qualifiesForTrial,
   TRIAL_DAYS,
+  EMAIL_AND_AUTOMATION_PLAN,
 } from '../plans.js';
 
 describe('canonical plans', () => {
@@ -47,11 +48,13 @@ describe('canonical plans', () => {
     expect(planRank('plus')).toBeLessThan(planRank('complete'));
   });
 
-  it('email + automations require Complete', () => {
-    expect(meetsPlan('plus', 'complete')).toBe(false);
-    expect(meetsPlan('complete', 'complete')).toBe(true);
-    expect(meetsPlan('pro', 'complete')).toBe(false); // legacy pro maps to plus
-    expect(meetsPlan('ultra', 'complete')).toBe(true); // legacy ultra maps to complete
+  it('email + automations require Plus (Phase 3 gating flip)', () => {
+    expect(EMAIL_AND_AUTOMATION_PLAN).toBe('plus');
+    expect(meetsPlan('basic', EMAIL_AND_AUTOMATION_PLAN)).toBe(false);
+    expect(meetsPlan('plus', EMAIL_AND_AUTOMATION_PLAN)).toBe(true);
+    expect(meetsPlan('complete', EMAIL_AND_AUTOMATION_PLAN)).toBe(true);
+    expect(meetsPlan('pro', EMAIL_AND_AUTOMATION_PLAN)).toBe(true); // legacy pro maps to plus
+    expect(meetsPlan('starter', EMAIL_AND_AUTOMATION_PLAN)).toBe(false); // legacy starter maps to basic
   });
 });
 

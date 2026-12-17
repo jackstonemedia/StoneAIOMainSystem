@@ -252,4 +252,30 @@ describe('usage buckets with a stubbed db', () => {
     expect(check.allowed).toBe(true);
     expect(check.budget).toBe(10_000_000);
   });
+
+  it('checkBudget bounds a grant workspace at its AI cap, not Complete 10M (Phase 3)', async () => {
+    const grant = {
+      id: 'gr_1', featurePlan: 'complete', aiTokenCap: 2_500_000, status: 'active',
+      startsAt: new Date(Date.now() - 1000), endsAt: new Date(Date.now() + 86_400_000),
+    };
+    const mkDb = (plan: string, used: number, withGrant: boolean) => ({
+      workspace: { findUnique: async () => ({ plan, subscriptionStatus: 'inactive', trialEndsAt: null }) },
+      workspaceAccessGrant: { findFirst: async () => (withGrant ? grant : null) },
+      agentTokenUsage: {
+        findUnique: async () => ({ inputTokens: used, outputTokens: 0, totalTokens: used }),
+      },
+    }) as any;
+    // Free + grant: budget is the 2.5M cap.
+    const free = await checkBudget(mkDb('free', 2_400_000, true), 'ws_1');
+    expect(free.budget).toBe(2_500_000);
+    expect(free.allowed).toBe(true);
+    const freeOver = await checkBudget(mkDb('free', 2_500_000, true), 'ws_1');
+    expect(freeOver.allowed).toBe(false);
+    // Paid Complete + grant: max() keeps the higher paid budget.
+    const paid = await checkBudget(mkDb('complete', 5_000_000, true), 'ws_1');
+    expect(paid.budget).toBe(10_000_000);
+    // No grant: unchanged plan budget.
+    const plain = await checkBudget(mkDb('free', 0, false), 'ws_1');
+    expect(plain.budget).toBe(100_000);
+  });
 });
