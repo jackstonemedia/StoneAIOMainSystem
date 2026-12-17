@@ -7,7 +7,7 @@
  * read, no column. The two dead columns (healthScore, engagementScore)
  * are deleted; leadScore is now written by the scorer.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const NOW = new Date('2026-11-19T12:00:00Z');
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 24 * 60 * 60 * 1000);
@@ -113,6 +113,10 @@ function setContact(id: string, patch: any) {
 }
 
 beforeEach(() => {
+  // Pin the clock to the fixture anchor: recompute* reads the real clock,
+  // so without this the recency expectations rot as calendar time passes.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
   state.contacts = {};
   state.emailEvents = {};
   state.contactEvents = {};
@@ -122,6 +126,10 @@ beforeEach(() => {
   state.updateCalls = [];
   state.contactsPage = [];
   state.updateThrows = false;
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('computeLeadScore (item 7)', () => {
