@@ -131,10 +131,11 @@ export async function accessFetch<T>(url: string, options: RequestInit = {}): Pr
 // ── Pure copy / state helpers (unit-tested) ──────────────────────────────────
 
 /** "2,500,000" → plain language, never a bare token count on its own. */
-export function aiCapPlainLanguage(aiTokenCap: number): string {
-  const millions = aiTokenCap / 1_000_000;
-  const label = Number.isInteger(millions) ? `${millions} million` : `${millions.toFixed(1)} million`;
-  return `${label} AI tokens per month — a generous monthly allowance for the AI Agent while you test. If you reach it, AI features pause until the next month; nothing is charged.`;
+export function aiCapPlainLanguage(_aiTokenCap: number): string {
+  // Jack priority 2026-12-17: AI runs on free capacity, so beta AI is a
+  // bounded daily allowance, never a guaranteed token volume. The stored
+  // cap remains an internal cost guardrail, not a customer promise.
+  return 'a bounded daily AI allowance while you test. AI capacity is shared during beta, so on busy days AI actions may queue or pause until capacity resets — your CRM, inbox, recipes, and tasks keep working, and nothing is charged.';
 }
 
 export function planLabel(plan: string | null | undefined): string {

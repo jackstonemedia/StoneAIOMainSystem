@@ -48,7 +48,7 @@ describe('Access page', () => {
     expect(await screen.findByText(/You have beta access/)).toBeInTheDocument();
     expect(screen.getByText(/30 days of Complete-level features, free/)).toBeInTheDocument();
     expect(screen.getByText(/No card required/)).toBeInTheDocument();
-    expect(screen.getByText(/2\.5 million AI tokens per month/)).toBeInTheDocument();
+    expect(screen.getByText(/bounded daily AI allowance/)).toBeInTheDocument();
     expect(screen.getByText(/moves to the Free plan/)).toBeInTheDocument();
     expect(screen.getByText(/nothing is deleted/)).toBeInTheDocument();
     // Signed out: signup/login CTAs preserve the token.

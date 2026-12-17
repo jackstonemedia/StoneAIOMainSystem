@@ -108,8 +108,6 @@ export default function Billing() {
   // The enforced meter is AI token usage (Phase 5 metering); the legacy
   // credits fields are display-only and nothing consumes them.
   const tokenUsage = billingStatus?.tokenUsage ?? null;
-  const tokensUsed = tokenUsage?.used ?? 0;
-  const tokensBudget = tokenUsage?.budget ?? 0;
   const usagePercentage = tokenUsage?.pct ?? 0;
 
   // Checkout Mutation
@@ -161,7 +159,7 @@ export default function Billing() {
       price: '$0',
       period: 'forever',
       desc: 'For exploring the platform.',
-      features: ['100,000 AI tokens/month', 'AI Agent on every tier', 'CRM access', 'Community support'],
+      features: ['Starter daily AI allowance', 'AI Agent on every tier', 'CRM access', 'Community support'],
       color: 'border-border',
     },
     {
@@ -170,7 +168,7 @@ export default function Billing() {
       price: '$19',
       period: '/month',
       desc: 'For solo service businesses getting organized.',
-      features: ['500,000 AI tokens/month', 'AI Agent on every tier', 'CRM access', 'Email support'],
+      features: ['Everyday daily AI allowance', 'AI Agent on every tier', 'CRM access', 'Email support'],
       color: 'border-primary',
       popular: true,
     },
@@ -180,7 +178,7 @@ export default function Billing() {
       price: '$49',
       period: '/month',
       desc: 'For professionals and growing businesses.',
-      features: ['2,500,000 AI tokens/month', 'Everything in Basic', 'Email marketing + automations', 'Priority support', 'Advanced analytics'],
+      features: ['Higher daily AI allowance', 'Everything in Basic', 'Email marketing + automations', 'Priority support', 'Advanced analytics'],
       color: 'border-primary',
     },
     {
@@ -189,7 +187,7 @@ export default function Billing() {
       price: '$99',
       period: '/month',
       desc: 'For teams that need everything.',
-      features: ['10,000,000 AI tokens/month', 'Everything in Plus', 'Team workspaces', 'Dedicated support'],
+      features: ['Highest daily AI allowance', 'Everything in Plus', 'Team workspaces', 'Dedicated support'],
       color: 'border-primary',
     },
   ];
@@ -289,13 +287,13 @@ export default function Billing() {
             <div className="flex items-center justify-between text-text-muted mb-3">
               <div className="flex items-center gap-2">
                 <Zap className="w-4 h-4 text-primary" />
-                <span className="text-xs font-semibold uppercase tracking-wider">AI Tokens Used{tokenUsage?.month ? ` · ${tokenUsage.month}` : ''}</span>
+                <span className="text-xs font-semibold uppercase tracking-wider">AI Allowance Used{tokenUsage?.month ? ` · ${tokenUsage.month}` : ''}</span>
               </div>
               <span className="text-xs font-bold text-primary">{usagePercentage}%</span>
             </div>
             <div className="text-2xl font-bold text-text-main mb-2">
-              {tokensUsed.toLocaleString()}{' '}
-              <span className="text-sm font-normal text-text-muted">/ {tokensBudget.toLocaleString()}</span>
+              {usagePercentage}%
+              <span className="text-sm font-normal text-text-muted"> of this month's AI allowance</span>
             </div>
             <div className="w-full bg-bg border border-border/50 rounded-full h-2 overflow-hidden">
               <div
