@@ -168,6 +168,18 @@ vi.mock('../../infrastructure/database/client.js', () => ({
             && (!where.status || f.status === where.status)
             && (!where.contactId || f.contactId === where.contactId))
           .slice(0, take ?? 100)),
+      findFirst: vi.fn(async ({ where }: any) =>
+        state.feedback.find((f) => f.id === where.id && f.workspaceId === where.workspaceId) ?? null),
+      update: vi.fn(async ({ where, data }: any) => {
+        const row = state.feedback.find((f) => f.id === where.id);
+        Object.assign(row, data);
+        return row;
+      }),
+      delete: vi.fn(async ({ where }: any) => {
+        const idx = state.feedback.findIndex((f) => f.id === where.id);
+        const [row] = state.feedback.splice(idx, 1);
+        return row;
+      }),
     },
   },
 }));
@@ -292,6 +304,35 @@ describe('getTodayQueue', () => {
     expect(today.sections.recipeHealth.errorCount).toBe(1);
   });
 
+  it('captureHealth items: newest accepted captures as new leads, top 5, count is the 7d total', async () => {
+    state.captureEvents = [
+      ...Array.from({ length: 7 }, (_, i) => ({
+        id: `ce_lead_${i}`, workspaceId: WS, kind: 'form', status: 'accepted',
+        createdAt: hoursAgo(i + 1), contactId: `ct_lead_${i}`, captureSourceId: 'cs_1',
+        contact: { id: `ct_lead_${i}`, firstName: `Lead${i}`, lastName: 'New', email: `lead${i}@example.com` },
+        captureSource: { id: 'cs_1', label: 'Website contact form', kind: 'form' },
+      })),
+      // Duplicate/spam/old/other-workspace captures are never new leads.
+      { id: 'ce_dup', workspaceId: WS, kind: 'form', status: 'duplicate', createdAt: hoursAgo(1), contactId: 'ct_lead_0', contact: null, captureSource: null },
+      { id: 'ce_spam', workspaceId: WS, kind: 'widget', status: 'spam', createdAt: hoursAgo(1), contactId: null, contact: null, captureSource: null },
+      { id: 'ce_old', workspaceId: WS, kind: 'form', status: 'accepted', createdAt: daysAgo(9), contactId: 'ct_old', contact: null, captureSource: null },
+      { id: 'ce_other', workspaceId: 'ws_other', kind: 'form', status: 'accepted', createdAt: hoursAgo(1), contactId: 'ct_x', contact: null, captureSource: null },
+      // Accepted with no linked contact still surfaces, linking to the inbox.
+      { id: 'ce_nocontact', workspaceId: WS, kind: 'booking', status: 'accepted', createdAt: hoursAgo(0.5), contactId: null, contact: null, captureSource: null },
+    ];
+    const today = await getTodayQueue(WS, 'America/Los_Angeles', NOW);
+    const s = today.sections.captureHealth;
+    expect(s.count).toBe(8); // 7 leads + 1 no-contact, true 7d accepted total
+    expect(s.items).toHaveLength(5);
+    expect(s.items.map((i: any) => i.id)).toEqual(['ce_nocontact', 'ce_lead_0', 'ce_lead_1', 'ce_lead_2', 'ce_lead_3']);
+    expect(s.items[0]).toMatchObject({ contactId: null, contactName: 'New lead', sourceLabel: 'Booking', href: '/conversations' });
+    expect(s.items[1]).toMatchObject({
+      contactId: 'ct_lead_0', contactName: 'Lead0 New', contactEmail: 'lead0@example.com',
+      sourceLabel: 'Website contact form', href: '/crm/contacts/ct_lead_0',
+    });
+    expect(new Date(s.items[1].capturedAt).getTime()).toBe(hoursAgo(1).getTime());
+  });
+
   it('section error isolation: one failure never zeros the rest', async () => {
     state.taskCountFails = true;
     const today = await getTodayQueue(WS, 'America/Los_Angeles', NOW);
@@ -303,13 +344,13 @@ describe('getTodayQueue', () => {
   });
 });
 
-function app(userId = 'user_owner') {
+function app(userId = 'user_owner', userRole = 'owner') {
   const a = express();
   a.use(express.json());
   a.use((req: any, _res: any, next: any) => {
     req.userId = userId;
     req.workspaceId = WS;
-    req.userRole = 'owner';
+    req.userRole = userRole;
     next();
   });
   a.use('/onboarding', onboardingRouter);
@@ -463,5 +504,44 @@ describe('Feedback', () => {
     const cross = await request(app()).post('/feedback').send({ body: 'x', contactId: 'ct_elsewhere' });
     expect(cross.status).toBe(400);
     expect(state.feedback).toHaveLength(0);
+  });
+
+  it('PATCH triages status/kind, validated and workspace-scoped', async () => {
+    state.feedback = [
+      { id: 'fb_1', workspaceId: WS, userId: 'user_member', kind: 'feedback', body: 'x', status: 'open' },
+      { id: 'fb_other', workspaceId: 'ws_other', userId: 'user_x', kind: 'bug', body: 'y', status: 'open' },
+    ];
+    const patched = await request(app('user_member', 'member')).patch('/feedback/fb_1').send({ status: 'triaged', kind: 'bug' });
+    expect(patched.status).toBe(200);
+    expect(patched.body).toMatchObject({ id: 'fb_1', status: 'triaged', kind: 'bug' });
+    expect(state.feedback[0].status).toBe('triaged');
+
+    expect((await request(app()).patch('/feedback/fb_1').send({ status: 'closed' })).status).toBe(400);
+    expect((await request(app()).patch('/feedback/fb_1').send({ kind: 'spam' })).status).toBe(400);
+    expect((await request(app()).patch('/feedback/fb_1').send({})).status).toBe(400);
+    expect((await request(app()).patch('/feedback/fb_1').send({ body: 'rewrite' })).status).toBe(400);
+    expect(state.feedback[0].body).toBe('x'); // body is not patchable
+    // Another workspace's item and a missing item are both 404.
+    expect((await request(app()).patch('/feedback/fb_other').send({ status: 'done' })).status).toBe(404);
+    expect((await request(app()).patch('/feedback/fb_missing').send({ status: 'done' })).status).toBe(404);
+    expect(state.feedback[1].status).toBe('open');
+  });
+
+  it('DELETE: creator or owner/admin only, workspace-scoped', async () => {
+    state.feedback = [
+      { id: 'fb_mine', workspaceId: WS, userId: 'user_member', kind: 'feedback', body: 'x', status: 'open' },
+      { id: 'fb_theirs', workspaceId: WS, userId: 'user_other', kind: 'bug', body: 'y', status: 'open' },
+      { id: 'fb_other_ws', workspaceId: 'ws_other', userId: 'user_member', kind: 'bug', body: 'z', status: 'open' },
+    ];
+    // A plain member cannot delete someone else's item.
+    expect((await request(app('user_member', 'member')).delete('/feedback/fb_theirs')).status).toBe(403);
+    expect(state.feedback).toHaveLength(3);
+    // Creator can delete their own; admin can delete anyone's in-workspace.
+    expect((await request(app('user_member', 'member')).delete('/feedback/fb_mine')).status).toBe(200);
+    expect((await request(app('user_admin', 'admin')).delete('/feedback/fb_theirs')).status).toBe(200);
+    // Cross-workspace is 404 even for the creator; missing is 404.
+    expect((await request(app('user_member', 'member')).delete('/feedback/fb_other_ws')).status).toBe(404);
+    expect((await request(app()).delete('/feedback/fb_missing')).status).toBe(404);
+    expect(state.feedback.map((f) => f.id)).toEqual(['fb_other_ws']);
   });
 });

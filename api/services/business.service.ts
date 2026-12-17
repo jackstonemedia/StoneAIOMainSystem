@@ -1380,7 +1380,11 @@ async function todayCaptureHealth(workspaceId: string, now: Date) {
   const [recent, lastAccepted, sources] = await Promise.all([
     db.captureEvent.findMany({
       where: { workspaceId, createdAt: { gte: since } },
-      select: { kind: true, status: true, createdAt: true, captureSourceId: true },
+      select: {
+        id: true, kind: true, status: true, createdAt: true, captureSourceId: true, contactId: true,
+        contact: { select: { id: true, firstName: true, lastName: true, email: true } },
+        captureSource: { select: { id: true, label: true, kind: true } },
+      },
       orderBy: { createdAt: 'desc' },
     }),
     db.captureEvent.findFirst({
@@ -1402,7 +1406,34 @@ async function todayCaptureHealth(workspaceId: string, now: Date) {
     byKind[e.kind] = row;
   }
   const accepted7d = (recent as any[]).filter((e) => e.status === 'accepted').length;
-  return sectionOk(accepted7d, [], {
+  // New leads are a Today next action, not just a health count: the
+  // newest accepted captures (last 7d, top 5) ride along as items so a
+  // fresh lead is obvious and one click from the contact. count stays
+  // the true 7d accepted total; items are only the newest few.
+  const kindLabel: Record<string, string> = {
+    form: 'Website form', booking: 'Booking', widget: 'Website widget', qr: 'QR code', manual: 'Manual entry',
+  };
+  const newLeads = (recent as any[])
+    .filter((e) => e.status === 'accepted')
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, TODAY_ITEM_LIMIT)
+    .map((e) => {
+      const contactName = [e.contact?.firstName, e.contact?.lastName].filter(Boolean).join(' ').trim()
+        || e.contact?.email || 'New lead';
+      const href = e.contactId ? `/crm/contacts/${e.contactId}` : '/conversations';
+      return {
+        id: e.id,
+        contactId: e.contactId ?? null,
+        contactName,
+        contactEmail: e.contact?.email ?? null,
+        kind: e.kind,
+        sourceLabel: e.captureSource?.label || kindLabel[e.kind] || e.kind,
+        capturedAt: e.createdAt,
+        href,
+        link: href,
+      };
+    });
+  return sectionOk(accepted7d, newLeads, {
     windowDays: 7,
     byKind,
     duplicates7d: (recent as any[]).filter((e) => e.status === 'duplicate').length,

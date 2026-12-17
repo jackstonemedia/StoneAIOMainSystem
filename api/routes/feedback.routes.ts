@@ -87,4 +87,54 @@ router.get('/', async (req, res) => {
   }
 });
 
+// Triage (Phase 2 gap fix): status/kind can be updated in-product.
+// Workspace-scoped: another workspace's item is a 404, never a leak.
+router.patch('/:id', async (req, res) => {
+  try {
+    const data: Record<string, string> = {};
+    if (req.body?.status !== undefined) {
+      if (!STATUSES.includes(req.body.status)) return res.status(400).json({ error: 'Invalid feedback status' });
+      data.status = req.body.status;
+    }
+    if (req.body?.kind !== undefined) {
+      if (!KINDS.includes(req.body.kind)) return res.status(400).json({ error: 'Invalid feedback kind' });
+      data.kind = req.body.kind;
+    }
+    if (Object.keys(data).length === 0) {
+      return res.status(400).json({ error: 'Nothing to update — send status and/or kind' });
+    }
+    const existing = await db.feedbackItem.findFirst({
+      where: { id: req.params.id, workspaceId: req.workspaceId },
+      select: { id: true },
+    });
+    if (!existing) return res.status(404).json({ error: 'Feedback item not found' });
+    const item = await db.feedbackItem.update({ where: { id: existing.id }, data });
+    res.json(item);
+  } catch (e) {
+    console.error('[Feedback update]', e);
+    res.status(500).json({ error: String(e) });
+  }
+});
+
+// Delete: owner/admin, or the member who created the item.
+router.delete('/:id', async (req, res) => {
+  try {
+    const existing = await db.feedbackItem.findFirst({
+      where: { id: req.params.id, workspaceId: req.workspaceId },
+      select: { id: true, userId: true },
+    });
+    if (!existing) return res.status(404).json({ error: 'Feedback item not found' });
+    const role = String((req as any).userRole || 'member').toLowerCase();
+    const isCreator = existing.userId === (req as any).userId;
+    if (!isCreator && role !== 'owner' && role !== 'admin') {
+      return res.status(403).json({ error: 'Only the creator or a workspace owner/admin can delete feedback' });
+    }
+    await db.feedbackItem.delete({ where: { id: existing.id } });
+    res.json({ success: true, id: existing.id });
+  } catch (e) {
+    console.error('[Feedback delete]', e);
+    res.status(500).json({ error: String(e) });
+  }
+});
+
 export default router;

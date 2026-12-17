@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle, ArrowRight, Calendar, CheckCircle2, ChevronRight,
-  Clock, Inbox, Loader2, RefreshCw, ShieldAlert, Target,
+  Clock, Inbox, Loader2, RefreshCw, ShieldAlert, Target, UserPlus,
 } from 'lucide-react';
 import { apiFetch } from '../../lib/apiClient';
 import { formatCurrency } from '../../lib/utils';
@@ -142,7 +142,7 @@ export function TodayQueue() {
   ];
 
   const actionTotal = s
-    ? ['awaitingReply', 'tasksDue', 'dealsNeedingNextStep', 'approvals']
+    ? ['awaitingReply', 'tasksDue', 'dealsNeedingNextStep', 'approvals', 'captureHealth']
         .reduce((sum, k) => sum + (s[k]?.status === 'ok' ? (s[k].count ?? 0) : 0), 0)
     : null;
   const anySectionError = s ? Object.values(s).some((x) => x.status === 'error') : false;
@@ -212,6 +212,30 @@ export function TodayQueue() {
         <SectionError label="Today" onRetry={retry} />
       ) : s && (
         <>
+          {(s.captureHealth.status === 'error' || (s.captureHealth.count ?? 0) > 0) && (
+            <Block
+              icon={UserPlus} title="New leads" section={s.captureHealth}
+              count={s.captureHealth.count} onRetry={retry}
+              emptyText="No new leads in the last 7 days."
+            >
+              {s.captureHealth.items.map((lead: any) => (
+                <Row
+                  key={lead.id}
+                  title={lead.contactName}
+                  sub={[lead.contactEmail, lead.sourceLabel].filter(Boolean).join(' · ')}
+                  right={new Date(lead.capturedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                  onClick={() => navigate(lead.href || lead.link || '/conversations')}
+                />
+              ))}
+              <p className="text-[11px] text-text-muted">
+                Captured in the last 7 days, newest first
+                {(s.captureHealth.count ?? 0) > s.captureHealth.items.length
+                  ? ` — showing ${s.captureHealth.items.length} of ${s.captureHealth.count}` : ''}.
+                {' '}Open a lead to reply or follow up.
+              </p>
+            </Block>
+          )}
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <Block
               icon={Inbox} title="Reply to customers" section={s.awaitingReply}
