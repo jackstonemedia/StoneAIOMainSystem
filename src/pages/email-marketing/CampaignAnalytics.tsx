@@ -31,8 +31,8 @@ export default function CampaignAnalytics() {
   const qc = useQueryClient();
   const { toast } = useToast();
   const selectedId = searchParams.get('campaign') || '';
-  const [dateRange, setDateRange] = useState<'7d' | '30d' | '90d' | 'all'>('30d');
-  const [dateRangeMenuOpen, setDateRangeMenuOpen] = useState(false);
+  // Phase 2 Slice 2: decorative date-range picker removed — it never
+  // reached the analytics API, so changing it changed nothing.
   const [recipientVariantFilter, setRecipientVariantFilter] = useState<'ALL' | 'A' | 'B' | 'HOLD'>('ALL');
   const [showWinnerConfirmModal, setShowWinnerConfirmModal] = useState(false);
   const [selectedWinnerVariant, setSelectedWinnerVariant] = useState<'A' | 'B'>('A');
@@ -148,41 +148,6 @@ export default function CampaignAnalytics() {
               ))}
             </select>
             <ChevronDown className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-          </div>
-
-          {/* Date Range Menu (simplified 2026-11-08: was four pills) */}
-          <div className="relative">
-            <button
-              onClick={() => setDateRangeMenuOpen(!dateRangeMenuOpen)}
-              className="flex items-center gap-1.5 bg-surface border border-border/60 text-text-main rounded-full px-3.5 py-1.5 text-[13px] font-medium hover:border-border transition-all cursor-pointer"
-            >
-              {dateRange === '7d' ? 'Last 7 days' : dateRange === '30d' ? 'Last 30 days' : dateRange === '90d' ? 'Last 90 days' : 'All time'}
-              <ChevronDown className="w-3.5 h-3.5 text-text-muted" />
-            </button>
-            {dateRangeMenuOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setDateRangeMenuOpen(false)} />
-                <div className="absolute right-0 top-full mt-2 w-[180px] bg-surface border border-border/50 shadow-luxury rounded-xl overflow-hidden py-1 z-50 ring-1 ring-white/5">
-                  {[
-                    { id: '7d', label: 'Last 7 days' },
-                    { id: '30d', label: 'Last 30 days' },
-                    { id: '90d', label: 'Last 90 days' },
-                    { id: 'all', label: 'All time' },
-                  ].map((r) => (
-                    <button
-                      key={r.id}
-                      onClick={() => { setDateRange(r.id as any); setDateRangeMenuOpen(false); }}
-                      className={`w-full flex items-center justify-between px-4 py-2 text-[13px] font-medium transition-colors ${
-                        dateRange === r.id ? 'text-primary' : 'text-text-muted hover:text-text-main hover:bg-surface-hover'
-                      }`}
-                    >
-                      {r.label}
-                      {dateRange === r.id && <Check className="w-3.5 h-3.5" />}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
           </div>
 
           <button

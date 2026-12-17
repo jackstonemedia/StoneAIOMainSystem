@@ -691,6 +691,11 @@ export async function updateAppointment(id: string, raw: any) {
         contactId: appointment.contactId,
         reason: (appointment as any).cancellationReason,
       }).catch(console.error);
+    } else if (appointment.status === 'no_show') {
+      emitTrigger(appointment.workspaceId, 'appointment.no_show', {
+        appointmentId: appointment.id,
+        contactId: appointment.contactId,
+      }).catch(console.error);
     } else if (appointment.status === 'completed') {
       emitTrigger(appointment.workspaceId, 'appointment.completed', {
         appointmentId: appointment.id,

@@ -9,10 +9,11 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { apiClient } from '../../lib/apiClient';
+import { apiClient, extractApiError } from '../../lib/apiClient';
+import { RecipesLibrary, EnrollmentsModal, BulkEnrollModal } from './RecipesLibrary';
 import { useToast } from '../../components/ui/Toast';
 import { HeaderPortal } from '../../components/layout/HeaderPortal';
-import { Plus, Zap, Trash2, Play, Pause, ChevronRight, AlertCircle, Search, Edit2, UserPlus, X } from 'lucide-react';
+import { Plus, Zap, Trash2, Play, Pause, ChevronRight, AlertCircle, Search, Edit2, UserPlus, X, Users } from 'lucide-react';
 
 const api = {
   getAutomations: () => apiClient.get('/email-marketing/automations').then(r => r.data),
@@ -24,6 +25,10 @@ const api = {
     apiClient.post(`/email-marketing/automations/${automationId}/enroll`, { contactId }).then(r => r.data),
   searchContacts: (search: string) =>
     apiClient.get('/crm/contacts', { params: { search, limit: 10 } }).then(r => r.data?.contacts ?? []),
+  setStopOnReply: (a: any, stopOnReply: boolean) =>
+    apiClient.patch(`/email-marketing/automations/${a.id}`, {
+      triggerConfig: { ...(a.triggerConfig ?? {}), stopOnReply },
+    }),
 };
 
 const STATUS_COLOR: Record<string, { label: string; badgeClass: string }> = {
@@ -39,6 +44,7 @@ const TRIGGER_LABELS: Record<string, string> = {
   CUSTOM_FIELD_CHANGED: 'Custom Field Changed', DATE_BASED: 'Date Based',
   EMAIL_OPENED: 'Email Opened', EMAIL_LINK_CLICKED: 'Link Clicked',
   MANUAL_ENROLLMENT: 'Manual Enrollment', API_EVENT: 'API Event',
+  APPOINTMENT_REMINDER: 'Appointment Reminder', APPOINTMENT_NO_SHOW: 'Appointment No-Show',
 };
 
 export default function AutomationsList() {
@@ -59,25 +65,47 @@ export default function AutomationsList() {
     mutationFn: api.deleteAutomation,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['email-marketing', 'automations'] });
+      qc.invalidateQueries({ queryKey: ['email-marketing', 'recipes'] });
       toast('success', 'Automation Deleted', 'The workflow has been removed.');
     },
+    onError: (err: any) => toast('error', 'Delete Failed', extractApiError(err)),
   });
 
   const activateMutation = useMutation({
     mutationFn: api.activateAutomation,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['email-marketing', 'automations'] });
-      toast('success', 'Automation Activated');
+      qc.invalidateQueries({ queryKey: ['email-marketing', 'recipes'] });
+      toast('success', 'Automation Activated', 'People held inside by a pause continue from where they stopped.');
     },
+    onError: (err: any) => toast('error', 'Activation Failed', extractApiError(err)),
   });
 
   const pauseMutation = useMutation({
     mutationFn: api.pauseAutomation,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['email-marketing', 'automations'] });
-      toast('success', 'Automation Paused');
+      qc.invalidateQueries({ queryKey: ['email-marketing', 'recipes'] });
+      toast('success', 'Automation Paused', 'New contacts will not enter. People already inside are held where they are and continue when you re-activate.');
     },
+    onError: (err: any) => toast('error', 'Pause Failed', extractApiError(err)),
   });
+
+  const stopOnReplyMutation = useMutation({
+    mutationFn: ({ automation, stopOnReply }: { automation: any; stopOnReply: boolean }) =>
+      api.setStopOnReply(automation, stopOnReply),
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({ queryKey: ['email-marketing', 'automations'] });
+      toast('success', vars.stopOnReply ? 'Stop on reply: on' : 'Stop on reply: off',
+        vars.stopOnReply
+          ? 'A reply exits this automation for that contact.'
+          : 'This automation keeps running even after a reply.');
+    },
+    onError: (err: any) => toast('error', 'Could Not Save', extractApiError(err)),
+  });
+
+  const [enrollmentsTarget, setEnrollmentsTarget] = useState<any | null>(null);
+  const [bulkTarget, setBulkTarget] = useState<any | null>(null);
 
   // Slice 1c: manual enrollment modal state (MANUAL_ENROLLMENT only).
   const [enrollTarget, setEnrollTarget] = useState<any | null>(null);
@@ -110,7 +138,7 @@ export default function AutomationsList() {
       setEnrollTarget(null);
     },
     onError: (err: any) => {
-      toast('error', 'Enrollment Failed', err?.response?.data?.error ?? err?.message ?? 'Could not enroll this contact.');
+      toast('error', 'Enrollment Failed', extractApiError(err));
     },
   });
 
@@ -162,6 +190,8 @@ export default function AutomationsList() {
           Failed to load automations. Please refresh or try again.
         </div>
       )}
+
+      <RecipesLibrary />
 
       {/* KPI Performance Overview & Filter Pills */}
       {!isLoading && !error && (
@@ -304,9 +334,14 @@ export default function AutomationsList() {
                       </span>
                     </td>
 
-                    {/* Active Enrollments */}
+                    {/* Active Enrollments (honest: still inside, not lifetime total) */}
                     <td className="p-3 text-[13px] font-medium text-text-muted">
-                      {a._count?.enrollments ?? 0}
+                      {a.activeCount ?? 0}
+                      {(a.erroredCount ?? 0) > 0 && (
+                        <span className="ml-1.5 text-red-400 text-[11px] font-semibold" title="Enrollments stopped on a step error — open People to see why">
+                          {a.erroredCount} error{a.erroredCount === 1 ? '' : 's'}
+                        </span>
+                      )}
                     </td>
 
                     {/* Completed */}
@@ -343,6 +378,37 @@ export default function AutomationsList() {
                             <UserPlus className="w-3 h-3" /> Enroll
                           </button>
                         )}
+
+                        <button
+                          onClick={() => setEnrollmentsTarget(a)}
+                          className="flex items-center gap-1 px-2.5 py-1 border border-border bg-surface-hover hover:bg-surface text-text-main rounded-[6px] text-[11px] font-semibold transition-all shadow-sm"
+                          title="See who is inside, who finished, and any errors"
+                        >
+                          <Users className="w-3 h-3" /> People
+                        </button>
+
+                        {a.status === 'ACTIVE' && (
+                          <button
+                            onClick={() => setBulkTarget(a)}
+                            className="flex items-center gap-1 px-2.5 py-1 border border-border bg-surface-hover hover:bg-surface text-text-main rounded-[6px] text-[11px] font-semibold transition-all shadow-sm"
+                            title="Enroll everyone with a tag"
+                          >
+                            Enroll by tag
+                          </button>
+                        )}
+
+                        <button
+                          onClick={() => stopOnReplyMutation.mutate({
+                            automation: a,
+                            stopOnReply: a.triggerConfig?.stopOnReply === false,
+                          })}
+                          className="px-2.5 py-1 border border-border bg-surface-hover hover:bg-surface text-text-main rounded-[6px] text-[11px] font-semibold transition-all shadow-sm"
+                          title={a.triggerConfig?.stopOnReply === false
+                            ? 'Replies do not stop this automation. Click to stop on reply.'
+                            : 'A reply exits this automation. Click to keep it running after replies.'}
+                        >
+                          Stop on reply: {a.triggerConfig?.stopOnReply === false ? 'Off' : 'On'}
+                        </button>
 
                         <button
                           onClick={() => navigate(`/email-marketing/automations/${a.id}`)}
@@ -402,13 +468,16 @@ export default function AutomationsList() {
           <span className="text-[13px] font-medium text-text-muted">
             {processedAutomations.length} Automations
           </span>
-          <div className="flex items-center gap-3 font-semibold">
-            <button className="text-[13px] font-medium text-text-muted hover:text-white transition-colors">Prev</button>
-            <button className="px-3 py-0.5 rounded-[6px] shadow-sm bg-primary text-white font-bold text-[12px]">1</button>
-            <button className="text-[13px] font-medium text-text-muted hover:text-white transition-colors">Next</button>
-          </div>
+          <span className="text-[12px] text-text-muted">Showing all</span>
         </div>
       </div>
+
+      {enrollmentsTarget && (
+        <EnrollmentsModal automation={enrollmentsTarget} onClose={() => setEnrollmentsTarget(null)} />
+      )}
+      {bulkTarget && (
+        <BulkEnrollModal automation={bulkTarget} onClose={() => setBulkTarget(null)} />
+      )}
 
       {/* Slice 1c: manual enrollment modal */}
       {enrollTarget && (

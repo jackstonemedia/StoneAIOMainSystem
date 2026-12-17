@@ -26,6 +26,7 @@ export type StoneAIOEvent =
   | 'appointment.booked'
   | 'appointment.cancelled'
   | 'appointment.completed'
+  | 'appointment.no_show'
   | 'review.received'
   | 'campaign.sent'
   | 'campaign.opened'
@@ -204,6 +205,8 @@ async function dispatchToAutomations(
           : [],
         ...base,
       });
+    case 'appointment.no_show':
+      return evaluateAutomationTrigger(workspaceId, { type: event, contactId, ...base });
     case 'campaign.opened':
     case 'campaign.clicked':
       return evaluateAutomationTrigger(workspaceId, {

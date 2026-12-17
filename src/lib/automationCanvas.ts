@@ -23,6 +23,8 @@ export const FIREABLE_TRIGGER_TYPES = [
   'EMAIL_OPENED',
   'EMAIL_LINK_CLICKED',
   'MANUAL_ENROLLMENT',
+  'APPOINTMENT_REMINDER',
+  'APPOINTMENT_NO_SHOW',
 ] as const;
 
 export const RUNNABLE_STEP_TYPES = [
@@ -113,6 +115,8 @@ export function defaultTriggerConfig(triggerType: string): Record<string, unknow
       return { pageId: '' };
     case 'CUSTOM_FIELD_CHANGED':
       return { field: '' };
+    case 'APPOINTMENT_REMINDER':
+      return { hoursBefore: 24 };
     default:
       return {};
   }

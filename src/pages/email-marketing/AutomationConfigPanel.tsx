@@ -226,6 +226,33 @@ export default function AutomationConfigPanel({
               />
             </Field>
           )}
+          {triggerType === 'APPOINTMENT_REMINDER' && (
+            <Field label="Remind how many hours before?">
+              <input
+                type="number" min={1} max={72}
+                className={inputCls}
+                value={typeof triggerConfig.hoursBefore === 'number' ? triggerConfig.hoursBefore : 24}
+                onChange={(e) => onTriggerConfigChange({ hoursBefore: Math.min(72, Math.max(1, parseInt(e.target.value, 10) || 24)) })}
+              />
+            </Field>
+          )}
+          {triggerType === 'APPOINTMENT_NO_SHOW' && (
+            <p className="text-xs text-text-muted mb-4 leading-relaxed">
+              Fires when an appointment is marked no-show.
+            </p>
+          )}
+          <label className="flex items-start gap-2 mb-4 cursor-pointer">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={triggerConfig.stopOnReply !== false}
+              onChange={(e) => onTriggerConfigChange({ stopOnReply: e.target.checked })}
+            />
+            <span className="text-xs text-text-muted leading-relaxed">
+              <span className="text-text-main font-semibold">Stop on reply</span> — a reply exits this
+              automation for that contact. Turn off only if it must keep running after replies.
+            </span>
+          </label>
           <p className="text-[11px] text-text-muted leading-relaxed">
             Trigger settings save with the automation. Change the trigger type itself only when creating a new automation.
           </p>

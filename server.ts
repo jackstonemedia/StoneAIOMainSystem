@@ -530,7 +530,16 @@ async function startServer() {
         }
       } catch (err) { console.error('[AutomationRunner]', err); }
     });
-    console.log('✅ Email Marketing automation runner: active (1-min WAIT resumer + daily DATE_BASED)');
+    cron.schedule('*/5 * * * *', async () => {
+      try {
+        const { scanAppointmentReminders } = await import('./api/services/email-marketing/automation-runner.service.js');
+        const r = await scanAppointmentReminders();
+        if (r.enrolled > 0 || r.exited > 0) {
+          console.log(`[AutomationRunner] Appointment reminders: enrolled ${r.enrolled}, exited ${r.exited}.`);
+        }
+      } catch (err) { console.error('[AutomationRunner]', err); }
+    });
+    console.log('✅ Email Marketing automation runner: active (1-min WAIT resumer + daily DATE_BASED + 5-min appointment reminders)');
 
     // ── Lead scoring: nightly backfill (complete-platform item 7) ─────────
     // Scores decay as the 90-day windows age, so every contact is

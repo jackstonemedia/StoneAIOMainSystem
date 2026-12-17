@@ -21,7 +21,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { apiClient } from '../../lib/apiClient';
+import { apiClient, extractApiError } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
 import { nanoid } from 'nanoid';
 import {
@@ -118,6 +118,7 @@ const TRIGGER_LABELS: Record<string, string> = {
   CUSTOM_FIELD_CHANGED: 'Custom Field Changed', DATE_BASED: 'Date Based',
   EMAIL_OPENED: 'Email Opened', EMAIL_LINK_CLICKED: 'Link Clicked',
   MANUAL_ENROLLMENT: 'Manual Enrollment', API_EVENT: 'API Event',
+  APPOINTMENT_REMINDER: 'Appointment Reminder', APPOINTMENT_NO_SHOW: 'Appointment No-Show',
 };
 
 async function fetchAutomation(id: string) {
@@ -253,7 +254,7 @@ export default function AutomationCanvas() {
       if (isNew) navigate(`/email-marketing/automations/${id}`, { replace: true });
     },
     onError: (err: any) => {
-      toast('error', 'Save Failed', err?.message || 'Could not save automation.');
+      toast('error', 'Save Failed', extractApiError(err));
     }
   });
 

@@ -124,8 +124,25 @@ export async function handleInboundLeadReply(payload: InboundReplyPayload): Prom
     select: { id: true, automationId: true },
   });
 
+  // Per-automation opt-out (Phase 2 Slice 2): triggerConfig.stopOnReply
+  // === false keeps that automation running after a reply (e.g. an
+  // appointment reminder the owner still wants sent). Default: stop.
+  const automationIds = [...new Set(activeEnrollments.map((e) => e.automationId))];
+  const automations = automationIds.length
+    ? await db.automation.findMany({
+        where: { id: { in: automationIds } },
+        select: { id: true, triggerConfig: true },
+      })
+    : [];
+  const optedOut = new Set(
+    automations
+      .filter((a) => (a.triggerConfig as any)?.stopOnReply === false)
+      .map((a) => a.id),
+  );
+
   let cancelledEnrollmentsCount = 0;
   for (const enrollment of activeEnrollments) {
+    if (optedOut.has(enrollment.automationId)) continue;
     await db.automationEnrollment.update({
       where: { id: enrollment.id },
       data: {

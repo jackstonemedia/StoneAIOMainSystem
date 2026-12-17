@@ -27,6 +27,7 @@
  */
 import { db } from '../../../infrastructure/database/client.js';
 import { assertPlan } from '../../middleware/plan-guard.js';
+import { EMAIL_AND_AUTOMATION_PLAN } from '../billing/plans.js';
 
 export interface AutomationTriggerEvent {
   /** StoneAIOEvent string, e.g. 'contact.created', 'campaign.opened'. */
@@ -66,6 +67,7 @@ const EVENT_TO_TRIGGER: Record<string, string> = {
   'contact.updated': 'CUSTOM_FIELD_CHANGED',
   'campaign.opened': 'EMAIL_OPENED',
   'campaign.clicked': 'EMAIL_LINK_CLICKED',
+  'appointment.no_show': 'APPOINTMENT_NO_SHOW',
 };
 
 function parseCanvas(canvasJson: unknown): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
@@ -75,10 +77,19 @@ function parseCanvas(canvasJson: unknown): { nodes: CanvasNode[]; edges: CanvasE
   return { nodes, edges };
 }
 
-/** Nodes with no incoming edge (excluding the TRIGGER node), in canvas order. */
-function entryNodes(nodes: CanvasNode[], edges: CanvasEdge[]): CanvasNode[] {
+/** Entry node: the TRIGGER node's successor when the canvas connects it
+ *  (Phase 2 Slice 2 — connecting trigger→first step used to make the entry
+ *  set empty, so the enrollment completed without running anything), else
+ *  the first non-TRIGGER node with no incoming edge. */
+function entryNode(nodes: CanvasNode[], edges: CanvasEdge[]): CanvasNode | null {
+  const trigger = nodes.find((n) => n.data?.stepType === 'TRIGGER');
+  if (trigger) {
+    const edge = edges.find((e) => e.source === trigger.id);
+    const target = edge ? nodeById(nodes, edge.target) : null;
+    if (target) return target;
+  }
   const hasIncoming = new Set(edges.map((e) => e.target));
-  return nodes.filter((n) => n.data?.stepType !== 'TRIGGER' && !hasIncoming.has(n.id));
+  return nodes.find((n) => n.data?.stepType !== 'TRIGGER' && !hasIncoming.has(n.id)) ?? null;
 }
 
 function successor(nodeId: string, edges: CanvasEdge[], handle?: string | null): CanvasNode | null {
@@ -93,7 +104,7 @@ function nodeById(nodes: CanvasNode[], id: string | null | undefined): CanvasNod
 
 export async function isAutomationAllowed(workspaceId: string): Promise<boolean> {
   try {
-    await assertPlan(workspaceId, 'complete');
+    await assertPlan(workspaceId, EMAIL_AND_AUTOMATION_PLAN);
     return true;
   } catch {
     return false;
@@ -158,7 +169,21 @@ async function exitEnrollment(id: string, reason: string): Promise<void> {
 async function maybeEnroll(
   automation: { id: string; workspaceId: string; reentryAllowed: boolean; reentryCooldownDays: number },
   contactId: string,
+  context?: Record<string, unknown>,
 ): Promise<{ id: string } | null> {
+  // Appointment-reminder dedupe: one enrollment per appointment, ever —
+  // except one that exited because the appointment moved/cancelled
+  // (APPOINTMENT_CHANGED), which may re-enroll when the new time is due.
+  const appointmentId = typeof context?.appointmentId === 'string' ? context.appointmentId : null;
+  if (appointmentId) {
+    const priorForAppt = await db.automationEnrollment.findMany({
+      where: { automationId: automation.id, contactId },
+    });
+    const dupe = (priorForAppt as any[]).some(
+      (e) => (e.contextJson as any)?.appointmentId === appointmentId && e.exitReason !== 'APPOINTMENT_CHANGED',
+    );
+    if (dupe) return null;
+  }
   const prior = await db.automationEnrollment.findMany({
     where: { automationId: automation.id, contactId },
     orderBy: { enrolledAt: 'desc' },
@@ -175,7 +200,10 @@ async function maybeEnroll(
   }
 
   const enrollment = await db.automationEnrollment.create({
-    data: { workspaceId: automation.workspaceId, automationId: automation.id, contactId },
+    data: {
+      workspaceId: automation.workspaceId, automationId: automation.id, contactId,
+      ...(context ? { contextJson: context as never } : {}),
+    },
   });
   await advanceEnrollment(enrollment.id);
   return enrollment as { id: string };
@@ -195,7 +223,7 @@ export async function enrollContactManually(
   contactId: string,
 ): Promise<{ id: string } | null> {
   if (!(await isAutomationAllowed(workspaceId))) {
-    throw new Error('Automations require the Complete plan.');
+    throw new Error(`Automations require the ${EMAIL_AND_AUTOMATION_PLAN[0].toUpperCase()}${EMAIL_AND_AUTOMATION_PLAN.slice(1)} plan.`);
   }
   const automation = await db.automation.findFirst({
     where: { id: automationId, workspaceId },
@@ -208,6 +236,33 @@ export async function enrollContactManually(
   }
   if (automation.triggerType !== 'MANUAL_ENROLLMENT') {
     throw new Error('Only MANUAL_ENROLLMENT automations accept manual enrollment.');
+  }
+  const contact = await db.contact.findFirst({
+    where: { id: contactId, workspaceId },
+    select: { id: true },
+  });
+  if (!contact) throw new Error('Contact not found.');
+  return maybeEnroll(automation, contactId);
+}
+
+/**
+ * Explicit owner enrollment (Phase 2 Slice 2 bulk enroll) — the owner
+ * picks the contacts, so any ACTIVE automation accepts it (reactivation,
+ * review request). Reentry rules still apply. Returns null when the
+ * reentry guard declines.
+ */
+export async function enrollContactExplicit(
+  workspaceId: string,
+  automationId: string,
+  contactId: string,
+): Promise<{ id: string } | null> {
+  if (!(await isAutomationAllowed(workspaceId))) {
+    throw new Error(`Automations require the ${EMAIL_AND_AUTOMATION_PLAN[0].toUpperCase()}${EMAIL_AND_AUTOMATION_PLAN.slice(1)} plan.`);
+  }
+  const automation = await db.automation.findFirst({ where: { id: automationId, workspaceId } });
+  if (!automation) throw new Error('Automation not found.');
+  if (automation.status !== 'ACTIVE') {
+    throw new Error(`Automation is ${automation.status} — activate it before enrolling contacts.`);
   }
   const contact = await db.contact.findFirst({
     where: { id: contactId, workspaceId },
@@ -482,6 +537,15 @@ export async function advanceEnrollment(enrollmentId: string, afterWaitId?: stri
     await exitEnrollment(enrollmentId, 'COMPLETED_ALL_STEPS');
     return;
   }
+  // Pause parks in-flight enrollments (Phase 2 Slice 2): a PAUSED/DRAFT
+  // automation holds its contacts exactly where they are — no step runs,
+  // nothing exits. Waits keep their original resume time; anything overdue
+  // runs when the automation is re-activated (the 1-min cron picks it up).
+  if (automation.status === 'ARCHIVED') {
+    await exitEnrollment(enrollmentId, 'MANUALLY_REMOVED');
+    return;
+  }
+  if (automation.status !== 'ACTIVE') return;
   const contact = (await db.contact.findUnique({
     where: { id: enrollment.contactId },
     include: { deals: { include: { pipelineStage: true } } },
@@ -508,7 +572,7 @@ export async function advanceEnrollment(enrollmentId: string, afterWaitId?: stri
   } else if (enrollment.currentStepId) {
     current = nodeById(nodes, enrollment.currentStepId);
   } else {
-    current = entryNodes(nodes, edges)[0] ?? null;
+    current = entryNode(nodes, edges);
   }
   if (afterWaitId) {
     await db.automationEnrollment.update({ where: { id: enrollmentId }, data: { resumeAt: null } });
@@ -652,6 +716,11 @@ export async function resumeDueEnrollments(): Promise<number> {
   for (const enrollment of due) {
     if (!(await isAutomationAllowed(enrollment.workspaceId))) continue;
     if (!enrollment.currentStepId) continue;
+    const automation = await db.automation.findUnique({
+      where: { id: (enrollment as any).automationId },
+      select: { status: true },
+    }).catch(() => null);
+    if (automation && automation.status !== 'ACTIVE') continue; // parked by pause
     await advanceEnrollment(enrollment.id, enrollment.currentStepId).catch((err: unknown) => {
       console.error(`[AutomationRunner] resume failed (${enrollment.id}):`, err);
     });
@@ -684,4 +753,67 @@ export async function evaluateDateBasedAutomations(): Promise<number> {
     }
   }
   return enrolled;
+}
+
+/**
+ * Appointment-reminder scanner (Phase 2 Slice 2, 5-min cron).
+ *
+ * APPOINTMENT_REMINDER automations carry `hoursBefore` in triggerConfig.
+ * The scanner enrolls the contact of every scheduled/confirmed appointment
+ * starting within that window (one enrollment per appointment — see
+ * maybeEnroll dedupe). The recipe canvas sends the reminder immediately on
+ * enrollment, so "cancel before the window" simply never enrolls.
+ *
+ * In-flight reminder enrollments (e.g. a user-edited canvas with a WAIT
+ * before the email) exit with APPOINTMENT_CHANGED when their appointment
+ * is cancelled, marked no-show/completed, deleted, or rescheduled beyond
+ * the window; a rescheduled appointment re-enrolls when its new time
+ * enters the window. A reschedule that stays inside the window keeps the
+ * enrollment (the reminder is due soon either way).
+ */
+export async function scanAppointmentReminders(now: Date = new Date()): Promise<{ enrolled: number; exited: number }> {
+  let enrolled = 0;
+  let exited = 0;
+  const automations = (await db.automation.findMany({
+    where: { status: 'ACTIVE', triggerType: 'APPOINTMENT_REMINDER' as never },
+  })) as any[];
+  for (const automation of automations) {
+    if (!(await isAutomationAllowed(automation.workspaceId))) continue;
+    const cfg = (automation.triggerConfig ?? {}) as Record<string, unknown>;
+    const hoursBefore = typeof cfg.hoursBefore === 'number' && cfg.hoursBefore > 0 ? cfg.hoursBefore : 24;
+    const windowEnd = new Date(now.getTime() + hoursBefore * 3_600_000);
+
+    // Exit in-flight enrollments whose appointment went away or moved out.
+    const inFlight = (await db.automationEnrollment.findMany({
+      where: { automationId: automation.id, exitedAt: null },
+    })) as any[];
+    for (const enrollment of inFlight) {
+      const appointmentId = (enrollment.contextJson as any)?.appointmentId;
+      if (typeof appointmentId !== 'string') continue;
+      const appt = (await db.appointment.findUnique({ where: { id: appointmentId } }).catch(() => null)) as any;
+      const gone = !appt || ['cancelled', 'no_show', 'completed'].includes(appt.status);
+      const movedOut = appt && new Date(appt.startTime).getTime() > windowEnd.getTime();
+      if (gone || movedOut) {
+        await exitEnrollment(enrollment.id, 'APPOINTMENT_CHANGED');
+        exited += 1;
+      }
+    }
+
+    const appointments = (await db.appointment.findMany({
+      where: {
+        workspaceId: automation.workspaceId,
+        status: { in: ['scheduled', 'confirmed'] },
+        startTime: { gt: now, lte: windowEnd },
+      },
+    })) as any[];
+    for (const appt of appointments) {
+      if (!appt.contactId) continue;
+      const enr = await maybeEnroll(automation, appt.contactId, { appointmentId: appt.id }).catch((err: unknown) => {
+        console.error(`[AutomationRunner] reminder enroll failed (${automation.id} / ${appt.id}):`, err);
+        return null;
+      });
+      if (enr) enrolled += 1;
+    }
+  }
+  return { enrolled, exited };
 }
