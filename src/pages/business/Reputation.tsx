@@ -511,7 +511,7 @@ export default function ReputationPage() {
                           : 'bg-surface-hover border-border/50 text-text-muted hover:text-text-main'
                       }`}
                     >
-                      {ch === 'sms' ? <Phone className="w-4 h-4" /> : <Mail className="w-4 h-4" />}
+                      <Mail className="w-4 h-4" />
                       {ch.toUpperCase()}
                     </button>
                   ))}
