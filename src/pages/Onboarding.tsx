@@ -1,311 +1,572 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Check, Sparkles, Loader2 } from 'lucide-react';
-import { THEMES } from '../context/ThemeContext';
+import { ArrowRight, Check, ExternalLink, Loader2 } from 'lucide-react';
 import { apiFetch } from '../lib/apiClient';
+import { DISCORD_INVITE_URL } from '../lib/community';
+import { channelConnectionsApi } from '../lib/api/conversations';
+
+/**
+ * Onboarding first win (Phase 2 Slice 3).
+ *
+ * Service-business flow: basics → bring customers → connect Gmail (or
+ * consciously skip) → activate one recipe → community/feedback → Today.
+ * Progress is saved to the server on EVERY step, so a refresh or a skip
+ * resumes exactly here. A failed save never marks setup complete and
+ * never navigates away. Skip is honest: it records the skip, keeps
+ * progress, and the Today checklist stays until setup is finished.
+ * Invitees/non-owners are never forced through this.
+ */
 
 const BUSINESS_TYPES = [
-  { id: 'agency', label: 'Agency', icon: '🎯', desc: 'Marketing, design, or consulting agency' },
-  { id: 'ecommerce', label: 'E-Commerce', icon: '🛍️', desc: 'Selling products online' },
-  { id: 'local', label: 'Local Business', icon: '🏪', desc: 'Service-based local business' },
-  { id: 'coaching', label: 'Coaching / Consulting', icon: '🎓', desc: 'Teaching, training, or advising' },
-  { id: 'realestate', label: 'Real Estate', icon: '🏠', desc: 'Buyers, sellers, and property management' },
-  { id: 'saas', label: 'SaaS / Tech', icon: '💻', desc: 'Software product or tech startup' },
-  { id: 'other', label: 'Other', icon: '✨', desc: 'Something else entirely' },
+  { id: 'local', label: 'Local service business', desc: 'Appointments, jobs, walk-ins' },
+  { id: 'home-services', label: 'Home services', desc: 'HVAC, plumbing, cleaning, trades' },
+  { id: 'agency', label: 'Agency', desc: 'Marketing, design, consulting' },
+  { id: 'coaching', label: 'Coaching / Consulting', desc: 'Teaching, training, advising' },
+  { id: 'realestate', label: 'Real Estate', desc: 'Buyers, sellers, property' },
+  { id: 'ecommerce', label: 'E-Commerce', desc: 'Selling products online' },
+  { id: 'saas', label: 'SaaS / Tech', desc: 'Software product or startup' },
+  { id: 'other', label: 'Other', desc: 'Something else entirely' },
 ];
 
-export default function Onboarding() {
-  const [step, setStep] = useState(1);
-  const [businessName, setBusinessName] = useState('');
-  const [businessType, setBusinessType] = useState('');
-  const [selectedTheme, setSelectedTheme] = useState('dark');
-  const [animating, setAnimating] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const navigate = useNavigate();
+const GOALS = [
+  { id: 'more-leads', label: 'Get more leads' },
+  { id: 'faster-follow-up', label: 'Follow up faster' },
+  { id: 'fewer-no-shows', label: 'Fewer no-shows' },
+  { id: 'more-reviews', label: 'More reviews' },
+  { id: 'win-back', label: 'Win back old customers' },
+];
 
-  // ── Page guard (complete-platform item 6) ───────────────────────────────
-  // Direct navigation to /onboarding respects the flag: if this login
-  // should NOT see onboarding (already completed, or not the owner),
-  // bounce to the app. The AppShell redirect is the first-login path;
-  // this is the direct-URL path.
+const RECIPE_NAMES: Record<string, string> = {
+  'new-lead-follow-up': 'New lead instant follow-up',
+  'quote-follow-up': 'Quote follow-up',
+  'appointment-reminder-noshow': 'Appointment reminder + no-show recovery',
+  'review-request': 'Review request',
+  reactivation: 'Reactivation (win back old customers)',
+};
+
+const TOTAL_STEPS = 6;
+
+interface Answers {
+  businessName?: string;
+  businessType?: string;
+  goal?: string;
+  customersChoice?: string;
+  gmailChoice?: string;
+  recipeKey?: string;
+}
+
+export default function Onboarding() {
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [step, setStep] = useState(1);
+  const [answers, setAnswers] = useState<Answers>({});
+  const [recommendedRecipe, setRecommendedRecipe] = useState('new-lead-follow-up');
+  const [gmailConnected, setGmailConnected] = useState<boolean | null>(null);
+  const [feedback, setFeedback] = useState('');
+  const [feedbackSent, setFeedbackSent] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   useEffect(() => {
     let cancelled = false;
-    apiFetch('/api/onboarding/status')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((s: { shouldRedirect?: boolean } | null) => {
-        if (!cancelled && s && !s.shouldRedirect) navigate('/crm', { replace: true });
+    (async () => {
+      try {
+        const r = await apiFetch('/api/onboarding/status');
+        if (!r.ok) throw new Error(`Request failed (${r.status})`);
+        const s = await r.json();
+        if (cancelled) return;
+        // Completed, or not the owner (invitee): never forced into setup.
+        if (s.completed || !s.isOwner) {
+          navigate('/dashboard', { replace: true });
+          return;
+        }
+        const saved: Answers = { ...(s.progress?.answers ?? {}) };
+        if (!saved.businessName && s.workspaceName) saved.businessName = s.workspaceName;
+        if (!saved.businessType && s.businessType) saved.businessType = s.businessType;
+        setAnswers(saved);
+        if (s.progress?.step) setStep(Math.min(Math.max(s.progress.step, 1), TOTAL_STEPS));
+        if (s.recommendedRecipeKey) setRecommendedRecipe(s.recommendedRecipeKey);
+        setLoading(false);
+      } catch (e: any) {
+        if (!cancelled) {
+          setLoadError(e?.message || 'Setup could not be loaded.');
+          setLoading(false);
+        }
+      }
+    })();
+    channelConnectionsApi.list()
+      .then((conns: any[]) => {
+        if (!cancelled) setGmailConnected(conns.some((c) => c.provider === 'gmail' && c.isActive !== false));
       })
-      .catch(() => { /* a failed check never blocks the page itself */ });
+      .catch(() => { if (!cancelled) setGmailConnected(null); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const totalSteps = 3;
+  const set = (patch: Partial<Answers>) => setAnswers((a) => ({ ...a, ...patch }));
 
-  const goNext = () => {
-    if (step >= totalSteps) {
-      finish();
-      return;
+  /** Persist progress; throws on failure so the caller stays put. */
+  const save = async (nextStep: number, nextAnswers: Answers) => {
+    const r = await apiFetch('/api/onboarding/progress', {
+      method: 'PUT',
+      body: JSON.stringify({
+        progress: { step: nextStep, answers: nextAnswers },
+        name: nextAnswers.businessName,
+        businessType: nextAnswers.businessType,
+      }),
+    });
+    if (!r.ok) throw new Error(`Save failed (${r.status})`);
+    const s = await r.json();
+    if (s.recommendedRecipeKey) setRecommendedRecipe(s.recommendedRecipeKey);
+  };
+
+  const goNext = async (patch: Partial<Answers> = {}) => {
+    const nextAnswers = { ...answers, ...patch };
+    const nextStep = Math.min(step + 1, TOTAL_STEPS);
+    setSaving(true);
+    setError(null);
+    try {
+      await save(nextStep, nextAnswers);
+      setAnswers(nextAnswers);
+      setStep(nextStep);
+    } catch (e: any) {
+      setError(e?.message || 'Could not save your progress. Nothing was marked complete — please try again.');
+    } finally {
+      setSaving(false);
     }
-    setAnimating(true);
-    setTimeout(() => {
-      setStep(s => s + 1);
-      setAnimating(false);
-    }, 280);
+  };
+
+  const skip = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const r = await apiFetch('/api/onboarding/skip', {
+        method: 'POST',
+        body: JSON.stringify({ progress: { step, answers } }),
+      });
+      if (!r.ok) throw new Error(`Skip failed (${r.status})`);
+      navigate('/dashboard');
+    } catch (e: any) {
+      setError(e?.message || 'Could not skip right now. Please try again.');
+      setSaving(false);
+    }
   };
 
   const finish = async () => {
-    setIsSubmitting(true);
+    setSaving(true);
+    setError(null);
     try {
-      if (businessName.trim()) {
-        await apiFetch('/api/settings/workspace', {
-          method: 'PUT',
-          body: JSON.stringify({ name: businessName.trim(), type: businessType }),
-        });
-      }
-    } catch (e) {
-      console.error('[Onboarding] Failed to save workspace settings:', e);
+      const r = await apiFetch('/api/onboarding/complete', {
+        method: 'POST',
+        body: JSON.stringify({
+          progress: { step: TOTAL_STEPS, answers },
+          name: answers.businessName,
+          businessType: answers.businessType,
+        }),
+      });
+      if (!r.ok) throw new Error(`Finish failed (${r.status})`);
+      navigate('/dashboard');
+    } catch (e: any) {
+      // Save failure does not mark complete and does not navigate.
+      setError(e?.message || 'Could not finish setup. Nothing was marked complete — please try again.');
+      setSaving(false);
     }
-    // Mark onboarding done (complete-platform item 6) — the flag is what
-    // stops the first-login redirect from firing again. A failed mark
-    // still lets the user in; the redirect re-arms next session.
-    try {
-      await apiFetch('/api/onboarding/complete', { method: 'POST', body: JSON.stringify({}) });
-    } catch (e) {
-      console.error('[Onboarding] Failed to mark onboarding complete:', e);
-    } finally {
-      setIsSubmitting(false);
-    }
-
-    // Apply theme
-    const root = document.documentElement;
-    THEMES.forEach(t => root.classList.remove(`theme-${t.id}`));
-    root.classList.add(`theme-${selectedTheme}`);
-    if (selectedTheme !== 'light') root.classList.add('dark');
-    else root.classList.remove('dark');
-    localStorage.setItem('stone-aio-theme', selectedTheme);
-
-    navigate('/crm');
   };
 
-  // Skip (complete-platform item 6): mark onboarding done with no changes
-  // and go straight to the app. The flag — not the answers — is what
-  // stops the redirect.
-  const skip = async () => {
-    setIsSubmitting(true);
+  const connectGmail = async () => {
+    setSaving(true);
+    setError(null);
     try {
-      await apiFetch('/api/onboarding/complete', { method: 'POST', body: JSON.stringify({}) });
-    } catch (e) {
-      console.error('[Onboarding] Failed to mark onboarding complete:', e);
-    } finally {
-      setIsSubmitting(false);
+      // Save first: OAuth leaves the page, and the checklist resumes here.
+      await save(step, { ...answers, gmailChoice: 'connecting' });
+      setAnswers((a) => ({ ...a, gmailChoice: 'connecting' }));
+      await channelConnectionsApi.connectGmail();
+    } catch (e: any) {
+      setError(e?.message || 'Gmail connect could not start. You can connect later in Settings → Email Outreach.');
+      setSaving(false);
     }
-    navigate('/crm');
   };
-  const orbs = [
-    { w: 700, h: 500, top: '-20%', left: '-10%', color: 'rgba(67,97,238,0.12)', blur: 120, delay: 0 },
-    { w: 500, h: 500, top: '40%', right: '-15%', color: 'rgba(6,214,160,0.10)', blur: 140, delay: 1.5 },
-    { w: 400, h: 400, bottom: '-10%', left: '30%', color: 'rgba(187,134,252,0.08)', blur: 100, delay: 0.8 },
-  ];
+
+  const sendFeedback = async () => {
+    if (!feedback.trim()) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const r = await apiFetch('/api/feedback', {
+        method: 'POST',
+        body: JSON.stringify({ kind: 'feedback', body: feedback.trim(), pageUrl: '/onboarding', source: 'in_app' }),
+      });
+      if (!r.ok) throw new Error(`Request failed (${r.status})`);
+      setFeedbackSent(true);
+      setFeedback('');
+    } catch (e: any) {
+      setError(e?.message || 'Feedback could not be sent. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-bg flex items-center justify-center text-text-muted gap-2 text-sm">
+        <Loader2 className="w-4 h-4 animate-spin" /> Loading setup…
+      </div>
+    );
+  }
+  if (loadError) {
+    return (
+      <div className="min-h-screen bg-bg flex flex-col items-center justify-center p-4 text-center">
+        <p className="text-sm font-semibold text-text-main">Setup could not be loaded</p>
+        <p className="text-xs text-text-muted mt-1">{loadError}</p>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="mt-4 px-4 py-2 rounded-lg bg-primary text-white text-xs font-semibold"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  const choiceBtn = (active: boolean) =>
+    `w-full p-4 rounded-2xl border text-left transition-all ${
+      active ? 'border-primary/60 bg-primary/10' : 'border-border bg-surface/40 hover:border-primary/30'
+    }`;
+  const primaryBtn =
+    'px-6 py-3 rounded-2xl font-bold text-white bg-primary disabled:opacity-40 disabled:cursor-not-allowed hover:opacity-90 transition-all inline-flex items-center gap-2';
 
   return (
-    <div className="min-h-screen w-full bg-bg flex flex-col items-center justify-center p-4 relative overflow-hidden font-sans">
-      {/* Ambient background orbs */}
-      {orbs.map((orb, i) => (
-        <div
-          key={i}
-          className="absolute rounded-full pointer-events-none animate-pulse-slow"
-          style={{
-            width: orb.w,
-            height: orb.h,
-            top: orb.top,
-            left: (orb as any).left,
-            right: (orb as any).right,
-            bottom: (orb as any).bottom,
-            background: orb.color,
-            filter: `blur(${orb.blur}px)`,
-            animationDelay: `${orb.delay}s`,
-          }}
-        />
-      ))}
-
-      {/* Dot grid overlay */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.04) 1px, transparent 1px)',
-          backgroundSize: '28px 28px',
-        }}
-      />
-
-      {/* Step progress dots */}
-      <div className="absolute top-8 left-1/2 -translate-x-1/2 flex items-center gap-2 z-10">
-        {Array.from({ length: totalSteps }).map((_, i) => (
-          <div key={i} className="flex items-center gap-2">
-            <div className={`transition-all duration-500 rounded-full ${
-              i + 1 < step
-                ? 'w-6 h-2 bg-primary'
-                : i + 1 === step
-                ? 'w-6 h-2 bg-primary shadow-[0_0_8px_rgba(67,97,238,0.6)]'
-                : 'w-2 h-2 bg-border'
-            }`} />
-          </div>
+    <div className="min-h-screen w-full bg-bg flex flex-col items-center justify-center p-4 relative font-sans">
+      <div className="absolute top-8 left-1/2 -translate-x-1/2 flex items-center gap-2">
+        {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
+          <div
+            key={i}
+            className={`transition-all duration-500 rounded-full ${i + 1 <= step ? 'w-6 h-2 bg-primary' : 'w-2 h-2 bg-border'}`}
+          />
         ))}
       </div>
-
-      {/* Logo */}
-      <div className="absolute top-6 left-8 flex items-center gap-2 z-10">
+      <div className="absolute top-6 left-8 flex items-center gap-2">
         <div className="stone-logo w-8 h-8 text-xs">S</div>
         <span className="text-sm font-semibold text-text-main hidden sm:block">Stone AIO</span>
       </div>
-
-      {/* Skip — marks onboarding done with no changes (complete-platform item 6) */}
       <button
+        type="button"
         onClick={skip}
-        disabled={isSubmitting}
-        className="absolute top-6 right-8 z-10 text-sm font-semibold text-text-muted hover:text-text-main transition-colors disabled:opacity-50"
+        disabled={saving}
+        className="absolute top-6 right-8 text-sm font-semibold text-text-muted hover:text-text-main transition-colors disabled:opacity-50"
+        title="Skip for now — progress is saved and setup stays on your Today page"
       >
-        Skip
+        Skip for now
       </button>
 
-      {/* Card */}
-      <div
-        className={`relative z-10 w-full max-w-2xl transition-all duration-280 ${
-          animating ? 'opacity-0 translate-y-4 scale-[0.98]' : 'opacity-100 translate-y-0 scale-100'
-        }`}
-      >
+      <div className="w-full max-w-2xl">
+        {error && (
+          <div className="mb-4 p-3 rounded-xl bg-rose-500/5 border border-rose-500/20 text-xs text-rose-400">
+            {error}
+          </div>
+        )}
 
-        {/* ─── STEP 1: Welcome & Business Name ─── */}
         {step === 1 && (
-          <div className="text-center">
-            <div className="inline-flex items-center gap-2 bg-primary/10 border border-primary/20 text-primary text-xs font-semibold px-4 py-1.5 rounded-full mb-8">
-              <Sparkles className="w-3.5 h-3.5" />
-              Welcome to Stone AIO
-            </div>
-            <h1 className="text-4xl sm:text-5xl font-black tracking-tight mb-4 text-gradient">
-              What's your<br />business called?
-            </h1>
-            <p className="text-text-muted text-lg mb-12 max-w-md mx-auto">
-              This helps us personalize your workspace and communications.
-            </p>
-
-            <div className="max-w-sm mx-auto space-y-4">
-              <input
-                type="text"
-                autoFocus
-                value={businessName}
-                onChange={e => setBusinessName(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && businessName.trim() && goNext()}
-                placeholder="e.g. Stone Media"
-                className="w-full px-6 py-4 text-lg bg-surface/60 border border-border rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all text-center font-bold backdrop-blur-xl placeholder-text-muted/40"
-              />
-              <button
-                onClick={goNext}
-                disabled={!businessName.trim()}
-                className="w-full py-4 rounded-2xl font-bold text-white bg-gradient-to-r from-primary to-teal disabled:opacity-40 disabled:cursor-not-allowed hover:opacity-90 transition-all shadow-[0_8px_30px_rgba(67,97,238,0.35)] hover:shadow-[0_12px_40px_rgba(67,97,238,0.45)] flex items-center justify-center gap-2 group"
-              >
-                Let's go
-                <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ─── STEP 2: Business Type ─── */}
-        {step === 2 && (
           <div>
-            <div className="text-center mb-10">
-              <h1 className="text-4xl sm:text-5xl font-black tracking-tight mb-3 text-gradient">
-                What type of<br />business is {businessName || 'yours'}?
-              </h1>
-              <p className="text-text-muted text-lg">We'll tailor your experience to fit.</p>
+            <div className="text-center mb-8">
+              <p className="text-xs font-semibold text-primary mb-2">Welcome to the Stone AIO beta</p>
+              <h1 className="text-3xl sm:text-4xl font-black tracking-tight mb-3">Your business, in one place</h1>
+              <p className="text-text-muted">
+                Leads in, replies out, jobs booked — a few minutes of setup and Today runs your day.
+                As a beta business your feedback shapes what we build next.
+              </p>
             </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-              {BUSINESS_TYPES.map(bt => (
-                <button
-                  key={bt.id}
-                  onClick={() => { setBusinessType(bt.id); goNext(); }}
-                  className={`relative p-4 rounded-2xl border text-left transition-all duration-300 group overflow-hidden ${
-                    businessType === bt.id
-                      ? 'border-primary/60 bg-primary/10 shadow-[0_0_20px_rgba(67,97,238,0.2)]'
-                      : 'border-border bg-surface/40 hover:border-primary/30 hover:bg-surface/70 hover:shadow-[0_4px_20px_rgba(0,0,0,0.1)]'
-                  }`}
-                >
-                  <div className="text-3xl mb-2">{bt.icon}</div>
-                  <div className="font-bold text-sm mb-0.5">{bt.label}</div>
-                  <div className="text-xs text-text-muted leading-snug">{bt.desc}</div>
-                  {businessType === bt.id && (
-                    <div className="absolute top-2 right-2 w-5 h-5 bg-primary rounded-full flex items-center justify-center">
-                      <Check className="w-3 h-3 text-white" />
-                    </div>
-                  )}
+            <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-2">Business name</label>
+            <input
+              type="text"
+              autoFocus
+              value={answers.businessName ?? ''}
+              onChange={(e) => set({ businessName: e.target.value })}
+              placeholder="e.g. Stone Media"
+              className="w-full px-5 py-3.5 text-lg bg-surface/60 border border-border rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary/50 font-bold placeholder-text-muted/40 mb-6"
+            />
+            <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-2">Business type</label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6">
+              {BUSINESS_TYPES.map((bt) => (
+                <button key={bt.id} type="button" onClick={() => set({ businessType: bt.id })} className={choiceBtn(answers.businessType === bt.id)}>
+                  <span className="block font-bold text-sm">{bt.label}</span>
+                  <span className="block text-xs text-text-muted mt-0.5">{bt.desc}</span>
                 </button>
               ))}
             </div>
-          </div>
-        )}
-
-        {/* ─── STEP 3: Theme ─── */}
-        {step === 3 && (
-          <div>
-            <div className="text-center mb-10">
-              <h1 className="text-4xl sm:text-5xl font-black tracking-tight mb-3 text-gradient">
-                Make it yours
-              </h1>
-              <p className="text-text-muted text-lg">Pick a theme. You can change it anytime in Settings.</p>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-8 max-w-xl mx-auto">
-              {THEMES.map(t => (
+            <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-2">First goal</label>
+            <div className="flex flex-wrap gap-2 mb-8">
+              {GOALS.map((g) => (
                 <button
-                  key={t.id}
-                  onClick={() => setSelectedTheme(t.id)}
-                  className={`relative p-3 rounded-2xl border-2 transition-all duration-300 text-left ${
-                    selectedTheme === t.id
-                      ? 'border-primary ring-2 ring-primary/30 shadow-[0_0_20px_rgba(67,97,238,0.25)]'
-                      : 'border-border hover:border-text-muted/30'
+                  key={g.id}
+                  type="button"
+                  onClick={() => set({ goal: g.id })}
+                  className={`px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors ${
+                    answers.goal === g.id ? 'bg-primary text-white border-primary' : 'border-border text-text-muted hover:text-text-main'
                   }`}
                 >
-                  {/* Theme preview */}
-                  <div className="w-full h-16 rounded-xl overflow-hidden flex mb-3" style={{ background: t.preview.bg }}>
-                    <div className="w-1/4 h-full" style={{ background: t.preview.surface }} />
-                    <div className="flex-1 p-2.5">
-                      <div className="h-1.5 rounded-full w-3/4 mb-1.5" style={{ background: t.preview.primary, opacity: 0.8 }} />
-                      <div className="h-1 rounded-full w-1/2 mb-1" style={{ background: t.preview.accent, opacity: 0.5 }} />
-                      <div className="h-1 rounded-full w-2/3" style={{ background: t.preview.primary, opacity: 0.25 }} />
-                    </div>
-                  </div>
-                  <span className="text-sm font-bold">{t.name}</span>
-                  {selectedTheme === t.id && (
-                    <div className="absolute top-2 right-2 w-5 h-5 bg-primary rounded-full flex items-center justify-center shadow-[0_0_8px_rgba(67,97,238,0.5)]">
-                      <Check className="w-3 h-3 text-white" />
-                    </div>
-                  )}
+                  {g.label}
                 </button>
               ))}
             </div>
-
             <div className="text-center">
               <button
-                onClick={finish}
-                disabled={isSubmitting}
-                className="px-10 py-4 rounded-2xl font-black text-white bg-gradient-to-r from-primary to-teal hover:opacity-90 disabled:opacity-50 transition-all shadow-[0_10px_40px_rgba(67,97,238,0.4)] hover:shadow-[0_14px_50px_rgba(67,97,238,0.5)] inline-flex items-center gap-3 group text-base"
+                type="button"
+                onClick={() => goNext()}
+                disabled={!answers.businessName?.trim() || !answers.businessType || saving}
+                className={primaryBtn}
               >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                    Setting up workspace...
-                  </>
-                ) : (
-                  <>
-                    Enter {businessName ? businessName : 'Stone AIO'}
-                    <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                  </>
-                )}
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Continue <ArrowRight className="w-4 h-4" /></>}
               </button>
-              <p className="text-xs text-text-muted mt-3">You're all set. Welcome aboard 🎉</p>
+              {(!answers.businessName?.trim() || !answers.businessType) && (
+                <p className="text-xs text-text-muted mt-2">Add your business name and type to continue.</p>
+              )}
             </div>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div>
+            <div className="text-center mb-8">
+              <h1 className="text-3xl sm:text-4xl font-black tracking-tight mb-3">Bring in your customers</h1>
+              <p className="text-text-muted">Start with whoever you already serve — or set up capture for the next lead.</p>
+            </div>
+            <div className="space-y-2.5 mb-8">
+              {[
+                {
+                  id: 'import', title: 'Import a CSV', href: '/crm/contacts',
+                  desc: 'Upload your customer list from Contacts → Import.',
+                },
+                {
+                  id: 'manual', title: 'Add customers manually', href: '/crm/contacts',
+                  desc: 'Add your first few customers by hand.',
+                },
+                {
+                  id: 'capture', title: 'Set up lead capture', href: '/settings?tab=capture',
+                  desc: 'A form link, booking link, and QR code for your own website and truck.',
+                },
+                {
+                  id: 'later', title: 'I will do this later', href: null,
+                  desc: 'Fine — Today will keep pointing you here.',
+                },
+              ].map((c) => (
+                <button key={c.id} type="button" onClick={() => set({ customersChoice: c.id })} className={choiceBtn(answers.customersChoice === c.id)}>
+                  <span className="flex items-center justify-between">
+                    <span className="font-bold text-sm">{c.title}</span>
+                    {c.href && (
+                      <a
+                        href={c.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"
+                      >
+                        Open <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </span>
+                  <span className="block text-xs text-text-muted mt-0.5">{c.desc}</span>
+                </button>
+              ))}
+            </div>
+            <div className="text-center">
+              <button type="button" onClick={() => goNext()} disabled={!answers.customersChoice || saving} className={primaryBtn}>
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Continue <ArrowRight className="w-4 h-4" /></>}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div>
+            <div className="text-center mb-8">
+              <h1 className="text-3xl sm:text-4xl font-black tracking-tight mb-3">Connect your Gmail</h1>
+              <p className="text-text-muted">
+                Customer email sends and replies through your own mailbox — that is how follow-ups,
+                reminders, and recipes reach people.
+              </p>
+            </div>
+            {gmailConnected ? (
+              <div className="p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 text-center mb-8">
+                <Check className="w-6 h-6 text-emerald-400 mx-auto mb-2" />
+                <p className="text-sm font-semibold text-text-main">Gmail is connected</p>
+                <p className="text-xs text-text-muted mt-1">Replies and recipe emails will use your mailbox.</p>
+              </div>
+            ) : (
+              <div className="space-y-2.5 mb-8">
+                <div className={choiceBtn(answers.gmailChoice === 'connecting')}>
+                  <span className="font-bold text-sm block">Connect Gmail now</span>
+                  <span className="text-xs text-text-muted block mt-0.5 mb-3">
+                    You will approve access with Google, then come back — your setup progress is saved.
+                  </span>
+                  <button type="button" onClick={connectGmail} disabled={saving} className={primaryBtn}>
+                    {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Connect Gmail'}
+                  </button>
+                </div>
+                <button type="button" onClick={() => set({ gmailChoice: 'later' })} className={choiceBtn(answers.gmailChoice === 'later')}>
+                  <span className="font-bold text-sm block">Skip for now</span>
+                  <span className="text-xs text-text-muted block mt-0.5">
+                    Honest consequence: until a mailbox is connected, Stone AIO cannot send or receive
+                    customer email, and email recipes cannot activate. You can connect anytime in
+                    Settings → Email Outreach.
+                  </span>
+                </button>
+              </div>
+            )}
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={() => goNext(gmailConnected ? { gmailChoice: 'connected' } : {})}
+                disabled={(!gmailConnected && answers.gmailChoice !== 'later') || saving}
+                className={primaryBtn}
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Continue <ArrowRight className="w-4 h-4" /></>}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === 4 && (
+          <div>
+            <div className="text-center mb-8">
+              <h1 className="text-3xl sm:text-4xl font-black tracking-tight mb-3">Turn on one recipe</h1>
+              <p className="text-text-muted">
+                Based on your business and goal, start with{' '}
+                <span className="font-semibold text-text-main">{RECIPE_NAMES[recommendedRecipe] ?? recommendedRecipe}</span>.
+                Activation checks your plan and mailbox first and explains plainly if something is missing —
+                nothing sends until it is really on.
+              </p>
+            </div>
+            <div className="space-y-2.5 mb-8">
+              <button
+                type="button"
+                onClick={() => set({ recipeKey: recommendedRecipe })}
+                className={choiceBtn(answers.recipeKey === recommendedRecipe)}
+              >
+                <span className="flex items-center justify-between">
+                  <span className="font-bold text-sm">{RECIPE_NAMES[recommendedRecipe] ?? recommendedRecipe}</span>
+                  <a
+                    href="/email-marketing/automations"
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"
+                  >
+                    Open recipes <ExternalLink className="w-3 h-3" />
+                  </a>
+                </span>
+                <span className="block text-xs text-text-muted mt-0.5">
+                  Preview it, send yourself a labeled test, then activate.
+                </span>
+              </button>
+              <button type="button" onClick={() => set({ recipeKey: 'later' })} className={choiceBtn(answers.recipeKey === 'later')}>
+                <span className="font-bold text-sm block">Later</span>
+                <span className="text-xs text-text-muted block mt-0.5">
+                  Recipes live under Email Marketing → Automations whenever you are ready.
+                </span>
+              </button>
+            </div>
+            <div className="text-center">
+              <button type="button" onClick={() => goNext()} disabled={!answers.recipeKey || saving} className={primaryBtn}>
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Continue <ArrowRight className="w-4 h-4" /></>}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === 5 && (
+          <div>
+            <div className="text-center mb-8">
+              <h1 className="text-3xl sm:text-4xl font-black tracking-tight mb-3">You are not doing this alone</h1>
+              <p className="text-text-muted">
+                Beta businesses talk directly with the Stone AIO team. Tell us what works and what does not —
+                it goes straight into what we build next.
+              </p>
+            </div>
+            {DISCORD_INVITE_URL ? (
+              <a
+                href={DISCORD_INVITE_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="block p-4 rounded-2xl border border-border bg-surface/40 hover:border-primary/30 text-center mb-4"
+              >
+                <span className="font-bold text-sm block">Join the Discord community</span>
+                <span className="text-xs text-text-muted block mt-0.5">Ask questions, share wins, shape the product.</span>
+              </a>
+            ) : (
+              <p className="text-xs text-text-muted text-center mb-4">
+                The community invite will be shared with beta businesses directly — feedback below reaches us either way.
+              </p>
+            )}
+            {feedbackSent ? (
+              <p className="text-sm text-center text-emerald-400 mb-8">Thanks — feedback recorded.</p>
+            ) : (
+              <div className="mb-8">
+                <textarea
+                  value={feedback}
+                  onChange={(e) => setFeedback(e.target.value)}
+                  rows={3}
+                  placeholder="Anything you want us to know as you start? (optional)"
+                  className="w-full px-4 py-3 rounded-2xl border border-border bg-surface/60 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                />
+                <button
+                  type="button"
+                  onClick={sendFeedback}
+                  disabled={!feedback.trim() || saving}
+                  className="mt-2 text-xs font-semibold text-primary hover:underline disabled:opacity-40"
+                >
+                  Send feedback
+                </button>
+              </div>
+            )}
+            <div className="text-center">
+              <button type="button" onClick={() => goNext()} disabled={saving} className={primaryBtn}>
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Continue <ArrowRight className="w-4 h-4" /></>}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === 6 && (
+          <div className="text-center">
+            <h1 className="text-3xl sm:text-4xl font-black tracking-tight mb-3">
+              {answers.businessName ? `${answers.businessName} is set up` : 'You are set up'}
+            </h1>
+            <p className="text-text-muted mb-8">
+              Your day now starts on Today: replies waiting, follow-ups due, appointments,
+              and deals needing a next step — one list, in order.
+            </p>
+            <div className="text-left max-w-md mx-auto space-y-2 mb-8">
+              {[
+                ['Customers', answers.customersChoice === 'later' ? 'Add them from Contacts or lead capture' : 'Started — keep them coming'],
+                ['Gmail', answers.gmailChoice === 'later' ? 'Not connected yet — email recipes stay off until you connect' : 'Connected or connecting'],
+                ['Recipe', answers.recipeKey && answers.recipeKey !== 'later' ? RECIPE_NAMES[answers.recipeKey] ?? answers.recipeKey : 'Pick one under Email Marketing → Automations'],
+              ].map(([label, value]) => (
+                <div key={label} className="flex gap-3 p-3 rounded-xl border border-border bg-surface/40">
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                  <span className="text-xs"><span className="font-bold text-text-main">{label}:</span>{' '}
+                    <span className="text-text-muted">{value}</span></span>
+                </div>
+              ))}
+            </div>
+            <button type="button" onClick={finish} disabled={saving} className={primaryBtn}>
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Go to Today <ArrowRight className="w-4 h-4" /></>}
+            </button>
+          </div>
+        )}
+
+        {step > 1 && (
+          <div className="text-center mt-6">
+            <button
+              type="button"
+              onClick={() => setStep((s) => Math.max(1, s - 1))}
+              disabled={saving}
+              className="text-xs font-semibold text-text-muted hover:text-text-main disabled:opacity-50"
+            >
+              Back
+            </button>
           </div>
         )}
       </div>

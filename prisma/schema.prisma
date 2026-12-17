@@ -22,6 +22,14 @@ model Workspace {
   agentMode              String             @default("approve") @map("agent_mode")
   agentName              String             @default("AI Agent") @map("agent_name")
   onboardingCompletedAt  DateTime?          @map("onboarding_completed_at")
+  // Phase 2 Slice 3: onboarding first-win state. businessType is the
+  // validated type picked in onboarding (drives the recipe suggestion);
+  // onboardingProgressJson is { step, answers } saved per step so a
+  // refresh resumes; onboardingSkippedAt distinguishes an honest skip
+  // (resumable, checklist stays on Today) from a completed setup.
+  businessType           String?            @map("business_type")
+  onboardingProgressJson String?            @map("onboarding_progress_json")
+  onboardingSkippedAt    DateTime?          @map("onboarding_skipped_at")
   requireTwoFactor       Boolean            @default(false) @map("require_two_factor")
   createdAt         DateTime           @default(now()) @map("created_at")
   updatedAt         DateTime           @updatedAt @map("updated_at")
@@ -104,6 +112,7 @@ model Workspace {
   inboxAgentSignatures    InboxAgentSignature[]
   captureSources          CaptureSource[]
   captureEvents           CaptureEvent[]
+  feedbackItems           FeedbackItem[]
 
   // Help Center
   helpCenterPortal        HelpCenterPortal?
@@ -646,6 +655,7 @@ model Contact {
   conversations         Conversation[]
   events                ContactEvent[]
   captureEvents         CaptureEvent[]
+  feedbackItems         FeedbackItem[]
   smartListItems        SmartListItem[]
   relationshipsAsSource ContactRelation[] @relation("source_contact")
   relationshipsAsTarget ContactRelation[] @relation("target_contact")
@@ -693,6 +703,7 @@ model Company {
   tasks            Task[]
   activities       Activity[]
   events           CompanyEvent[]
+  feedbackItems   FeedbackItem[]
 
   @@map("companies")
 }
@@ -2959,4 +2970,34 @@ model CaptureEvent {
   @@index([captureSourceId, status])
   @@index([identityKey, createdAt])
   @@map("capture_events")
+}
+
+// ── Feedback (Phase 2 Slice 3) ─────────────────────────────────────────────
+// One row per in-product feedback / bug / support note. Recorded honestly
+// in the workspace that submitted it; optionally linked to the contact or
+// company it is about so Slice 4's timeline can surface it. source
+// 'discord' is for items logged back from the Discord community by hand —
+// there is no Discord bot writing here.
+model FeedbackItem {
+  id          String   @id @default(uuid())
+  workspaceId String   @map("workspace_id")
+  userId      String   @map("user_id")
+  contactId   String?  @map("contact_id")
+  companyId   String?  @map("company_id")
+  kind        String   @default("feedback") // 'feedback' | 'bug' | 'support'
+  body        String
+  pageUrl     String?  @map("page_url")
+  status      String   @default("open") // 'open' | 'triaged' | 'done'
+  source      String   @default("in_app") // 'in_app' | 'discord'
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contact   Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  company   Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([contactId])
+  @@index([companyId])
+  @@map("feedback_items")
 }

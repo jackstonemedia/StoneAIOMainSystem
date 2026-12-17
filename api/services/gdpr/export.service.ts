@@ -35,6 +35,7 @@ export const EXPORT_DIRECT_TABLES: ExportTable[] = [
   { key: 'inboxChannel', delegate: 'inboxChannel', omit: ["embedToken"] },
   { key: 'captureSource', delegate: 'captureSource', omit: ["secretHash"] },
   { key: 'captureEvent', delegate: 'captureEvent' },
+  { key: 'feedbackItem', delegate: 'feedbackItem' },
   { key: 'inboxLabel', delegate: 'inboxLabel' },
   { key: 'inboxTeam', delegate: 'inboxTeam' },
   { key: 'cannedResponse', delegate: 'cannedResponse' },

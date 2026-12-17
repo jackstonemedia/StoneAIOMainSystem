@@ -28,6 +28,16 @@ router.get('/metrics', async (req, res) => {
 });
 
 
+// ── Today queue (Phase 2 Slice 3) ───────────────────────────────────────────
+// Per-section allSettled payload: one failing section reports its own
+// error and never zeros the rest. ?tz= is the viewer's IANA timezone.
+router.get('/today', async (req, res) => {
+  try {
+    const tz = req.query.tz as string | undefined;
+    res.json(await biz.getTodayQueue(req.workspaceId, tz));
+  } catch (e) { err500(res, e); }
+});
+
 // ── Appointments & Calendar Hub ─────────────────────────────────────────────
 router.get('/appointments', async (req, res) => {
   try {

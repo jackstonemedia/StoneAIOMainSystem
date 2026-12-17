@@ -106,9 +106,15 @@ const STAGE_COLORS: Record<string, string> = {
 export default function Analytics() {
   const [range, setRange] = useState(30);
 
-  const { data: overview, isLoading, refetch } = useQuery<any>({
+  const { data: overview, isLoading, isError, refetch } = useQuery<any>({
     queryKey: ['analytics', 'overview', range],
-    queryFn: () => apiFetch(`/api/business/analytics/overview?days=${range}`).then(r => r.ok ? r.json() : null),
+    // Error throws so the page shows an error state — never zero KPIs
+    // dressed up as real numbers.
+    queryFn: async () => {
+      const r = await apiFetch(`/api/business/analytics/overview?days=${range}`);
+      if (!r.ok) throw new Error(`Request failed (${r.status})`);
+      return r.json();
+    },
     staleTime: 60000,
   });
 
@@ -175,7 +181,20 @@ export default function Analytics() {
       </div>
 
       <div className="flex-1 overflow-y-auto p-8 space-y-8">
-        {isLoading ? (
+        {isError ? (
+          <div className="rounded-[12px] border border-rose-500/20 bg-rose-500/5 p-8 text-center">
+            <p className="text-sm font-semibold text-text-main">Analytics could not be loaded</p>
+            <p className="text-[12px] text-text-muted mt-1">
+              Your numbers are not zero — this request failed. Try again.
+            </p>
+            <button
+              onClick={() => refetch()}
+              className="mt-4 px-4 py-2 rounded-lg bg-primary text-white text-xs font-semibold"
+            >
+              Retry
+            </button>
+          </div>
+        ) : isLoading ? (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {Array.from({ length: 5 }).map((_, i) => (
               <div key={i} className="bg-surface border border-border rounded-[12px] p-5 h-[120px] animate-pulse">

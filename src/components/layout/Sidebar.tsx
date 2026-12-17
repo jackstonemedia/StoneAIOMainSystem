@@ -4,7 +4,7 @@ import { NavLink, useNavigate, useLocation, useSearchParams } from 'react-router
 import {
   LayoutDashboard, Bell,
   BarChart3, Reply, FileText,
-  Settings, HelpCircle, ChevronDown, Zap,
+  Settings, ChevronDown, Zap,
   Users, Calendar, Star, MessageSquare,
   LogOut, ChevronsUpDown, List, PanelLeftClose, PanelLeftOpen,
   Building2, Briefcase, AlignEndVertical, ListFilter, Mail, MessageSquareText,
@@ -16,6 +16,7 @@ import { apiFetch } from '../../lib/apiClient';
 import { getSelectedWorkspaceId, setSelectedWorkspaceId } from '../../lib/workspaceSelection';
 import { IS_DEV_AUTH_BYPASS } from '../../lib/clerkConfig';
 import { FEATURES } from '../../config/features';
+import { FeedbackButton } from '../feedback/FeedbackButton';
 
 interface SidebarProps {
   mobileOpen?: boolean;
@@ -400,9 +401,13 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
         {/* ── Bottom Footer ── */}
         <div className="shrink-0 flex flex-col" style={{ borderTop: '1px solid var(--sidebar-border)' }}>
 
-          {/* Settings / Spacer */}
-          {collapsed ? (
-            <div className="py-2 flex flex-col items-center gap-1">
+          {/* Feedback + Discord community (Phase 2 Slice 3). The Discord
+              link only renders when VITE_DISCORD_INVITE_URL is set. */}
+          <div className={collapsed ? 'py-2' : 'pt-2 pb-1'}>
+            <FeedbackButton collapsed={collapsed} />
+          </div>
+          {collapsed && (
+            <div className="pb-2 flex flex-col items-center gap-1">
               <button
                 onClick={() => navigate('/settings')}
                 className="w-8 h-8 rounded-lg flex items-center justify-center transition-colors hover:bg-[var(--sidebar-active)]"
@@ -412,8 +417,6 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
                 <Settings className="w-4 h-4" strokeWidth={1.75} />
               </button>
             </div>
-          ) : (
-            <div className="pt-3" />
           )}
 
           {/* ── Profile ── */}

@@ -27,6 +27,7 @@ import settingsRouter      from './api/routes/settings.routes.js';
 import captureRouter       from './api/routes/capture.routes.js';
 import gdprRouter          from './api/routes/gdpr.routes.js';
 import onboardingRouter    from './api/routes/onboarding.routes.js';
+import feedbackRouter      from './api/routes/feedback.routes.js';
 import workspacesRouter    from './api/routes/workspaces.routes.js';
 import notificationsRouter from './api/routes/notifications.routes.js';
 import billingRouter, { stripeWebhookHandler } from './api/routes/billing.routes.js';
@@ -361,6 +362,7 @@ async function startServer() {
   app.use('/api/capture',        captureRouter);
   app.use('/api/gdpr',           gdprRouter);
   app.use('/api/onboarding',     onboardingRouter);
+  app.use('/api/feedback',       feedbackRouter);
   app.use('/api/workspaces',     workspacesRouter);
   app.use('/api/invites',         invitesRouter); // accept (authed; lookup is public, above)
   app.use('/api/notifications',  notificationsRouter);

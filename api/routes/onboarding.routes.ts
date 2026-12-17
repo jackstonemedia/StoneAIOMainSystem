@@ -1,46 +1,159 @@
 import { Router } from 'express';
 import { db } from '../../infrastructure/database/client.js';
+import {
+  isBusinessType,
+  parseProgress,
+  recommendedRecipeKey,
+  sanitizeProgress,
+} from '../services/onboarding.service.js';
 
 const router = Router();
 
-// Complete-platform item 6 — onboarding.
+// Onboarding (complete-platform item 6 + Phase 2 Slice 3 first win).
 // The server decides whether this login should see onboarding; the client
 // (AppShell) just navigates on `shouldRedirect`. The rule is deliberately
-// narrow: ONLY the workspace owner, and ONLY while the flag is unset.
-// Invitees are members, never owners, so they are never redirected.
-// "Fresh" is not a time condition — the flag is the only state. A
-// pre-existing workspace with a null flag redirects once after this ships;
-// Skip / completion ends it for good.
+// narrow: ONLY the workspace owner, and ONLY while setup is neither
+// completed nor consciously skipped. Invitees are members, never owners,
+// so they are never forced into setup. A skip is honest and resumable:
+// progress is kept and the Today setup checklist links back here until
+// setup is actually completed.
+function statusPayload(req: any, ws: any) {
+  const isOwner = ws.ownerId === req.userId;
+  const completed = ws.onboardingCompletedAt != null;
+  const skipped = !completed && ws.onboardingSkippedAt != null;
+  const progress = parseProgress(ws.onboardingProgressJson);
+  return {
+    shouldRedirect: isOwner && !completed && !skipped,
+    workspaceId: ws.id,
+    workspaceName: ws.name,
+    businessType: ws.businessType ?? null,
+    isOwner,
+    completed,
+    completedAt: ws.onboardingCompletedAt ?? null,
+    skipped,
+    skippedAt: ws.onboardingSkippedAt ?? null,
+    progress,
+    recommendedRecipeKey: recommendedRecipeKey(
+      ws.businessType ?? progress?.answers.businessType,
+      progress?.answers.goal,
+    ),
+  };
+}
+
 router.get('/status', async (req, res) => {
   try {
     const ws = await db.workspace.findUnique({ where: { id: req.workspaceId } });
-    if (!ws) return res.json({ shouldRedirect: false, workspaceId: req.workspaceId, workspaceName: null });
-    const shouldRedirect = ws.ownerId === (req as any).userId && ws.onboardingCompletedAt == null;
-    res.json({ shouldRedirect, workspaceId: ws.id, workspaceName: ws.name });
+    if (!ws) {
+      return res.json({
+        shouldRedirect: false, workspaceId: req.workspaceId, workspaceName: null,
+        businessType: null, isOwner: false, completed: false, completedAt: null,
+        skipped: false, skippedAt: null, progress: null,
+        recommendedRecipeKey: recommendedRecipeKey(null, null),
+      });
+    }
+    res.json(statusPayload(req, ws));
   } catch (e) {
     console.error('[Onboarding status]', e);
-    res.json({ shouldRedirect: false, workspaceId: req.workspaceId, workspaceName: null });
+    // Never a blocker: a failed status check must not trap the user.
+    res.json({
+      shouldRedirect: false, workspaceId: req.workspaceId, workspaceName: null,
+      businessType: null, isOwner: false, completed: false, completedAt: null,
+      skipped: false, skippedAt: null, progress: null,
+      recommendedRecipeKey: recommendedRecipeKey(null, null),
+    });
+  }
+});
+
+async function ownerWorkspace(req: any, res: any) {
+  const ws = await db.workspace.findUnique({ where: { id: req.workspaceId } });
+  if (!ws) {
+    res.status(404).json({ error: 'Workspace not found' });
+    return null;
+  }
+  if (ws.ownerId !== req.userId) {
+    res.status(403).json({ error: 'Only the workspace owner can change onboarding setup' });
+    return null;
+  }
+  return ws;
+}
+
+/** Validated fields shared by progress/complete saves. Throws on bad input. */
+function saveFields(body: any): Record<string, unknown> {
+  const data: Record<string, unknown> = {};
+  const progress = sanitizeProgress(body?.progress ?? body);
+  if (progress) data.onboardingProgressJson = JSON.stringify(progress);
+  const answers = progress?.answers ?? {};
+  const businessType = body?.businessType ?? answers.businessType;
+  if (businessType != null && businessType !== '') {
+    if (!isBusinessType(businessType)) {
+      throw Object.assign(new Error('Invalid business type'), { status: 400 });
+    }
+    data.businessType = businessType;
+  }
+  const name = typeof body?.name === 'string' ? body.name.trim() : answers.businessName;
+  if (name) data.name = name.slice(0, 200);
+  return data;
+}
+
+// Save progress for the current step. Called on every step transition so
+// a refresh (or a skip, then resume from Today) picks up exactly here.
+router.put('/progress', async (req, res) => {
+  try {
+    const ws = await ownerWorkspace(req, res);
+    if (!ws) return;
+    const updated = await db.workspace.update({
+      where: { id: req.workspaceId },
+      data: saveFields(req.body),
+    });
+    res.json(statusPayload(req, updated));
+  } catch (e: any) {
+    console.error('[Onboarding progress]', e);
+    res.status(e?.status ?? 500).json({ error: e?.message ?? String(e) });
+  }
+});
+
+// Honest skip: records WHEN they skipped and keeps progress. It does not
+// mark setup complete — the Today checklist stays until they finish.
+router.post('/skip', async (req, res) => {
+  try {
+    const ws = await ownerWorkspace(req, res);
+    if (!ws) return;
+    if (ws.onboardingCompletedAt != null) return res.json(statusPayload(req, ws));
+    const updated = await db.workspace.update({
+      where: { id: req.workspaceId },
+      data: { ...saveFields(req.body), onboardingSkippedAt: new Date() },
+    });
+    res.json({ ...statusPayload(req, updated), skipped: true });
+  } catch (e: any) {
+    console.error('[Onboarding skip]', e);
+    res.status(e?.status ?? 500).json({ error: e?.message ?? String(e) });
   }
 });
 
 // Mark onboarding done for the current workspace. Owner only — a non-owner
 // who opens /onboarding directly must not be able to mark someone else's
-// workspace complete. Skip and finish both land here.
+// workspace complete. A failed save returns an error and the client stays
+// on the page; nothing is marked complete behind a failure.
 router.post('/complete', async (req, res) => {
   try {
-    const ws = await db.workspace.findUnique({ where: { id: req.workspaceId } });
-    if (!ws) return res.status(404).json({ error: 'Workspace not found' });
-    if (ws.ownerId !== (req as any).userId) {
-      return res.status(403).json({ error: 'Only the workspace owner can complete onboarding' });
-    }
+    const ws = await ownerWorkspace(req, res);
+    if (!ws) return;
     const updated = await db.workspace.update({
       where: { id: req.workspaceId },
-      data: { onboardingCompletedAt: new Date() },
+      data: {
+        ...saveFields(req.body),
+        onboardingCompletedAt: new Date(),
+        onboardingSkippedAt: null,
+      },
     });
-    res.json({ completed: true, onboardingCompletedAt: updated.onboardingCompletedAt });
-  } catch (e) {
+    res.json({
+      ...statusPayload(req, updated),
+      completed: true,
+      onboardingCompletedAt: updated.onboardingCompletedAt,
+    });
+  } catch (e: any) {
     console.error('[Onboarding complete]', e);
-    res.status(500).json({ error: String(e) });
+    res.status(e?.status ?? 500).json({ error: e?.message ?? String(e) });
   }
 });
 

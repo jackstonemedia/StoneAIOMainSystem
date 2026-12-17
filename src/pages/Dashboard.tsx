@@ -13,6 +13,7 @@ import { formatCurrency } from '../lib/utils';
 import type { DateRange } from '../types/dashboard';
 import { AssistantLauncher } from '../components/assistant/AssistantLauncher';
 import { AssistantApprovalsCard } from '../components/assistant/AssistantApprovalsCard';
+import { TodayQueue } from '../components/dashboard/TodayQueue';
 import NotificationPanel from '../components/ui/NotificationPanel';
 
 // ─── Timeframe Presets ────────────────────────────────────────────────────────
@@ -164,7 +165,7 @@ export default function Dashboard() {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const { count: unreadCount } = useUnreadNotificationsCount();
 
-  const { metrics, isLoading, refetch } = useDashboardMetrics(dateRange);
+  const { metrics, isLoading, isError: metricsError, refetch } = useDashboardMetrics(dateRange);
 
   const headline = metrics?.headline;
   const crm = metrics?.crm;
@@ -264,6 +265,25 @@ export default function Dashboard() {
       {/* ── Scrollable Dashboard Content ── */}
       <div className="flex-1 overflow-y-auto px-6 py-6 space-y-7">
 
+        {/* Today queue first (Phase 2 Slice 3): next actions before metrics. */}
+        <TodayQueue />
+
+        {metricsError && (
+          <div className="rounded-[10px] border border-rose-500/20 bg-rose-500/5 p-4 flex items-center justify-between gap-3">
+            <span className="text-xs text-rose-400 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              {metrics
+                ? 'Period metrics could not be refreshed — showing the last loaded numbers.'
+                : 'Period metrics could not be loaded. Your numbers are not zero — this request failed.'}
+            </span>
+            <button type="button" onClick={() => refetch()} className="text-xs font-semibold text-primary hover:underline shrink-0">
+              Retry
+            </button>
+          </div>
+        )}
+
+        {(!metricsError || metrics) && (<>
+
         {/* ═════════════════════════════════════════════════════════════════════
             1. TOP ROW: 5 HEADLINE NUMBERS (Change vs Previous Period)
         ═════════════════════════════════════════════════════════════════════ */}
@@ -324,7 +344,7 @@ export default function Dashboard() {
             <KPICard
               label="Appointments Booked"
               value={headline?.upcomingAppointments?.count != null ? `${headline.upcomingAppointments.count} upcoming` : '0 upcoming'}
-              subvalue="Live schedule synced"
+              subvalue={`${calendar?.todayAppointmentsCount ?? 0} booked today`}
               delta={null}
               icon={Calendar}
               isLoading={isLoading}
@@ -471,7 +491,7 @@ export default function Dashboard() {
                     {(!crm?.staleDeals?.topStale || crm.staleDeals.topStale.length === 0) ? (
                       <div className="p-6 text-center text-text-muted text-xs bg-surface/20 rounded-lg border border-border/30">
                         <UserCheck className="w-6 h-6 mx-auto mb-1 text-emerald-400 opacity-80" />
-                        Zero stale deals! All opportunities are moving actively.
+                        No stale deals — nothing open has been idle for 14+ days.
                       </div>
                     ) : (
                       crm.staleDeals.topStale.map((deal) => (
@@ -618,7 +638,7 @@ export default function Dashboard() {
                   <div className="space-y-2">
                     {(!conversations?.awaitingReply?.items || conversations.awaitingReply.items.length === 0) ? (
                       <p className="text-xs text-text-muted py-6 text-center">
-                        Inbox zero! No customer messages currently waiting for your reply.
+                        No customer messages are waiting for your reply.
                       </p>
                     ) : (
                       conversations.awaitingReply.items.map((thread) => (
@@ -972,7 +992,7 @@ export default function Dashboard() {
                   <div className="p-3 bg-surface/40 rounded-lg border border-border/40">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Success Rate</span>
                     <p className="text-2xl font-bold text-emerald-400 mt-1 font-mono">
-                      {automations?.successRate ?? 100}%
+                      {automations?.successRate != null ? `${automations.successRate}%` : 'No runs yet'}
                     </p>
                   </div>
                 </div>
@@ -1002,7 +1022,9 @@ export default function Dashboard() {
                     {(!automations?.recentFailedRuns || automations.recentFailedRuns.length === 0) ? (
                       <div className="p-6 text-center text-text-muted text-xs bg-surface/20 rounded-lg border border-border/30">
                         <CheckCircle2 className="w-6 h-6 mx-auto mb-1 text-emerald-400 opacity-80" />
-                        Zero failed automation runs! Workflows executing with 100% stability.
+                        {(automations?.totalRuns ?? 0) === 0
+                          ? 'No workflow runs in this period yet.'
+                          : 'No failed workflow runs in this period.'}
                       </div>
                     ) : (
                       automations.recentFailedRuns.map((run) => (
@@ -1123,6 +1145,7 @@ export default function Dashboard() {
           </div>
         )}
 
+        </>)}
       </div>
 
       {/* Notifications Panel */}

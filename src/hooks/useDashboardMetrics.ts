@@ -124,7 +124,7 @@ export interface AutomationMetrics {
   totalRuns: number;
   succeededRuns: number;
   failedRuns: number;
-  successRate: number;
+  successRate: number | null;
   recentFailedRuns: Array<{
     id: string;
     workflowId: string;
@@ -262,6 +262,10 @@ export function useDashboardMetrics(dateRange: DateRange) {
   return {
     metrics: query.data,
     isLoading: query.isLoading,
+    // Error is surfaced, never dropped: callers must show an error state
+    // instead of rendering the missing metrics as zeros.
+    isError: query.isError,
+    error: query.error,
     refetch: query.refetch,
   };
 }
