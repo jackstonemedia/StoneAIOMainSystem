@@ -25,7 +25,7 @@ export default function EnterpriseAuthLayout({ children }: { children: React.Rea
 
         {/* Footer */}
         <div className="text-xs font-medium text-white/40 flex items-center gap-4 animate-fade-up" style={{ animationDelay: '200ms' }}>
-          <span>© 2026 Stone AI Platform</span>
+          <span>© 2026 Stone AIO</span>
           <a href="/privacy" className="hover:text-white/80 transition-colors">Privacy</a>
           <a href="/terms" className="hover:text-white/80 transition-colors">Terms</a>
         </div>
@@ -49,7 +49,7 @@ export default function EnterpriseAuthLayout({ children }: { children: React.Rea
         {/* Content Container */}
         <div className="relative z-10 flex flex-col justify-center p-20 w-full max-w-3xl mx-auto h-full">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-white/5 border border-white/10 text-xs font-medium text-white/70 mb-8 w-fit backdrop-blur-md">
-            <Sparkles className="w-3.5 h-3.5 text-primary" /> Multi-Tenant Platform
+            <Sparkles className="w-3.5 h-3.5 text-primary" /> For service-based businesses
           </div>
 
           <h2 className="text-5xl font-bold tracking-tight mb-6 leading-[1.1] text-white">
@@ -58,7 +58,7 @@ export default function EnterpriseAuthLayout({ children }: { children: React.Rea
           </h2>
 
           <p className="text-lg text-white/60 mb-12 max-w-lg leading-relaxed">
-            Secure, scalable, and fully integrated. Deploy autonomous agents, orchestrate complex workflows, and manage your CRM inside isolated, enterprise-grade workspaces.
+            CRM, inbox, calendar, email follow-up, automations, and an AI Agent — one coherent workspace for service-based businesses.
           </p>
 
           {/* Feature List */}
@@ -69,7 +69,7 @@ export default function EnterpriseAuthLayout({ children }: { children: React.Rea
               </div>
               <div>
                 <h4 className="font-semibold text-sm mb-1 text-white/90">Isolated Tenancy</h4>
-                <p className="text-xs text-white/50 leading-relaxed">Dedicated database schemas and secure key management per workspace.</p>
+                <p className="text-xs text-white/50 leading-relaxed">Workspace-scoped data with role-based access for your team.</p>
               </div>
             </div>
 
@@ -79,7 +79,7 @@ export default function EnterpriseAuthLayout({ children }: { children: React.Rea
               </div>
               <div>
                 <h4 className="font-semibold text-sm mb-1 text-white/90">High Performance</h4>
-                <p className="text-xs text-white/50 leading-relaxed">Optimized native workflow engine processing millions of tasks instantly.</p>
+                <p className="text-xs text-white/50 leading-relaxed">Automations and follow-ups that run on real triggers and report failures honestly.</p>
               </div>
             </div>
 
@@ -89,7 +89,7 @@ export default function EnterpriseAuthLayout({ children }: { children: React.Rea
               </div>
               <div>
                 <h4 className="font-semibold text-sm mb-1 text-white/90">Real-time Metrics</h4>
-                <p className="text-xs text-white/50 leading-relaxed">Live dashboards tracking agent success rates and system health.</p>
+                <p className="text-xs text-white/50 leading-relaxed">Dashboards built from your real leads, deals, appointments, and conversations.</p>
               </div>
             </div>
           </div>

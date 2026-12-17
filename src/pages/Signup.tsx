@@ -41,7 +41,7 @@ export default function Signup() {
       await signUp.authenticateWithRedirect({
         strategy: 'oauth_google',
         redirectUrl: `${window.location.origin}/sso-callback`,
-        redirectUrlComplete: `${window.location.origin}/crm`,
+        redirectUrlComplete: `${window.location.origin}/dashboard`,
         // @ts-ignore
         additionalData: {
           prompt: 'select_account'
@@ -62,7 +62,7 @@ export default function Signup() {
       const result = await signUp!.create({ firstName, lastName, emailAddress: email, password });
       if (result.status === 'complete') {
         await setActive!({ session: result.createdSessionId });
-        navigate('/crm');
+        navigate('/dashboard');
         return;
       }
       // Email verification required
@@ -84,7 +84,7 @@ export default function Signup() {
       const result = await signUp!.attemptEmailAddressVerification({ code });
       if (result.status === 'complete') {
         await setActive!({ session: result.createdSessionId });
-        navigate('/crm');
+        navigate('/dashboard');
       } else {
         setError('Verification incomplete. Please try again.');
       }
@@ -160,7 +160,7 @@ export default function Signup() {
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-[26px] font-bold tracking-tight text-white mb-1.5">Create an account</h1>
-          <p className="text-[14px] text-[#737373]">Start building your AI workforce today.</p>
+          <p className="text-[14px] text-[#737373]">Start running the customer side of your business in one place.</p>
         </div>
 
         {/*

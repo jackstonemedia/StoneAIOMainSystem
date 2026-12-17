@@ -137,7 +137,7 @@ export default function ConversationsTemplatesSettings() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">Templates</h2>
-          <p className="text-[13px] text-slate-500 mt-0.5">Canned responses for email and SMS. Insert via "/" in the composer.</p>
+          <p className="text-[13px] text-slate-500 mt-0.5">Canned responses for email. Insert via "/" in the composer.</p>
         </div>
         <button
           onClick={() => { setShowCreate(true); setEditId(null); }}

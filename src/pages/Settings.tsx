@@ -33,14 +33,6 @@ const TABS = [
 
 const INTEGRATIONS = [
   {
-    id: 'twilio',
-    label: 'Twilio',
-    desc: 'SMS, voice calls, and messaging for Conversations and Campaigns',
-    icon: Phone,
-    color: 'text-red-400',
-    bg: 'bg-red-400/10',
-  },
-  {
     id: 'google',
     label: 'Google & Gmail',
     desc: 'Connect your Gmail account to send & receive customer emails and sync Google services',

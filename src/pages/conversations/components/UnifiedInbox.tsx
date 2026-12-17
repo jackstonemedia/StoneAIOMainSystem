@@ -151,7 +151,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
             <div className="px-4 py-10 text-center">
               <MessageSquare className="w-8 h-8 mx-auto text-text-muted mb-2" />
               <p className="text-[13px] text-text-muted">No conversations yet.</p>
-              <p className="text-[12px] text-text-muted mt-1">Messages from email, SMS, and live chat will appear here.</p>
+              <p className="text-[12px] text-text-muted mt-1">Messages from email and live chat will appear here.</p>
             </div>
           )}
           {threads.map((t) => (

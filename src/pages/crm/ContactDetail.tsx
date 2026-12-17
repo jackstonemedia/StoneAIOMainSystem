@@ -232,7 +232,7 @@ export default function ContactDetail() {
       {/* Fixed Action Buttons - Overlaying Global Banner */}
       <div className="fixed top-2.5 right-6 z-[60] flex items-center gap-2">
         {[
-          { icon: Phone, color: 'text-black bg-white hover:opacity-90', title: 'Call Contact', action: () => { setActiveTab('activity'); setCommsTab('sms'); } },
+          { icon: Phone, color: 'text-black bg-white hover:opacity-90', title: 'Email Contact', action: () => { setActiveTab('activity'); setCommsTab('email'); } },
           { icon: Mail, color: 'text-text-muted bg-surface hover:text-white hover:border-white border border-border', title: 'Send Email', action: () => { setActiveTab('activity'); setCommsTab('email'); } },
           { icon: Clock, color: 'text-text-muted bg-surface hover:text-amber-500 hover:border-amber-500 border border-border', title: 'Schedule Meeting', action: () => toast('info', 'Calendar Integration Required') },
           { icon: CheckCircle2, color: 'text-text-muted bg-surface hover:text-emerald-500 hover:border-emerald-500 border border-border', title: 'View Tasks', action: () => { setActiveTab('tasks'); } }
@@ -574,7 +574,6 @@ export default function ContactDetail() {
           <div className="border-t border-border bg-transparent flex flex-col shrink-0">
             <div className="flex items-center border-b border-border px-5 pt-3 gap-6">
               {[
-                { id: 'sms', label: 'SMS' },
                 { id: 'email', label: 'Email' },
                 { id: 'internal', label: 'Internal Comment' }
               ].map(t => (

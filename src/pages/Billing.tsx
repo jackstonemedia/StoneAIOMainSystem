@@ -151,7 +151,7 @@ export default function Billing() {
       name: 'Basic',
       price: '$19',
       period: '/month',
-      desc: 'For creators getting started.',
+      desc: 'For solo service businesses getting organized.',
       features: ['500,000 AI tokens/month', 'AI Agent on every tier', 'CRM access', 'Email support', '7-day free trial'],
       color: 'border-primary',
       popular: true,
@@ -162,7 +162,7 @@ export default function Billing() {
       price: '$49',
       period: '/month',
       desc: 'For professionals and growing businesses.',
-      features: ['2,500,000 AI tokens/month', 'Everything in Basic', 'Priority support', 'Advanced analytics', 'Email marketing + automations require Complete'],
+      features: ['2,500,000 AI tokens/month', 'Everything in Basic', 'Priority support', 'Advanced analytics', 'Email marketing + automations require Complete', '7-day free trial'],
       color: 'border-primary',
     },
     {

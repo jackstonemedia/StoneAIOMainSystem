@@ -22,7 +22,7 @@ export default function Login() {
 
   // Already logged in — go straight to dashboard
   useEffect(() => {
-    if (isSignedIn) navigate('/crm', { replace: true });
+    if (isSignedIn) navigate('/dashboard', { replace: true });
   }, [isSignedIn]);
 
   const [email, setEmail] = useState('');
@@ -31,6 +31,41 @@ export default function Login() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [oauthLoading, setOauthLoading] = useState(false);
+  const [resetMode, setResetMode] = useState(false);
+  const [resetCode, setResetCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [resetSent, setResetSent] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  const handleForgotPassword = async () => {
+    if (!email) { setError('Enter your email address first, then choose Forgot password.'); return; }
+    if (!isLoaded || !signIn) return;
+    setLoading(true); setError(''); setNotice('');
+    try {
+      await signIn.create({ strategy: 'reset_password_email_code', identifier: email } as any);
+      setResetMode(true); setResetSent(true);
+      setNotice('We emailed you a reset code. Enter it with a new password below.');
+    } catch (err: any) {
+      setError(err.errors?.[0]?.longMessage || err.errors?.[0]?.message || 'Could not send a reset code. Check the email and try again.');
+    } finally { setLoading(false); }
+  };
+
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isLoaded || !signIn) return;
+    setLoading(true); setError('');
+    try {
+      const result: any = await signIn.attemptFirstFactor({ strategy: 'reset_password_email_code', code: resetCode, password: newPassword } as any);
+      if (result.status === 'complete') {
+        await setActive!({ session: result.createdSessionId });
+        navigate('/dashboard');
+      } else {
+        setError('Password reset incomplete. Please try again.');
+      }
+    } catch (err: any) {
+      setError(err.errors?.[0]?.longMessage || err.errors?.[0]?.message || 'That reset code did not work. Request a new one and try again.');
+    } finally { setLoading(false); }
+  };
 
   const handleGoogleSignIn = async () => {
     if (!isLoaded || !signIn) return;
@@ -40,7 +75,7 @@ export default function Login() {
       await signIn.authenticateWithRedirect({
         strategy: 'oauth_google',
         redirectUrl: `${window.location.origin}/sso-callback`,
-        redirectUrlComplete: `${window.location.origin}/crm`,
+        redirectUrlComplete: `${window.location.origin}/dashboard`,
         // @ts-ignore
         additionalData: {
           prompt: 'select_account'
@@ -50,7 +85,7 @@ export default function Login() {
       setOauthLoading(false);
       const code = err?.errors?.[0]?.code;
       if (code === 'identifier_already_signed_in' || err?.status === 400) {
-        navigate('/crm', { replace: true });
+        navigate('/dashboard', { replace: true });
         return;
       }
       setError(err?.errors?.[0]?.longMessage || err?.message || 'Google sign-in failed.');
@@ -66,7 +101,7 @@ export default function Login() {
       const result = await signIn!.create({ identifier: email, password });
       if (result.status === 'complete') {
         await setActive!({ session: result.createdSessionId });
-        navigate('/crm');
+        navigate('/dashboard');
       } else {
         setError('Sign in incomplete. Please try again.');
       }
@@ -125,6 +160,33 @@ export default function Login() {
           </div>
         )}
 
+        {notice && (
+          <div className="flex items-start gap-2.5 p-3 mb-5 rounded-lg bg-emerald-950/40 border border-emerald-900/50">
+            <p className="text-[13px] text-emerald-300 leading-snug">{notice}</p>
+          </div>
+        )}
+
+        {resetMode && resetSent ? (
+          <form onSubmit={handleResetSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="reset-code" className="block text-[12px] font-medium text-[#888] mb-1.5">Reset code</label>
+              <input id="reset-code" required value={resetCode} onChange={e => setResetCode(e.target.value)} placeholder="Code from your email"
+                className="w-full h-11 px-3.5 rounded-lg bg-[#141414] border border-[#2a2a2a] text-[14px] text-white placeholder-[#444] focus:outline-none focus:border-[#444] transition-colors" />
+            </div>
+            <div>
+              <label htmlFor="new-password" className="block text-[12px] font-medium text-[#888] mb-1.5">New password</label>
+              <input id="new-password" type="password" required value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="••••••••••••"
+                className="w-full h-11 px-3.5 rounded-lg bg-[#141414] border border-[#2a2a2a] text-[14px] text-white placeholder-[#333] focus:outline-none focus:border-[#444] transition-colors" />
+            </div>
+            <button type="submit" disabled={loading || !isLoaded}
+              className="w-full h-11 rounded-lg bg-white text-[#0a0a0a] text-[14px] font-semibold hover:bg-[#e5e5e5] disabled:opacity-50 transition-colors flex items-center justify-center">
+              {loading ? <Loader2 className="w-4 h-4 animate-spin text-black/60" /> : 'Reset password and log in'}
+            </button>
+            <button type="button" onClick={() => { setResetMode(false); setResetSent(false); setNotice(''); }}
+              className="w-full text-[13px] text-[#888] hover:text-white transition-colors">Back to log in</button>
+          </form>
+        ) : (
+        <>
         {/* Email/password form */}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -147,7 +209,7 @@ export default function Login() {
               <label htmlFor="login-password" className="text-[12px] font-medium text-[#888]">
                 Password
               </label>
-              <button type="button" className="text-[12px] text-[#666] hover:text-white transition-colors">
+              <button type="button" onClick={handleForgotPassword} disabled={loading} className="text-[12px] text-[#666] hover:text-white transition-colors disabled:opacity-50">
                 Forgot password?
               </button>
             </div>
@@ -177,9 +239,12 @@ export default function Login() {
             disabled={loading || !isLoaded}
             className="w-full h-11 mt-1 rounded-lg bg-white text-[#0a0a0a] text-[14px] font-semibold hover:bg-[#e5e5e5] focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
           >
-            {loading ? <Loader2 className="w-4 h-4 animate-spin text-black/60" /> : 'Log In'}
+            {loading ? <Loader2 className="w-4 h-4 animate-spin text-black/60" /> : 'Log in'}
           </button>
         </form>
+
+        </>
+        )}
 
         {/* Footer */}
         <p className="mt-6 text-center text-[13px] text-[#555]">

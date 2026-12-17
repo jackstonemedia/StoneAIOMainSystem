@@ -1,181 +1,156 @@
 import { Link } from 'react-router-dom';
-import { Bot, Target, ArrowRight, Play, Sparkles, GitMerge, MessageSquare, Server } from 'lucide-react';
+import { ArrowRight, Inbox, Users, CalendarCheck, Mail, Workflow, Bot, Check } from 'lucide-react';
+
+const FEATURES = [
+  { icon: Users, title: 'CRM & pipeline', body: 'Every lead, contact, company, and deal in one place — with lead scores explained from real activity, not invented numbers.' },
+  { icon: Inbox, title: 'One inbox', body: 'Customer email and website chats in a single inbox, attached to the contact record so context is never lost.' },
+  { icon: CalendarCheck, title: 'Calendar & booking', body: 'Appointments and public booking connected to contacts and deals, so follow-up happens before work slips.' },
+  { icon: Mail, title: 'Email marketing', body: 'Campaigns and follow-up sequences written with AI help, sent through your own Gmail, with honest delivery states.' },
+  { icon: Workflow, title: 'Automations', body: 'New-lead follow-up, quote reminders, and reactivation that run on real triggers — and tell you when something fails.' },
+  { icon: Bot, title: 'AI Agent', body: 'An operator that reads your workspace, drafts replies and follow-ups, and asks for your approval before anything risky is sent.' },
+];
+
+const PLANS = [
+  { name: 'Free', price: '$0', period: 'forever', desc: 'For exploring the platform.', features: ['CRM & contacts', 'AI Agent included', '100,000 AI tokens/month', 'Community support'] },
+  { name: 'Basic', price: '$19', period: '/month', desc: 'For solo service businesses getting organized.', features: ['Everything in Free', '500,000 AI tokens/month', 'Calendar & booking', '7-day free trial'] },
+  { name: 'Plus', price: '$49', period: '/month', desc: 'For growing businesses that need follow-up.', features: ['Everything in Basic', '2,500,000 AI tokens/month', 'Advanced analytics', '7-day free trial'] },
+  { name: 'Complete', price: '$99', period: '/month', desc: 'For businesses running on Stone AIO.', features: ['Everything in Plus', 'Email marketing + automations', '10,000,000 AI tokens/month', '7-day free trial'] },
+];
 
 export default function Landing() {
   return (
     <div className="min-h-screen bg-bg text-text-main font-sans">
-      {/* Navigation */}
       <nav className="sticky top-0 z-50 bg-bg/80 backdrop-blur-md border-b border-border/50">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="stone-logo w-8 h-8 text-xs">S</div>
             <span className="font-semibold text-sm tracking-tight">Stone AIO</span>
           </div>
-          
           <div className="hidden md:flex items-center gap-8 text-sm font-medium text-text-muted">
-            <a href="#526tures" className="hover:text-text-main transition-colors">Features</a>
+            <a href="#features" className="hover:text-text-main transition-colors">Features</a>
             <a href="#pricing" className="hover:text-text-main transition-colors">Pricing</a>
-            <a href="#" className="hover:text-text-main transition-colors">Docs</a>
+            <a href="#beta" className="hover:text-text-main transition-colors">Beta access</a>
           </div>
-
           <div className="flex items-center gap-4">
-            <Link to="/login" className="text-sm font-medium text-text-muted hover:text-text-main transition-colors">
-              Log In
-            </Link>
-            <Link to="/signup" className="bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 transition-all hover:shadow-lg hover:shadow-primary/25 flex items-center gap-2">
-              Start Free <ArrowRight className="w-4 h-4" />
+            <Link to="/login" className="text-sm font-medium text-text-muted hover:text-text-main transition-colors">Log in</Link>
+            <Link to="/signup" className="bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 transition-all flex items-center gap-2">
+              Start free <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
         </div>
       </nav>
 
-      {/* Hero Section */}
-      <section className="pt-32 pb-24 px-6 text-center max-w-4xl mx-auto">
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-xs font-medium text-primary mb-8 animate-fade-up">
-          <Sparkles className="w-3.5 h-3.5" /> The all-in-one AI platform for creators & businesses
+      <section className="pt-28 pb-20 px-6 text-center max-w-4xl mx-auto">
+        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-xs font-medium text-primary mb-8">
+          Built for service-based businesses
         </div>
-        
-        <h1 className="text-5xl md:text-7xl font-bold tracking-tight leading-[1.05] mb-6 animate-fade-up">
-          Your AI Team,{' '}
-          <span className="text-gradient">Always On</span>
+        <h1 className="text-5xl md:text-6xl font-bold tracking-tight leading-[1.05] mb-6">
+          Capture leads. Respond fast.<br />Never let work slip.
         </h1>
-        
-        <p className="text-lg text-text-muted mb-10 max-w-2xl mx-auto leading-relaxed animate-fade-up" style={{ animationDelay: '100ms' }}>
-          Build workflow automations, launch autonomous AI workers, 
-          and chat with your personal AI assistant — all from one powerful platform.
+        <p className="text-lg text-text-muted mb-10 max-w-2xl mx-auto leading-relaxed">
+          Stone AIO is one operating system for the customer side of your business:
+          CRM, inbox, calendar, email follow-up, automations, and an AI Agent that
+          prepares the next action and asks before anything risky is sent.
         </p>
-
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 animate-fade-up" style={{ animationDelay: '200ms' }}>
-          <Link to="/signup" className="w-full sm:w-auto bg-primary text-white px-8 py-3.5 rounded-lg font-medium hover:bg-primary/90 transition-all hover:shadow-lg hover:shadow-primary/25 flex items-center justify-center gap-2">
-            Start Building Free
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+          <Link to="/signup" className="w-full sm:w-auto bg-primary text-white px-8 py-3.5 rounded-lg font-medium hover:bg-primary/90 transition-all flex items-center justify-center gap-2">
+            Start free <ArrowRight className="w-4 h-4" />
           </Link>
-          <button className="w-full sm:w-auto bg-surface text-text-main border border-border px-8 py-3.5 rounded-lg font-medium hover:bg-surface-hover transition-colors flex items-center justify-center gap-2">
-            <Play className="w-4 h-4" /> Watch Demo
-          </button>
+          <a href="#features" className="w-full sm:w-auto bg-surface text-text-main border border-border px-8 py-3.5 rounded-lg font-medium hover:bg-surface-hover transition-colors flex items-center justify-center gap-2">
+            See how it works
+          </a>
         </div>
-        <p className="text-xs text-text-muted mt-4">Free forever plan · No credit card required</p>
+        <p className="text-xs text-text-muted mt-4">Free plan available · Beta testers get a free 30-day trial through a special access link</p>
       </section>
 
-      {/* Social Proof */}
-      <section className="border-y border-border bg-surface/50 py-8">
-        <div className="max-w-5xl mx-auto px-6 grid grid-cols-2 md:grid-cols-4 gap-8 text-center stagger-children">
-          <div>
-            <div className="text-3xl font-bold mb-1">12k+</div>
-            <div className="text-xs text-text-muted uppercase tracking-wider font-medium">Agents Deployed</div>
-          </div>
-          <div>
-            <div className="text-3xl font-bold mb-1">4,500</div>
-            <div className="text-xs text-text-muted uppercase tracking-wider font-medium">Users</div>
-          </div>
-          <div>
-            <div className="text-3xl font-bold mb-1">2.4M</div>
-            <div className="text-xs text-text-muted uppercase tracking-wider font-medium">Tasks Completed</div>
-          </div>
-          <div>
-            <div className="text-3xl font-bold mb-1">99.9%</div>
-            <div className="text-xs text-text-muted uppercase tracking-wider font-medium">Uptime</div>
-          </div>
+      <section className="border-y border-border bg-surface/50 py-8 px-6">
+        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm font-medium text-text-muted">
+          {['Capture', 'Respond', 'Qualify', 'Book / Sell', 'Follow up', 'Retain'].map((step, i, arr) => (
+            <span key={step} className="flex items-center gap-3">
+              <span className="text-text-main">{step}</span>
+              {i < arr.length - 1 && <ArrowRight className="w-3.5 h-3.5" />}
+            </span>
+          ))}
         </div>
       </section>
 
-      {/* 4 Agent Types */}
       <section id="features" className="py-24 px-6 max-w-6xl mx-auto">
         <div className="text-center mb-16">
-          <h2 className="text-xs font-semibold text-primary uppercase tracking-widest mb-3">Four Powerful AI Agents</h2>
-          <p className="text-3xl md:text-4xl font-bold">The right agent for every job</p>
+          <h2 className="text-xs font-semibold text-primary uppercase tracking-widest mb-3">One platform</h2>
+          <p className="text-3xl md:text-4xl font-bold">Everything connected, nothing bolted on</p>
         </div>
-
-        <div className="grid md:grid-cols-2 gap-6 stagger-children">
-          {/* Workflow Agent */}
-          <div className="bg-surface border border-border rounded-2xl p-8 relative overflow-hidden group hover:border-teal/50 transition-all hover:shadow-lg">
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-teal to-teal/50" />
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal/10 text-teal text-xs font-medium mb-6">
-              <GitMerge className="w-3.5 h-3.5" /> Workflow Agent
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {FEATURES.map((f) => (
+            <div key={f.title} className="bg-surface border border-border rounded-2xl p-8">
+              <f.icon className="w-6 h-6 text-primary mb-5" />
+              <h3 className="text-lg font-semibold mb-2">{f.title}</h3>
+              <p className="text-text-muted text-sm leading-relaxed">{f.body}</p>
             </div>
-            <h3 className="text-xl font-semibold mb-3">Visual Automation Builder</h3>
-            <p className="text-text-muted text-sm leading-relaxed">
-              Build powerful automations with a drag-and-drop canvas. Connect 500+ apps, 
-              add AI at every step, and trigger from events, schedules, or webhooks. 
-              Like n8n and Zapier, but with AI native intelligence.
-            </p>
-          </div>
-
-          {/* Autonomous AI SDR */}
-          <div className="bg-surface border border-border rounded-2xl p-8 relative overflow-hidden group hover:border-light-purple/50 transition-all hover:shadow-lg">
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-light-purple to-light-purple/50" />
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-purple/10 text-light-purple text-xs font-medium mb-6">
-              <Target className="w-3.5 h-3.5" /> Autonomous AI SDR
-            </div>
-            <h3 className="text-xl font-semibold mb-3">Self-Driving Outreach Engine</h3>
-            <p className="text-text-muted text-sm leading-relaxed">
-              Autonomously research prospect websites, craft bespoke 1-to-1 cold outreach sequences, 
-              handle replies, and book qualified meetings directly into your calendar.
-            </p>
-          </div>
-
-          {/* Autonomous Agent */}
-          <div className="bg-surface border border-border rounded-2xl p-8 relative overflow-hidden group hover:border-purple/50 transition-all hover:shadow-lg">
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-purple to-purple/50" />
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-purple/10 text-purple text-xs font-medium mb-6">
-              <Bot className="w-3.5 h-3.5" /> Autonomous Agent
-            </div>
-            <h3 className="text-xl font-semibold mb-3">Goal-Driven AI Workers</h3>
-            <p className="text-text-muted text-sm leading-relaxed">
-              Give it a goal and watch it plan, research, create workflows, and execute. 
-              Self-directing agents that work inside your Cloud Computer with safe, 
-              granular access controls.
-            </p>
-          </div>
-
-          {/* AI Assistant */}
-          <div className="bg-surface border border-border rounded-2xl p-8 relative overflow-hidden group hover:border-primary/50 transition-all hover:shadow-lg">
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-primary/50" />
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-xs font-medium mb-6">
-              <MessageSquare className="w-3.5 h-3.5" /> AI Assistant
-            </div>
-            <h3 className="text-xl font-semibold mb-3">Your Personal AI Partner</h3>
-            <p className="text-text-muted text-sm leading-relaxed">
-              A Claude-level AI assistant that works across your entire platform. 
-              Manage projects Notion-style, customize its personality, and let it 
-              control every tool in your workspace.
-            </p>
-          </div>
+          ))}
         </div>
       </section>
 
-      {/* Cloud Computer Section */}
-      <section className="py-24 px-6 bg-surface/50 border-y border-border">
-        <div className="max-w-4xl mx-auto text-center">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-xs font-medium text-primary mb-6">
-            <Server className="w-3.5 h-3.5" /> Cloud Computer
-          </div>
-          <h2 className="text-3xl md:text-4xl font-bold mb-4">Your AI's home base</h2>
-          <p className="text-text-muted text-lg max-w-2xl mx-auto mb-12 leading-relaxed">
-            A secure cloud environment where your AI agents live and work. 
-            Terminal access, file management, and full control — like having a virtual 
-            office for your AI team.
+      <section id="beta" className="py-20 px-6 bg-surface/50 border-y border-border">
+        <div className="max-w-3xl mx-auto text-center">
+          <h2 className="text-3xl md:text-4xl font-bold mb-4">Now onboarding beta businesses</h2>
+          <p className="text-text-muted text-lg leading-relaxed mb-8">
+            Our first customers are service-based businesses testing Stone AIO free for
+            30 days through a special access link, with a Discord community shaping
+            what gets built next. No card required for beta access.
           </p>
-          <Link to="/signup" className="inline-flex bg-primary text-white px-8 py-3.5 rounded-lg font-medium hover:bg-primary/90 transition-all hover:shadow-lg hover:shadow-primary/25 items-center gap-2">
-            Get Started <ArrowRight className="w-4 h-4" />
+          <Link to="/signup" className="inline-flex bg-primary text-white px-8 py-3.5 rounded-lg font-medium hover:bg-primary/90 transition-all items-center justify-center gap-2">
+            Create your account <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       </section>
-      
-      {/* Footer CTA */}
-      <section className="py-24 px-6 text-center">
-        <h2 className="text-3xl md:text-4xl font-bold mb-6">Ready to build your AI team?</h2>
-        <p className="text-text-muted mb-8 text-lg">Start building for free today. No credit card required.</p>
-        <Link to="/signup" className="inline-flex bg-primary text-white px-8 py-3.5 rounded-lg font-medium hover:bg-primary/90 transition-all hover:shadow-lg hover:shadow-primary/25 items-center justify-center gap-2">
-          Create Free Account
+
+      <section id="pricing" className="py-24 px-6 max-w-6xl mx-auto">
+        <div className="text-center mb-16">
+          <h2 className="text-xs font-semibold text-primary uppercase tracking-widest mb-3">Pricing</h2>
+          <p className="text-3xl md:text-4xl font-bold">Simple plans that grow with you</p>
+          <p className="text-text-muted mt-4">Paid plans include a 7-day free trial. The AI Agent is included on every tier.</p>
+        </div>
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {PLANS.map((plan) => (
+            <div key={plan.name} className="bg-surface border border-border rounded-2xl p-8 flex flex-col">
+              <h3 className="text-lg font-semibold">{plan.name}</h3>
+              <p className="text-sm text-text-muted mt-1 mb-6">{plan.desc}</p>
+              <div className="mb-6">
+                <span className="text-4xl font-bold">{plan.price}</span>
+                <span className="text-text-muted text-sm"> {plan.period}</span>
+              </div>
+              <ul className="space-y-2.5 text-sm text-text-muted flex-1">
+                {plan.features.map((feature) => (
+                  <li key={feature} className="flex items-start gap-2">
+                    <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+              <Link to="/signup" className="mt-8 text-center bg-primary text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90 transition-all">Start free</Link>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="py-20 px-6 text-center border-t border-border">
+        <h2 className="text-3xl md:text-4xl font-bold mb-4">Run the customer side of your business in one place</h2>
+        <p className="text-text-muted mb-8 text-lg">Start on the free plan, or join the beta with a special access link.</p>
+        <Link to="/signup" className="inline-flex bg-primary text-white px-8 py-3.5 rounded-lg font-medium hover:bg-primary/90 transition-all items-center justify-center gap-2">
+          Start free <ArrowRight className="w-4 h-4" />
         </Link>
       </section>
 
-      {/* Footer */}
       <footer className="border-t border-border py-8 px-6">
-        <div className="max-w-7xl mx-auto flex items-center justify-between text-sm text-text-muted">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-text-muted">
           <div className="flex items-center gap-2">
             <div className="stone-logo w-6 h-6 text-[8px]">S</div>
             <span className="font-medium">Stone AIO</span>
+          </div>
+          <div className="flex items-center gap-6">
+            <Link to="/terms" className="hover:text-text-main transition-colors">Terms</Link>
+            <Link to="/privacy" className="hover:text-text-main transition-colors">Privacy</Link>
+            <Link to="/login" className="hover:text-text-main transition-colors">Log in</Link>
           </div>
           <p>© 2026 Stone AIO. All rights reserved.</p>
         </div>
