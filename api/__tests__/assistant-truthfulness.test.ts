@@ -208,7 +208,7 @@ describe('Phase 2 — send_sms fails honestly (no Twilio dispatch)', () => {
     mockDb.contact.findFirst.mockResolvedValue({ firstName: 'Bob', lastName: 'Smith', dndEnabled: false });
     await expect(
       tool('send_sms').execute({ phoneNumber: '+15551234567', message: 'Hi', contactId: 'ct_1' }, ctx)
-    ).rejects.toThrow('SMS sending is not set up');
+    ).rejects.toThrow('SMS is not available yet');
     expect(mockDb.conversation.create).not.toHaveBeenCalled();
     expect(mockDb.conversationMessage.create).not.toHaveBeenCalled();
     expect(mockDb.contactEvent.create).not.toHaveBeenCalled();
@@ -224,7 +224,7 @@ describe('Phase 2 — manual Conversations-UI sends fail honestly too', () => {
       inboxChannel: { channelType: 'sms' },
     });
     await expect(createMessage('ws_1', 'iconvo_1', agentSend)).rejects.toThrow(
-      'SMS sending is not set up'
+      'SMS is not available yet'
     );
     expect(mockDb.inboxMessage.create).not.toHaveBeenCalled();
   });

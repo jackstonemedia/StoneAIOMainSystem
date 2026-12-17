@@ -84,7 +84,7 @@ export default function InviteAcceptPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-bg text-text-main p-4">
       <div className="bg-surface border border-border rounded-[16px] w-full max-w-md p-8 shadow-2xl text-center">
-        <h1 className="text-[20px] font-black mb-1">Stone AIO</h1>
+        <div className="flex items-center justify-center gap-2.5 mb-1"><div className="stone-logo w-8 h-8 text-xs">S</div><span className="font-semibold text-sm tracking-tight">Stone AIO</span></div>
         {state.kind === 'loading' && <p className="text-[13px] text-text-muted mt-4">Checking your invite…</p>}
 
         {state.kind === 'error' && (
@@ -107,17 +107,18 @@ export default function InviteAcceptPage() {
               Expires {new Date(state.info.expiresAt).toLocaleDateString()}
             </p>
             {!isSignedIn && (
-              <p className="text-[12px] text-amber mt-4">
+              <p className="text-[12px] text-amber-500 mt-4">
                 You'll need a Stone AIO account — sign up, then open this link again to join.
               </p>
             )}
-            <button onClick={handleAccept} disabled={busy} className="btn-primary mt-6 px-6 py-2.5 text-[13px] w-full">
+            <button onClick={handleAccept} disabled={busy || !isSignedIn} className="btn-primary mt-6 px-6 py-2.5 text-[13px] w-full disabled:opacity-50">
               {busy ? 'Joining…' : `Accept invite & join ${state.info.workspaceName}`}
             </button>
             {!isSignedIn && (
-              <Link to="/login" className="block mt-3 text-[13px] font-semibold text-primary hover:opacity-80">
-                Sign in first
-              </Link>
+              <div className="mt-3 flex items-center justify-center gap-4 text-[13px] font-semibold">
+                <Link to="/signup" className="text-primary hover:opacity-80">Sign up</Link>
+                <Link to="/login" className="text-primary hover:opacity-80">Log in</Link>
+              </div>
             )}
           </>
         )}
@@ -128,7 +129,7 @@ export default function InviteAcceptPage() {
             <p className="text-[13px] text-text-muted mt-2">
               You're not signed in. Sign in (or sign up), then open this invite link again to join.
             </p>
-            <Link to="/login" className="btn-primary mt-6 inline-block px-4 py-2 text-[13px]">Sign in</Link>
+            <div className="mt-6 flex items-center justify-center gap-3"><Link to="/login" className="btn-primary inline-block px-4 py-2 text-[13px]">Log in</Link><Link to="/signup" className="text-[13px] font-semibold text-primary hover:opacity-80">Sign up</Link></div>
           </>
         )}
 
@@ -136,7 +137,7 @@ export default function InviteAcceptPage() {
           <>
             <p className="text-[15px] font-bold mt-4">You're already a member</p>
             <p className="text-[13px] text-text-muted mt-2">This account already belongs to the workspace.</p>
-            <Link to="/crm" className="btn-primary mt-6 inline-block px-4 py-2 text-[13px]">Go to the workspace</Link>
+            <Link to="/dashboard" className="btn-primary mt-6 inline-block px-4 py-2 text-[13px]">Go to the workspace</Link>
           </>
         )}
 
@@ -144,7 +145,7 @@ export default function InviteAcceptPage() {
           <>
             <p className="text-[15px] font-bold mt-4">Welcome aboard</p>
             <p className="text-[13px] text-text-muted mt-2">You've joined the workspace.</p>
-            <Link to="/crm" className="btn-primary mt-6 inline-block px-4 py-2 text-[13px]">Open the workspace</Link>
+            <Link to="/dashboard" className="btn-primary mt-6 inline-block px-4 py-2 text-[13px]">Open the workspace</Link>
           </>
         )}
       </div>

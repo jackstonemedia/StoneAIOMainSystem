@@ -22,11 +22,11 @@ const STARTER_TEMPLATES = [
   {
     id: 'starter-welcome',
     name: '👋 Welcome & Onboarding',
-    subject: 'Welcome to our platform, {{first_name}}! Here is your quick start guide',
+    subject: 'Welcome to our platform, {{contact.first_name | fallback:"there"}}! Here is your quick start guide',
     category: 'Onboarding',
     description: 'Warm greeting email with getting started steps and helpful resource links.',
     html: `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; padding: 32px; border-radius: 12px; border: 1px solid #e5e7eb;">
-  <h1 style="color: #4f46e5; font-size: 24px; font-weight: bold; margin-bottom: 16px;">Welcome aboard, {{first_name}}! 🎉</h1>
+  <h1 style="color: #52677D; font-size: 24px; font-weight: bold; margin-bottom: 16px;">Welcome aboard, {{contact.first_name | fallback:"there"}}! 🎉</h1>
   <p style="color: #374151; font-size: 16px; line-height: 1.6;">We are thrilled to have you with us. Our mission is to help you grow your business effortlessly with powerful automated tools.</p>
   
   <div style="background-color: #f3f4f6; padding: 20px; border-radius: 8px; margin: 24px 0;">
@@ -39,49 +39,49 @@ const STARTER_TEMPLATES = [
   </div>
 
   <div style="text-align: center; margin: 32px 0;">
-    <a href="#" style="background-color: #4f46e5; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Go to Dashboard &rarr;</a>
+    <a href="https://your-website.com" style="background-color: #52677D; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Go to Dashboard &rarr;</a>
   </div>
 
   <p style="color: #6b7280; font-size: 14px;">If you have any questions, reply directly to this email — our team is here for you.</p>
   <hr style="border: none; border-top: 1px solid #e5e7eb; margin-top: 32px;" />
-  <p style="color: #9ca3af; font-size: 12px; text-align: center;">Sent via Stone AIO</p>
+  
 </div>`,
   },
   {
     id: 'starter-promo',
     name: '🎉 Special Discount Offer',
-    subject: 'Special offer inside: Save 25% on your next order, {{first_name}}!',
+    subject: 'Special offer inside: Save 25% on your next order, {{contact.first_name | fallback:"there"}}!',
     category: 'Promotional',
     description: 'High-converting sales email with promotional coupon badge and CTA.',
     html: `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; padding: 32px; border-radius: 12px; border: 1px solid #e5e7eb;">
-  <div style="background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); color: #ffffff; padding: 24px; border-radius: 10px; text-align: center; margin-bottom: 24px;">
+  <div style="background: #28364D; color: #ffffff; padding: 24px; border-radius: 10px; text-align: center; margin-bottom: 24px;">
     <span style="background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 20px; font-size: 12px; text-transform: uppercase;">Exclusive VIP Offer</span>
     <h1 style="font-size: 28px; margin: 12px 0 6px 0;">Get 25% Off Everything</h1>
-    <p style="margin: 0; opacity: 0.9;">Limited time offer for {{first_name}}</p>
+    <p style="margin: 0; opacity: 0.9;">Limited time offer for {{contact.first_name | fallback:"there"}}</p>
   </div>
 
-  <p style="color: #374151; font-size: 16px; line-height: 1.6;">Hi {{first_name}}, as one of our valued members, we want to give you an exclusive discount on your next service upgrade.</p>
+  <p style="color: #374151; font-size: 16px; line-height: 1.6;">Hi {{contact.first_name | fallback:"there"}}, as one of our valued members, we want to give you an exclusive discount on your next service upgrade.</p>
   
-  <div style="border: 2px dashed #6366f1; background-color: #f5f3ff; text-align: center; padding: 20px; border-radius: 10px; margin: 24px 0;">
+  <div style="border: 2px dashed #52677D; background-color: #eef2f6; text-align: center; padding: 20px; border-radius: 10px; margin: 24px 0;">
     <p style="color: #6b7280; font-size: 12px; text-transform: uppercase; margin: 0 0 6px 0;">Your Promo Code</p>
-    <span style="font-size: 26px; font-weight: bold; color: #4f46e5; letter-spacing: 2px;">SAVE25</span>
+    <span style="font-size: 26px; font-weight: bold; color: #52677D; letter-spacing: 2px;">SAVE25</span>
   </div>
 
   <div style="text-align: center; margin: 32px 0;">
-    <a href="#" style="background-color: #4f46e5; color: #ffffff; padding: 14px 32px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Claim 25% Discount Now &rarr;</a>
+    <a href="https://your-website.com" style="background-color: #52677D; color: #ffffff; padding: 14px 32px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Claim 25% Discount Now &rarr;</a>
   </div>
 </div>`,
   },
   {
     id: 'starter-announcement',
     name: '🚀 Product Launch / Announcement',
-    subject: 'Introducing our newest feature update for {{first_name}}',
+    subject: 'Introducing our newest feature update for {{contact.first_name | fallback:"there"}}',
     category: 'Product',
     description: 'Clean announcement design with hero highlight and key feature list.',
     html: `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; padding: 32px; border-radius: 12px; border: 1px solid #e5e7eb;">
-  <span style="color: #4f46e5; font-weight: bold; font-size: 14px; text-transform: uppercase;">Product Update</span>
+  <span style="color: #52677D; font-weight: bold; font-size: 14px; text-transform: uppercase;">Product Update</span>
   <h1 style="color: #111827; font-size: 26px; margin: 8px 0 16px 0;">Big News: Smarter Campaigns Are Here 🚀</h1>
-  <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">Hi {{first_name}}, we just released our newest update designed to help you organize contacts and send personalized campaigns faster than ever.</p>
+  <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">Hi {{contact.first_name | fallback:"there"}}, we just released our newest update designed to help you organize contacts and send personalized campaigns faster than ever.</p>
 
   <ul style="color: #374151; font-size: 15px; line-height: 1.8; padding-left: 20px;">
     <li><strong>Live Smart List Syncing</strong> — Filter contacts dynamically by tags</li>
@@ -90,7 +90,7 @@ const STARTER_TEMPLATES = [
   </ul>
 
   <div style="text-align: center; margin: 32px 0;">
-    <a href="#" style="background-color: #111827; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Explore What's New &rarr;</a>
+    <a href="https://your-website.com" style="background-color: #111827; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Explore What's New &rarr;</a>
   </div>
 </div>`,
   },
@@ -172,8 +172,8 @@ export default function TemplatesList() {
     setEditingTemplate({
       id: '',
       name: 'New Custom Template',
-      subject: 'Special Message for {{first_name}}',
-      html: `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px;">\n  <h2>Hello {{first_name}},</h2>\n  <p>Write your email content here…</p>\n</div>`,
+      subject: 'Special Message for {{contact.first_name | fallback:"there"}}',
+      html: `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px;">\n  <h2>Hello {{contact.first_name | fallback:"there"}},</h2>\n  <p>Write your email content here…</p>\n</div>`,
     });
     setEditorTab('edit');
     setErrorMsg('');
@@ -644,7 +644,7 @@ export default function TemplatesList() {
                 <input
                   value={editingTemplate.subject || ''}
                   onChange={e => setEditingTemplate({ ...editingTemplate, subject: e.target.value })}
-                  placeholder="e.g. Special offer for {{first_name}}"
+                  placeholder={'e.g. Special offer for {{contact.first_name | fallback:"there"}}'}
                   className="w-full bg-surface border border-border/60 rounded-xl px-4 py-2.5 text-[13px] text-text-main font-medium focus:outline-none focus:border-primary transition-all hover:border-border"
                 />
               </div>
@@ -653,7 +653,7 @@ export default function TemplatesList() {
               {editorTab === 'edit' && (
                 <div className="flex items-center gap-2 flex-wrap text-xs text-text-muted">
                   <span className="font-semibold text-text-muted">Insert tag:</span>
-                  {['{{first_name}}', '{{last_name}}', '{{email}}'].map(tag => (
+                  {['{{contact.first_name | fallback:"there"}}', '{{last_name}}', '{{email}}'].map(tag => (
                     <button
                       key={tag}
                       onClick={() => setEditingTemplate({ ...editingTemplate, html: (editingTemplate.html || '') + ' ' + tag })}

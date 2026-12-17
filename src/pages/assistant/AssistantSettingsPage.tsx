@@ -598,7 +598,7 @@ export default function AssistantSettingsPage() {
                   <div className="space-y-2.5">
                     <label className="flex items-center justify-between p-3 rounded-xl bg-bg-secondary/40 border border-border/40 cursor-pointer">
                       <div>
-                        <div className="text-xs font-medium text-text-main">Sending Real Emails & SMS</div>
+                        <div className="text-xs font-medium text-text-main">Sending Real Emails</div>
                         <div className="text-[11px] text-text-muted">Always show preview card before dispatching outbound messages</div>
                       </div>
                       <input

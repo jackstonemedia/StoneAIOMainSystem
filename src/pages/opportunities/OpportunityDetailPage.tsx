@@ -662,7 +662,6 @@ export default function OpportunityDetailPage() {
                 {[
                   { id: 'internal', label: 'Internal Note' },
                   { id: 'email', label: 'Email' },
-                  { id: 'sms', label: 'SMS' },
                 ].map(t => (
                   <button
                     key={t.id}
@@ -688,7 +687,7 @@ export default function OpportunityDetailPage() {
                       ? 'Type internal deal note...'
                       : commsTab === 'email'
                       ? 'Compose email to contact...'
-                      : 'Type SMS message...'
+                      : 'Type a message...'
                   }
                 />
 

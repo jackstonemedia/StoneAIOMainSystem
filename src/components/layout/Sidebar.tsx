@@ -122,12 +122,12 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
           ]
         },
         { 
-          name: 'Conversations',
+          name: 'Inbox',
           path: '/conversations',      
           icon: MessageSquare,
         },
         ...(FEATURES.assistant ? [{
-          name: 'AI Assistant',
+          name: 'AI Agent',
           path: '/assistant',
           icon: Bot,
         }] : []),
@@ -162,8 +162,6 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
             { name: 'Automations', path: '/email-marketing/automations' },
             { name: 'Analytics',   path: '/email-marketing/analytics' },
             { name: 'Templates',   path: '/email-marketing/templates' },
-            { name: 'Landing Pages', path: '/email-marketing/landing-pages' },
-            { name: 'Funnels',       path: '/email-marketing/funnels' },
             { name: 'Suppression', path: '/email-marketing/suppression' },
             { name: 'Profile',     path: '/email-marketing/profile' },
             { name: 'Outreach Mailboxes', path: '/settings?tab=outreach' },
@@ -180,8 +178,6 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
           icon: Zap,
           subItems: [
             { name: 'Workflows', path: '/automations' },
-            { name: 'Runs', path: '/automations/runs' },
-            { name: 'Connections', path: '/automations/connections' },
             { name: 'Tables', path: '/automations/tables' },
             { name: 'Releases', path: '/automations/releases' },
           ]
@@ -509,13 +505,6 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
                   style={{ color: 'var(--sidebar-text-muted)' }}
                 >
                   <Settings className="w-[14px] h-[14px] shrink-0" strokeWidth={2} /> Settings
-                </button>
-                <button
-                  onClick={() => setProfileMenuOpen(false)}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium transition-colors hover:bg-[var(--sidebar-active)]"
-                  style={{ color: 'var(--sidebar-text-muted)' }}
-                >
-                  <HelpCircle className="w-[14px] h-[14px] shrink-0" strokeWidth={2} /> Help & Support
                 </button>
                 <div className="my-1" style={{ height: '1px', background: 'var(--border)' }} />
                 <button

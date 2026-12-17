@@ -427,7 +427,7 @@ export const communicationTools: ToolDefinition[] = [
   // 5. send_sms
   {
     name: 'send_sms',
-    description: 'Send an outbound SMS message to a contact phone number.',
+    description: 'SMS is not available at launch. If the user asks to text someone, explain SMS is not available yet and offer email or a task instead. Never claim a text was sent.',
     risk: 'send',
     capability: 'send_sms',
     minimumRole: 'member',
@@ -451,11 +451,11 @@ export const communicationTools: ToolDefinition[] = [
         }
       }
 
-      // SMS sending is not set up — there is no Twilio dispatch anywhere in
+      // SMS is not available yet — there is no Twilio dispatch anywhere in
       // the assistant. Fail honestly instead of recording a fake 'sent'.
       // (The DND check above still runs first: a DND refusal is the more
       // specific answer when it applies.)
-      throw new Error('SMS sending is not set up. Connect a Twilio account to enable SMS sending.');
+      throw new Error('SMS is not available yet. Offer to send an email or create a follow-up task instead.');
     },
   },
 ];

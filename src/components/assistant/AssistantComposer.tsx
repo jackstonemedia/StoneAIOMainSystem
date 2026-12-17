@@ -73,11 +73,6 @@ export function AssistantComposer({
   const [isRecording, setIsRecording] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
-  // Model selection
-  const [selectedModel, setSelectedModel] = useState<'Sonnet 5.5 Extra' | 'Sonnet 4.6' | 'Haiku 4.5'>('Sonnet 5.5 Extra');
-  const [modelMenuOpen, setModelMenuOpen] = useState(false);
-  const modelMenuRef = useRef<HTMLDivElement>(null);
-
   // Thinking Mode selection (Auto / Deep Thinking / Standard)
   const [thinkingMode, setThinkingMode] = useState<ThinkingMode>(() =>
     thinking === 'extended' ? 'deep' : 'auto'
@@ -140,9 +135,6 @@ export function AssistantComposer({
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       const target = e.target as Node;
-      if (modelMenuRef.current && !modelMenuRef.current.contains(target)) {
-        setModelMenuOpen(false);
-      }
       if (modeMenuRef.current && !modeMenuRef.current.contains(target)) {
         setModeMenuOpen(false);
       }
@@ -152,7 +144,6 @@ export function AssistantComposer({
     }
     function handleKeyDown(e: globalThis.KeyboardEvent) {
       if (e.key === 'Escape') {
-        setModelMenuOpen(false);
         setModeMenuOpen(false);
         setProjectMenuOpen(false);
       }
@@ -600,42 +591,10 @@ export function AssistantComposer({
           )}
         </div>
 
-        {/* Bottom Right: Model Name & Auto/Deep Thinking Mode */}
+        {/* Bottom Right: Agent label & thinking mode */}
         <div className="flex items-center gap-3">
-          {/* Model Selector */}
-          <div ref={modelMenuRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setModelMenuOpen(!modelMenuOpen)}
-              className="text-[12px] font-medium text-[#8A8A8D] hover:text-white transition-colors cursor-pointer flex items-center gap-1"
-            >
-              <span>{selectedModel.split(' ')[0]} {selectedModel.split(' ')[1]}</span>
-              {selectedModel.includes('Extra') && (
-                <span className="text-[10px] text-[#707073]">Extra</span>
-              )}
-            </button>
-
-            {modelMenuOpen && (
-              <div className="absolute bottom-full right-0 mb-2 w-44 rounded-xl bg-[#2A2A2B] border border-[#3E3E3E] shadow-xl p-1 z-50 text-xs animate-in fade-in zoom-in-95">
-                {(['Sonnet 5.5 Extra', 'Sonnet 4.6', 'Haiku 4.5'] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => {
-                      setSelectedModel(m);
-                      setModelMenuOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-colors ${
-                      selectedModel === m ? 'bg-[#3A3A3B] text-white font-medium' : 'text-[#8A8A8D] hover:text-white hover:bg-[#343435]'
-                    }`}
-                  >
-                    <span>{m}</span>
-                    {selectedModel === m && <Check className="w-3.5 h-3.5 text-white" />}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          {/* Honest agent label — backend model is not user-selectable at launch */}
+          <span className="text-[12px] font-medium text-[#8A8A8D]">AI Agent</span>
 
           {/* Mode Selector: Auto / Deep Thinking / Standard */}
           <div ref={modeMenuRef} className="relative">
@@ -652,9 +611,9 @@ export function AssistantComposer({
             {modeMenuOpen && (
               <div className="absolute bottom-full right-0 mb-2 w-48 rounded-xl bg-[#2A2A2B] border border-[#3E3E3E] shadow-xl p-1 z-50 text-xs animate-in fade-in zoom-in-95">
                 {[
-                  { id: 'auto', label: 'Auto', desc: 'Balanced intelligence & speed', think: 'auto', modeVal: 'full' },
-                  { id: 'deep', label: 'Deep Thinking', desc: 'Extended reasoning chain', think: 'extended', modeVal: 'full' },
-                  { id: 'standard', label: 'Standard', desc: 'Fast, direct responses', think: 'auto', modeVal: 'draft' },
+                  { id: 'auto', label: 'Auto', desc: 'Balanced intelligence & speed', think: 'auto' },
+                  { id: 'deep', label: 'Deep Thinking', desc: 'Extended reasoning chain', think: 'extended' },
+                  { id: 'standard', label: 'Standard', desc: 'Fast, direct responses', think: 'auto' },
                 ].map((item) => (
                   <button
                     key={item.id}
@@ -662,7 +621,6 @@ export function AssistantComposer({
                     onClick={() => {
                       setThinkingMode(item.id as ThinkingMode);
                       onThinkingChange?.(item.think as any);
-                      onModeChange(item.modeVal as AccessMode);
                       setModeMenuOpen(false);
                     }}
                     className={`w-full flex items-start justify-between px-2.5 py-2 rounded-lg text-left transition-colors ${

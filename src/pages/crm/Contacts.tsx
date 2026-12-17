@@ -475,9 +475,6 @@ export default function Contacts() {
                 <button onClick={handleBulkEmail} className="flex items-center gap-2 px-4 py-2 border border-border bg-surface-hover rounded-[8px] text-[13px] font-semibold text-text-main hover:bg-surface transition-colors shadow-sm card-hover-lift">
                   <Mail className="w-4 h-4" /> Send Email
                 </button>
-                <button onClick={() => { setBulkSmsMessage(''); setPanelOpen('bulk_sms'); }} className="flex items-center gap-2 px-4 py-2 border border-border bg-surface-hover rounded-[8px] text-[13px] font-semibold text-text-main hover:bg-surface transition-colors shadow-sm card-hover-lift">
-                  <Phone className="w-4 h-4" /> Send SMS
-                </button>
                 <button onClick={() => setPanelOpen('bulk_tags')} className="flex items-center gap-2 px-4 py-2 border border-border bg-surface-hover rounded-[8px] text-[13px] font-semibold text-text-main hover:bg-surface transition-colors shadow-sm card-hover-lift">
                   <Filter className="w-4 h-4" /> Add Tags
                 </button>

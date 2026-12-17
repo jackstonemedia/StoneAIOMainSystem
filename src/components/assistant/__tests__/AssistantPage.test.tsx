@@ -26,7 +26,7 @@ describe('Assistant Frontend Components Suite', () => {
 
     expect(screen.getByPlaceholderText('Reply')).toBeInTheDocument();
     expect(screen.getByText('Auto')).toBeInTheDocument();
-    expect(screen.getByText('Sonnet 5.5')).toBeInTheDocument();
+    expect(screen.getByText('AI Agent')).toBeInTheDocument();
     expect(screen.getByText(/Stone AI can make mistakes/)).toBeInTheDocument();
   });
 

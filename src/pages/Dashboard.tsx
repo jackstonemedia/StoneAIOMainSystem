@@ -579,10 +579,10 @@ export default function Dashboard() {
                 </div>
               </div>
 
-              {/* Messages Sent vs Received (Email & SMS Split) */}
+              {/* Messages Sent vs Received */}
               <div className="rounded-[10px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 p-5 space-y-3.5">
                 <h3 className="text-sm font-semibold text-text-main">Messages Sent vs Received</h3>
-                <p className="text-[11px] text-text-muted">Channel split for SMS & Email communication</p>
+                <p className="text-[11px] text-text-muted">Email sent and received in this period</p>
 
                 <div className="space-y-3 pt-1">
                   {/* Email */}
@@ -601,21 +601,6 @@ export default function Dashboard() {
                     </div>
                   </div>
 
-                  {/* SMS */}
-                  <div className="p-3 bg-surface/40 rounded-lg border border-border/40 space-y-2">
-                    <div className="flex items-center justify-between text-xs font-medium">
-                      <span className="flex items-center gap-1.5 text-text-main">
-                        <MessageSquare className="w-3.5 h-3.5 text-emerald-400" /> SMS Messages
-                      </span>
-                      <span className="text-text-muted font-mono">
-                        {(conversations?.messages?.smsSent ?? 0) + (conversations?.messages?.smsReceived ?? 0)} total
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-[11px] text-text-muted font-mono">
-                      <span>Sent: <strong className="text-text-main">{conversations?.messages?.smsSent ?? 0}</strong></span>
-                      <span>Received: <strong className="text-text-main">{conversations?.messages?.smsReceived ?? 0}</strong></span>
-                    </div>
-                  </div>
                 </div>
               </div>
 
