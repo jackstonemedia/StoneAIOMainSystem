@@ -366,8 +366,11 @@ async function startServer() {
   app.use('/api/workspaces',     workspacesRouter);
   app.use('/api/invites',         invitesRouter); // accept (authed; lookup is public, above)
   app.use('/api/notifications',  notificationsRouter);
-  app.use('/api/billing',        billingRouter);
-  app.use('/api',                billingRouter); // stripe + public forms
+  // Billing router paths already carry their prefix (/billing/*,
+  // /stripe/*), so it mounts ONCE at /api (Phase 2 Slice 5 — the old
+  // extra /api/billing mount only created dead /api/billing/billing/*
+  // duplicates; every client call is /api/billing/* via this mount).
+  app.use('/api',                billingRouter);
   app.use('/api/workflows',      workflowRouter);
   app.use('/api/tables',         tablesRouter);
   app.use('/api/channels',       channelsRouter);

@@ -302,7 +302,11 @@ router.patch('/connections/:id', async (req, res) => {
       data,
     });
 
-    res.json(updated);
+    // Safe fields only (Phase 2 Slice 5): the raw row carries
+    // credentialsJson (encrypted OAuth/Twilio secrets) — it must never
+    // leave the server, same select as GET /connections.
+    const { credentialsJson: _omit, ...safe } = updated as any;
+    res.json(safe);
   } catch (e) { res.status(500).json({ error: String(e) }); }
 });
 
@@ -374,7 +378,8 @@ router.post('/sms/provision', async (req, res) => {
         status: 'ACTIVE',
       },
     });
-    res.json({ success: true, connection: provisioned });
+    const { credentialsJson: _omitCreds, ...safeProvisioned } = provisioned as any;
+    res.json({ success: true, connection: safeProvisioned });
   } catch (e) {
     console.error('[Twilio] Provision failed:', e);
     res.status(502).json({ error: `Could not provision this number from Twilio: ${e instanceof Error ? e.message : String(e)}` });

@@ -18,17 +18,25 @@ export default function Billing() {
     const sessionId = searchParams.get('session_id');
 
     if (success) {
+      // ?success=true alone proves nothing (anyone can craft the URL).
+      // Only a verified session (success:true from the server) plus a
+      // status refetch earns the Activated toast (Phase 2 Slice 5).
       if (sessionId) {
         apiClient.post('/billing/verify-session', { sessionId })
-          .then((res) => {
-            const planName = res.data?.planName || 'your new plan';
-            toast('success', 'Subscription Activated!', `Successfully upgraded to ${planName}. Your credits have been updated.`);
-            qc.invalidateQueries({ queryKey: ['billing', 'status'] });
-            qc.invalidateQueries({ queryKey: ['billing', 'invoices'] });
+          .then(async (res) => {
+            if (res.data?.success === true) {
+              await qc.invalidateQueries({ queryKey: ['billing', 'status'] });
+              qc.invalidateQueries({ queryKey: ['billing', 'invoices'] });
+              const planName = res.data?.planName || 'your new plan';
+              toast('success', 'Subscription Activated!', `Successfully upgraded to ${planName}.`);
+            } else {
+              toast('error', 'Checkout not completed', 'Stripe did not confirm a completed payment, so your plan is unchanged.');
+              qc.invalidateQueries({ queryKey: ['billing', 'status'] });
+            }
           })
           .catch((err) => {
             console.error('Session verify failed:', err);
-            toast('info', 'Subscription Updated', 'Your plan updates are being processed.');
+            toast('error', 'Could not verify checkout', err?.response?.data?.error || 'Your plan is unchanged until Stripe confirms payment. Refresh to check your current plan.');
             qc.invalidateQueries({ queryKey: ['billing', 'status'] });
           })
           .finally(() => {
@@ -37,9 +45,7 @@ export default function Billing() {
             setSearchParams(searchParams, { replace: true });
           });
       } else {
-        toast('success', 'Subscription Activated!', 'Your plan has been updated and your credits are ready to use.');
-        qc.invalidateQueries({ queryKey: ['billing', 'status'] });
-        qc.invalidateQueries({ queryKey: ['billing', 'invoices'] });
+        // Crafted / stale success param with no session: ignore it.
         searchParams.delete('success');
         searchParams.delete('session_id');
         setSearchParams(searchParams, { replace: true });
@@ -52,37 +58,22 @@ export default function Billing() {
   }, [searchParams, setSearchParams, toast, qc]);
 
   // Fetch live workspace subscription status
-  const { data: billingStatus, isLoading: isStatusLoading } = useQuery({
+  // A failed status fetch is an ERROR, not the Free plan (Slice 5) —
+  // rendering Free on error told paying users they had been downgraded.
+  const { data: billingStatus, isLoading: isStatusLoading, isError: isStatusError, refetch: refetchStatus } = useQuery({
     queryKey: ['billing', 'status'],
     queryFn: async () => {
-      try {
-        const { data } = await apiClient.get('/billing/subscription-status');
-        return data;
-      } catch {
-        return {
-          plan: 'free',
-          planName: 'Free Plan',
-          creditsUsed: 0,
-          creditsLimit: 500,
-          tokenUsage: null,
-          trialEndsAt: null,
-          subscription: null,
-          paymentMethod: null,
-        };
-      }
+      const { data } = await apiClient.get('/billing/subscription-status');
+      return data;
     },
   });
 
   // Fetch live invoice history from Stripe
-  const { data: invoicesData } = useQuery({
+  const { data: invoicesData, isError: isInvoicesError, refetch: refetchInvoices } = useQuery({
     queryKey: ['billing', 'invoices'],
     queryFn: async () => {
-      try {
-        const { data } = await apiClient.get('/billing/invoices');
-        return data?.invoices || [];
-      } catch {
-        return [];
-      }
+      const { data } = await apiClient.get('/billing/invoices');
+      return data?.invoices || [];
     },
   });
 
@@ -207,6 +198,20 @@ export default function Billing() {
             Manage in Stripe Portal <ExternalLink className="w-3.5 h-3.5 text-text-muted" />
           </button>
         </header>
+
+        {isStatusError && (
+          <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[13px] text-red-400">
+              Couldn't load your billing status. Your plan is unchanged — this is a loading error, not a downgrade.
+            </p>
+            <button
+              onClick={() => refetchStatus()}
+              className="px-3 py-1.5 rounded-[6px] border border-red-500/40 text-[12px] font-semibold text-red-400 hover:bg-red-500/10"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* Usage & Payment Overview */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -384,7 +389,20 @@ export default function Billing() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
-                {invoices.length === 0 && (
+                {isInvoicesError && (
+                  <tr>
+                    <td colSpan={5} className="px-6 py-10 text-center">
+                      <p className="text-[13px] font-semibold text-red-400">Couldn't load invoices</p>
+                      <button
+                        onClick={() => refetchInvoices()}
+                        className="mt-2 px-3 py-1.5 rounded-[6px] border border-red-500/40 text-[12px] font-semibold text-red-400 hover:bg-red-500/10"
+                      >
+                        Retry
+                      </button>
+                    </td>
+                  </tr>
+                )}
+                {!isInvoicesError && invoices.length === 0 && (
                   <tr>
                     <td colSpan={5} className="px-6 py-10 text-center">
                       <p className="text-[13px] font-semibold text-text-main">No invoices yet</p>

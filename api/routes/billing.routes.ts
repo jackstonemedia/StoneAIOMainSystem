@@ -39,6 +39,24 @@ function getStripe() {
   return new Stripe(key, { apiVersion: '2026-04-22.dahlia' as any });
 }
 
+// The only origins a checkout return may point at: the configured app
+// origin, plus localhost in non-production (dev). A caller-supplied
+// returnUrl anywhere else is an open redirect off a Stripe success
+// page — reject it, never honour it (Phase 2 Slice 5).
+export function allowedReturnOrigin(returnUrl: string | undefined): string | null {
+  const configured = process.env.PUBLIC_APP_URL || process.env.VITE_APP_URL || 'http://localhost:5173';
+  if (!returnUrl) return configured.replace(/\/+$/, '');
+  let parsed: URL;
+  try { parsed = new URL(returnUrl); } catch { return null; }
+  const allowed = new Set<string>();
+  try { allowed.add(new URL(configured).origin); } catch { /* misconfigured env: fall through */ }
+  if (process.env.NODE_ENV !== 'production') {
+    allowed.add('http://localhost:5173');
+    allowed.add('http://127.0.0.1:5173');
+  }
+  return allowed.has(parsed.origin) ? parsed.origin : null;
+}
+
 // Re-exported for existing importers (billing-security tests).
 export { PLAN_CONFIGS };
 
@@ -66,7 +84,10 @@ router.post('/billing/create-checkout-session', requireRole('admin', 'owner'), v
     });
     const trialEligible = normalizedPlanId !== 'free' && qualifiesForTrial(ws ?? {});
 
-    const baseUrl = returnUrl || process.env.PUBLIC_APP_URL || process.env.VITE_APP_URL || 'http://localhost:5173';
+    const baseUrl = allowedReturnOrigin(returnUrl);
+    if (!baseUrl) {
+      return res.status(400).json({ error: 'returnUrl must be this app\'s origin' });
+    }
     const successUrl = `${baseUrl}/settings?tab=billing&session_id={CHECKOUT_SESSION_ID}&success=true`;
     const cancelUrl = `${baseUrl}/settings?tab=billing&canceled=true`;
 
@@ -121,7 +142,7 @@ router.post('/billing/create-checkout-session', requireRole('admin', 'owner'), v
 });
 
 // ── 2. Verify Session after Checkout Redirect ───────────────────────────────
-router.post('/billing/verify-session', async (req: Request, res: Response) => {
+router.post('/billing/verify-session', requireRole('admin', 'owner'), async (req: Request, res: Response) => {
   try {
     const { sessionId } = req.body;
     const workspaceId = (req as any).workspaceId;
@@ -131,19 +152,26 @@ router.post('/billing/verify-session', async (req: Request, res: Response) => {
     const stripe = getStripe();
     const session = await stripe.checkout.sessions.retrieve(sessionId);
 
-    // Verify session belongs to authenticated workspace
+    // The session must name THIS workspace in its metadata. A session
+    // with missing workspace metadata is never applied to the caller
+    // (Phase 2 Slice 5) — that would let any paid session upgrade any
+    // workspace whose admin pasted its id.
     const sessionWorkspaceId = session.client_reference_id || session.metadata?.workspaceId;
-    if (sessionWorkspaceId && sessionWorkspaceId !== workspaceId) {
-      return res.status(403).json({ error: 'Forbidden: Checkout session belongs to a different workspace.' });
+    if (!sessionWorkspaceId || sessionWorkspaceId !== workspaceId) {
+      return res.status(403).json({ error: 'Forbidden: Checkout session does not belong to this workspace.' });
     }
 
     if (session.payment_status === 'paid' || session.status === 'complete') {
-      const targetWsId = sessionWorkspaceId || workspaceId;
-      // A paid session with missing/unknown metadata keeps the old
-      // default paid tier (plus); known metadata normalizes to canonical.
-      const planId = session.metadata?.planId && isKnownPlan(session.metadata.planId)
-        ? normalizePlan(session.metadata.planId)
-        : 'plus';
+      const targetWsId = sessionWorkspaceId;
+      // No Plus default (Phase 2 Slice 5, same rule as the webhook):
+      // missing/unknown plan metadata is an error, not a paid tier.
+      if (!session.metadata?.planId || !isKnownPlan(session.metadata.planId)) {
+        return res.status(400).json({
+          success: false,
+          error: 'Checkout session has no valid plan metadata; nothing was changed. Contact support if you were charged.',
+        });
+      }
+      const planId = normalizePlan(session.metadata.planId);
       const planConfig = PLAN_CONFIGS[planId];
 
       // Prefer the live subscription's status (trialing vs active) and
@@ -239,24 +267,21 @@ router.post('/billing/create-portal-session', requireRole('admin', 'owner'), asy
   try {
     const workspaceId = (req as any).workspaceId;
     if (!workspaceId) return res.status(401).json({ error: 'Workspace context required' });
-    const stripe = getStripe();
 
     let customerId: string | null = null;
     const ws = await (db as any).workspace.findUnique({ where: { id: workspaceId } });
     customerId = ws?.stripeCustomerId || null;
 
     if (!customerId) {
-      const customer = await stripe.customers.create({
-        metadata: { workspaceId },
-        name: ws?.name || 'Workspace Owner',
-      });
-      customerId = customer.id;
-      await (db as any).workspace.update({
-        where: { id: workspaceId },
-        data: { stripeCustomerId: customerId },
+      // No Stripe customer = never checked out. Minting one here made
+      // the portal open on an empty customer and look like billing
+      // existed (Phase 2 Slice 5) — say the honest thing instead.
+      return res.status(400).json({
+        error: 'No billing account yet. Choose a paid plan first; the Stripe portal opens after your first checkout.',
       });
     }
 
+    const stripe = getStripe();
     const baseUrl = process.env.PUBLIC_APP_URL || process.env.VITE_APP_URL || 'http://localhost:5173';
     const portalSession = await stripe.billingPortal.sessions.create({
       customer: customerId,

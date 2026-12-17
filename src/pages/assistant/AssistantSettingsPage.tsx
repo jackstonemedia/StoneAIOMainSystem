@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft, Shield, Sliders, Volume2, Brain,
-  Bell, AlertTriangle, Check, Loader2, Sparkles, Download, Trash2
+  ArrowLeft, Shield, Sliders, Brain,
+  AlertTriangle, Check, Loader2, Sparkles, Download, Trash2
 } from 'lucide-react';
 import {
   assistantApi,
@@ -56,6 +56,13 @@ export default function AssistantSettingsPage() {
   const [personalSaved, setPersonalSaved] = useState(false);
   const [workspaceSaved, setWorkspaceSaved] = useState(false);
   const [workspaceAdminAllowed, setWorkspaceAdminAllowed] = useState(true);
+  // Load/save failures are VISIBLE and save stays disabled until the
+  // load succeeds (Phase 2 Slice 5) — the old page silently fell back
+  // to defaults and let Save overwrite real settings with them.
+  const [personalLoadError, setPersonalLoadError] = useState<string | null>(null);
+  const [workspaceLoadError, setWorkspaceLoadError] = useState<string | null>(null);
+  const [personalSaveError, setPersonalSaveError] = useState<string | null>(null);
+  const [workspaceSaveError, setWorkspaceSaveError] = useState<string | null>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deletingChats, setDeletingChats] = useState(false);
@@ -66,8 +73,8 @@ export default function AssistantSettingsPage() {
       try {
         const p = await assistantApi.getSettings();
         if (p) setPersonalSettings(p);
-      } catch {
-        // use defaults
+      } catch (err: any) {
+        setPersonalLoadError(err?.response?.data?.error || err?.message || 'Could not load your assistant settings.');
       }
 
       try {
@@ -79,6 +86,8 @@ export default function AssistantSettingsPage() {
       } catch (err: any) {
         if (err?.response?.status === 403 || err?.status === 403) {
           setWorkspaceAdminAllowed(false);
+        } else {
+          setWorkspaceLoadError(err?.response?.data?.error || err?.message || 'Could not load workspace governance settings.');
         }
       } finally {
         setLoading(false);
@@ -90,12 +99,13 @@ export default function AssistantSettingsPage() {
   const handleSavePersonal = async () => {
     setSavingPersonal(true);
     setPersonalSaved(false);
+    setPersonalSaveError(null);
     try {
       await assistantApi.updateSettings(personalSettings);
       setPersonalSaved(true);
       setTimeout(() => setPersonalSaved(false), 2500);
-    } catch (err) {
-      console.error('Failed to save personal settings:', err);
+    } catch (err: any) {
+      setPersonalSaveError(err?.response?.data?.error || err?.message || 'Could not save. Your settings were not changed.');
     } finally {
       setSavingPersonal(false);
     }
@@ -104,12 +114,13 @@ export default function AssistantSettingsPage() {
   const handleSaveWorkspace = async () => {
     setSavingWorkspace(true);
     setWorkspaceSaved(false);
+    setWorkspaceSaveError(null);
     try {
       await assistantApi.updateWorkspaceSettings(workspaceSettings);
       setWorkspaceSaved(true);
       setTimeout(() => setWorkspaceSaved(false), 2500);
-    } catch (err) {
-      console.error('Failed to save workspace settings:', err);
+    } catch (err: any) {
+      setWorkspaceSaveError(err?.response?.data?.error || err?.message || 'Could not save. Governance settings were not changed.');
     } finally {
       setSavingWorkspace(false);
     }
@@ -211,7 +222,7 @@ export default function AssistantSettingsPage() {
             <div>
               <h2 className="text-lg font-semibold tracking-tight">Personal Preferences</h2>
               <p className="text-xs text-text-muted mt-0.5">
-                Configure your default interactions, autonomy, voice, and memory for Stone AI.
+                Configure your default interactions, autonomy, and memory for Stone AI.
               </p>
             </div>
 
@@ -251,7 +262,7 @@ export default function AssistantSettingsPage() {
               </div>
             </section>
 
-            {/* Thinking & Voice */}
+            {/* Thinking */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {/* Thinking Mode */}
               <section className="bg-bg-card rounded-2xl border border-border/60 p-5 space-y-4">
@@ -280,43 +291,6 @@ export default function AssistantSettingsPage() {
                 </div>
               </section>
 
-              {/* Voice & Speed */}
-              <section className="bg-bg-card rounded-2xl border border-border/60 p-5 space-y-4">
-                <div className="flex items-center gap-2">
-                  <Volume2 className="w-4 h-4 text-primary" />
-                  <h3 className="text-sm font-medium">Voice & Playback</h3>
-                </div>
-                <div className="space-y-3">
-                  <div>
-                    <label className="text-xs text-text-muted block mb-1">Voice Character</label>
-                    <select
-                      value={personalSettings.voice || 'default'}
-                      onChange={(e) => setPersonalSettings({ ...personalSettings, voice: e.target.value })}
-                      className="w-full bg-bg-secondary border border-border/60 rounded-xl px-3 py-1.5 text-xs text-text-main outline-none focus:border-primary"
-                    >
-                      <option value="default">Default System Voice</option>
-                      <option value="Rachel">Rachel (Natural, Friendly)</option>
-                      <option value="Drew">Drew (Professional, Confident)</option>
-                      <option value="Mimik">Mimik (Crisp, Focused)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <div className="flex items-center justify-between text-xs text-text-muted mb-1">
-                      <span>Speech Speed</span>
-                      <span className="font-mono text-text-main">{personalSettings.speed?.toFixed(1) || '1.0'}x</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0.7"
-                      max="1.5"
-                      step="0.1"
-                      value={personalSettings.speed || 1.0}
-                      onChange={(e) => setPersonalSettings({ ...personalSettings, speed: parseFloat(e.target.value) })}
-                      className="w-full accent-primary cursor-pointer"
-                    />
-                  </div>
-                </div>
-              </section>
             </div>
 
             {/* Memory & Past Chat Search */}
@@ -347,63 +321,6 @@ export default function AssistantSettingsPage() {
                   />
                 </label>
 
-                <label className="flex items-center justify-between p-3 rounded-xl bg-bg-secondary/40 border border-border/40 cursor-pointer">
-                  <div>
-                    <div className="text-xs font-medium text-text-main">Past Chat History Search</div>
-                    <div className="text-[11px] text-text-muted">
-                      Allow Stone AI to search prior conversations to answer questions
-                    </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={personalSettings.pastChatSearch}
-                    onChange={(e) => setPersonalSettings({ ...personalSettings, pastChatSearch: e.target.checked })}
-                    className="w-4 h-4 accent-primary rounded cursor-pointer"
-                  />
-                </label>
-              </div>
-            </section>
-
-            {/* Notification Preferences */}
-            <section className="bg-bg-card rounded-2xl border border-border/60 p-5 space-y-4">
-              <div className="flex items-center gap-2">
-                <Bell className="w-4 h-4 text-primary" />
-                <h3 className="text-sm font-medium">Notifications</h3>
-              </div>
-              <p className="text-xs text-text-muted leading-relaxed">
-                Choose what asynchronous assistant events alert you in-app.
-              </p>
-
-              <div className="space-y-2">
-                {[
-                  { key: 'research', label: 'Deep research finished', desc: 'When long-running search runs complete' },
-                  { key: 'scheduled', label: 'Scheduled task runs', desc: 'When automated background tasks finish' },
-                  { key: 'approvals', label: 'Pending action approvals', desc: 'When an action card requires human review' },
-                ].map((item) => (
-                  <label
-                    key={item.key}
-                    className="flex items-center justify-between p-2.5 rounded-xl hover:bg-bg-secondary/50 cursor-pointer"
-                  >
-                    <div>
-                      <div className="text-xs font-medium text-text-main">{item.label}</div>
-                      <div className="text-[11px] text-text-muted">{item.desc}</div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={Boolean((personalSettings.notify as any)?.[item.key] ?? true)}
-                      onChange={(e) =>
-                        setPersonalSettings({
-                          ...personalSettings,
-                          notify: {
-                            ...personalSettings.notify,
-                            [item.key]: e.target.checked,
-                          },
-                        })
-                      }
-                      className="w-4 h-4 accent-primary rounded cursor-pointer"
-                    />
-                  </label>
-                ))}
               </div>
             </section>
 
@@ -435,6 +352,15 @@ export default function AssistantSettingsPage() {
               </div>
             </section>
 
+            {(personalLoadError || personalSaveError) && (
+              <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-5 py-4">
+                <p className="text-xs text-red-400">{personalLoadError || personalSaveError}</p>
+                {personalLoadError && (
+                  <p className="text-[11px] text-text-muted mt-1">Saving is disabled until your real settings load, so defaults can't overwrite them. Refresh to retry.</p>
+                )}
+              </div>
+            )}
+
             {/* Save Button */}
             <div className="flex items-center justify-end gap-3 pt-2">
               {personalSaved && (
@@ -445,7 +371,7 @@ export default function AssistantSettingsPage() {
               <button
                 type="button"
                 onClick={handleSavePersonal}
-                disabled={savingPersonal}
+                disabled={savingPersonal || !!personalLoadError}
                 className="flex items-center gap-2 px-5 py-2 rounded-xl bg-primary text-white text-xs font-medium hover:bg-primary/90 transition-colors shadow-xs disabled:opacity-60"
               >
                 {savingPersonal ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
@@ -530,131 +456,6 @@ export default function AssistantSettingsPage() {
                   </div>
                 </section>
 
-                {/* Autonomy Role Gates */}
-                <section className="bg-bg-card rounded-2xl border border-border/60 p-5 space-y-4">
-                  <div>
-                    <h3 className="text-sm font-medium">Who Can Use Full Autonomy</h3>
-                    <p className="text-xs text-text-muted mt-0.5">
-                      Restrict hands-free execution to specific organizational roles.
-                    </p>
-                  </div>
-
-                  <div className="space-y-2">
-                    {[
-                      {
-                        val: ['owner', 'admin'],
-                        label: 'Admins & Owners Only',
-                        desc: 'Standard members are capped at Draft mode and cannot execute direct platform mutations.',
-                      },
-                      {
-                        val: ['owner', 'admin', 'member'],
-                        label: 'All Workspace Members',
-                        desc: 'Every invited member can switch to Full Autonomy if permitted by the ceiling above.',
-                      },
-                    ].map((rOption, idx) => {
-                      const isSelected =
-                        workspaceSettings.fullAutonomyRoles.includes('member') ===
-                        rOption.val.includes('member');
-                      return (
-                        <label
-                          key={idx}
-                          className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
-                            isSelected
-                              ? 'border-primary bg-primary/5'
-                              : 'border-border/60 hover:bg-bg-secondary/40'
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="autonomyRoles"
-                            checked={isSelected}
-                            onChange={() =>
-                              setWorkspaceSettings({
-                                ...workspaceSettings,
-                                fullAutonomyRoles: rOption.val,
-                              })
-                            }
-                            className="mt-0.5 accent-primary cursor-pointer"
-                          />
-                          <div>
-                            <div className="text-xs font-medium text-text-main">{rOption.label}</div>
-                            <div className="text-[11px] text-text-muted mt-0.5">{rOption.desc}</div>
-                          </div>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </section>
-
-                {/* Mandatory Approval Gates */}
-                <section className="bg-bg-card rounded-2xl border border-border/60 p-5 space-y-4">
-                  <div>
-                    <h3 className="text-sm font-medium">Mandatory Confirmation Gates</h3>
-                    <p className="text-xs text-text-muted mt-0.5">
-                      Actions that always require explicit human confirmation even when running in Full Autonomy.
-                    </p>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    <label className="flex items-center justify-between p-3 rounded-xl bg-bg-secondary/40 border border-border/40 cursor-pointer">
-                      <div>
-                        <div className="text-xs font-medium text-text-main">Sending Real Emails</div>
-                        <div className="text-[11px] text-text-muted">Always show preview card before dispatching outbound messages</div>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={workspaceSettings.requireApprovalFor?.email_send !== false}
-                        onChange={(e) =>
-                          setWorkspaceSettings({
-                            ...workspaceSettings,
-                            requireApprovalFor: {
-                              ...workspaceSettings.requireApprovalFor,
-                              email_send: e.target.checked,
-                            },
-                          })
-                        }
-                        className="w-4 h-4 accent-primary rounded cursor-pointer"
-                      />
-                    </label>
-
-                    <label className="flex items-center justify-between p-3 rounded-xl bg-bg-secondary/40 border border-border/40 cursor-pointer">
-                      <div>
-                        <div className="text-xs font-medium text-text-main">Deleting CRM Records</div>
-                        <div className="text-[11px] text-text-muted">Always require confirmation before deleting contacts, deals, or workflows</div>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={workspaceSettings.requireApprovalFor?.destructive_delete !== false}
-                        onChange={(e) =>
-                          setWorkspaceSettings({
-                            ...workspaceSettings,
-                            requireApprovalFor: {
-                              ...workspaceSettings.requireApprovalFor,
-                              destructive_delete: e.target.checked,
-                            },
-                          })
-                        }
-                        className="w-4 h-4 accent-primary rounded cursor-pointer"
-                      />
-                    </label>
-
-                    <div className="p-3 rounded-xl bg-bg-secondary/20 border border-border/40 flex items-center justify-between opacity-80">
-                      <div>
-                        <div className="text-xs font-medium text-text-main flex items-center gap-1.5">
-                          <span>Billing, API Keys & Team Permissions</span>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-500 font-semibold uppercase">
-                            Locked
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-text-muted">
-                          Administrative and security actions can never run without owner approval
-                        </div>
-                      </div>
-                      <input type="checkbox" checked disabled className="w-4 h-4 accent-primary rounded" />
-                    </div>
-                  </div>
-                </section>
-
                 {/* Bulk Threshold */}
                 <section className="bg-bg-card rounded-2xl border border-border/60 p-5 space-y-3">
                   <div className="flex items-center justify-between">
@@ -685,6 +486,15 @@ export default function AssistantSettingsPage() {
                   />
                 </section>
 
+                {(workspaceLoadError || workspaceSaveError) && (
+                  <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-5 py-4">
+                    <p className="text-xs text-red-400">{workspaceLoadError || workspaceSaveError}</p>
+                    {workspaceLoadError && (
+                      <p className="text-[11px] text-text-muted mt-1">Saving is disabled until the real governance settings load. Refresh to retry.</p>
+                    )}
+                  </div>
+                )}
+
                 {/* Save Button */}
                 <div className="flex items-center justify-end gap-3 pt-2">
                   {workspaceSaved && (
@@ -695,7 +505,7 @@ export default function AssistantSettingsPage() {
                   <button
                     type="button"
                     onClick={handleSaveWorkspace}
-                    disabled={savingWorkspace}
+                    disabled={savingWorkspace || !!workspaceLoadError}
                     className="flex items-center gap-2 px-5 py-2 rounded-xl bg-primary text-white text-xs font-medium hover:bg-primary/90 transition-colors shadow-xs disabled:opacity-60"
                   >
                     {savingWorkspace ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}

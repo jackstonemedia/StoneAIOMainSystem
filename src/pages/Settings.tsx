@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -6,8 +6,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   Palette, Bell, Users, Shield, Save, Check, Building2,
   Plug, Globe, Phone, Mail, Copy, Plus,
-  ChevronRight, RefreshCw, CheckCircle2, X, Loader2, Upload,
-  QrCode, Monitor, Trash2, ExternalLink, Unlink, CreditCard, Bot, Database
+  ChevronRight, RefreshCw, CheckCircle2, X, Loader2,
+  QrCode, Monitor, Trash2, ExternalLink, Unlink, CreditCard, Database
 } from 'lucide-react';
 import Billing from './Billing';
 import DataPrivacySettings from './settings/DataPrivacySettings';
@@ -20,7 +20,6 @@ import LeadCaptureKit from '../components/settings/LeadCaptureKit';
 
 const TABS = [
   { id: 'general', label: 'General', icon: Building2 },
-  { id: 'agent', label: 'AI Agent', icon: Bot },
   { id: 'billing', label: 'Billing & Plans', icon: CreditCard },
   { id: 'outreach', label: 'Email Outreach', icon: Mail },
   { id: 'appearance', label: 'Appearance', icon: Palette },
@@ -68,11 +67,9 @@ export default function SettingsPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState(() => { const t = searchParams.get('tab'); return t === 'api' ? 'capture' : t || 'general'; });
+  const [activeTab, setActiveTab] = useState(() => { const t = searchParams.get('tab'); return t === 'api' ? 'capture' : t === 'agent' ? 'general' : t || 'general'; });
   const [wsName, setWsName] = useState('');
   const [wsNameEdited, setWsNameEdited] = useState(false);
-  const [logoPreview, setLogoPreview] = useState<string | null>(null);
-  const logoInputRef = useRef<HTMLInputElement>(null);
   // Notification preferences load from the API (Tranche A fix 11) — the old
   // all-true useState init was a hardcoded default, and Save only toasted.
   // notifEdits holds unsaved changes over the loaded values.
@@ -93,7 +90,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
-    const normalizedTab = tabParam === 'api' ? 'capture' : tabParam;
+    const normalizedTab = tabParam === 'api' ? 'capture' : tabParam === 'agent' ? 'general' : tabParam;
     if (normalizedTab && normalizedTab !== activeTab) {
       setActiveTab(normalizedTab);
     }
@@ -196,116 +193,6 @@ export default function SettingsPage() {
     onError: () => toast('error', 'Could not change the workspace 2FA requirement (admins only)'),
   });
 
-  // Phase 2: AI Agent settings — display name, latitude mode, grants.
-  const [agentDisplayName, setAgentDisplayName] = useState('AI Agent');
-  const [agentModeSetting, setAgentModeSetting] = useState('approve');
-  const [agentGrants, setAgentGrants] = useState<any[]>([]);
-  const [agentSaving, setAgentSaving] = useState(false);
-
-  // Phase 5: AI Agent token usage — this month's metered usage + budget.
-  const [agentUsage, setAgentUsage] = useState<any>(null);
-
-  // Phase 3: AI Agent memories — distilled facts/corrections the agent keeps.
-  const [agentMemories, setAgentMemories] = useState<any[]>([]);
-  const [newMemoryContent, setNewMemoryContent] = useState('');
-  const [newMemoryKind, setNewMemoryKind] = useState('fact');
-  const [editingMemoryId, setEditingMemoryId] = useState<string | null>(null);
-  const [editingMemoryContent, setEditingMemoryContent] = useState('');
-
-  const loadAgentSettings = async () => {
-    try {
-      const s = await apiFetch('/api/agent/settings').then(r => r.ok ? r.json() : null);
-      if (s) {
-        if (s.name) setAgentDisplayName(s.name);
-        if (s.mode) setAgentModeSetting(s.mode);
-      }
-      const g = await apiFetch('/api/agent/grants').then(r => r.ok ? r.json() : null);
-      if (g) setAgentGrants(g.grants ?? []);
-      const m = await apiFetch('/api/agent/memories').then(r => r.ok ? r.json() : null);
-      if (m) setAgentMemories(m.memories ?? []);
-      const u = await apiFetch('/api/agent/usage').then(r => r.ok ? r.json() : null);
-      if (u) setAgentUsage(u);
-    } catch { /* agent settings stay defaulted */ }
-  };
-
-  useEffect(() => {
-    if (activeTab === 'agent') loadAgentSettings();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab]);
-
-  const saveAgentSettings = async () => {
-    setAgentSaving(true);
-    try {
-      const res = await apiFetch('/api/agent/settings', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: agentDisplayName, mode: agentModeSetting }),
-      });
-      if (!res.ok) throw new Error('Failed to save agent settings');
-      toast('success', 'Agent settings saved!');
-    } catch {
-      toast('error', 'Failed to save agent settings');
-    } finally {
-      setAgentSaving(false);
-    }
-  };
-
-  const revokeAgentGrant = async (id: string) => {
-    try {
-      const res = await apiFetch(`/api/agent/grants/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to revoke grant');
-      setAgentGrants(prev => prev.filter(g => g.id !== id));
-      toast('success', 'Grant revoked — the agent will ask again for that kind of thing.');
-    } catch {
-      toast('error', 'Failed to revoke grant');
-    }
-  };
-
-  const addAgentMemory = async () => {
-    if (!newMemoryContent.trim()) return;
-    try {
-      const res = await apiFetch('/api/agent/memories', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: newMemoryContent, kind: newMemoryKind }),
-      });
-      if (!res.ok) throw new Error('Failed to add memory');
-      const body = await res.json();
-      setAgentMemories(prev => [body.memory, ...prev]);
-      setNewMemoryContent('');
-      toast('success', 'Memory saved.');
-    } catch {
-      toast('error', 'Failed to add memory');
-    }
-  };
-
-  const saveAgentMemoryEdit = async (id: string) => {
-    if (!editingMemoryContent.trim()) return;
-    try {
-      const res = await apiFetch(`/api/agent/memories/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: editingMemoryContent }),
-      });
-      if (!res.ok) throw new Error('Failed to save memory');
-      const body = await res.json();
-      setAgentMemories(prev => prev.map(m => (m.id === id ? body.memory : m)));
-      setEditingMemoryId(null);
-    } catch {
-      toast('error', 'Failed to save memory');
-    }
-  };
-
-  const deleteAgentMemory = async (id: string) => {
-    try {
-      const res = await apiFetch(`/api/agent/memories/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete memory');
-      setAgentMemories(prev => prev.filter(m => m.id !== id));
-    } catch {
-      toast('error', 'Failed to delete memory');
-    }
-  };
-
   const inviteMember = useMutation({
     mutationFn: ({ email, role }: { email: string; role: string }) =>
       apiFetch('/api/settings/team/invite', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, role }) }).then(async r => {
@@ -339,15 +226,6 @@ export default function SettingsPage() {
     onError: (err: any) => toast('error', 'Failed to update password', err?.errors?.[0]?.longMessage || err?.errors?.[0]?.message || err?.message),
   });
 
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 2 * 1024 * 1024) { toast('error', 'Image must be under 2MB'); return; }
-    const reader = new FileReader();
-    reader.onload = () => { setLogoPreview(reader.result as string); toast('success', 'Logo updated!'); };
-    reader.readAsDataURL(file);
-  };
-
   // Connected = a real channel connection exists. (Tranche A fix 14: the old
   // check read the orphan ApiKey store, so pasting any credential marked the
   // integration "Connected" even though nothing ever used the key.)
@@ -356,172 +234,6 @@ export default function SettingsPage() {
   const tabContent: Record<string, React.ReactNode> = {
     billing: <Billing />,
     outreach: <OutreachMailboxesSettings />,
-    agent: (
-      <div className="space-y-6">
-        <div>
-          <h2 className="text-[18px] font-bold text-text-main mb-0.5">AI Agent</h2>
-          <p className="text-[13px] text-text-muted">Name, latitude mode, and what the agent may do on its own.</p>
-        </div>
-        <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
-          <div className="px-6 py-5 border-b border-border bg-surface-hover/20">
-            <h3 className="text-[13px] font-bold text-text-main">Identity</h3>
-          </div>
-          <div className="p-6 space-y-3">
-            <label className="block text-[12px] font-medium text-text-muted">Display name</label>
-            <input
-              value={agentDisplayName}
-              onChange={e => setAgentDisplayName(e.target.value)}
-              placeholder="AI Agent"
-              className="w-full px-3 py-2 bg-bg border border-border rounded-[6px] text-[13px] text-text-main focus:outline-none focus:border-primary"
-            />
-            <p className="text-[12px] text-text-muted">The name the agent greets you with in the chat panel.</p>
-          </div>
-        </div>
-        <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
-          <div className="px-6 py-5 border-b border-border bg-surface-hover/20">
-            <h3 className="text-[13px] font-bold text-text-main">Latitude mode</h3>
-          </div>
-          <div className="p-6 space-y-3">
-            {([
-              { id: 'approve', label: 'Approve', desc: 'The agent states its plan in chat and does exactly what you approve.' },
-              { id: 'autonomy', label: 'Autonomy', desc: 'The agent does granted things on its own. A new kind of thing needs approval once, then joins the granted set. Sends, posts, money, deletes, and exports always need your exact approval.' },
-              { id: 'read-only', label: 'Read-only', desc: 'The agent sees everything and drafts, but changes nothing on its own.' },
-            ] as const).map(m => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setAgentModeSetting(m.id)}
-                className={`w-full text-left rounded-[8px] border px-4 py-3 ${agentModeSetting === m.id ? 'border-primary' : 'border-border'}`}
-              >
-                <span className="block text-[13px] font-semibold text-text-main">{m.label}</span>
-                <span className="block text-[12px] text-text-muted mt-0.5">{m.desc}</span>
-              </button>
-            ))}
-            <button
-              onClick={saveAgentSettings}
-              disabled={agentSaving || !agentDisplayName.trim()}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-[6px] text-[13px] font-semibold bg-text-main text-bg disabled:opacity-40"
-            >
-              {agentSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-              Save agent settings
-            </button>
-          </div>
-        </div>
-        <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
-          <div className="px-6 py-5 border-b border-border bg-surface-hover/20">
-            <h3 className="text-[13px] font-bold text-text-main">Granted in Autonomy mode</h3>
-          </div>
-          <div className="p-6 space-y-2">
-            {agentGrants.length === 0 ? (
-              <p className="text-[13px] text-text-muted">Nothing granted yet. In Autonomy mode, approving a new kind of thing once adds it here. Revoking makes the agent ask again.</p>
-            ) : (
-              agentGrants.map(g => (
-                <div key={g.id} className="flex items-center justify-between rounded-[8px] border border-border px-4 py-3">
-                  <div>
-                    <span className="block text-[13px] font-medium text-text-main">{g.toolName}</span>
-                    <span className="block text-[12px] text-text-muted">Granted {new Date(g.grantedAt).toLocaleString()}</span>
-                  </div>
-                  <button
-                    onClick={() => revokeAgentGrant(g.id)}
-                    className="px-3 py-1.5 rounded-[6px] text-[12px] border border-border text-text-main hover:bg-black/5"
-                  >
-                    Revoke
-                  </button>
-                </div>
-              ))
-            )}
-            <p className="text-[12px] text-text-muted pt-1">Sends, publishing, money, deletes, and exports never appear here — they always need your exact approval.</p>
-          </div>
-        </div>
-        <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
-          <div className="px-6 py-5 border-b border-border bg-surface-hover/20">
-            <h3 className="text-[13px] font-bold text-text-main">Memories</h3>
-          </div>
-          <div className="p-6 space-y-3">
-            <p className="text-[12px] text-text-muted">Distilled facts and corrections the agent keeps and uses in every chat. The agent never stores raw conversation, and never changes a memory on its own — only you edit or delete here. Corrections are used first, newest first.</p>
-            <div className="flex gap-2">
-              <input
-                value={newMemoryContent}
-                onChange={e => setNewMemoryContent(e.target.value)}
-                placeholder="Something for the agent to remember…"
-                className="flex-1 px-3 py-2 bg-bg border border-border rounded-[6px] text-[13px] text-text-main focus:outline-none focus:border-primary"
-              />
-              <select
-                value={newMemoryKind}
-                onChange={e => setNewMemoryKind(e.target.value)}
-                className="px-2 py-2 bg-bg border border-border rounded-[6px] text-[13px] text-text-main focus:outline-none"
-              >
-                {(['fact', 'preference', 'correction', 'decision', 'rule'] as const).map(k => (
-                  <option key={k} value={k}>{k}</option>
-                ))}
-              </select>
-              <button
-                onClick={addAgentMemory}
-                disabled={!newMemoryContent.trim()}
-                className="px-4 py-2 rounded-[6px] text-[13px] font-semibold bg-text-main text-bg disabled:opacity-40"
-              >
-                Add
-              </button>
-            </div>
-            {agentMemories.length === 0 ? (
-              <p className="text-[13px] text-text-muted">No memories yet. Say “remember that …” in chat, or add one here.</p>
-            ) : (
-              agentMemories.map(m => (
-                <div key={m.id} className="rounded-[8px] border border-border px-4 py-3">
-                  {editingMemoryId === m.id ? (
-                    <div className="flex gap-2">
-                      <input
-                        value={editingMemoryContent}
-                        onChange={e => setEditingMemoryContent(e.target.value)}
-                        className="flex-1 px-3 py-2 bg-bg border border-border rounded-[6px] text-[13px] text-text-main focus:outline-none focus:border-primary"
-                      />
-                      <button onClick={() => saveAgentMemoryEdit(m.id)} className="px-3 py-1.5 rounded-[6px] text-[12px] font-semibold bg-text-main text-bg">Save</button>
-                      <button onClick={() => setEditingMemoryId(null)} className="px-3 py-1.5 rounded-[6px] text-[12px] border border-border text-text-main">Cancel</button>
-                    </div>
-                  ) : (
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <span className="inline-block text-[11px] px-1.5 py-0.5 rounded-md border mr-2" style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}>{m.kind}</span>
-                        <span className="text-[13px] text-text-main">{m.content}</span>
-                        <span className="block text-[12px] text-text-muted mt-0.5">{new Date(m.createdAt).toLocaleString()}</span>
-                      </div>
-                      <div className="flex gap-1 shrink-0">
-                        <button onClick={() => { setEditingMemoryId(m.id); setEditingMemoryContent(m.content); }} className="px-2.5 py-1 rounded-[6px] text-[12px] border border-border text-text-main hover:bg-black/5">Edit</button>
-                        <button onClick={() => deleteAgentMemory(m.id)} className="px-2.5 py-1 rounded-[6px] text-[12px] border border-border text-text-main hover:bg-black/5">Delete</button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-        <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
-          <div className="px-6 py-5 border-b border-border bg-surface-hover/20">
-            <h3 className="text-[13px] font-bold text-text-main">Token usage</h3>
-          </div>
-          <div className="p-6 space-y-3">
-            {!agentUsage ? (
-              <p className="text-[13px] text-text-muted">Usage loads with the rest of this tab.</p>
-            ) : (
-              <>
-                <p className="text-[13px] text-text-main">
-                  {agentUsage.used.toLocaleString()} of {agentUsage.budget.toLocaleString()} tokens used in {agentUsage.month}
-                  {agentUsage.plan ? ` · plan ${agentUsage.plan}` : ''}
-                </p>
-                <div className="h-2 rounded-full bg-black/10 overflow-hidden">
-                  <div className="h-full bg-primary rounded-full" style={{ width: `${Math.min(100, agentUsage.pct)}%` }} />
-                </div>
-                <p className="text-[12px] text-text-muted">
-                  {agentUsage.input.toLocaleString()} input · {agentUsage.output.toLocaleString()} output · {agentUsage.remaining.toLocaleString()} remaining.
-                  Budgets are provisional and reset on the 1st of each month. At 100% the agent pauses new chats until the reset.
-                </p>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-    ),
     general: (
       <div className="space-y-6">
         <div>
@@ -533,16 +245,14 @@ export default function SettingsPage() {
             <h3 className="text-[13px] font-bold text-text-main">Workspace</h3>
           </div>
           <div className="p-6 space-y-5">
+            {/* No logo upload: there is no logo storage yet, and the old
+                control previewed locally + toasted "Logo updated!"
+                without persisting anything (Phase 2 Slice 5). The
+                initial avatar is the honest placeholder until storage
+                exists. */}
             <div className="flex items-center gap-5">
               <div className="w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center text-2xl font-bold text-primary shrink-0 select-none overflow-hidden">
-                {logoPreview ? <img src={logoPreview} alt="logo" className="w-full h-full object-cover" /> : wsName.charAt(0)}
-              </div>
-              <div>
-                <input ref={logoInputRef} type="file" accept="image/png,image/jpeg,image/svg+xml" className="hidden" onChange={handleLogoUpload} />
-                <button onClick={() => logoInputRef.current?.click()} className="flex items-center gap-1.5 text-[13px] font-semibold text-primary hover:opacity-80 transition-opacity">
-                  <Upload className="w-3.5 h-3.5" /> Upload logo
-                </button>
-                <p className="text-[11px] text-text-muted mt-0.5">PNG, JPG or SVG. Max 2MB.</p>
+                {wsName.charAt(0)}
               </div>
             </div>
             <div>

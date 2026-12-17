@@ -32,6 +32,7 @@ export interface UnifiedThread {
   unreadCount: number;
   status: string;
   assignedUserId: string | null;
+  snoozedUntil: Date | string | null;
 }
 
 export interface UnifiedMessage {
@@ -83,6 +84,7 @@ function toUnifiedLegacy(row: any): UnifiedThread {
     unreadCount: row.unreadCount ?? 0,
     status: row.status ?? 'open',
     assignedUserId: row.assignedUserId ?? null,
+    snoozedUntil: row.snoozedUntil ?? null,
   };
 }
 
@@ -100,6 +102,7 @@ function toUnifiedLive(row: any, latestByConversation: Map<string, any>): Unifie
     unreadCount: row.unreadCount ?? 0,
     status: row.status ?? 'open',
     assignedUserId: row.assignedUserId ?? null,
+    snoozedUntil: row.snoozedUntil ?? null,
   };
 }
 
@@ -298,4 +301,151 @@ export async function getUnifiedUnread(workspaceId: string): Promise<number> {
     db.inboxConversation.aggregate({ where: { workspaceId }, _sum: { unreadCount: true } }),
   ]);
   return (legacy._sum.unreadCount ?? 0) + (live._sum.unreadCount ?? 0);
+}
+
+// ── Phase 2 Slice 5: assign / snooze / archive ───────────────────────────
+// One PATCH over both stores. Status is an allowlist (the union both
+// stores actually use); assignment must name a real workspace member
+// (or null to unassign); snoozing requires a future wake time the
+// 1-minute resumer will honour. Anything else is a 400 with a reason —
+// never a silent no-op or a fake success.
+export const UNIFIED_THREAD_STATUSES = ['open', 'snoozed', 'archived', 'resolved'] as const;
+
+export class UnifiedPatchError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export interface UnifiedThreadPatch {
+  assignedUserId?: string | null;
+  status?: string;
+  snoozedUntil?: string | null;
+}
+
+export async function patchUnifiedThread(
+  workspaceId: string,
+  source: UnifiedSource,
+  id: string,
+  patch: UnifiedThreadPatch,
+): Promise<UnifiedThread> {
+  const data: Record<string, unknown> = {};
+
+  if (patch.assignedUserId !== undefined) {
+    if (patch.assignedUserId !== null) {
+      if (typeof patch.assignedUserId !== 'string' || !patch.assignedUserId.trim()) {
+        throw new UnifiedPatchError(400, 'assignedUserId must be a member user id or null');
+      }
+      const member = await db.workspaceMember.findFirst({
+        where: { workspaceId, userId: patch.assignedUserId },
+        select: { userId: true },
+      });
+      if (!member) {
+        throw new UnifiedPatchError(400, 'assignedUserId is not a member of this workspace');
+      }
+    }
+    data.assignedUserId = patch.assignedUserId;
+  }
+
+  if (patch.status !== undefined) {
+    if (!(UNIFIED_THREAD_STATUSES as readonly string[]).includes(patch.status)) {
+      throw new UnifiedPatchError(
+        400,
+        `status must be one of: ${UNIFIED_THREAD_STATUSES.join(', ')}`,
+      );
+    }
+    data.status = patch.status;
+  }
+
+  if (patch.snoozedUntil !== undefined) {
+    if (patch.snoozedUntil === null) {
+      data.snoozedUntil = null;
+    } else {
+      const when = new Date(patch.snoozedUntil);
+      if (Number.isNaN(when.getTime())) {
+        throw new UnifiedPatchError(400, 'snoozedUntil must be a valid date');
+      }
+      if (when.getTime() <= Date.now()) {
+        throw new UnifiedPatchError(400, 'snoozedUntil must be in the future');
+      }
+      data.snoozedUntil = when;
+      // A wake time without an explicit status means "snooze".
+      if (patch.status === undefined) data.status = 'snoozed';
+    }
+  }
+
+  if (data.status === 'snoozed' && data.snoozedUntil === undefined) {
+    throw new UnifiedPatchError(400, 'Snoozing requires snoozedUntil (the wake time)');
+  }
+  // Leaving snoozed (re-open, archive, resolve) clears the wake time
+  // unless a new one was given in the same call.
+  if (data.status !== undefined && data.status !== 'snoozed' && patch.snoozedUntil === undefined) {
+    data.snoozedUntil = null;
+  }
+
+  if (Object.keys(data).length === 0) {
+    throw new UnifiedPatchError(400, 'Nothing to update: send assignedUserId, status, and/or snoozedUntil');
+  }
+
+  if (source === 'legacy') {
+    const existing = await db.conversation.findFirst({
+      where: { id, workspaceId },
+      select: { id: true },
+    });
+    if (!existing) throw new UnifiedPatchError(404, 'Conversation not found');
+    const row = await db.conversation.update({
+      where: { id },
+      data: data as any,
+      include: {
+        contact: { select: { id: true, firstName: true, lastName: true, email: true, phone: true } },
+        messages: { take: 1, orderBy: { createdAt: 'desc' as const } },
+      },
+    });
+    return toUnifiedLegacy(row);
+  }
+
+  const existing = await db.inboxConversation.findFirst({
+    where: { id, workspaceId },
+    select: { id: true },
+  });
+  if (!existing) throw new UnifiedPatchError(404, 'Conversation not found');
+  const liveData: Record<string, unknown> = { ...data };
+  if (liveData.status === 'resolved') liveData.resolvedAt = new Date();
+  if (liveData.status === 'open') liveData.resolvedAt = null;
+  const row = await db.inboxConversation.update({
+    where: { id },
+    data: liveData as any,
+    include: {
+      inboxChannel: { select: { id: true, name: true, channelType: true } },
+      inboxContact: true,
+    },
+  });
+  return toUnifiedLive(row, new Map());
+}
+
+// Workspace members with display names for the assign picker. Names
+// come from Clerk (WorkspaceMember rows carry only a userId); when
+// Clerk is unavailable (dev bypass) the userId itself is shown —
+// never an invented name. Same pattern as Settings → Team.
+export async function listUnifiedMembers(
+  workspaceId: string,
+): Promise<{ userId: string; role: string; displayName: string }[]> {
+  const members = await db.workspaceMember.findMany({ where: { workspaceId } });
+  const visible = members.filter((m: any) => !m.userId.startsWith('pending_'));
+  try {
+    const { clerkClient } = await import('@clerk/express');
+    const users = await clerkClient.users.getUserList({ userId: visible.map((m: any) => m.userId) });
+    const byId = new Map((users.data as any[]).map((u: any) => [u.id, u]));
+    return visible.map((m: any) => {
+      const u = byId.get(m.userId) as any;
+      const name = u
+        ? [u.firstName, u.lastName].filter(Boolean).join(' ') || u.emailAddresses?.[0]?.emailAddress
+        : null;
+      return { userId: m.userId, role: m.role, displayName: name || m.userId };
+    });
+  } catch {
+    return visible.map((m: any) => ({ userId: m.userId, role: m.role, displayName: m.userId }));
+  }
 }

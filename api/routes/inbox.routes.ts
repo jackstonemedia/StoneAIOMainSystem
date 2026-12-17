@@ -167,6 +167,30 @@ router.post('/unified/:source/:id/messages', async (req, res) => {
   }
 });
 
+router.get('/unified/members', async (req, res) => {
+  const { listUnifiedMembers } = await import('../services/inbox/unified-inbox.service.js');
+  res.json({ members: await listUnifiedMembers((req as any).workspaceId) });
+});
+
+// Assign / snooze / archive / status over BOTH stores (Phase 2 Slice 5).
+// Validation lives in the service: status allowlist, assignee must be a
+// workspace member, snooze needs a future wake time.
+router.patch('/unified/:source/:id', async (req, res) => {
+  const { patchUnifiedThread, UnifiedPatchError } = await import('../services/inbox/unified-inbox.service.js');
+  const source = req.params.source as 'legacy' | 'live';
+  if (source !== 'legacy' && source !== 'live') return res.status(400).json({ error: 'source must be legacy or live' });
+  const { assignedUserId, status, snoozedUntil } = req.body ?? {};
+  try {
+    const thread = await patchUnifiedThread((req as any).workspaceId, source, req.params.id, {
+      assignedUserId, status, snoozedUntil,
+    });
+    res.json({ thread });
+  } catch (e: any) {
+    if (e instanceof UnifiedPatchError) return res.status(e.status).json({ error: e.message });
+    res.status(500).json({ error: e.message || 'Failed to update conversation' });
+  }
+});
+
 router.post('/unified/:source/:id/mark-read', async (req, res) => {
   const { markUnifiedRead } = await import('../services/inbox/unified-inbox.service.js');
   const source = req.params.source as 'legacy' | 'live';
@@ -204,15 +228,12 @@ router.patch('/contacts/:id', async (req, res) => res.json(await updateContact((
 
 // Agents (Self)
 router.get('/agents', async (req, res) => {
-  const members = await db.workspaceMember.findMany({ where: { workspaceId: (req as any).workspaceId } });
-  // MOCK: in real app, we'd join with User to get name/email.
-  res.json(members.map((m: any) => ({ userId: m.userId, role: m.role })));
+  const { listUnifiedMembers } = await import('../services/inbox/unified-inbox.service.js');
+  res.json(await listUnifiedMembers((req as any).workspaceId));
 });
 
-router.patch('/agents/me/availability', async (req, res) => {
-  // Can be global or per-channel, simplified for now
-  res.json({ success: true });
-});
+// NOTE: PATCH /agents/me/availability was removed (Phase 2 Slice 5) —
+// it returned fake success and stored nothing; no live client calls it.
 
 router.get('/agents/me/signature', async (req, res) => {
   const sig = await db.inboxAgentSignature.findUnique({

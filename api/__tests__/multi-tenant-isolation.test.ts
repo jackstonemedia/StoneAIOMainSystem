@@ -293,7 +293,7 @@ describe('Multi-Tenant Cross-Workspace Strict Isolation (P0 Suite)', () => {
         .send({ sessionId: 'cs_tenant_b' });
 
       expect(res.status).toBe(403);
-      expect(res.body.error).toContain('Forbidden: Checkout session belongs to a different workspace');
+      expect(res.body.error).toContain('Forbidden: Checkout session does not belong to this workspace');
     });
   });
 });

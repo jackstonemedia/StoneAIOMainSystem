@@ -482,6 +482,23 @@ router.post('/conversations', async (req, res) => {
     const { contactId, channel, subject, body, to, fromChannelId } = req.body;
     if (!channel) return res.status(400).json({ error: 'channel is required' });
 
+    // Ownership (Phase 2 Slice 5): a contact or sending connection from
+    // another workspace must never be attachable here.
+    if (contactId) {
+      const contact = await db.contact.findFirst({
+        where: { id: contactId, workspaceId: req.workspaceId },
+        select: { id: true },
+      });
+      if (!contact) return res.status(400).json({ error: 'Contact not found in this workspace' });
+    }
+    if (fromChannelId) {
+      const conn = await db.channelConnection.findFirst({
+        where: { id: fromChannelId, workspaceId: req.workspaceId },
+        select: { id: true },
+      });
+      if (!conn) return res.status(400).json({ error: 'Sending account not found in this workspace' });
+    }
+
     let resolvedContactId = contactId ?? null;
     if (!resolvedContactId && to) {
       const isEmail = to.includes('@');
@@ -539,7 +556,12 @@ router.post('/conversations', async (req, res) => {
           channelConnectionId: fromChannelId,
         });
       } catch (dispatchErr: any) {
+        // Honest failure (Phase 2 Slice 5): the thread and its failed
+        // message exist, but the send did NOT happen — say so instead
+        // of returning success. conversationId lets the client open
+        // the thread and retry from there.
         console.error('[New Conversation Dispatch Error]:', dispatchErr.message);
+        return res.status(400).json({ error: dispatchErr.message, conversationId: convo.id });
       }
     }
 

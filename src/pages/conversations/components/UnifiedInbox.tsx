@@ -17,7 +17,11 @@
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Send, MessageSquare, Mail, MessageCircle, Globe } from 'lucide-react';
+import { Send, MessageSquare, Mail, MessageCircle, Globe, Plus, Archive, ArchiveRestore, Clock } from 'lucide-react';
+import { useUser } from '@clerk/clerk-react';
+import { getSelectedWorkspaceId } from '../../../lib/workspaceSelection';
+import { loadDraft, saveDraft, clearDraft, type DraftScope } from '../../../lib/inboxDrafts';
+import NewEmailConversationModal from './NewEmailConversationModal';
 import { unifiedInboxApi, type UnifiedThread, type UnifiedSource } from '../../../lib/api/unified-inbox';
 import { useConversationsCtx } from '../context/ConversationsContext';
 
@@ -44,6 +48,37 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   const [selected, setSelected] = useState<{ source: UnifiedSource; id: string } | null>(null);
   const [draft, setDraft] = useState('');
   const [sendError, setSendError] = useState<string | null>(null);
+  const [patchError, setPatchError] = useState<string | null>(null);
+  const [showNew, setShowNew] = useState(false);
+
+  // Drafts are per-thread (workspace:user:source:id) — one shared
+  // draft across threads was a wrong-recipient risk (Slice 5).
+  let clerkUserId = 'dev';
+  try {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    clerkUserId = useUser().user?.id ?? 'dev';
+  } catch { /* dev auth bypass mounts no ClerkProvider */ }
+  const draftScope: DraftScope | null = selected
+    ? {
+        workspaceId: getSelectedWorkspaceId() ?? 'default',
+        userId: clerkUserId,
+        source: selected.source,
+        threadId: selected.id,
+      }
+    : null;
+
+  // Switching threads loads that thread's draft (never the last one's).
+  useEffect(() => {
+    setDraft(draftScope ? loadDraft(draftScope) : '');
+    setSendError(null);
+    setPatchError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected?.source, selected?.id]);
+
+  const updateDraft = (text: string) => {
+    setDraft(text);
+    if (draftScope) saveDraft(draftScope, text);
+  };
   const [page, setPage] = useState(1);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -118,6 +153,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   const sendMutation = useMutation({
     mutationFn: () => unifiedInboxApi.sendMessage(selected!.source, selected!.id, draft),
     onSuccess: () => {
+      if (draftScope) clearDraft(draftScope);
       setDraft('');
       setSendError(null);
       qc.invalidateQueries({ queryKey: ['unified-inbox', 'thread', selected?.source, selected?.id] });
@@ -131,12 +167,37 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     },
   });
 
+  const { data: members = [] } = useQuery({
+    queryKey: ['unified-inbox', 'members'],
+    queryFn: () => unifiedInboxApi.members(),
+    staleTime: 60_000,
+  });
+
+  const patchMutation = useMutation({
+    mutationFn: (patch: { assignedUserId?: string | null; status?: string; snoozedUntil?: string | null }) =>
+      unifiedInboxApi.patchThread(selected!.source, selected!.id, patch),
+    onSuccess: () => {
+      setPatchError(null);
+      qc.invalidateQueries({ queryKey: ['unified-inbox', 'list'] });
+      qc.invalidateQueries({ queryKey: ['unified-inbox', 'thread', selected?.source, selected?.id] });
+    },
+    onError: (e: any) => setPatchError(e?.response?.data?.error || e?.message || 'Update failed'),
+  });
+
+  const snoozeUntil = (hours: number) => new Date(Date.now() + hours * 3600_000).toISOString();
+
   return (
     <div className="flex-1 overflow-hidden mx-8 mt-6 mb-6 rounded-[8px] bg-transparent border border-border/50 shadow-luxury ring-1 ring-white/5 relative z-10 flex min-h-0">
       {/* ── List ── */}
       <div className="w-[340px] shrink-0 border-r border-border/50 flex flex-col min-h-0">
         <div className="px-4 py-3 border-b border-border/50 flex items-center justify-between shrink-0">
           <span className="text-[13px] font-bold text-text-main">Inbox</span>
+          <button
+            onClick={() => setShowNew(true)}
+            className="flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-primary text-white text-[12px] font-semibold hover:bg-primary/90"
+          >
+            <Plus className="w-3.5 h-3.5" /> New email
+          </button>
           {unreadTotal > 0 && (
             <span className="text-[11px] font-bold bg-primary text-white px-2 py-0.5 rounded-full">
               {unreadTotal} unread
@@ -217,6 +278,64 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
               </div>
               <span className="text-[11px] font-semibold text-text-muted shrink-0">{thread.status}</span>
             </div>
+            <div className="px-5 py-2 border-b border-border/50 flex flex-wrap items-center gap-2 shrink-0">
+              <label className="text-[12px] text-text-muted">Assign</label>
+              <select
+                value={thread.assignedUserId ?? ''}
+                onChange={(e) => patchMutation.mutate({ assignedUserId: e.target.value || null })}
+                disabled={patchMutation.isPending}
+                className="bg-bg border border-border rounded-lg px-2 py-1 text-[12px] text-text-main focus:outline-none focus:border-primary"
+              >
+                <option value="">Unassigned</option>
+                {members.map((m) => (
+                  <option key={m.userId} value={m.userId}>{m.displayName}</option>
+                ))}
+              </select>
+              {thread.status === 'snoozed' ? (
+                <button
+                  onClick={() => patchMutation.mutate({ status: 'open' })}
+                  disabled={patchMutation.isPending}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border text-[12px] font-semibold text-text-muted hover:text-text-main disabled:opacity-50"
+                >
+                  <Clock className="w-3.5 h-3.5" /> Unsnooze
+                </button>
+              ) : (
+                <>
+                  <button
+                    onClick={() => patchMutation.mutate({ snoozedUntil: snoozeUntil(4) })}
+                    disabled={patchMutation.isPending}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border text-[12px] font-semibold text-text-muted hover:text-text-main disabled:opacity-50"
+                  >
+                    <Clock className="w-3.5 h-3.5" /> Snooze 4h
+                  </button>
+                  <button
+                    onClick={() => patchMutation.mutate({ snoozedUntil: snoozeUntil(24) })}
+                    disabled={patchMutation.isPending}
+                    className="px-2.5 py-1 rounded-lg border border-border text-[12px] font-semibold text-text-muted hover:text-text-main disabled:opacity-50"
+                  >
+                    Snooze 1d
+                  </button>
+                </>
+              )}
+              {thread.status === 'archived' ? (
+                <button
+                  onClick={() => patchMutation.mutate({ status: 'open' })}
+                  disabled={patchMutation.isPending}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border text-[12px] font-semibold text-text-muted hover:text-text-main disabled:opacity-50"
+                >
+                  <ArchiveRestore className="w-3.5 h-3.5" /> Unarchive
+                </button>
+              ) : (
+                <button
+                  onClick={() => patchMutation.mutate({ status: 'archived' })}
+                  disabled={patchMutation.isPending}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border text-[12px] font-semibold text-text-muted hover:text-text-main disabled:opacity-50"
+                >
+                  <Archive className="w-3.5 h-3.5" /> Archive
+                </button>
+              )}
+              {patchError && <span className="text-[12px] text-red-400">{patchError}</span>}
+            </div>
 
             <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3 min-h-0">
               {messages.map((m) => (
@@ -245,7 +364,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
             <div className="px-5 py-3 border-t border-border/50 flex items-center gap-2 shrink-0">
               <input
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={(e) => updateDraft(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
@@ -266,6 +385,12 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
           </>
         )}
       </div>
+      {showNew && (
+        <NewEmailConversationModal
+          onClose={() => setShowNew(false)}
+          onCreated={(id) => setSelected({ source: 'legacy', id })}
+        />
+      )}
     </div>
   );
 }
