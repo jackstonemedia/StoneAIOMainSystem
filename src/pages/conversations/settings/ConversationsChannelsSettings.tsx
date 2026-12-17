@@ -86,9 +86,26 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
 
             {isExpanded && (
               <div className="border-t border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-slate-50 dark:bg-slate-950">
+                {/* Cold inbound (complete-platform item 3): the Gmail poller
+                    only processes mail from senders this workspace has emailed
+                    first. The filter is stated here, the opt-in lives below,
+                    and filtered mail is counted, not silently dropped. */}
+                <div className="rounded-lg bg-slate-100 dark:bg-slate-800/60 px-3 py-2.5">
+                  <p className="text-[12px] font-semibold text-slate-900 dark:text-white">Cold inbound</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Only email from people you've emailed first arrives in the inbox. Mail from new senders is filtered out.
+                  </p>
+                  {(conn.filteredColdCount ?? 0) > 0 && (
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      {conn.filteredColdCount} cold message{conn.filteredColdCount === 1 ? '' : 's'} filtered
+                      {conn.lastFilteredColdAt ? ` · last ${new Date(conn.lastFilteredColdAt).toLocaleString()}` : ''}
+                    </p>
+                  )}
+                </div>
                 {[
                   { key: 'autoReply', label: 'Auto-reply when away', desc: 'Send auto-reply when no one is available' },
                   { key: 'archiveOnReply', label: 'Archive on reply', desc: 'Auto-archive conversations after you reply' },
+                  { key: 'allowColdInbound', label: 'Receive email from new senders', desc: 'Turn off the sent-first filter for this Gmail account' },
                 ].map(opt => (
                   <div key={opt.key} className="flex items-start justify-between gap-4">
                     <div>
@@ -98,7 +115,7 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
                     <button
                       onClick={() => update.mutate({ id: conn.id, data: { [opt.key]: !(conn as any)[opt.key] } })}
                       className={`relative w-9 h-5 rounded-full transition-colors shrink-0 mt-0.5 ${
-                        (conn as any)[opt.key] ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-700'
+                        (conn as any)[opt.key] ? 'bg-primary' : 'bg-slate-300 dark:bg-slate-700'
                       }`}
                     >
                       <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${(conn as any)[opt.key] ? 'translate-x-4' : 'translate-x-0'}`} />
@@ -113,7 +130,7 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
                       defaultValue={conn.autoReplyText ?? ''}
                       onBlur={e => update.mutate({ id: conn.id, data: { autoReplyText: e.target.value } })}
                       rows={2}
-                      className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-[13px] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 resize-none"
+                      className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-[13px] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/20 resize-none"
                     />
                   </div>
                 )}
@@ -125,7 +142,7 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
                     onBlur={e => update.mutate({ id: conn.id, data: { signature: e.target.value } })}
                     rows={3}
                     placeholder="Your email signature…"
-                    className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-[13px] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 resize-none"
+                    className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-[13px] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/20 resize-none"
                   />
                 </div>
               </div>
@@ -230,7 +247,7 @@ function TwilioSection({ connections, onDisconnect }: {
                     <button
                       onClick={() => update.mutate({ id: conn.id, data: { [opt.key]: !(conn as any)[opt.key] } })}
                       className={`relative w-9 h-5 rounded-full transition-colors shrink-0 mt-0.5 ${
-                        (conn as any)[opt.key] ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-700'
+                        (conn as any)[opt.key] ? 'bg-primary' : 'bg-slate-300 dark:bg-slate-700'
                       }`}
                     >
                       <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${(conn as any)[opt.key] ? 'translate-x-4' : 'translate-x-0'}`} />
@@ -266,7 +283,7 @@ function TwilioSection({ connections, onDisconnect }: {
               onChange={e => setAreaCode(e.target.value)}
               placeholder="Area code (e.g. 415)"
               maxLength={3}
-              className="flex-1 px-3 py-2 border border-slate-200 dark:border-slate-800 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              className="flex-1 px-3 py-2 border border-slate-200 dark:border-slate-800 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
             <button
               onClick={searchNumbers}
@@ -288,7 +305,7 @@ function TwilioSection({ connections, onDisconnect }: {
                   <button
                     onClick={() => provision.mutate(n.phoneNumber)}
                     disabled={provision.isPending}
-                    className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-[12px] font-semibold rounded-lg disabled:opacity-50 transition-colors"
+                    className="px-3 py-1.5 bg-primary hover:bg-primary-hover text-white text-[12px] font-semibold rounded-lg disabled:opacity-50 transition-colors"
                   >
                     {provision.isPending ? 'Provisioning…' : 'Select'}
                   </button>

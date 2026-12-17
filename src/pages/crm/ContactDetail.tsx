@@ -15,6 +15,7 @@ import { useToast } from '../../components/ui/Toast';
 import { getTagColor } from '../../lib/tagColors';
 import { apiFetch } from '../../lib/apiClient';
 import { NotionEditor } from '../../components/editor/NotionEditor';
+import LeadScoreRing from '../../components/crm/LeadScoreRing';
 import * as Dialog from '@radix-ui/react-dialog';
 
 
@@ -60,6 +61,14 @@ export default function ContactDetail() {
     queryFn: () => apiFetch('/api/crm/contacts').then(r => r.ok ? r.json().then(d => d.contacts || []) : [])
   });
   const contact = contacts.find((c: any) => c.id === id);
+
+  // Lead-score breakdown (item 7): the list row carries the stored score,
+  // but the checkable breakdown lives on the detail endpoint only — the
+  // list must not pay for a per-contact compute.
+  const { data: contactDetail } = useQuery<any>({
+    queryKey: ['contact', id],
+    queryFn: () => apiFetch(`/api/crm/contacts/${id}`).then(r => (r.ok ? r.json() : null)),
+  });
 
   const { data: events = [], isLoading: eventsLoading } = useQuery<any[]>({
     queryKey: ['contact-events', id],
@@ -269,7 +278,26 @@ export default function ContactDetail() {
               </div>
             </div>
           </div>
-          
+
+          {/* Lead score (item 7): computed from real data — recency +
+              engagement + pipeline + completeness. A 0 renders as "—":
+              no positive signal yet, not a scored zero. */}
+          <div className="px-4 py-3 flex items-center gap-3 border-b border-border/50">
+            <LeadScoreRing score={contactDetail?.leadScore ?? contact.leadScore ?? 0} size={38} strokeWidth={3} />
+            <div className="flex flex-col">
+              <span className="text-[12px] font-bold text-text-main">
+                Lead score {contactDetail?.scoreBand ? `· ${contactDetail.scoreBand}` : ''}
+              </span>
+              <span className="text-[11px] text-text-muted">
+                {contactDetail?.scoreBreakdown
+                  ? `${contactDetail.scoreBreakdown.recency} recency + ${contactDetail.scoreBreakdown.engagement} engagement + ${contactDetail.scoreBreakdown.pipeline} pipeline + ${contactDetail.scoreBreakdown.completeness} completeness`
+                  : (contactDetail?.leadScore ?? contact.leadScore ?? 0) === 0
+                    ? 'No signals yet'
+                    : 'Score computed from recent activity, email engagement, deals, and profile completeness.'}
+              </span>
+            </div>
+          </div>
+
           <div className="p-4 flex items-center gap-2 border-b border-border/50 cursor-pointer hover:bg-surface-hover/30 transition-colors" onClick={() => setHideEmptyFields(!hideEmptyFields)}>
             <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${hideEmptyFields ? 'bg-white border-white' : 'bg-transparent border-border'}`}>
               {hideEmptyFields && <CheckSquare className="w-3.5 h-3.5 text-black" />}
@@ -344,13 +372,13 @@ export default function ContactDetail() {
             <div className="space-y-3 pt-5 border-t border-border/50 mt-6">
               <div className="flex items-center justify-between text-white">
                 <span className="text-[13px] font-bold flex items-center gap-2">
-                  <Tag className="w-3.5 h-3.5 text-violet-400" /> Tags &amp; Labels
+                  <Tag className="w-3.5 h-3.5 text-text-muted" /> Tags &amp; Labels
                 </span>
                 {!isAddingTag && (
                   <button
                     type="button"
                     onClick={() => setIsAddingTag(true)}
-                    className="text-[11px] font-semibold text-violet-400 hover:text-violet-300 flex items-center gap-1 bg-violet-950/40 px-2 py-0.5 rounded border border-violet-800/40 transition-all"
+                    className="text-[11px] font-semibold text-text-main hover:text-text-main flex items-center gap-1 bg-primary/10 px-2 py-0.5 rounded border border-border transition-all"
                   >
                     <Plus className="w-3 h-3" /> Add Tag
                   </button>
@@ -364,7 +392,7 @@ export default function ContactDetail() {
                 )}
 
                 {(contact.tags || []).map((t: string) => (
-                  <span key={t} className="inline-flex items-center gap-1 text-[11px] font-semibold bg-violet-950/60 text-violet-200 border border-violet-700/50 px-2.5 py-0.5 rounded-full shadow-sm">
+                  <span key={t} className="inline-flex items-center gap-1 text-[11px] font-semibold bg-primary/10 text-text-main border border-primary/30 px-2.5 py-0.5 rounded-full shadow-sm">
                     {t}
                     <button
                       type="button"
@@ -388,7 +416,7 @@ export default function ContactDetail() {
                       onKeyDown={handleAddTag}
                       placeholder="Type tag &amp; press Enter..."
                       autoFocus
-                      className="flex-1 bg-surface border border-violet-500 rounded-[6px] text-[12px] font-medium text-text-main py-1.5 px-3 focus:outline-none placeholder:text-text-muted/40"
+                      className="flex-1 bg-surface border border-primary rounded-[6px] text-[12px] font-medium text-text-main py-1.5 px-3 focus:outline-none placeholder:text-text-muted/40"
                     />
                     <button
                       type="button"
@@ -402,7 +430,7 @@ export default function ContactDetail() {
                         }
                         setIsAddingTag(false);
                       }}
-                      className="px-3 py-1.5 bg-violet-600 hover:bg-violet-500 text-white rounded text-[11px] font-semibold transition-all"
+                      className="px-3 py-1.5 bg-primary hover:bg-primary-hover text-white rounded text-[11px] font-semibold transition-all"
                     >
                       Add
                     </button>
@@ -431,7 +459,7 @@ export default function ContactDetail() {
                               updateContact.mutate({ tagsJson: JSON.stringify([...currentTags, t]) });
                               setIsAddingTag(false);
                             }}
-                            className="text-[11px] bg-surface-hover hover:bg-violet-900/40 text-text-muted hover:text-violet-300 px-2 py-0.5 rounded border border-border transition-all"
+                            className="text-[11px] bg-surface-hover hover:bg-primary/10 text-text-muted hover:text-text-main px-2 py-0.5 rounded border border-border transition-all"
                           >
                             + {t}
                           </button>

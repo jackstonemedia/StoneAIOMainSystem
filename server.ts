@@ -24,6 +24,9 @@ import crmRouter           from './api/routes/crm.routes.js';
 import opportunitiesRouter from './api/routes/opportunities.routes.js';
 import businessRouter      from './api/routes/business.routes.js';
 import settingsRouter      from './api/routes/settings.routes.js';
+import gdprRouter          from './api/routes/gdpr.routes.js';
+import onboardingRouter    from './api/routes/onboarding.routes.js';
+import workspacesRouter    from './api/routes/workspaces.routes.js';
 import notificationsRouter from './api/routes/notifications.routes.js';
 import billingRouter, { stripeWebhookHandler } from './api/routes/billing.routes.js';
 import workflowRouter      from './api/routes/workflows.routes.js';
@@ -43,7 +46,6 @@ import { startLeadWorker } from './api/services/leads/lead-worker.service.js';
 import { facebookLeadsWebhookVerify, facebookLeadsWebhookPost } from './api/webhooks/facebook-leads.webhook.js';
 import { startAdsMetricsSyncJob } from './api/jobs/ads-metrics-sync.job.js';
 import { startGoogleLeadPollJob }  from './api/jobs/google-ads-lead-poll.job.js';
-import { startResumePausedRunsJob } from './api/jobs/resume-paused-runs.job.js';
 import publicBookingRouter from './api/routes/public-booking.routes.js';
 import publicLandingRouter from './api/routes/public-landing.routes.js';
 import publicFunnelsRouter from './api/routes/public-funnels.routes.js';
@@ -343,6 +345,9 @@ async function startServer() {
   app.use('/api/landing-pages',  landingPagesRouter);
   app.use('/api/funnels',       funnelsRouter);
   app.use('/api/settings',       settingsRouter);
+  app.use('/api/gdpr',           gdprRouter);
+  app.use('/api/onboarding',     onboardingRouter);
+  app.use('/api/workspaces',     workspacesRouter);
   app.use('/api/invites',         invitesRouter); // accept (authed; lookup is public, above)
   app.use('/api/notifications',  notificationsRouter);
   app.use('/api/billing',        billingRouter);
@@ -489,6 +494,58 @@ async function startServer() {
     });
     console.log('✅ Inbox snooze resumer: active (1-min interval)');
 
+    // ── Email Marketing: Automation runner (every minute + daily) ────────────
+    // Complete-platform item 1: Email Automations were CRUD-only — nothing
+    // ever evaluated triggers or advanced enrollments. The 1-min cron resumes
+    // WAIT-parked enrollments; the daily cron evaluates DATE_BASED triggers.
+    cron.schedule('* * * * *', async () => {
+      try {
+        const { resumeDueEnrollments } = await import('./api/services/email-marketing/automation-runner.service.js');
+        const resumed = await resumeDueEnrollments();
+        if (resumed > 0) {
+          console.log(`[AutomationRunner] Resumed ${resumed} WAIT-parked enrollment(s).`);
+        }
+      } catch (err) { console.error('[AutomationRunner]', err); }
+    });
+    cron.schedule('5 0 * * *', async () => {
+      try {
+        const { evaluateDateBasedAutomations } = await import('./api/services/email-marketing/automation-runner.service.js');
+        const enrolled = await evaluateDateBasedAutomations();
+        if (enrolled > 0) {
+          console.log(`[AutomationRunner] DATE_BASED enrolled ${enrolled} contact(s).`);
+        }
+      } catch (err) { console.error('[AutomationRunner]', err); }
+    });
+    console.log('✅ Email Marketing automation runner: active (1-min WAIT resumer + daily DATE_BASED)');
+
+    // ── Lead scoring: nightly backfill (complete-platform item 7) ─────────
+    // Scores decay as the 90-day windows age, so every contact is
+    // recomputed daily even if no hook fired for them. The hooks keep
+    // scores fresh intraday; this is the safety net.
+    cron.schedule('30 0 * * *', async () => {
+      try {
+        const { recomputeAllLeadScores } = await import('./api/services/crm.service.js');
+        const { checked, changed } = await recomputeAllLeadScores();
+        if (changed > 0) console.log(`[LeadScoring] Nightly backfill: ${changed}/${checked} score(s) changed.`);
+      } catch (err) { console.error('[LeadScoring]', err); }
+    });
+    console.log('✅ Lead scoring nightly backfill: active (daily 00:30)');
+
+    // ── Workflow Engine: resume paused runs (every minute) ───────────────
+    // Complete-platform item 1, Slice 2: logic.wait pauses a run, but the
+    // old BullMQ repeat job fired once per boot on Redis-less deploys
+    // (MockQueue ignores `repeat`). The server cron resumes due runs.
+    cron.schedule('* * * * *', async () => {
+      try {
+        const { resumeDueWorkflowRuns } = await import('./api/jobs/resume-paused-runs.job.js');
+        const resumed = await resumeDueWorkflowRuns();
+        if (resumed > 0) {
+          console.log(`[WorkflowEngine] Resumed ${resumed} paused workflow run(s).`);
+        }
+      } catch (err) { console.error('[WorkflowEngine]', err); }
+    });
+    console.log('✅ Workflow Engine pause resumer: active (1-min interval)');
+
     // ── AI Assistant: Scheduled tasks runner (every minute) ───────────────
     // Blueprint 3 Phase 1: the Scheduled page had routes + a manual Run
     // button but nothing ever called executeTask on a schedule. The runner
@@ -568,9 +625,6 @@ async function startServer() {
       } catch (err) { console.error('[Facebook Token Refresh]', err); }
     });
     console.log('✅ Facebook token refresh: active (Daily 8 AM)');
-
-    // Background job for resuming paused native runs (Wait node)
-    startResumePausedRunsJob();
 
 
   });

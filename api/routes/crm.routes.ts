@@ -58,7 +58,9 @@ router.post('/contacts', validate({ body: ContactSchema }), async (req, res, nex
       });
     } catch (err) { console.error('Failed to log contact creation event', err); }
 
-    emitTrigger(req.workspaceId, 'contact.created', contact as Record<string, unknown>).catch(console.error);
+    // Slice 1c: NO route-level contact.created emit — crm.createContact
+    // already emits it (with contactId + tags). The old second emit here
+    // fired every workflow + automation twice for one creation.
     res.json(contact);
   } catch (e) { next(e); }
 });
@@ -86,6 +88,16 @@ router.get('/contacts/:id', async (req, res) => {
   try {
     const c = await crm.getContact(req.params.id, req.workspaceId);
     if (!c) return res.status(404).json({ error: 'Not found' });
+    // Lead scoring (item 7): attach the checkable breakdown + band so the
+    // detail page can show why the number is what it is. Computed without
+    // writing — the stored leadScore is the persisted value.
+    try {
+      const breakdown = await crm.computeLeadScore(c.id, req.workspaceId);
+      if (breakdown) {
+        (c as any).scoreBreakdown = breakdown.components;
+        (c as any).scoreBand = breakdown.band;
+      }
+    } catch { /* the contact itself still loads without a breakdown */ }
     res.json(c);
   } catch (e) { dbErr(res, e); }
 });
@@ -93,7 +105,9 @@ router.get('/contacts/:id', async (req, res) => {
 router.put('/contacts/:id', async (req, res) => {
   try {
     const updated = await crm.updateContact(req.params.id, req.workspaceId, req.body);
-    emitTrigger(req.workspaceId, 'contact.updated', { updated }).catch(console.error);
+    // Slice 1c: NO route-level contact.updated emit — crm.updateContact
+    // already emits it (with the tag diff + changedCustomFields). The old
+    // second emit here fired every workflow + automation twice per edit.
     res.json(updated);
   } catch (e) { dbErr(res, e); }
 });
@@ -153,7 +167,10 @@ router.get('/companies/:id', async (req, res) => {
   try {
     const c = await crm.getCompany(req.params.id, req.workspaceId);
     if (!c) return res.status(404).json({ error: 'Not found' });
-    res.json(c);
+    // Company health (item 7, Option A): computed on read from the
+    // included contacts + deals — no new column. Null renders "—".
+    const { health, contactCount, openDealCount } = crm.computeCompanyHealth(c as any);
+    res.json({ ...c, healthScore: health, healthDetail: { contactCount, openDealCount } });
   } catch (e) { dbErr(res, e); }
 });
 
@@ -330,10 +347,11 @@ router.get('/deals/:id', async (req, res) => {
 
 router.put('/deals/:id', async (req, res) => {
   try { 
-    const deal = await crm.updateDeal(req.params.id, req.workspaceId, req.body); 
-    if (req.body.stageId) emitTrigger(req.workspaceId, 'deal.stage_changed', { deal, newStage: req.body.stageId }).catch(console.error);
-    if (req.body.status === 'won') emitTrigger(req.workspaceId, 'deal.won', deal as Record<string, unknown>).catch(console.error);
-    if (req.body.status === 'lost') emitTrigger(req.workspaceId, 'deal.lost', deal as Record<string, unknown>).catch(console.error);
+    const deal = await crm.updateDeal(req.params.id, req.workspaceId, req.body);
+    // Slice 1c: NO route-level stage_changed / won / lost emits —
+    // crm.updateDeal already emits them (stage_changed only on an actual
+    // stage change, won/lost by the isWon/isLost flags). The old emits here
+    // fired every workflow + automation twice, and won/lost by status text.
     emitTrigger(req.workspaceId, 'deal.updated', { deal }).catch(console.error);
     res.json(deal);
   } catch (e) { dbErr(res, e); }

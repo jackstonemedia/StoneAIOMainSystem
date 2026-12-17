@@ -110,6 +110,7 @@ import {
   isSafeRedirectUrl,
 } from '../lib/crypto-tokens.js';
 import { env } from '../../infrastructure/config/env.js';
+import { recomputeLeadScore } from '../services/crm.service.js';
 
 const router = Router();
 
@@ -505,6 +506,32 @@ router.delete('/automations/:automationId', asyncHandler(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// Slice 1c: manual enrollment — the "Enroll" button in AutomationsList.
+// Only MANUAL_ENROLLMENT automations accept it; the service throws a
+// plain-words error otherwise (surfaced as 400 here).
+router.post('/automations/:automationId/enroll', asyncHandler(async (req, res) => {
+  const { contactId } = req.body as { contactId?: unknown };
+  if (typeof contactId !== 'string' || !contactId.trim()) {
+    res.status(400).json({ error: 'contactId is required.' });
+    return;
+  }
+  const { enrollContactManually } = await import(
+    '../services/email-marketing/automation-runner.service.js'
+  );
+  try {
+    const enrollment = await enrollContactManually(getWid(req), req.params.automationId, contactId.trim());
+    if (!enrollment) {
+      res.json({ ok: true, enrolled: false, reason: 'Contact is already active in this automation, or already ran it and re-entry is off.' });
+      return;
+    }
+    res.json({ ok: true, enrolled: true, enrollmentId: enrollment.id });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Enrollment failed.';
+    const status = /not found/i.test(message) ? 404 : 400;
+    res.status(status).json({ error: message });
+  }
+}));
+
 // ── Open & Click Tracking (public routes — no resolveWorkspace) ─────────────
 // Registered in server.ts before resolveWorkspace middleware so recipient clicks/opens
 // are tracked immediately without requiring authentication.
@@ -641,6 +668,10 @@ export async function handleTrackClick(req: Request, res: Response): Promise<voi
         },
       });
 
+      // Lead scoring (item 7): a real (non-bot) click is an engagement
+      // signal; a bot click is recorded but never counts. Fire-and-forget.
+      if (workspaceId && contactId) recomputeLeadScore(contactId, workspaceId).catch(() => {});
+
       // 3. Record contact event for CRM timeline
       try {
         await db.contactEvent.create({
@@ -721,6 +752,10 @@ export async function handleTrackOpen(req: Request, res: Response): Promise<void
           lastEmailOpenedAt: new Date(),
         },
       });
+
+      // Lead scoring (item 7): an open is an engagement signal.
+      // Fire-and-forget.
+      recomputeLeadScore(contactId, workspaceId).catch(() => {});
 
       // 3. Emit internal trigger
       try {

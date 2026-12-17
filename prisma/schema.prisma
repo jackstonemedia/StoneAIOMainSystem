@@ -21,6 +21,7 @@ model Workspace {
   creditsLimit           Int                @default(500) @map("credits_limit")
   agentMode              String             @default("approve") @map("agent_mode")
   agentName              String             @default("AI Agent") @map("agent_name")
+  onboardingCompletedAt  DateTime?          @map("onboarding_completed_at")
   requireTwoFactor       Boolean            @default(false) @map("require_two_factor")
   createdAt         DateTime           @default(now()) @map("created_at")
   updatedAt         DateTime           @updatedAt @map("updated_at")
@@ -615,7 +616,6 @@ model Contact {
   location              String?
   title                 String?
   leadScore             Int               @default(0) @map("lead_score")
-  healthScore           Int               @default(0) @map("health_score")
   ownerId               String?           @map("owner_id")
   dndEnabled            Boolean           @default(false) @map("dnd_enabled")
   preferredChannel      String            @default("email") @map("preferred_channel")
@@ -631,7 +631,6 @@ model Contact {
   preferredName         String?           @map("preferred_name")
   socialProfilesJson    String?           @map("social_profiles_json")
   addressesJson         String?           @map("addresses_json")
-  engagementScore       Int               @default(0) @map("engagement_score")
   contactType           String?           @map("contact_type")
   reportingManagerId    String?           @map("reporting_manager_id")
   teamId                String?           @map("team_id")
@@ -835,6 +834,17 @@ model ChannelConnection {
   autoReplyText             String?   @map("auto_reply_text")
   archiveOnReply            Boolean   @default(false) @map("archive_on_reply")
   quietHoursEnabled         Boolean   @default(false) @map("quiet_hours_enabled")
+  // Cold inbound (complete-platform item 3): the Gmail poller only
+  // processes mail from senders the workspace has emailed first
+  // (hasSentEmailToRecipient). allowColdInbound lifts ONLY that gate —
+  // spam / promotions / list / automated-sender filters still apply.
+  // Default false: existing connections keep today's behaviour.
+  // filteredColdCount + lastFilteredColdAt make the filter visible
+  // instead of silent: every cold message dropped while the opt-in is
+  // off is counted on the connection and shown in channel settings.
+  allowColdInbound          Boolean   @default(false) @map("allow_cold_inbound")
+  filteredColdCount         Int       @default(0) @map("filtered_cold_count")
+  lastFilteredColdAt        DateTime? @map("last_filtered_cold_at")
 
   createdAt                 DateTime  @default(now()) @map("created_at")
   updatedAt                 DateTime  @updatedAt @map("updated_at")
@@ -1943,6 +1953,7 @@ enum EnrollmentExitReason {
   SUPPRESSED
   CONTACT_DELETED
   REPLIED
+  EXITED_BY_STEP
 }
 
 enum EmailEventType {
@@ -2110,6 +2121,9 @@ model AutomationEnrollment {
   automationId  String                @map("automation_id")
   contactId     String                @map("contact_id")
   currentStepId String?               @map("current_step_id")
+  resumeAt      DateTime?             @map("resume_at")
+  lastError     String?               @map("last_error")
+  attempts      Int                   @default(0)
   enrolledAt    DateTime              @default(now()) @map("enrolled_at")
   exitedAt      DateTime?             @map("exited_at")
   exitReason    EnrollmentExitReason? @map("exit_reason")
