@@ -11,7 +11,8 @@
  * NEVER exported (credentials, not data): WorkspaceInvite.token,
  * Integration access/refresh tokens, ChannelConnection.credentialsJson,
  * WebhookEndpoint/WorkflowWebhook secrets, AdAccount tokens,
- * InboxChannel.embedToken, WorkflowCredential.dataEncrypted.
+ * InboxChannel.embedToken, WorkflowCredential.dataEncrypted,
+ * CaptureSource.secretHash (Phase 2 Slice 1).
  */
 import { db } from '../../../infrastructure/database/client.js';
 
@@ -32,6 +33,8 @@ export const EXPORT_DIRECT_TABLES: ExportTable[] = [
   { key: 'agentMemory', delegate: 'agentMemory' },
   { key: 'agentTokenUsage', delegate: 'agentTokenUsage' },
   { key: 'inboxChannel', delegate: 'inboxChannel', omit: ["embedToken"] },
+  { key: 'captureSource', delegate: 'captureSource', omit: ["secretHash"] },
+  { key: 'captureEvent', delegate: 'captureEvent' },
   { key: 'inboxLabel', delegate: 'inboxLabel' },
   { key: 'inboxTeam', delegate: 'inboxTeam' },
   { key: 'cannedResponse', delegate: 'cannedResponse' },

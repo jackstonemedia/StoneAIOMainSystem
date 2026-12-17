@@ -7,7 +7,7 @@ import {
   Palette, Bell, Users, Shield, Save, Check, Building2,
   Plug, Globe, Phone, Mail, Copy, Plus,
   ChevronRight, RefreshCw, CheckCircle2, X, Loader2, Upload,
-  QrCode, Monitor, Trash2, Code, ExternalLink, Unlink, CreditCard, Bot, Database
+  QrCode, Monitor, Trash2, ExternalLink, Unlink, CreditCard, Bot, Database
 } from 'lucide-react';
 import Billing from './Billing';
 import DataPrivacySettings from './settings/DataPrivacySettings';
@@ -16,6 +16,7 @@ import { useToast } from '../components/ui/Toast';
 import { apiFetch } from '../lib/apiClient';
 import { channelConnectionsApi } from '../lib/api/conversations';
 import { OutreachMailboxesSettings } from '../components/settings/OutreachMailboxesSettings';
+import LeadCaptureKit from '../components/settings/LeadCaptureKit';
 
 const TABS = [
   { id: 'general', label: 'General', icon: Building2 },
@@ -24,7 +25,7 @@ const TABS = [
   { id: 'outreach', label: 'Email Outreach', icon: Mail },
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'integrations', label: 'Integrations', icon: Plug },
-  { id: 'api', label: 'API & Webhooks', icon: Code },
+  { id: 'capture', label: 'Lead Capture', icon: QrCode },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'team', label: 'Team', icon: Users },
   { id: 'security', label: 'Security', icon: Shield },
@@ -67,9 +68,9 @@ export default function SettingsPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState(() => searchParams.get('tab') || 'general');
-  const [wsName, setWsName] = useState('Stone AIO');
-  const [wsId, setWsId] = useState('ws_default_stone_aio');
+  const [activeTab, setActiveTab] = useState(() => { const t = searchParams.get('tab'); return t === 'api' ? 'capture' : t || 'general'; });
+  const [wsName, setWsName] = useState('');
+  const [wsNameEdited, setWsNameEdited] = useState(false);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
   // Notification preferences load from the API (Tranche A fix 11) — the old
@@ -84,7 +85,7 @@ export default function SettingsPage() {
   const setNotifPrefs = (updater: (p: Record<string, boolean>) => Record<string, boolean>) =>
     setNotifEdits(edits => updater({ ...(savedNotifPrefs?.preferences ?? {}), ...(edits ?? {}) }));
   const saveNotifPrefs = useMutation({
-    mutationFn: () => apiFetch('/api/notifications/preferences', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ preferences: notifPrefs }) }).then(r => r.json()),
+    mutationFn: () => apiFetch('/api/notifications/preferences', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ preferences: notifPrefs }) }).then(async r => { if (!r.ok) throw new Error('Failed to save'); return r.json(); }),
     onSuccess: () => { setNotifEdits(null); qc.invalidateQueries({ queryKey: ['settings', 'notification-preferences'] }); toast('success', 'Notification preferences saved!'); },
     onError: () => toast('error', 'Could not save notification preferences. Please try again.'),
   });
@@ -92,8 +93,9 @@ export default function SettingsPage() {
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
-    if (tabParam && tabParam !== activeTab) {
-      setActiveTab(tabParam);
+    const normalizedTab = tabParam === 'api' ? 'capture' : tabParam;
+    if (normalizedTab && normalizedTab !== activeTab) {
+      setActiveTab(normalizedTab);
     }
     const connected = searchParams.get('channel_connected');
     if (connected) {
@@ -143,12 +145,18 @@ export default function SettingsPage() {
 
   const { data: workspaceData } = useQuery<any>({
     queryKey: ['settings', 'workspace'],
-    queryFn: () => apiFetch('/api/settings/workspace').then(r => r.ok ? r.json() : null),
-    onSuccess: (d: any) => {
-      if (d?.name) setWsName(d.name);
-      if (d?.id) setWsId(d.id);
-    }
-  } as any);
+    queryFn: () => apiFetch('/api/settings/workspace').then(async r => {
+      if (!r.ok) throw new Error('Failed to load workspace');
+      return r.json();
+    }),
+  });
+  // Derived from the query (useQuery onSuccess no longer exists in
+  // react-query v5 — the old derivation silently never ran, leaving a
+  // placeholder workspace id in the webhook URL).
+  const wsId: string = workspaceData?.id ?? '';
+  useEffect(() => {
+    if (workspaceData?.name && !wsNameEdited) setWsName(workspaceData.name);
+  }, [workspaceData?.name, wsNameEdited]);
 
   const { data: channelConnections = [] } = useQuery<any[]>({
     queryKey: ['channel-connections'],
@@ -175,7 +183,7 @@ export default function SettingsPage() {
   });
 
   const saveWorkspace = useMutation({
-    mutationFn: () => apiFetch('/api/settings/workspace', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: wsName }) }).then(r => r.json()),
+    mutationFn: () => apiFetch('/api/settings/workspace', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: wsName }) }).then(async r => { if (!r.ok) throw new Error('Failed to save'); return r.json(); }),
     onSuccess: () => { toast('success', 'Settings saved!'); qc.invalidateQueries({ queryKey: ['settings'] }); },
     onError: () => toast('error', 'Failed to save settings'),
   });
@@ -732,66 +740,7 @@ export default function SettingsPage() {
       </div>
     ),
 
-    api: (
-      <div className="space-y-6">
-        <div>
-          <h2 className="text-[18px] font-bold text-text-main mb-0.5">API & Webhooks</h2>
-          <p className="text-[13px] text-text-muted">Connect external applications and lead capture forms to your CRM.</p>
-        </div>
-
-        <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
-          <div className="px-6 py-5 border-b border-border bg-surface-hover/20">
-            <h3 className="text-[13px] font-bold text-text-main">Lead Capture Form Webhook</h3>
-          </div>
-          <div className="p-6 space-y-4">
-            <p className="text-[13px] text-text-muted leading-relaxed">
-              Use this webhook URL in your external websites to automatically send new leads into Stone AIO.
-              The form should send a <code className="text-primary font-mono text-[11px] bg-primary/10 px-1 py-0.5 rounded">POST</code> request with a JSON payload containing <code className="text-primary font-mono text-[11px] bg-primary/10 px-1 py-0.5 rounded">firstName</code>, <code className="text-primary font-mono text-[11px] bg-primary/10 px-1 py-0.5 rounded">lastName</code>, <code className="text-primary font-mono text-[11px] bg-primary/10 px-1 py-0.5 rounded">email</code>, and <code className="text-primary font-mono text-[11px] bg-primary/10 px-1 py-0.5 rounded">phone</code>.
-            </p>
-
-            <div>
-              <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1.5">Webhook URL</label>
-              <div className="flex items-center gap-2">
-                <input readOnly value={`${window.location.origin}/f/${wsId}`}
-                  className="flex-1 px-3 py-2 bg-surface-hover border border-border rounded-[6px] text-[12px] text-text-main font-mono focus:outline-none focus:ring-1 focus:ring-primary/50" />
-                <button onClick={() => { navigator.clipboard?.writeText(`${window.location.origin}/f/${wsId}`); toast('success', 'Copied URL!'); }}
-                  className="w-9 h-9 flex items-center justify-center rounded-[6px] border border-border text-text-muted hover:text-primary hover:border-primary/40 transition-colors bg-bg shrink-0">
-                  <Copy className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="bg-bg rounded-lg border border-border mt-6 overflow-hidden">
-              <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-surface-hover/30">
-                <h4 className="text-[12px] font-bold text-text-main">Example JavaScript Payload</h4>
-                <button onClick={() => { 
-                  const code = `fetch('${window.location.origin}/f/${wsId}', {\n  method: 'POST',\n  headers: { 'Content-Type': 'application/json' },\n  body: JSON.stringify({\n    firstName: 'John',\n    lastName: 'Doe',\n    email: 'john@example.com',\n    phone: '555-0199'\n  })\n});`;
-                  navigator.clipboard?.writeText(code); 
-                  toast('success', 'Copied code snippet!'); 
-                }}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-border bg-surface text-[11px] font-semibold text-text-muted hover:text-primary hover:border-primary/40 transition-colors">
-                  <Copy className="w-3 h-3" /> Copy Code
-                </button>
-              </div>
-              <div className="p-4 overflow-x-auto">
-                <pre className="text-[12px] font-mono text-text-muted whitespace-pre">
-{`fetch('${window.location.origin}/f/${wsId}', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({
-    firstName: 'John',
-    lastName: 'Doe',
-    email: 'john@example.com',
-    phone: '555-0199'
-  })
-});`}
-                </pre>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    ),
+    capture: <LeadCaptureKit />,
 
     notifications: (
       <div className="space-y-6">

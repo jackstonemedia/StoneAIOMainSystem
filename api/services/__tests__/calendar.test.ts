@@ -1,131 +1,113 @@
+/**
+ * Calendar slot engine + booking service — Phase 2 Slice 1.
+ * Slots are computed in the booking timezone (default America/Los_Angeles,
+ * Mon–Fri 9–5); booking goes through the capture spine.
+ */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import * as biz from '../business.service.js';
-import { db } from '../../../infrastructure/database/client.js';
 
-// Mock dependencies
-vi.mock('../../../infrastructure/database/client.js', () => {
-  const mockDb = {
-    appointment: {
-      findMany: vi.fn(),
-      findFirst: vi.fn(),
-      findUnique: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-    },
-    contact: {
-      findFirst: vi.fn(),
-      create: vi.fn(),
-    },
-    channelConnection: {
-      findMany: vi.fn(),
-    },
-  };
-  return { db: mockDb };
+const harness = vi.hoisted(() => ({ stores: null as any }));
+
+vi.mock('../../../infrastructure/database/client.js', async () => {
+  const helper = await import('../../__tests__/helpers/capture-mock-db.js');
+  harness.stores = helper.makeCaptureStores();
+  return { db: helper.createCaptureMockDb(harness.stores) };
 });
 
-vi.mock('../triggers.service.js', () => ({
-  emitTrigger: vi.fn().mockResolvedValue(true),
+vi.mock('../trigger-emitter.service.js', () => ({
+  emitTrigger: vi.fn().mockResolvedValue(undefined),
 }));
 
+import * as biz from '../business.service.js';
+import { seedWorkspace } from '../../__tests__/helpers/capture-mock-db.js';
+
+// A Monday comfortably in the future; January = PST (UTC-8).
+const MONDAY = '2027-01-18';
+
+beforeEach(() => {
+  const s = harness.stores;
+  s.workspaces.clear(); s.sources.clear(); s.contacts.clear();
+  s.events.length = 0; s.tasks.length = 0; s.appointments.length = 0;
+  s.notifications.length = 0; s.channelConnections.length = 0;
+  seedWorkspace(s, 'ws-123', 'Austin Plumbing');
+});
+
 describe('Calendar & Scheduling Hub Services', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
   describe('getAvailableSlots', () => {
-    it('returns standard business hour slots when no appointments exist', async () => {
-      (db.appointment.findMany as any).mockResolvedValue([]);
-
-      const result = await biz.getAvailableSlots('ws-123', {
-        date: '2026-08-26',
-        durationMinutes: 30,
-      });
-
-      expect(result.availableSlots).toBeDefined();
+    it('returns business-hour slots in the booking timezone when no appointments exist', async () => {
+      const result = await biz.getAvailableSlots('ws-123', { date: MONDAY, durationMinutes: 30 });
+      expect(result.timezone).toBe('America/Los_Angeles');
       expect(result.availableSlots).toContain('09:00');
       expect(result.availableSlots).toContain('09:30');
       expect(result.availableSlots).toContain('16:30');
-      expect(result.availableSlots).not.toContain('17:00'); // 17:00 + 30m is past 17:00
-      expect(result.availableSlots.length).toBe(16); // 9am to 5pm in 30-min chunks = 16 slots
+      expect(result.availableSlots).not.toContain('17:00');
+      expect(result.availableSlots.length).toBe(16);
     });
 
-    it('filters out slots that overlap with existing appointments', async () => {
-      (db.appointment.findMany as any).mockResolvedValue([
-        {
-          id: 'apt-1',
-          startTime: new Date('2026-08-26T10:00:00.000Z'),
-          endTime: new Date('2026-08-26T11:00:00.000Z'),
-          status: 'confirmed',
-        },
-      ]);
-
-      const result = await biz.getAvailableSlots('ws-123', {
-        date: '2026-08-26',
-        durationMinutes: 30,
+    it('filters out slots that overlap existing appointments (10:00 PT = 18:00Z)', async () => {
+      harness.stores.appointments.push({
+        id: 'apt-1', workspaceId: 'ws-123', status: 'confirmed',
+        startTime: new Date(`${MONDAY}T18:00:00.000Z`),
+        endTime: new Date(`${MONDAY}T19:00:00.000Z`),
       });
-
-      expect(result.availableSlots).toBeDefined();
+      const result = await biz.getAvailableSlots('ws-123', { date: MONDAY, durationMinutes: 30 });
       expect(result.availableSlots).toContain('09:00');
-      expect(result.availableSlots).toContain('09:30');
       expect(result.availableSlots).not.toContain('10:00');
       expect(result.availableSlots).not.toContain('10:30');
       expect(result.availableSlots).toContain('11:00');
     });
+
+    it('weekends and past dates have no slots', async () => {
+      const weekend = await biz.getAvailableSlots('ws-123', { date: '2027-01-16', durationMinutes: 30 });
+      expect(weekend.availableSlots).toEqual([]);
+      const past = await biz.getAvailableSlots('ws-123', { date: '2026-12-01', durationMinutes: 30 });
+      expect(past.availableSlots).toEqual([]);
+    });
   });
 
   describe('bookPublicAppointment', () => {
-    it('finds or creates CRM contact and confirms appointment', async () => {
-      (db.contact.findFirst as any).mockResolvedValue(null);
-      (db.contact.create as any).mockResolvedValue({
-        id: 'contact-new-1',
-        firstName: 'Alex',
-        lastName: 'Johnson',
-        email: 'alex@austinplumbing.com',
-      });
-      (db.appointment.create as any).mockResolvedValue({
-        id: 'apt-new-1',
-        title: 'Discovery Session with Alex Johnson',
-        contactId: 'contact-new-1',
-        startTime: new Date('2026-08-26T14:00:00.000Z'),
-        endTime: new Date('2026-08-26T14:30:00.000Z'),
-        status: 'confirmed',
-        contact: {
-          id: 'contact-new-1',
-          firstName: 'Alex',
-          lastName: 'Johnson',
-        },
-      });
-
+    it('creates the CRM contact via the capture spine and confirms the appointment', async () => {
       const res = await biz.bookPublicAppointment('ws-123', {
         name: 'Alex Johnson',
         email: 'alex@austinplumbing.com',
         phone: '+15125550199',
-        date: '2026-08-26',
+        date: MONDAY,
         time: '14:00',
         durationMinutes: 30,
         notes: 'Interested in SDR module',
       });
+      expect(res.contact.email).toBe('alex@austinplumbing.com');
+      expect(res.appointment.contactId).toBe(res.contact.id);
+      // 14:00 PST = 22:00Z
+      expect(new Date(res.appointment.startTime).toISOString()).toBe(`${MONDAY}T22:00:00.000Z`);
+      expect(harness.stores.tasks).toHaveLength(1);
+      expect(harness.stores.events).toHaveLength(1);
+      expect(harness.stores.events[0].kind).toBe('booking');
+    });
 
-      expect(res.contact.id).toBe('contact-new-1');
-      expect(res.appointment.id).toBe('apt-new-1');
-      expect(db.contact.create).toHaveBeenCalled();
-      expect(db.appointment.create).toHaveBeenCalled();
+    it('rejects a double-booked slot', async () => {
+      const input = {
+        name: 'Alex Johnson', email: 'alex@austinplumbing.com',
+        date: MONDAY, time: '14:00', durationMinutes: 30,
+      };
+      await biz.bookPublicAppointment('ws-123', input);
+      await expect(
+        biz.bookPublicAppointment('ws-123', { ...input, name: 'Other', email: 'other@x.com' }),
+      ).rejects.toThrow(/no longer available/);
+      expect(harness.stores.appointments).toHaveLength(1);
     });
   });
 
   describe('getCalendarSyncStatus', () => {
     it('a Gmail mail connection is mail, not a calendar sync', async () => {
-      (db.channelConnection.findMany as any).mockResolvedValue([
-        { id: 'conn-1', provider: 'gmail', email: 'jack@stoneaio.com', isActive: true },
-      ]);
-
-      const status = await biz.getCalendarSyncStatus('ws-123');
-      expect(status.hasGoogleMail).toBe(true);
-      expect(status.hasGoogleCalendar).toBe(false);
-      expect(status.hasOutlookCalendar).toBe(false);
-      expect(status.calendarSyncConnected).toBe(false);
-      expect(status.message).toMatch(/No calendar sync is connected/);
+      harness.stores.channelConnections.push({
+        id: 'conn-1', workspaceId: 'ws-123', provider: 'gmail',
+        email: 'jack@example.com', isActive: true,
+      });
+      const s = await biz.getCalendarSyncStatus('ws-123');
+      expect(s.hasGoogleMail).toBe(true);
+      expect(s.hasGoogleCalendar).toBe(false);
+      expect(s.calendarSyncConnected).toBe(false);
+      expect(s.message).toMatch(/No calendar sync is connected/);
     });
   });
 });

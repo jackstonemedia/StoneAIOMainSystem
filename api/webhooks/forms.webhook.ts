@@ -1,48 +1,146 @@
+/**
+ * External form capture — POST /f/:publicKey (Phase 2 Slice 1).
+ *
+ * The key in the URL is a CaptureSource public key, never the workspace id:
+ * the old /f/:workspaceId endpoint was unauthenticated, unlimited, created a
+ * duplicate contact per submit, and returned the contactId (an oracle). Now:
+ *  - unknown key -> 404; a key that is a workspace id (legacy URL) -> 410
+ *    with a migration message pointing at Settings -> Lead Capture;
+ *  - optional secret: when the source has one, the caller must send
+ *    x-capture-secret (or an x-capture-signature HMAC over the raw body);
+ *  - origin allowlist enforced when configured;
+ *  - honeypot field (`company_website` / `_hp`) filled -> recorded as spam,
+ *    generic success, no contact created;
+ *  - field validation + length caps; email or phone required;
+ *  - dedupe through the capture spine (one contact/task/trigger);
+ *  - generic success response — no contactId, no duplicate signal.
+ * Rate limiting is applied at mount time in server.ts.
+ */
 import { Request, Response } from 'express';
 import { db } from '../../infrastructure/database/client.js';
-import { emitTrigger } from '../services/trigger-emitter.service.js';
+import {
+  captureLead,
+  normalizeEmail,
+  normalizePhone,
+  parseAllowedOrigins,
+  recordSpamCapture,
+  verifyCaptureSecret,
+} from '../services/capture/capture.service.js';
+
+const MAX_FIELD = 200;
+const MAX_MESSAGE = 2000;
+
+function str(raw: unknown, max = MAX_FIELD): string | null {
+  if (typeof raw !== 'string') return null;
+  const v = raw.trim();
+  return v ? v.slice(0, max) : null;
+}
 
 export const formCaptureWebhook = async (req: Request, res: Response) => {
   try {
-    const { workspaceId } = req.params;
-    if (!workspaceId) {
-      res.status(400).json({ error: 'Missing workspaceId' });
+    const publicKey = req.params.publicKey || (req.params as any).workspaceId;
+    if (!publicKey) {
+      res.status(400).json({ error: 'Missing capture key' });
       return;
     }
 
-    // Verify workspace exists
-    const workspace = await db.workspace.findUnique({
-      where: { id: workspaceId },
-      select: { id: true }
-    });
-
-    if (!workspace) {
-      res.status(404).json({ error: 'Workspace not found' });
-      return;
-    }
-
-    const { firstName, lastName, email, phone } = req.body;
-
-    // Create the contact
-    const contact = await db.contact.create({
-      data: {
-        workspaceId,
-        firstName: firstName || 'Unknown',
-        lastName: lastName || 'Contact',
-        email: email || null,
-        phone: phone || null,
-        source: 'Web Form',
-        tagsJson: JSON.stringify(['web-lead']),
+    const source = await db.captureSource.findUnique({ where: { publicKey } });
+    if (!source) {
+      // Legacy URL shape: /f/<workspaceId>. Say so plainly instead of
+      // silently capturing into the workspace with no key at all.
+      const legacyWorkspace = await db.workspace.findUnique({
+        where: { id: publicKey },
+        select: { id: true },
+      }).catch(() => null);
+      if (legacyWorkspace) {
+        res.status(410).json({
+          error: 'This form URL is outdated. Open Settings, Lead Capture, and replace it with your capture link (it contains a key, not your workspace id).',
+        });
+        return;
       }
+      res.status(404).json({ error: 'Capture link not found' });
+      return;
+    }
+    if (!source.enabled) {
+      res.status(410).json({ error: 'This capture link is turned off.' });
+      return;
+    }
+
+    // Origin allowlist (only when the business configured one). Server-side
+    // callers send no Origin and are governed by the secret instead; a
+    // browser Origin that is present but not allowed is rejected.
+    const allowedOrigins = parseAllowedOrigins(source.allowedOriginsJson);
+    const origin = req.headers.origin;
+    if (allowedOrigins.length > 0 && origin && !allowedOrigins.includes(origin)) {
+      res.status(403).json({ error: 'Origin not allowed for this capture link.' });
+      return;
+    }
+
+    // Optional secret / HMAC signature.
+    if (source.secretHash) {
+      const rawBody = (req as any).rawBody as Buffer | undefined;
+      const ok = verifyCaptureSecret(
+        source.secretHash,
+        {
+          secret: (req.headers['x-capture-secret'] as string) || null,
+          signature: (req.headers['x-capture-signature'] as string) || null,
+        },
+        rawBody ?? (req.body ? JSON.stringify(req.body) : null),
+      );
+      if (!ok) {
+        res.status(401).json({ error: 'Invalid or missing capture secret.' });
+        return;
+      }
+    }
+
+    const body = (req.body && typeof req.body === 'object') ? req.body : {};
+
+    // Honeypot: a field real visitors never see/fill. Bots fill everything.
+    if (str(body.company_website) || str(body._hp) || str(body.honeypot)) {
+      await recordSpamCapture({
+        workspaceId: source.workspaceId,
+        source,
+        kind: source.kind === 'qr' ? 'qr' : 'form',
+        email: body.email,
+        referrer: (req.headers.referer as string) || null,
+      });
+      res.status(200).json({ success: true });
+      return;
+    }
+
+    const email = normalizeEmail(body.email);
+    const phone = normalizePhone(body.phone);
+    if (body.email && !email) {
+      res.status(400).json({ error: 'A valid email address is required.' });
+      return;
+    }
+    if (!email && !phone) {
+      res.status(400).json({ error: 'An email address or phone number is required.' });
+      return;
+    }
+
+    const utm: Record<string, unknown> = {};
+    for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']) {
+      if (body[key]) utm[key] = body[key];
+      else if (req.query[key]) utm[key] = req.query[key];
+    }
+
+    await captureLead({
+      workspaceId: source.workspaceId,
+      source,
+      kind: source.kind === 'qr' ? 'qr' : 'form',
+      firstName: str(body.firstName, 80),
+      lastName: str(body.lastName, 80),
+      name: str(body.name, 120),
+      email,
+      phone,
+      utm,
+      referrer: str(body.referrer, 500) || (req.headers.referer as string) || null,
+      metadata: str(body.message, MAX_MESSAGE) ? { message: str(body.message, MAX_MESSAGE) } : null,
     });
 
-    // Slice 1c: a captured contact is a real contact.created, and the
-    // capture itself is a form.submitted with no page (pageId-less, so it
-    // matches "any page" FORM_SUBMITTED configs only).
-    emitTrigger(workspaceId, 'contact.created', { contactId: contact.id, email: email || null, source: 'Web Form' }).catch(() => {});
-    emitTrigger(workspaceId, 'form.submitted', { contactId: contact.id }).catch(() => {});
-
-    res.status(201).json({ success: true, contactId: contact.id });
+    // Generic success: no contactId, no accepted/duplicate distinction.
+    res.status(200).json({ success: true });
   } catch (error) {
     console.error('[Form Capture Webhook] Error:', error);
     res.status(500).json({ error: 'Internal server error' });

@@ -4,6 +4,19 @@
  */
 import { db } from '../../infrastructure/database/client.js';
 import { emitTrigger } from './trigger-emitter.service.js';
+import {
+  DEFAULT_BOOKING_DURATIONS,
+  DEFAULT_BOOKING_HOURS,
+  DEFAULT_BOOKING_TIMEZONE,
+  computeSlots,
+  isValidTimezone,
+  parseBookingDurations,
+  parseBookingHours,
+  validateBookingStart,
+  zonedTimeToUtc,
+  type BookingHours,
+} from './capture/booking-time.js';
+import { captureLead, type CaptureSourceRow } from './capture/capture.service.js';
 
 /**
  * Complete-platform item 10 — one day definition.
@@ -695,48 +708,89 @@ export async function deleteAppointment(id: string) {
 }
 
 // ── Calendar Slot Engine & Booking ──────────────────────────────────────────
+// Phase 2 Slice 1: slots are computed in the booking source's timezone with
+// its configured days/hours (defaults: Mon–Fri 9–5 America/Los_Angeles,
+// durations 15/30/45/60). Past times, closed days, off-grid times, and
+// non-allowlisted durations cannot book. The contact goes through the
+// capture spine (dedupe, source/tag, follow-up task), and the appointment
+// insert re-checks conflicts inside a transaction under a per-workspace
+// advisory lock, so two simultaneous bookings cannot take the same slot.
 
-export async function getAvailableSlots(workspaceId: string, options: { date: string; durationMinutes?: number }) {
-  const duration = options.durationMinutes || 30;
-  const targetDateStr = options.date.split('T')[0];
-  const dayStart = new Date(`${targetDateStr}T00:00:00.000Z`);
-  const dayEnd = new Date(`${targetDateStr}T23:59:59.999Z`);
+export interface BookingConfig {
+  timezone: string;
+  hours: BookingHours;
+  durations: number[];
+}
 
-  const existingAppointments = await db.appointment.findMany({
-    where: {
-      workspaceId,
-      startTime: { gte: dayStart, lte: dayEnd },
-      status: { notIn: ['cancelled', 'no_show'] },
-    },
-  });
-
-  const slots: string[] = [];
-  const startHour = 9;
-  const endHour = 17;
-
-  for (let hour = startHour; hour < endHour; hour++) {
-    for (let min = 0; min < 60; min += duration) {
-      if (hour + (min + duration) / 60 > endHour) continue;
-      const timeStr = `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
-      const slotStart = new Date(`${targetDateStr}T${timeStr}:00.000Z`);
-      const slotEnd = new Date(slotStart.getTime() + duration * 60_000);
-
-      const hasConflict = existingAppointments.some((apt: any) => {
-        const aStart = new Date(apt.startTime).getTime();
-        const aEnd = new Date(apt.endTime).getTime();
-        return slotStart.getTime() < aEnd && slotEnd.getTime() > aStart;
-      });
-
-      if (!hasConflict) {
-        slots.push(timeStr);
-      }
-    }
+export function bookingConfigFromSource(source?: CaptureSourceRow | null): BookingConfig {
+  if (!source) {
+    return {
+      timezone: DEFAULT_BOOKING_TIMEZONE,
+      hours: { ...DEFAULT_BOOKING_HOURS },
+      durations: [...DEFAULT_BOOKING_DURATIONS],
+    };
   }
+  return {
+    timezone: isValidTimezone(source.timezone) ? source.timezone : DEFAULT_BOOKING_TIMEZONE,
+    hours: parseBookingHours(source.hoursJson),
+    durations: parseBookingDurations(source.durationsJson),
+  };
+}
+
+export class BookingError extends Error {
+  code: 'invalid' | 'past' | 'closed' | 'duration' | 'conflict';
+  constructor(message: string, code: BookingError['code']) {
+    super(message);
+    this.code = code;
+  }
+}
+
+export async function getAvailableSlots(
+  workspaceId: string,
+  options: { date: string; durationMinutes?: number; config?: BookingConfig; now?: Date },
+) {
+  const config = options.config ?? bookingConfigFromSource(null);
+  const duration = options.durationMinutes || 30;
+  const targetDateStr = (options.date || '').split('T')[0];
+
+  if (!config.durations.includes(duration)) {
+    return {
+      date: targetDateStr,
+      durationMinutes: duration,
+      timezone: config.timezone,
+      availableSlots: [] as string[],
+      reason: 'invalid_duration' as const,
+    };
+  }
+
+  // Existing appointments overlapping the local day (in UTC instants).
+  const dayStart = zonedTimeToUtc(config.timezone, targetDateStr, '00:00');
+  const dayEnd = dayStart ? new Date(dayStart.getTime() + 36 * 60 * 60 * 1000) : null;
+  const existingAppointments = dayStart && dayEnd
+    ? await db.appointment.findMany({
+        where: {
+          workspaceId,
+          startTime: { gte: new Date(dayStart.getTime() - 12 * 60 * 60 * 1000), lt: dayEnd },
+          status: { notIn: ['cancelled', 'no_show'] },
+        },
+      })
+    : [];
+
+  const { slots, reason } = computeSlots({
+    dateStr: targetDateStr,
+    durationMinutes: duration,
+    timezone: config.timezone,
+    hours: config.hours,
+    existing: existingAppointments,
+    now: options.now,
+  });
 
   return {
     date: targetDateStr,
     durationMinutes: duration,
+    timezone: config.timezone,
     availableSlots: slots,
+    ...(reason ? { reason } : {}),
   };
 }
 
@@ -748,46 +802,80 @@ export async function bookPublicAppointment(workspaceId: string, data: {
   time: string;
   durationMinutes?: number;
   notes?: string;
+  source?: CaptureSourceRow | null;
+  config?: BookingConfig;
+  utm?: Record<string, unknown> | null;
+  referrer?: string | null;
+  now?: Date;
 }) {
+  const config = data.config ?? bookingConfigFromSource(data.source ?? null);
   const duration = data.durationMinutes || 30;
-  const targetDateStr = data.date.split('T')[0];
-  const startTime = new Date(`${targetDateStr}T${data.time}:00.000Z`);
-  const endTime = new Date(startTime.getTime() + duration * 60_000);
+  const dateStr = (data.date || '').split('T')[0];
 
-  const nameParts = (data.name || '').trim().split(' ');
-  const firstName = nameParts[0] || 'Guest';
-  const lastName = nameParts.slice(1).join(' ') || '';
-
-  let contact = await db.contact.findFirst({
-    where: { workspaceId, email: data.email },
+  const validated = validateBookingStart({
+    dateStr,
+    timeStr: data.time,
+    durationMinutes: duration,
+    timezone: config.timezone,
+    hours: config.hours,
+    durations: config.durations,
+    now: data.now,
   });
+  if ('error' in validated) throw new BookingError(validated.error, validated.code);
+  const { start: startTime, end: endTime } = validated;
 
-  if (!contact) {
-    contact = await db.contact.create({
-      data: {
+  // Lead through the capture spine first: deduped contact, source/tag,
+  // follow-up task, owner notification. Even if the slot turns out to be
+  // taken, the business still has the lead and a task to follow up.
+  const capture = await captureLead({
+    workspaceId,
+    source: data.source ?? null,
+    kind: 'booking',
+    name: data.name,
+    email: data.email,
+    phone: data.phone,
+    utm: data.utm,
+    referrer: data.referrer,
+    dedupeScope: `${(data.email || '').trim().toLowerCase()}:${startTime.toISOString()}`,
+    taskTitle: `Prepare for booking with ${data.name.trim()}`,
+    now: data.now,
+  });
+  const contact = capture.contact;
+
+  const title = data.source?.bookingTitle
+    ? `${data.source.bookingTitle} with ${data.name.trim()}`
+    : `Meeting with ${data.name.trim()}`;
+
+  // Conflict re-check + insert in one transaction under a per-workspace
+  // advisory lock — the slot list the visitor saw is not a reservation.
+  const appointment = await db.$transaction(async (tx: any) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${workspaceId}))`;
+    const conflict = await tx.appointment.findFirst({
+      where: {
         workspaceId,
-        firstName,
-        lastName,
-        email: data.email,
-        phone: data.phone,
+        status: { notIn: ['cancelled', 'no_show'] },
+        startTime: { lt: endTime },
+        endTime: { gt: startTime },
       },
     });
-  }
-
-  const appointment = await db.appointment.create({
-    data: {
-      workspaceId,
-      title: `Discovery Session with ${data.name}`,
-      description: data.notes || null,
-      type: 'discovery',
-      contactId: contact.id,
-      startTime,
-      endTime,
-      status: 'confirmed',
-    },
-    include: {
-      contact: true,
-    },
+    if (conflict) {
+      throw new BookingError('The selected time slot is no longer available. Please select another time.', 'conflict');
+    }
+    return tx.appointment.create({
+      data: {
+        workspaceId,
+        title,
+        description: data.notes || null,
+        type: 'discovery',
+        contactId: contact.id,
+        captureSourceId: data.source?.id ?? null,
+        captureEventId: capture.event?.id ?? null,
+        startTime,
+        endTime,
+        status: 'confirmed',
+      },
+      include: { contact: true },
+    });
   });
 
   emitTrigger(workspaceId, 'appointment.booked', {
@@ -799,7 +887,7 @@ export async function bookPublicAppointment(workspaceId: string, data: {
     type: appointment.type,
   }).catch(console.error);
 
-  return { contact, appointment };
+  return { contact, appointment, capture };
 }
 
 export async function getCalendarSyncStatus(workspaceId: string) {
@@ -831,25 +919,31 @@ export async function getCalendarSyncStatus(workspaceId: string) {
 export async function generateAiScheduleSuggestion(workspaceId: string, data: any) {
   // Real suggestions from the workspace's actual appointments — never canned
   // times. Delegates to getAvailableSlots, the same free-slot computer the
-  // public booking flow uses; returns the first 3 free slots.
-  const duration = Math.max(15, Math.min(240, Number(data?.durationMinutes) || 30));
+  // public booking flow uses; returns the first 3 free slots. Durations snap
+  // to the booking allowlist so a suggestion is always a bookable slot.
+  const requested = Number(data?.durationMinutes) || 30;
+  const duration = DEFAULT_BOOKING_DURATIONS.find((d) => d >= requested) ?? 60;
   const dateStr =
     typeof data?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.date)
       ? data.date
       : new Date().toISOString().slice(0, 10);
+  const config = bookingConfigFromSource(null);
+  if (isValidTimezone(data?.timezone)) config.timezone = data.timezone;
   const { availableSlots } = await getAvailableSlots(workspaceId, {
     date: dateStr,
     durationMinutes: duration,
+    config,
   });
   const suggestedSlots = availableSlots.slice(0, 3);
   return {
     date: dateStr,
     durationMinutes: duration,
+    timezone: config.timezone,
     suggestedSlots,
     rationale:
       suggestedSlots.length > 0
-        ? `Free ${duration}-minute slots on ${dateStr}, checked against the workspace's existing appointments.`
-        : `No free ${duration}-minute slots on ${dateStr} between 09:00 and 17:00 — the day is fully booked.`,
+        ? `Free ${duration}-minute slots on ${dateStr} (${config.timezone}), checked against the workspace's existing appointments.`
+        : `No free ${duration}-minute slots on ${dateStr} (${config.timezone}) during booking hours — the day is fully booked or closed.`,
   };
 }
 

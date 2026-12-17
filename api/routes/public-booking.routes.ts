@@ -1,51 +1,75 @@
 /**
- * Public Calendar Booking Routes — Native Outreach & Scheduling Engine
+ * Public booking routes — Phase 2 Slice 1.
  *
- * Unauthenticated endpoints for public leads & prospects to:
- * 1. View booking page profile & duration options (15m, 30m, 45m, 60m).
- * 2. Fetch live real-time available time slots without double-booking.
- * 3. Book discovery meetings (creates CRM Contact + Appointment + emits 'appointment.booked').
- * 4. Download RFC 5545 .ics calendar invites for Google Calendar & Outlook.
+ * /book/:slug resolves a booking CaptureSource by its stable slug, or a
+ * workspace id (Phase 1 behavior; 'default'/unknown still 404 — never book
+ * into the first workspace). Slots are timezone-aware per source config;
+ * past/weekend/off-grid/non-allowlisted bookings are rejected; the contact
+ * goes through the capture spine; a confirmation email is sent through the
+ * workspace's connected Gmail/Outlook when one exists, and the response
+ * says honestly when it does not. No Stone AIO branding: the public page,
+ * ICS, and links carry the workspace's name only.
  */
-
 import { Router, Request, Response } from 'express';
 import { db } from '../../infrastructure/database/client.js';
-import { getAvailableSlots, bookPublicAppointment } from '../services/business.service.js';
+import {
+  BookingError,
+  bookingConfigFromSource,
+  getAvailableSlots,
+  bookPublicAppointment,
+} from '../services/business.service.js';
+import { normalizeEmail, normalizePhone, type CaptureSourceRow } from '../services/capture/capture.service.js';
 
 const router = Router();
 
-/**
- * Resolves a workspace from a slug, UUID, or 'default' fallback.
- */
-async function resolveWorkspaceFromSlug(slug: string) {
+interface ResolvedBooking {
+  workspace: { id: string; name: string; ownerId: string };
+  source: CaptureSourceRow | null;
+}
+
+async function resolveBooking(slug: string): Promise<ResolvedBooking | null> {
   if (!slug || slug === 'default') return null;
 
-  // 1. Direct match on UUID id
+  // 1. Stable booking-source slug (the link businesses share).
+  const source = await db.captureSource.findUnique({ where: { slug } }).catch(() => null);
+  if (source && source.kind === 'booking') {
+    if (!source.enabled) return null;
+    const workspace = await db.workspace.findUnique({
+      where: { id: source.workspaceId },
+      select: { id: true, name: true, ownerId: true },
+    });
+    return workspace ? { workspace, source } : null;
+  }
+
+  // 2. Workspace id (Phase 1 links keep working, default booking config).
   const byId = await db.workspace.findUnique({
     where: { id: slug },
-  });
-  if (byId) return byId;
+    select: { id: true, name: true, ownerId: true },
+  }).catch(() => null);
+  if (byId) {
+    const defaultSource = await db.captureSource.findFirst({
+      where: { workspaceId: byId.id, kind: 'booking', isDefault: true },
+    }).catch(() => null);
+    return { workspace: byId, source: defaultSource && defaultSource.enabled ? defaultSource : null };
+  }
 
-  // 2. Slug match against workspace name
-  const allWorkspaces = await db.workspace.findMany();
-  const matches = allWorkspaces.filter((w) => {
+  // 3. Legacy workspace-name slug — only when exactly one workspace matches.
+  const all = await db.workspace.findMany({ select: { id: true, name: true, ownerId: true } });
+  const matches = all.filter((w: any) => {
     const s = w.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     return s === slug.toLowerCase() || w.name.toLowerCase() === slug.toLowerCase();
   });
-
-  return matches.length === 1 ? matches[0] : null;
+  return matches.length === 1 ? { workspace: matches[0], source: null } : null;
 }
 
-/**
- * Formats a JavaScript Date into iCalendar UTC timestamp: YYYYMMDDTHHmmssZ
- */
 function formatIcsDate(date: Date): string {
   return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 }
 
-/**
- * Generates an RFC 5545 standard .ics file string
- */
+function escapeIcs(text: string): string {
+  return text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+}
+
 function generateIcs(appointment: {
   id: string;
   title: string;
@@ -53,58 +77,95 @@ function generateIcs(appointment: {
   startTime: Date;
   endTime: Date;
   location?: string | null;
-  organizerName?: string;
-  organizerEmail?: string;
+  workspaceName: string;
 }): string {
-  const now = new Date();
-  const uid = `${appointment.id}@stoneaio.com`;
-  const summary = (appointment.title || 'Discovery Session').replace(/\n/g, ' ');
-  const description = (appointment.description || 'Confirmed discovery session with Stone AIO.').replace(/\n/g, '\\n');
-  const location = (appointment.location || 'Online Video Meeting (Link provided via email)').replace(/\n/g, ' ');
-
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Stone AIO//Scheduling Engine//EN',
+    `PRODID:-//${escapeIcs(appointment.workspaceName)}//Booking//EN`,
     'CALSCALE:GREGORIAN',
     'METHOD:REQUEST',
     'BEGIN:VEVENT',
-    `UID:${uid}`,
-    `DTSTAMP:${formatIcsDate(now)}`,
+    `UID:${appointment.id}@booking`,
+    `DTSTAMP:${formatIcsDate(new Date())}`,
     `DTSTART:${formatIcsDate(appointment.startTime)}`,
     `DTEND:${formatIcsDate(appointment.endTime)}`,
-    `SUMMARY:${summary}`,
-    `DESCRIPTION:${description}`,
-    `LOCATION:${location}`,
-    `STATUS:CONFIRMED`,
+    `SUMMARY:${escapeIcs(appointment.title)}`,
+    `DESCRIPTION:${escapeIcs(appointment.description || `Confirmed booking with ${appointment.workspaceName}.`)}`,
+    `LOCATION:${escapeIcs(appointment.location || 'Online meeting')}`,
+    'STATUS:CONFIRMED',
     'END:VEVENT',
     'END:VCALENDAR',
   ].join('\r\n');
 }
 
+/**
+ * Confirmation email through the workspace's own connected mailbox.
+ * Returns 'sent' | 'not_configured' | 'failed' — the booking page shows
+ * honest copy for each instead of always implying an email went out.
+ */
+async function sendBookingConfirmation(
+  workspace: { id: string; name: string },
+  to: string,
+  appointment: { title: string; startTime: Date; endTime: Date },
+  timezone: string,
+): Promise<'sent' | 'not_configured' | 'failed'> {
+  try {
+    const conn = await db.channelConnection.findFirst({
+      where: { workspaceId: workspace.id, provider: { in: ['gmail', 'outlook'] }, isActive: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (!conn) return 'not_configured';
+    const when = new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone,
+      weekday: 'long', month: 'long', day: 'numeric',
+      hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+    }).format(appointment.startTime);
+    const subject = `Booked: ${appointment.title} — ${when}`;
+    const body = [
+      `Hi,`,
+      ``,
+      `You're booked with ${workspace.name}.`,
+      ``,
+      `${appointment.title}`,
+      `${when} (${timezone})`,
+      ``,
+      `Need to change it? Just reply to this email.`,
+      ``,
+      `— ${workspace.name}`,
+    ].join('\n');
+    if (conn.provider === 'gmail') {
+      const { sendGmailMessage } = await import('../services/channels/gmail.service.js');
+      await sendGmailMessage(conn.id, to, subject, body, undefined, undefined, workspace.name);
+    } else {
+      const { sendOutlookEmail } = await import('../services/channels/outlook.service.js');
+      await sendOutlookEmail(conn.id, to, subject, body);
+    }
+    return 'sent';
+  } catch (err) {
+    console.error('[PublicBooking] Confirmation email failed:', err);
+    return 'failed';
+  }
+}
+
 // ── 1. GET /booking-info/:slug ──────────────────────────────────────────────
 router.get('/booking-info/:slug', async (req: Request, res: Response) => {
   try {
-    const slug = req.params.slug;
-    const workspace = await resolveWorkspaceFromSlug(slug);
-
-    if (!workspace) {
-      return res.status(404).json({ error: 'Workspace not found' });
-    }
-
-    const availableDurations = [15, 30, 45, 60];
-    const generatedSlug = workspace.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || workspace.id;
-
+    const resolved = await resolveBooking(req.params.slug);
+    if (!resolved) return res.status(404).json({ error: 'Booking page not found' });
+    const { workspace, source } = resolved;
+    const config = bookingConfigFromSource(source);
     res.json({
-      workspaceId: workspace.id,
       workspaceName: workspace.name,
-      slug: generatedSlug,
-      bookingTitle: `Discovery Session with ${workspace.name}`,
-      bookingDescription: 'Pick a date and time that works best for you to discuss your objectives, questions, and strategy.',
-      availableDurations,
-      defaultDuration: 30,
+      slug: source?.slug || req.params.slug,
+      bookingTitle: source?.bookingTitle || `Book a time with ${workspace.name}`,
+      bookingDescription: source?.bookingDescription || 'Pick a date and time that works for you.',
+      availableDurations: config.durations,
+      defaultDuration: config.durations.includes(30) ? 30 : config.durations[0],
+      timezone: config.timezone,
+      hours: config.hours,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[PublicBooking] Failed to fetch booking info:', err);
     res.status(500).json({ error: 'Failed to load booking info' });
   }
@@ -113,63 +174,71 @@ router.get('/booking-info/:slug', async (req: Request, res: Response) => {
 // ── 2. GET /slots/:slug ─────────────────────────────────────────────────────
 router.get('/slots/:slug', async (req: Request, res: Response) => {
   try {
-    const slug = req.params.slug;
-    const workspace = await resolveWorkspaceFromSlug(slug);
-
-    if (!workspace) {
-      return res.status(404).json({ error: 'Workspace not found' });
-    }
-
-    const date = (req.query.date as string) || new Date().toISOString();
+    const resolved = await resolveBooking(req.params.slug);
+    if (!resolved) return res.status(404).json({ error: 'Booking page not found' });
+    const config = bookingConfigFromSource(resolved.source);
+    const date = (req.query.date as string) || '';
     const durationMinutes = Number(req.query.durationMinutes) || 30;
-
-    const slots = await getAvailableSlots(workspace.id, { date, durationMinutes });
+    if (!config.durations.includes(durationMinutes)) {
+      return res.status(400).json({ error: `Duration must be one of: ${config.durations.join(', ')} minutes.` });
+    }
+    const slots = await getAvailableSlots(resolved.workspace.id, { date, durationMinutes, config });
     res.json(slots);
-  } catch (err: any) {
+  } catch (err) {
     console.error('[PublicBooking] Failed to fetch available slots:', err);
     res.status(500).json({ error: 'Failed to load available slots' });
   }
 });
 
-// ── 3. POST /book/:slug ────────────────────────────────────────────────────
+// ── 3. POST /book/:slug ─────────────────────────────────────────────────────
 router.post('/book/:slug', async (req: Request, res: Response) => {
   try {
-    const slug = req.params.slug;
-    const workspace = await resolveWorkspaceFromSlug(slug);
-
-    if (!workspace) {
-      return res.status(404).json({ error: 'Workspace not found' });
-    }
+    const resolved = await resolveBooking(req.params.slug);
+    if (!resolved) return res.status(404).json({ error: 'Booking page not found' });
+    const { workspace, source } = resolved;
+    const config = bookingConfigFromSource(source);
 
     const { name, email, phone, date, time, durationMinutes = 30, notes } = req.body || {};
-
-    if (!name || typeof name !== 'string' || !name.trim()) {
+    if (!name || typeof name !== 'string' || !name.trim() || name.trim().length > 120) {
       return res.status(400).json({ error: 'Full name is required' });
     }
-    if (!email || typeof email !== 'string' || !email.includes('@')) {
+    const cleanEmail = normalizeEmail(email);
+    if (!cleanEmail) {
       return res.status(400).json({ error: 'A valid email address is required' });
     }
     if (!date || !time) {
       return res.status(400).json({ error: 'Date and time slot are required' });
     }
+    const duration = Number(durationMinutes);
+    if (!config.durations.includes(duration)) {
+      return res.status(400).json({ error: `Duration must be one of: ${config.durations.join(', ')} minutes.` });
+    }
 
-    // Availability validation check
-    const slotCheck = await getAvailableSlots(workspace.id, { date, durationMinutes });
-    if (!slotCheck.availableSlots.includes(time)) {
-      return res.status(409).json({ error: 'The selected time slot is no longer available. Please select another time.' });
+    const utm: Record<string, unknown> = {};
+    for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']) {
+      if (req.body?.[key]) utm[key] = req.body[key];
     }
 
     const result = await bookPublicAppointment(workspace.id, {
       name: name.trim(),
-      email: email.trim().toLowerCase(),
-      phone: phone ? String(phone).trim() : undefined,
-      date,
-      time,
-      durationMinutes: Number(durationMinutes) || 30,
-      notes: notes ? String(notes).trim() : undefined,
+      email: cleanEmail,
+      phone: normalizePhone(phone) || undefined,
+      date: String(date),
+      time: String(time),
+      durationMinutes: duration,
+      notes: notes ? String(notes).trim().slice(0, 2000) : undefined,
+      source,
+      config,
+      utm,
+      referrer: (req.headers.referer as string) || null,
     });
 
-    const icsUrl = `/api/public/calendar/appointment/${result.appointment.id}/ics`;
+    const confirmationEmail = await sendBookingConfirmation(
+      workspace,
+      cleanEmail,
+      result.appointment,
+      config.timezone,
+    );
 
     res.status(201).json({
       success: true,
@@ -178,34 +247,32 @@ router.post('/book/:slug', async (req: Request, res: Response) => {
         title: result.appointment.title,
         startTime: result.appointment.startTime,
         endTime: result.appointment.endTime,
-        durationMinutes,
+        durationMinutes: duration,
         status: result.appointment.status,
+        timezone: config.timezone,
       },
-      contact: {
-        id: result.contact.id,
-        firstName: result.contact.firstName,
-        lastName: result.contact.lastName,
-        email: result.contact.email,
-      },
-      icsUrl,
+      workspaceName: workspace.name,
+      confirmationEmail,
+      icsUrl: `/api/public/calendar/appointment/${result.appointment.id}/ics`,
     });
   } catch (err: any) {
+    if (err instanceof BookingError) {
+      const status = err.code === 'conflict' ? 409 : 400;
+      return res.status(status).json({ error: err.message });
+    }
     console.error('[PublicBooking] Booking error:', err);
-    res.status(500).json({ error: err.message || 'Failed to complete booking' });
+    res.status(500).json({ error: 'Failed to complete booking' });
   }
 });
 
-// ── 4. GET /appointment/:id/ics ────────────────────────────────────────────
+// ── 4. GET /appointment/:id/ics ─────────────────────────────────────────────
 router.get('/appointment/:id/ics', async (req: Request, res: Response) => {
   try {
     const appointment = await db.appointment.findUnique({
       where: { id: req.params.id },
-      include: { workspace: true, contact: true },
+      include: { workspace: { select: { name: true } } },
     });
-
-    if (!appointment) {
-      return res.status(404).send('Appointment not found');
-    }
+    if (!appointment) return res.status(404).send('Appointment not found');
 
     const icsContent = generateIcs({
       id: appointment.id,
@@ -213,15 +280,14 @@ router.get('/appointment/:id/ics', async (req: Request, res: Response) => {
       description: appointment.description,
       startTime: appointment.startTime,
       endTime: appointment.endTime,
-      location: appointment.location || 'Online Meeting',
-      organizerName: appointment.workspace.name,
-      organizerEmail: 'support@stoneaio.com',
+      location: appointment.location || 'Online meeting',
+      workspaceName: appointment.workspace.name,
     });
 
     res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="appointment-${appointment.id.slice(0, 8)}.ics"`);
     res.send(icsContent);
-  } catch (err: any) {
+  } catch (err) {
     console.error('[PublicBooking] ICS download error:', err);
     res.status(500).send('Error generating calendar invite');
   }

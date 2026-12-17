@@ -24,6 +24,7 @@ import crmRouter           from './api/routes/crm.routes.js';
 import opportunitiesRouter from './api/routes/opportunities.routes.js';
 import businessRouter      from './api/routes/business.routes.js';
 import settingsRouter      from './api/routes/settings.routes.js';
+import captureRouter       from './api/routes/capture.routes.js';
 import gdprRouter          from './api/routes/gdpr.routes.js';
 import onboardingRouter    from './api/routes/onboarding.routes.js';
 import workspacesRouter    from './api/routes/workspaces.routes.js';
@@ -173,7 +174,7 @@ async function startServer() {
   // Facebook Leads + Stripe (agent/webhook-raw-body-fix) — both were 400ing /
   // dropping signed deliveries in production for the same reason.
   app.use(
-    ['/api/hooks/meta', '/api/hooks/facebook-leads', '/api/webhooks/stripe', '/api/stripe/webhook'],
+    ['/api/hooks/meta', '/api/hooks/facebook-leads', '/api/webhooks/stripe', '/api/stripe/webhook', /^\/f\//],
     express.raw({ type: 'application/json' }),
     (req, _res, next) => {
       (req as any).rawBody = req.body;
@@ -201,6 +202,15 @@ async function startServer() {
   const aiLimiter = rateLimit({ windowMs: 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false });
   // Webhook receivers: higher limit (Stripe/Twilio burst)
   const webhookLimiter = rateLimit({ windowMs: 60 * 1000, max: 600, standardHeaders: true, legacyHeaders: false });
+  // Public lead capture: a real form gets a handful of submits a minute per
+  // visitor IP; 30/min stops trigger-spam floods without hurting real leads.
+  const captureLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many submissions, please try again in a minute.' },
+  });
   app.use('/api', apiLimiter);
 
   // ── Health Endpoints ──────────────────────────────────────────────────────
@@ -254,15 +264,18 @@ async function startServer() {
   // Uses urlencoded body parser (NOT global json parser).
   app.post('/api/hooks/twilio-sms', express.urlencoded({ extended: false }), twilioSmsHandler);
 
-  // External Form Capture webhook — mounted at /f/:workspaceId (outside /api/*)
-  // This path is intentionally outside the /api prefix so resolveWorkspace never runs.
-  app.options('/f/:workspaceId', (_req, res) => {
+  // External Form Capture webhook — mounted at /f/:publicKey (outside /api/*).
+  // The key is a CaptureSource public key, never the workspace id (legacy
+  // workspace-id URLs get a 410 migration message). Outside the /api prefix
+  // so resolveWorkspace never runs. Rate-limited; JSON and classic
+  // urlencoded form posts both work.
+  app.options('/f/:publicKey', (_req, res) => {
     res.header('Access-Control-Allow-Origin', '*');
     res.header('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.header('Access-Control-Allow-Headers', 'Content-Type');
+    res.header('Access-Control-Allow-Headers', 'Content-Type, X-Capture-Secret, X-Capture-Signature');
     res.sendStatus(200);
   });
-  app.post('/f/:workspaceId', (req, res, next) => {
+  app.post('/f/:publicKey', captureLimiter, express.urlencoded({ extended: false, limit: '32kb' }), (req, res, next) => {
     res.header('Access-Control-Allow-Origin', '*');
     next();
   }, formCaptureWebhook);
@@ -345,6 +358,7 @@ async function startServer() {
   app.use('/api/landing-pages',  landingPagesRouter);
   app.use('/api/funnels',       funnelsRouter);
   app.use('/api/settings',       settingsRouter);
+  app.use('/api/capture',        captureRouter);
   app.use('/api/gdpr',           gdprRouter);
   app.use('/api/onboarding',     onboardingRouter);
   app.use('/api/workspaces',     workspacesRouter);

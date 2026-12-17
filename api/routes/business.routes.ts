@@ -98,7 +98,10 @@ router.post('/calendar/book', async (req, res) => {
   try {
     const result = await biz.bookPublicAppointment(req.workspaceId, req.body);
     res.json(result);
-  } catch (e) {
+  } catch (e: any) {
+    if (e instanceof biz.BookingError) {
+      return res.status(e.code === 'conflict' ? 409 : 400).json({ error: e.message });
+    }
     err500(res, e);
   }
 });

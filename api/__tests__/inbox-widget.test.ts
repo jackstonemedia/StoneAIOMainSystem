@@ -19,6 +19,10 @@ const stores = vi.hoisted(() => ({
   conversations: new Map<string, any>(),
   messages: [] as any[],
   seqs: new Map<string, any>(),
+  crmContacts: new Map<string, any>(),
+  captureEvents: [] as any[],
+  tasks: [] as any[],
+  notifications: [] as any[],
 }));
 
 vi.mock('../../infrastructure/database/client.js', () => {
@@ -53,11 +57,21 @@ vi.mock('../../infrastructure/database/client.js', () => {
       $transaction: vi.fn(async (fn: any) => fn(tx)),
       inboxChannel: {
         findUnique: vi.fn(async ({ where }: any) => stores.channels.get(where.embedToken) ?? null),
+        findMany: vi.fn(async ({ where }: any) =>
+          [...stores.channels.values()].filter((c) => c.workspaceId === where.workspaceId),
+        ),
+        update: vi.fn(async ({ where, data }: any) => {
+          const row = [...stores.channels.values()].find((c) => c.id === where.id);
+          Object.assign(row, data);
+          return row;
+        }),
       },
       inboxContact: {
         findFirst: vi.fn(async ({ where }: any) =>
           [...stores.contacts.values()].find(
-            (c) => c.workspaceId === where.workspaceId && c.externalId === where.externalId,
+            (c) =>
+              c.workspaceId === where.workspaceId &&
+              (where.id ? c.id === where.id : c.externalId === where.externalId),
           ) ?? null,
         ),
         create: vi.fn(async ({ data }: any) => {
@@ -86,19 +100,93 @@ vi.mock('../../infrastructure/database/client.js', () => {
           return row;
         }),
         findMany: vi.fn(async ({ where }: any) =>
-          stores.messages.filter((m) => m.workspaceId === where.workspaceId && m.conversationId === where.conversationId),
+          stores.messages.filter(
+            (m) =>
+              m.workspaceId === where.workspaceId &&
+              m.conversationId === where.conversationId &&
+              (where.private === undefined || !!m.private === where.private),
+          ),
         ),
         count: vi.fn(async ({ where }: any) =>
-          stores.messages.filter((m) => m.workspaceId === where.workspaceId && m.conversationId === where.conversationId).length,
+          stores.messages.filter(
+            (m) =>
+              (where.workspaceId === undefined || m.workspaceId === where.workspaceId) &&
+              m.conversationId === where.conversationId &&
+              (where.private === undefined || !!m.private === where.private) &&
+              (where.senderType === undefined || m.senderType === where.senderType),
+          ).length,
         ),
       },
       inboxMention: { create: vi.fn(async () => ({})) },
       channelConnection: { findFirst: vi.fn(async () => null) },
+      // Capture spine delegates (Phase 2 Slice 1 widget -> CRM link)
+      captureSource: { findFirst: vi.fn(async () => null) },
+      captureEvent: {
+        findFirst: vi.fn(async ({ where }: any) =>
+          [...stores.captureEvents].reverse().find(
+            (e) => e.workspaceId === where.workspaceId && e.identityKey === where.identityKey && e.status === where.status,
+          ) ?? null,
+        ),
+        create: vi.fn(async ({ data }: any) => {
+          const row = { id: `evt_${stores.captureEvents.length + 1}`, createdAt: new Date(), ...data };
+          stores.captureEvents.push(row);
+          return row;
+        }),
+        update: vi.fn(async ({ where, data }: any) => {
+          const row = stores.captureEvents.find((e) => e.id === where.id);
+          Object.assign(row, data);
+          return row;
+        }),
+      },
+      contact: {
+        findFirst: vi.fn(async ({ where }: any) =>
+          [...stores.crmContacts.values()].find(
+            (c) => c.workspaceId === where.workspaceId &&
+              String(c.email || '').toLowerCase() === String(where.email?.equals || '').toLowerCase(),
+          ) ?? null,
+        ),
+        findUnique: vi.fn(async ({ where }: any) => stores.crmContacts.get(where.id) ?? null),
+        create: vi.fn(async ({ data }: any) => {
+          const row = { id: `crm_${stores.crmContacts.size + 1}`, createdAt: new Date(), ...data };
+          stores.crmContacts.set(row.id, row);
+          return row;
+        }),
+        update: vi.fn(async ({ where, data }: any) => {
+          const row = stores.crmContacts.get(where.id);
+          Object.assign(row, data);
+          return row;
+        }),
+      },
+      task: {
+        findFirst: vi.fn(async ({ where }: any) =>
+          stores.tasks.find((t) => t.workspaceId === where.workspaceId && t.contactId === where.contactId && t.title === where.title && t.status === where.status) ?? null,
+        ),
+        create: vi.fn(async ({ data }: any) => {
+          const row = { id: `task_${stores.tasks.length + 1}`, createdAt: new Date(), ...data };
+          stores.tasks.push(row);
+          return row;
+        }),
+      },
+      workspace: { findUnique: vi.fn(async () => ({ id: 'ws_test', ownerId: 'owner_1', name: 'Test Co' })) },
+      notification: {
+        create: vi.fn(async ({ data }: any) => {
+          const row = { id: `notif_${stores.notifications.length + 1}`, ...data };
+          stores.notifications.push(row);
+          return row;
+        }),
+      },
+      notificationPreference: { findUnique: vi.fn(async () => null) },
     },
   };
 });
 
+vi.mock('../services/trigger-emitter.service.js', () => ({
+  emitTrigger: vi.fn().mockResolvedValue(undefined),
+}));
+
 import widgetRouter from '../routes/inbox-widget.routes.js';
+import { listChannels, updateChannel } from '../services/inbox/inbox-channel.service.js';
+import { readFileSync } from 'node:fs';
 
 const TOKEN = 'tok_test_123';
 
@@ -116,6 +204,10 @@ describe('Website widget (Tier 1 Fix 2)', () => {
     stores.conversations.clear();
     stores.messages.length = 0;
     stores.seqs.clear();
+    stores.crmContacts.clear();
+    stores.captureEvents.length = 0;
+    stores.tasks.length = 0;
+    stores.notifications.length = 0;
     stores.channels.set(TOKEN, {
       id: 'ch_1',
       workspaceId: 'ws_test',
@@ -239,5 +331,110 @@ describe('Website widget (Tier 1 Fix 2)', () => {
     });
     expect(headers['content-type']).toContain('text/event-stream');
     server.close();
+  });
+  it('history never includes private agent notes', async () => {
+    const app = buildApp();
+    const started = await request(app)
+      .post('/api/widget/conversations')
+      .set('x-inbox-token', TOKEN)
+      .send({ contact: { name: 'Visitor', email: 'v@x.com' } });
+    const convId = started.body.conversation.id;
+    stores.messages.push(
+      { id: 'm_pub', workspaceId: 'ws_test', conversationId: convId, senderType: 'agent', content: 'Hello!', private: false, createdAt: new Date() },
+      { id: 'm_priv', workspaceId: 'ws_test', conversationId: convId, senderType: 'agent', content: 'Internal: discount approved', private: true, createdAt: new Date() },
+    );
+    const listed = await request(app)
+      .get(`/api/widget/conversations/${convId}/messages`)
+      .set('x-inbox-token', TOKEN);
+    expect(listed.status).toBe(200);
+    expect(listed.body.messages.map((m: any) => m.content)).toEqual(['Hello!']);
+  });
+
+  it('first conversation creates/links a CRM contact with capture event + task', async () => {
+    const app = buildApp();
+    const started = await request(app)
+      .post('/api/widget/conversations')
+      .set('x-inbox-token', TOKEN)
+      .send({ contact: { name: 'Visitor One', email: 'Visitor@Example.com' } });
+    expect(started.status).toBe(200);
+    expect(stores.crmContacts.size).toBe(1);
+    const crm = [...stores.crmContacts.values()][0];
+    expect(crm.email).toBe('visitor@example.com');
+    expect(JSON.parse(crm.tagsJson)).toContain('website-chat');
+    expect(stores.captureEvents).toHaveLength(1);
+    expect(stores.captureEvents[0].kind).toBe('widget');
+    expect(stores.tasks).toHaveLength(1);
+    // Link stamped on inbox contact + conversation.
+    const inboxContact = [...stores.contacts.values()][0];
+    expect(inboxContact.crmContactId).toBe(crm.id);
+    expect(stores.conversations.get(started.body.conversation.id).crmContactId).toBe(crm.id);
+  });
+
+  it('rejects a contactId from another workspace', async () => {
+    stores.contacts.set('ext_other', {
+      id: 'ct_other_ws', workspaceId: 'ws_other', externalId: 'ext_other',
+      name: 'Other', email: 'o@x.com',
+    });
+    const res = await request(buildApp())
+      .post('/api/widget/conversations')
+      .set('x-inbox-token', TOKEN)
+      .send({ contactId: 'ct_other_ws' });
+    expect(res.status).toBe(403);
+    expect(stores.conversations.size).toBe(0);
+  });
+
+  it('validates email and message length', async () => {
+    const app = buildApp();
+    const badEmail = await request(app)
+      .post('/api/widget/conversations')
+      .set('x-inbox-token', TOKEN)
+      .send({ contact: { name: 'V', email: 'not-an-email' } });
+    expect(badEmail.status).toBe(400);
+
+    const started = await request(app)
+      .post('/api/widget/conversations')
+      .set('x-inbox-token', TOKEN)
+      .send({ contact: { name: 'V', email: 'v@x.com' } });
+    const convId = started.body.conversation.id;
+    const tooLong = await request(app)
+      .post(`/api/widget/conversations/${convId}/messages`)
+      .set('x-inbox-token', TOKEN)
+      .send({ content: 'x'.repeat(4001) });
+    expect(tooLong.status).toBe(400);
+    const empty = await request(app)
+      .post(`/api/widget/conversations/${convId}/messages`)
+      .set('x-inbox-token', TOKEN)
+      .send({ content: '   ' });
+    expect(empty.status).toBe(400);
+  });
+
+  it('widget page renders message content as text, never innerHTML', () => {
+    const html = readFileSync('public/widget/v1/app.html', 'utf8');
+    expect(html).not.toMatch(/innerHTML\s*=.*msg\.content/);
+    expect(html).toContain('createTextNode');
+    // Channel config is fetched and applied (name/color/welcome).
+    expect(html).toContain('/api/widget/channels/current');
+    expect(html).toContain('widgetColor');
+    // postMessage origin checks on both sides.
+    expect(html).toContain('PARENT_ORIGIN');
+    const loader = readFileSync('public/widget/v1/loader.js', 'utf8');
+    expect(loader).toContain('e.origin !== APP_URL');
+  });
+
+  it('channel list never returns embedToken; PATCH cannot set protected fields', async () => {
+    const listed = await listChannels('ws_test');
+    expect(listed).toHaveLength(1);
+    expect(listed[0].embedToken).toBeUndefined();
+
+    const updated: any = await updateChannel('ws_test', 'ch_1', {
+      name: 'Renamed',
+      workspaceId: 'ws_hijack',
+      embedToken: 'tok_hijack',
+      settingsJson: '{"evil":true}',
+    } as any);
+    expect(updated.name).toBe('Renamed');
+    expect(updated.workspaceId).toBe('ws_test');
+    expect(updated.embedToken).toBe(TOKEN);
+    expect(updated.settingsJson).toBeUndefined();
   });
 });

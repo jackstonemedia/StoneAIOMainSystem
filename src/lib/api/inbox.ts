@@ -41,7 +41,8 @@ export interface InboxChannel {
   name: string;
   channelType: string;
   isEnabled: boolean;
-  embedToken: string | null;
+  // Not returned by the channel list (credential); see the embed endpoint.
+  embedToken?: string | null;
   welcomeMessage: string | null;
   awayMessage: string | null;
   widgetColor: string;

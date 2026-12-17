@@ -102,6 +102,8 @@ model Workspace {
   inboxConversations      InboxConversation[]
   inboxContacts           InboxContact[]
   inboxAgentSignatures    InboxAgentSignature[]
+  captureSources          CaptureSource[]
+  captureEvents           CaptureEvent[]
 
   // Help Center
   helpCenterPortal        HelpCenterPortal?
@@ -643,6 +645,7 @@ model Contact {
   appointments          Appointment[]
   conversations         Conversation[]
   events                ContactEvent[]
+  captureEvents         CaptureEvent[]
   smartListItems        SmartListItem[]
   relationshipsAsSource ContactRelation[] @relation("source_contact")
   relationshipsAsTarget ContactRelation[] @relation("target_contact")
@@ -754,6 +757,7 @@ model Task {
   contact     Contact?  @relation(fields: [contactId], references: [id], onDelete: Cascade)
   company     Company?  @relation(fields: [companyId], references: [id], onDelete: Cascade)
   deal        Deal?     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  captureEvents CaptureEvent[]
 
   @@map("tasks")
 }
@@ -864,6 +868,8 @@ model Appointment {
   type        String    @default("meeting")
   location    String?
   contactId   String?   @map("contact_id")
+  captureSourceId String? @map("capture_source_id")
+  captureEventId  String? @unique @map("capture_event_id")
   startTime   DateTime  @map("start_time")
   endTime     DateTime  @map("end_time")
   status      String    @default("scheduled")
@@ -871,7 +877,10 @@ model Appointment {
   updatedAt   DateTime  @updatedAt @map("updated_at")
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   contact     Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  captureSource CaptureSource? @relation(fields: [captureSourceId], references: [id], onDelete: SetNull)
+  captureEvent  CaptureEvent?  @relation(fields: [captureEventId], references: [id], onDelete: SetNull)
 
+  @@index([workspaceId, startTime])
   @@map("appointments")
 }
 
@@ -2871,4 +2880,77 @@ model FunnelStepView {
   @@index([workspaceId])
   @@index([funnelId, stepId])
   @@map("funnel_step_views")
+}
+
+// ── Lead Capture spine (Phase 2 Slice 1) ────────────────────────────────────
+// One row per capture entry point a business shares (website form, booking
+// link, widget, QR code, manual import). publicKey is the unguessable key in
+// the form URL (/f/:publicKey) — never the workspace id. secretHash is
+// sha256(secret); the plaintext secret is shown once on rotate and never
+// stored. Booking config lives here so a booking link is a capture source
+// with its own slug/timezone/hours, not a hardcoded 9-5 UTC page.
+model CaptureSource {
+  id                String   @id @default(uuid())
+  workspaceId       String   @map("workspace_id")
+  kind              String   // 'form' | 'booking' | 'widget' | 'qr' | 'manual'
+  label             String
+  publicKey         String   @unique @map("public_key")
+  secretHash        String?  @map("secret_hash")
+  enabled           Boolean  @default(true)
+  tag               String?
+  createTask        Boolean  @default(true) @map("create_task")
+  taskDueHours      Int      @default(24) @map("task_due_hours")
+  allowedOriginsJson String  @default("[]") @map("allowed_origins_json")
+  // Booking config (kind='booking'; harmless defaults for other kinds)
+  slug              String?  @unique
+  timezone          String   @default("America/Los_Angeles")
+  bookingTitle      String?  @map("booking_title")
+  bookingDescription String? @map("booking_description")
+  // JSON: {"days":[1,2,3,4,5],"startHour":9,"endHour":17} (0=Sun..6=Sat, local to timezone)
+  hoursJson         String   @default("{\"days\":[1,2,3,4,5],\"startHour\":9,\"endHour\":17}") @map("hours_json")
+  durationsJson     String   @default("[15,30,45,60]") @map("durations_json")
+  isDefault         Boolean  @default(false) @map("is_default")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  workspace    Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  events       CaptureEvent[]
+  appointments Appointment[]
+
+  @@index([workspaceId, kind])
+  @@map("capture_sources")
+}
+
+// One row per capture attempt that reached the spine. status:
+// 'accepted' (contact/task/triggers fired), 'duplicate' (same identity via
+// the same source inside the dedupe window — recorded, nothing re-fired),
+// 'spam' (honeypot — recorded, no contact created). dedupeKey is unique and
+// set only on the accepted row, so a concurrent duplicate submission loses
+// the insert race instead of double-firing; identityKey (non-unique) groups
+// attempts for analytics.
+model CaptureEvent {
+  id              String   @id @default(uuid())
+  workspaceId     String   @map("workspace_id")
+  captureSourceId String?  @map("capture_source_id")
+  contactId       String?  @map("contact_id")
+  taskId          String?  @map("task_id")
+  kind            String   // 'form' | 'booking' | 'widget' | 'qr' | 'manual'
+  status          String   @default("accepted") // 'accepted' | 'duplicate' | 'spam'
+  dedupeKey       String?  @unique @map("dedupe_key")
+  identityKey     String?  @map("identity_key")
+  utmJson         String?  @map("utm_json")
+  referrer        String?
+  metadataJson    String?  @map("metadata_json")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  captureSource CaptureSource? @relation(fields: [captureSourceId], references: [id], onDelete: SetNull)
+  contact       Contact?       @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  task          Task?          @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  appointment   Appointment?
+
+  @@index([workspaceId, createdAt])
+  @@index([captureSourceId, status])
+  @@index([identityKey, createdAt])
+  @@map("capture_events")
 }
