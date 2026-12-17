@@ -13,9 +13,9 @@ const FEATURES = [
 
 const PLANS = [
   { name: 'Free', price: '$0', period: 'forever', desc: 'For exploring the platform.', features: ['CRM & contacts', 'AI Agent included', '100,000 AI tokens/month', 'Community support'] },
-  { name: 'Basic', price: '$19', period: '/month', desc: 'For solo service businesses getting organized.', features: ['Everything in Free', '500,000 AI tokens/month', 'Calendar & booking', '7-day free trial'] },
-  { name: 'Plus', price: '$49', period: '/month', desc: 'For growing businesses that need follow-up.', features: ['Everything in Basic', 'Email marketing + automations', '2,500,000 AI tokens/month', 'Advanced analytics', '7-day free trial'] },
-  { name: 'Complete', price: '$99', period: '/month', desc: 'For businesses running on Stone AIO.', features: ['Everything in Plus', '10,000,000 AI tokens/month', 'Team workspaces', 'Dedicated support', '7-day free trial'] },
+  { name: 'Basic', price: '$19', period: '/month', desc: 'For solo service businesses getting organized.', features: ['Everything in Free', '500,000 AI tokens/month', 'Calendar & booking'] },
+  { name: 'Plus', price: '$49', period: '/month', desc: 'For growing businesses that need follow-up.', features: ['Everything in Basic', 'Email marketing + automations', '2,500,000 AI tokens/month', 'Advanced analytics'] },
+  { name: 'Complete', price: '$99', period: '/month', desc: 'For businesses running on Stone AIO.', features: ['Everything in Plus', '10,000,000 AI tokens/month', 'Team workspaces', 'Dedicated support'] },
 ];
 
 export default function Landing() {
@@ -116,7 +116,7 @@ export default function Landing() {
         <div className="text-center mb-16">
           <h2 className="text-xs font-semibold text-primary uppercase tracking-widest mb-3">Pricing</h2>
           <p className="text-3xl md:text-4xl font-bold">Simple plans that grow with you</p>
-          <p className="text-text-muted mt-4">Paid plans include a 7-day free trial. The AI Agent is included on every tier.</p>
+          <p className="text-text-muted mt-4">Start free, or join the beta for 30 days of Complete-level access through a special link — no card. The AI Agent is included on every tier.</p>
         </div>
         <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
           {PLANS.map((plan) => (

@@ -10,9 +10,9 @@ import {
   PLAN_CONFIGS,
   normalizePlan,
   isKnownPlan,
-  qualifiesForTrial,
-  TRIAL_DAYS,
 } from '../services/billing/plans.js';
+import { getActiveGrant, resolveWorkspaceEntitlement } from '../services/billing/entitlement.js';
+import { markGrantConverted } from '../services/billing/access.js';
 import { getUsage, budgetForWorkspace, isTrialingWorkspace, monthKey } from '../services/agent/metering.js';
 
 const createCheckoutSchema = {
@@ -31,12 +31,64 @@ const createPaymentIntentSchema = {
 
 const router = Router();
 
+/** No STRIPE_SECRET_KEY is a deployment state, not a server fault:
+ *  checkout/portal/verify answer an honest 503 with a stable code
+ *  instead of a 500 that reads like a crash (Phase 3 Slice 4). */
+export class BillingNotConfiguredError extends Error {
+  code = 'BILLING_NOT_CONFIGURED';
+  constructor() {
+    super('Billing is not configured yet. Paid checkout opens once Stripe is connected — your current access is unchanged.');
+  }
+}
+
 function getStripe() {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) {
-    throw new Error('Stripe is not configured. Set STRIPE_SECRET_KEY in environment variables.');
+    throw new BillingNotConfiguredError();
   }
   return new Stripe(key, { apiVersion: '2026-04-22.dahlia' as any });
+}
+
+function sendBillingError(res: Response, err: any, fallback: string) {
+  if (err instanceof BillingNotConfiguredError) {
+    return res.status(503).json({ error: err.message, code: err.code });
+  }
+  return res.status(500).json({ error: err?.message || fallback });
+}
+
+/**
+ * Beta-access conversion (Phase 3 Slice 4): a completed paid checkout
+ * for a workspace holding an access grant marks the grant converted
+ * (+ audit via markGrantConverted). The grantId rides in checkout
+ * metadata; the active-grant lookup is the fallback for sessions
+ * created before metadata carried it. A grantId naming another
+ * workspace's grant is never converted. Non-fatal: billing success
+ * must not fail because conversion bookkeeping did.
+ */
+async function convertGrantOnPaidCheckout(
+  workspaceId: string,
+  metadataGrantId: string | null | undefined,
+  source: 'webhook' | 'verify-session',
+): Promise<void> {
+  try {
+    let grantId = metadataGrantId || null;
+    if (grantId) {
+      const grant = await (db as any).workspaceAccessGrant.findUnique({ where: { id: grantId } });
+      if (!grant || grant.workspaceId !== workspaceId) {
+        console.warn(`[Stripe] ${source}: metadata grantId does not belong to workspace ${workspaceId}; not converting.`);
+        grantId = null;
+      }
+    }
+    if (!grantId) {
+      const active = await getActiveGrant(db as any, workspaceId);
+      grantId = active?.id ?? null;
+    }
+    if (grantId) {
+      await markGrantConverted(db as any, grantId, 'system', { source });
+    }
+  } catch (err: any) {
+    console.warn(`[Stripe] ${source}: grant conversion bookkeeping failed (non-fatal):`, err?.message || err);
+  }
 }
 
 // The only origins a checkout return may point at: the configured app
@@ -77,12 +129,15 @@ router.post('/billing/create-checkout-session', requireRole('admin', 'owner'), v
     const planConfig = PLAN_CONFIGS[normalizedPlanId];
     const stripe = getStripe();
 
-    // 1-week free trial for paid plans, once per workspace.
-    const ws = await (db as any).workspace.findUnique({
-      where: { id: workspaceId },
-      select: { trialEndsAt: true, stripeSubscriptionId: true },
-    });
-    const trialEligible = normalizedPlanId !== 'free' && qualifiesForTrial(ws ?? {});
+    // No card trial at checkout (Phase 3 Slice 4): the beta access
+    // link is the trial path — 30 days Complete-level, no card. A
+    // second, card-first 7-day trial only confused the offer.
+    // qualifiesForTrial/TRIAL_DAYS stay in plans.ts for metering
+    // workspaces that trialed under the old flow.
+    // Conversion: when this workspace holds an active beta grant,
+    // its id rides in the metadata so webhook/verify can mark the
+    // grant converted on payment.
+    const activeGrant = await getActiveGrant(db as any, workspaceId);
 
     const baseUrl = allowedReturnOrigin(returnUrl);
     if (!baseUrl) {
@@ -124,12 +179,13 @@ router.post('/billing/create-checkout-session', requireRole('admin', 'owner'), v
       metadata: {
         workspaceId,
         planId: normalizedPlanId,
+        ...(activeGrant ? { grantId: activeGrant.id } : {}),
       },
       subscription_data: {
-        ...(trialEligible ? { trial_period_days: TRIAL_DAYS } : {}),
         metadata: {
           workspaceId,
           planId: normalizedPlanId,
+          ...(activeGrant ? { grantId: activeGrant.id } : {}),
         },
       },
     });
@@ -137,7 +193,7 @@ router.post('/billing/create-checkout-session', requireRole('admin', 'owner'), v
     return res.json({ url: session.url, sessionId: session.id });
   } catch (error: any) {
     console.error('[Stripe] Checkout session creation error:', error);
-    return res.status(500).json({ error: error.message || 'Failed to initiate checkout session.' });
+    return sendBillingError(res, error, 'Failed to initiate checkout session.');
   }
 });
 
@@ -209,6 +265,8 @@ router.post('/billing/verify-session', requireRole('admin', 'owner'), async (req
         subscriptionId: session.subscription,
       }).catch(() => {});
 
+      await convertGrantOnPaidCheckout(targetWsId, session.metadata?.grantId, 'verify-session');
+
       return res.json({
         success: true,
         plan: planId,
@@ -221,7 +279,7 @@ router.post('/billing/verify-session', requireRole('admin', 'owner'), async (req
     return res.json({ success: false, status: session.status });
   } catch (err: any) {
     console.error('[Stripe Verify] Error:', err);
-    return res.status(500).json({ error: err.message || 'Failed to verify session' });
+    return sendBillingError(res, err, 'Failed to verify session');
   }
 });
 
@@ -268,6 +326,9 @@ router.post('/billing/create-portal-session', requireRole('admin', 'owner'), asy
     const workspaceId = (req as any).workspaceId;
     if (!workspaceId) return res.status(401).json({ error: 'Workspace context required' });
 
+    // No Stripe key = honest 503 before anything else (Slice 4).
+    const stripe = getStripe();
+
     let customerId: string | null = null;
     const ws = await (db as any).workspace.findUnique({ where: { id: workspaceId } });
     customerId = ws?.stripeCustomerId || null;
@@ -281,7 +342,6 @@ router.post('/billing/create-portal-session', requireRole('admin', 'owner'), asy
       });
     }
 
-    const stripe = getStripe();
     const baseUrl = process.env.PUBLIC_APP_URL || process.env.VITE_APP_URL || 'http://localhost:5173';
     const portalSession = await stripe.billingPortal.sessions.create({
       customer: customerId,
@@ -291,7 +351,7 @@ router.post('/billing/create-portal-session', requireRole('admin', 'owner'), asy
     return res.json({ url: portalSession.url });
   } catch (error: any) {
     console.error('[Stripe] Portal session error:', error);
-    return res.status(500).json({ error: error.message || 'Failed to open customer portal.' });
+    return sendBillingError(res, error, 'Failed to open customer portal.');
   }
 });
 
@@ -330,6 +390,35 @@ router.get('/billing/subscription-status', async (req: Request, res: Response) =
     const currentPlan = normalizePlan(ws?.plan);
     const config = PLAN_CONFIGS[currentPlan];
 
+    // Entitlement block (Phase 3 Slice 4): where the effective plan
+    // actually comes from — paid, beta grant, or free — with the
+    // grant countdown and the AI budget metering really enforces
+    // (max(paid/trial budget, grant cap) while a grant is active).
+    const entitlement = await resolveWorkspaceEntitlement(db as any, workspaceId);
+    const aiBudget = entitlement.grant
+      ? Math.max(budgetForWorkspace(ws as any), entitlement.grant.aiTokenCap)
+      : budgetForWorkspace(ws as any);
+    const entitlementBlock = {
+      source: entitlement.source,
+      effectivePlan: entitlement.effectivePlan,
+      paidPlan: entitlement.paidPlan,
+      billingBlocked: entitlement.billingBlocked,
+      grant: entitlement.grant
+        ? {
+            id: entitlement.grant.id,
+            featurePlan: entitlement.grant.featurePlan,
+            status: entitlement.grant.status,
+            endsAt: entitlement.grant.endsAt,
+            daysRemaining: Math.max(
+              0,
+              Math.ceil((new Date(entitlement.grant.endsAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000)),
+            ),
+            aiTokenCap: entitlement.grant.aiTokenCap,
+          }
+        : null,
+      aiBudget,
+    };
+
     // The enforced meter is token usage (Phase 5); legacy credits are
     // display-only and nothing consumes them.
     let tokenUsage = null;
@@ -338,7 +427,7 @@ router.get('/billing/subscription-status', async (req: Request, res: Response) =
       // Trial workspaces see their trial budget here (Blueprint 3
       // Phase 3, D1) — the same number the pre-flight gate enforces —
       // never the full plan budget.
-      const budget = budgetForWorkspace(ws as any);
+      const budget = aiBudget;
       tokenUsage = {
         month: monthKey(),
         used: usage.total,
@@ -356,6 +445,7 @@ router.get('/billing/subscription-status', async (req: Request, res: Response) =
     return res.json({
       plan: currentPlan,
       planName: config.name,
+      entitlement: entitlementBlock,
       creditsUsed: (ws as any)?.creditsUsed ?? 0,
       creditsLimit: (ws as any)?.creditsLimit ?? config.creditsLimit,
       tokenUsage,
@@ -618,6 +708,8 @@ export async function stripeWebhookHandler(req: Request, res: Response) {
               customerId,
               subscriptionId,
             }).catch(() => {});
+
+            await convertGrantOnPaidCheckout(workspaceId, session.metadata?.grantId, 'webhook');
           }
         }
         break;

@@ -52,16 +52,18 @@ export default function TermsOfService() {
         and promptly update it if it changes. One account may serve one
         workspace; workspaces are billed separately.
       </P>
-      <H>3. Subscriptions, billing, and trial</H>
+      <H>3. Subscriptions, billing, and beta access</H>
       <P>
         Paid plans (Basic $19/month, Plus $49/month, Complete $99/month) are
-        billed monthly through Stripe. New paid subscriptions include a 7-day
-        free trial, once per workspace; your card is not charged until the trial
-        ends, and you may cancel during the trial from the billing portal.
+        billed monthly through Stripe, starting when you subscribe.
         Subscriptions renew automatically until canceled. Canceling stops future
         charges; you keep access until the end of the current billing period.
         Downgrading takes effect at the next billing period, and features
-        exclusive to higher tiers stop working at that point.
+        exclusive to higher tiers stop working at that point. Beta access
+        links, when issued, grant a fixed period of higher-tier features at no
+        charge and with no card on file; when that period ends, the workspace
+        returns to the Free plan unless a paid plan is chosen, and workspace
+        data is not deleted.
       </P>
       <H>4. AI agent and your responsibility</H>
       <P>

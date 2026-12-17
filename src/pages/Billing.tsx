@@ -170,7 +170,7 @@ export default function Billing() {
       price: '$19',
       period: '/month',
       desc: 'For solo service businesses getting organized.',
-      features: ['500,000 AI tokens/month', 'AI Agent on every tier', 'CRM access', 'Email support', '7-day free trial'],
+      features: ['500,000 AI tokens/month', 'AI Agent on every tier', 'CRM access', 'Email support'],
       color: 'border-primary',
       popular: true,
     },
@@ -180,7 +180,7 @@ export default function Billing() {
       price: '$49',
       period: '/month',
       desc: 'For professionals and growing businesses.',
-      features: ['2,500,000 AI tokens/month', 'Everything in Basic', 'Email marketing + automations', 'Priority support', 'Advanced analytics', '7-day free trial'],
+      features: ['2,500,000 AI tokens/month', 'Everything in Basic', 'Email marketing + automations', 'Priority support', 'Advanced analytics'],
       color: 'border-primary',
     },
     {
@@ -189,7 +189,7 @@ export default function Billing() {
       price: '$99',
       period: '/month',
       desc: 'For teams that need everything.',
-      features: ['10,000,000 AI tokens/month', 'Everything in Plus', 'Team workspaces', 'Dedicated support', '7-day free trial'],
+      features: ['10,000,000 AI tokens/month', 'Everything in Plus', 'Team workspaces', 'Dedicated support'],
       color: 'border-primary',
     },
   ];
@@ -212,7 +212,7 @@ export default function Billing() {
               <Sparkles className="w-6 h-6 text-primary" /> Billing & Subscriptions
             </h1>
             <p className="text-sm text-text-muted mt-0.5">
-              Manage your workspace subscription, Stripe payment methods, and live AI token usage. Paid plans include a 7-day free trial.
+              Manage your workspace subscription, Stripe payment methods, and live AI token usage.
             </p>
           </div>
 
@@ -322,7 +322,7 @@ export default function Billing() {
                   ? 'Payment past due — paid features paused until resolved'
                   : billingStatus?.trialEndsAt
                     ? `Trial ends ${new Date(billingStatus.trialEndsAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
-                    : currentPlan === 'free' ? 'Standard free tier · paid plans include a 7-day free trial' : 'Auto-renews monthly via Stripe'}
+                    : currentPlan === 'free' ? 'Standard free tier' : 'Auto-renews monthly via Stripe'}
             </div>
           </div>
 
