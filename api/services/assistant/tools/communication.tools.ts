@@ -451,7 +451,7 @@ export const communicationTools: ToolDefinition[] = [
         }
       }
 
-      // SMS sending is not set up — there is no Twilio dispatch anywhere in
+      // SMS is not available yet — there is no Twilio dispatch anywhere in
       // the assistant. Fail honestly instead of recording a fake 'sent'.
       // (The DND check above still runs first: a DND refusal is the more
       // specific answer when it applies.)

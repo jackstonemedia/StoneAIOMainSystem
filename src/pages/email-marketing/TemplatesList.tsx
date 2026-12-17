@@ -644,7 +644,7 @@ export default function TemplatesList() {
                 <input
                   value={editingTemplate.subject || ''}
                   onChange={e => setEditingTemplate({ ...editingTemplate, subject: e.target.value })}
-                  placeholder="e.g. Special offer for {{contact.first_name | fallback:"there"}}"
+                  placeholder={'e.g. Special offer for {{contact.first_name | fallback:"there"}}'}
                   className="w-full bg-surface border border-border/60 rounded-xl px-4 py-2.5 text-[13px] text-text-main font-medium focus:outline-none focus:border-primary transition-all hover:border-border"
                 />
               </div>

@@ -27,7 +27,7 @@ export async function createMessage(workspaceId: string, conversationId: string,
       channelType !== 'live_chat'
     ) {
       if (channelType === 'sms') {
-        throw new Error('SMS sending is not set up. Connect a Twilio account to enable SMS sending.');
+        throw new Error('SMS is not available yet. Reply by email instead.');
       }
       throw new Error(`Sending via ${channelType} is not set up from the Conversations UI.`);
     }
