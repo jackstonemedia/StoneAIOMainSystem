@@ -43,7 +43,7 @@ const SECTION_CONTENT: Record<SectionId, { fields: FieldDef[] }> = {
       { key: 'crmName',         label: 'CRM Name',         type: 'text', placeholder: 'CRM name…' },
       { key: 'defaultCurrency', label: 'Default Currency', type: 'text', placeholder: 'Currency…' },
       { key: 'fiscalYearStart', label: 'Fiscal Year Start',type: 'text', placeholder: 'Month…' },
-      { key: 'dealStageLabels', label: 'Deal Stage Labels',type: 'text', placeholder: 'Labels…' },
+      { key: 'dealStageLabels', label: 'Opportunity Stage Labels',type: 'text', placeholder: 'Labels…' },
     ],
   },
   users: {

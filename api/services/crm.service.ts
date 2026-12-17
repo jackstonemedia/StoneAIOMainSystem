@@ -370,10 +370,16 @@ export async function listContacts(workspaceId: string, filters: ContactFilters)
           select: {
             id: true,
             workspaceId: true,
+            companyId: true,
             firstName: true,
             lastName: true,
             email: true,
             phone: true,
+            title: true,
+            location: true,
+            dateOfBirth: true,
+            dndEnabled: true,
+            customFieldsJson: true,
             status: true,
             leadScore: true,
             source: true,
@@ -392,10 +398,9 @@ export async function listContacts(workspaceId: string, filters: ContactFilters)
 
         const filtered = formatted.filter(c => {
           if (search) {
-            const q = String(search).toLowerCase();
-            const matchesSearch =
-              c.name.toLowerCase().includes(q) || (c.email || '').toLowerCase().includes(q);
-            if (!matchesSearch) return false;
+            const terms = String(search).toLowerCase().split(/\s+/).filter(Boolean);
+            const haystack = [c.name, c.email || '', c.phone || '', c.businessName || ''].join(' ').toLowerCase();
+            if (!terms.every((t) => haystack.includes(t))) return false;
           }
           if (status && c.status !== status) return false;
 
@@ -426,10 +431,16 @@ export async function listContacts(workspaceId: string, filters: ContactFilters)
       select: {
         id: true,
         workspaceId: true,
+        companyId: true,
         firstName: true,
         lastName: true,
         email: true,
         phone: true,
+        title: true,
+        location: true,
+        dateOfBirth: true,
+        dndEnabled: true,
+        customFieldsJson: true,
         status: true,
         leadScore: true,
         source: true,
@@ -809,6 +820,37 @@ export async function updateContact(id: string, workspaceId: string, raw: any) {
   delete (data as any).healthScore;
   delete (data as any).engagementScore;
 
+  // Phase 2 Slice 4: only real Contact columns may be written. The old
+  // pass-through sent UI-only keys (smsOptOut / emailUnsubscribed DND
+  // toggles, jobTitle, scoreBreakdown…) straight to Prisma, which threw —
+  // the toggle looked saved and wasn't. dndEnabled is the one real DND
+  // column. Undefined keys are dropped so a partial save can never wipe a
+  // field the form didn't carry; explicit null still clears.
+  const CONTACT_WRITABLE = [
+    'firstName', 'lastName', 'middleName', 'suffix', 'avatarUrl', 'email',
+    'emailsJson', 'phone', 'phonesJson', 'companyId', 'title', 'location',
+    'ownerId', 'assignedUserId', 'dndEnabled', 'preferredChannel', 'about',
+    'tagsJson', 'source', 'status', 'color', 'customFieldsJson',
+    'dateOfBirth', 'preferredName', 'socialProfilesJson', 'addressesJson',
+    'contactType', 'reportingManagerId', 'teamId',
+  ] as const;
+  for (const key of Object.keys(data)) {
+    if (!(CONTACT_WRITABLE as readonly string[]).includes(key) || data[key] === undefined) {
+      delete data[key];
+    }
+  }
+  if (data.dateOfBirth !== undefined && data.dateOfBirth !== null && data.dateOfBirth !== '') {
+    const parsed = new Date(data.dateOfBirth);
+    if (Number.isNaN(parsed.getTime())) throw new AppError(400, 'dateOfBirth is not a valid date');
+    data.dateOfBirth = parsed;
+  } else if (data.dateOfBirth === '') {
+    data.dateOfBirth = null;
+  }
+  if (data.customFieldsJson !== undefined && data.customFieldsJson !== null && typeof data.customFieldsJson !== 'string') {
+    data.customFieldsJson = JSON.stringify(data.customFieldsJson);
+  }
+  if (data.dndEnabled !== undefined) data.dndEnabled = Boolean(data.dndEnabled);
+
   // Slice 1c: load the pre-update tags + custom fields so the emit below
   // can diff them (tag add/remove + which custom field names changed).
   const before = await db.contact.findUnique({
@@ -910,57 +952,91 @@ export async function deleteContact(id: string, workspaceId: string) {
 }
 
 export async function bulkContacts(workspaceId: string, action: string, contactIds: string[], payload: any) {
+  // Phase 2 Slice 4: report what actually happened — affected is the real
+  // row count, requested echoes the ask, failedIds names every id that did
+  // not land (missing, other workspace, or errored). The old code returned
+  // contactIds.length even when half the ids matched nothing.
+  const requested = contactIds.length;
+  const uniqueIds = Array.from(new Set(contactIds));
+
   if (action === 'delete') {
-    const cs = await db.contact.findMany({ where: { id: { in: contactIds }, workspaceId } });
-    await db.contact.deleteMany({ where: { id: { in: contactIds }, workspaceId } });
+    const cs = await db.contact.findMany({ where: { id: { in: uniqueIds }, workspaceId }, select: { id: true, firstName: true, lastName: true } });
+    const res = await db.contact.deleteMany({ where: { id: { in: uniqueIds }, workspaceId } });
     for (const c of cs) {
       emitTrigger(workspaceId, 'contact.deleted', {
         contactId: c.id,
         name: `${c.firstName} ${(c as any).lastName ?? ''}`.trim(),
       }).catch(err => console.error('[trigger]', err));
     }
-    return { success: true, affected: contactIds.length };
+    const deletedIds = new Set(cs.map((c) => c.id));
+    return {
+      success: res.count === requested,
+      affected: res.count,
+      requested,
+      failedIds: uniqueIds.filter((id) => !deletedIds.has(id)),
+    };
   }
 
   if (action === 'tag') {
-    const cs = await db.contact.findMany({ where: { id: { in: contactIds }, workspaceId } });
+    const cs = await db.contact.findMany({ where: { id: { in: uniqueIds }, workspaceId } });
+    const foundIds = new Set(cs.map((c) => c.id));
+    let affected = 0;
+    const failedIds = uniqueIds.filter((id) => !foundIds.has(id));
     for (const c of cs) {
-      const tags: string[] = JSON.parse((c as any).tagsJson ?? '[]');
-      if (!tags.includes(payload.tag)) {
-        tags.push(payload.tag);
-        await db.contact.update({ where: { id: c.id }, data: { tagsJson: JSON.stringify(tags) } });
-        
-        emitTrigger(workspaceId, 'contact.tag_added', {
-          contactId: c.id,
-          tag: payload.tag,
-          allTags: tags,
-        }).catch(err => console.error('[trigger]', err));
+      try {
+        const tags: string[] = JSON.parse((c as any).tagsJson ?? '[]');
+        if (!tags.includes(payload.tag)) {
+          tags.push(payload.tag);
+          await db.contact.update({ where: { id: c.id }, data: { tagsJson: JSON.stringify(tags) } });
+          emitTrigger(workspaceId, 'contact.tag_added', {
+            contactId: c.id,
+            tag: payload.tag,
+            allTags: tags,
+          }).catch(err => console.error('[trigger]', err));
+        }
+        affected++;
+      } catch {
+        failedIds.push(c.id);
       }
     }
-    return { success: true, affected: cs.length };
+    return { success: failedIds.length === 0, affected, requested, failedIds };
   }
 
   if (action === 'assign') {
-    await db.contact.updateMany({
-      where: { id: { in: contactIds }, workspaceId },
+    const res = await db.contact.updateMany({
+      where: { id: { in: uniqueIds }, workspaceId },
       data: { assignedUserId: payload.userId },
     });
-    return { success: true, affected: contactIds.length };
+    const found = await db.contact.findMany({ where: { id: { in: uniqueIds }, workspaceId }, select: { id: true } });
+    const foundIds = new Set(found.map((c) => c.id));
+    return {
+      success: res.count === requested,
+      affected: res.count,
+      requested,
+      failedIds: uniqueIds.filter((id) => !foundIds.has(id)),
+    };
   }
 
   if (action === 'export') {
-    const cs = await db.contact.findMany({ where: { id: { in: contactIds }, workspaceId } });
+    const cs = await db.contact.findMany({ where: { id: { in: uniqueIds }, workspaceId } });
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const csv = [
       'First Name,Last Name,Email,Phone,Status,Lead Score',
       ...cs.map(
         (c) =>
-          `${c.firstName},${c.lastName},${c.email ?? ''},${c.phone ?? ''},${(c as any).status ?? ''},${(c as any).leadScore ?? 0}`,
+          [esc(c.firstName), esc(c.lastName), esc(c.email), esc(c.phone), esc((c as any).status), (c as any).leadScore ?? 0].join(','),
       ),
     ].join('\n');
-    return { csv };
+    const foundIds = new Set(cs.map((c) => c.id));
+    return {
+      csv,
+      affected: cs.length,
+      requested,
+      failedIds: uniqueIds.filter((id) => !foundIds.has(id)),
+    };
   }
 
-  return { success: true, affected: contactIds.length };
+  return { success: false, affected: 0, requested, failedIds: uniqueIds };
 }
 
 // ── Duplicate detection + merge (Tier 2 fix 7) ───────────────────────────────
@@ -1365,12 +1441,36 @@ export async function getCompany(id: string, workspaceId: string) {
 }
 
 export async function createCompany(workspaceId: string, data: any) {
-  const { domain, ...rest } = data;
-  return db.company.create({ data: { ...rest, website: domain ?? rest.website, workspaceId } });
+  const { domain, ...rest } = data ?? {};
+  const COMPANY_WRITABLE = [
+    'name', 'logoUrl', 'website', 'industry', 'location', 'employees',
+    'revenue', 'description', 'customFieldsJson', 'tagsJson',
+  ] as const;
+  const clean: Record<string, any> = {};
+  for (const key of COMPANY_WRITABLE) {
+    if (rest[key] !== undefined) clean[key] = rest[key];
+  }
+  return db.company.create({ data: { ...clean, name: clean.name ?? '', website: domain ?? clean.website, workspaceId } });
 }
 
 export async function updateCompany(id: string, workspaceId: string, data: any) {
-  const { _count, contacts, deals, ...rest } = data;
+  // Only real Company columns; computed/relation keys (healthScore,
+  // healthDetail, contacts, deals, _count) round-tripping from the detail
+  // page must not reach Prisma.
+  const COMPANY_WRITABLE = [
+    'name', 'logoUrl', 'website', 'industry', 'location', 'employees',
+    'revenue', 'description', 'customFieldsJson', 'tagsJson',
+  ] as const;
+  const rest: Record<string, any> = {};
+  for (const key of COMPANY_WRITABLE) {
+    if (data?.[key] !== undefined) rest[key] = data[key];
+  }
+  if (rest.customFieldsJson !== undefined && rest.customFieldsJson !== null && typeof rest.customFieldsJson !== 'string') {
+    rest.customFieldsJson = JSON.stringify(rest.customFieldsJson);
+  }
+  if (rest.tagsJson !== undefined && rest.tagsJson !== null && typeof rest.tagsJson !== 'string') {
+    rest.tagsJson = JSON.stringify(rest.tagsJson);
+  }
   return db.company.update({ where: { id, workspaceId }, data: rest });
 }
 
@@ -1385,6 +1485,7 @@ export async function listDeals(workspaceId: string, filters: Record<string, str
   if (filters.pipelineId) where.pipelineStage = { pipelineId: filters.pipelineId };
   if (filters.stageId) where.pipelineStageId = filters.stageId;
   if (filters.contactId) where.contactId = filters.contactId;
+  if (filters.companyId) where.companyId = filters.companyId;
   return db.deal.findMany({
     where,
     include: { company: true, contact: true, pipelineStage: true },
@@ -1482,6 +1583,10 @@ export async function deleteDeal(id: string, workspaceId: string) {
 // ── Pipelines ─────────────────────────────────────────────────────────────────
 
 export async function listPipelines(workspaceId: string) {
+  // Phase 2 Slice 4: seed the default pipeline ONCE, only when the
+  // workspace has no pipeline at all. The old read path re-injected
+  // New Lead / Proposal Sent / Closed into the default pipeline on every
+  // GET, so deleting or renaming a standard stage never stuck.
   let pipelines = await db.pipeline.findMany({
     where: { workspaceId },
     include: { stages: { orderBy: { order: 'asc' } } },
@@ -1505,41 +1610,6 @@ export async function listPipelines(workspaceId: string) {
       include: { stages: { orderBy: { order: 'asc' } } },
     });
     pipelines = [created];
-  } else {
-    // Ensure default pipeline has the 3 standard stages: New Lead, Proposal Sent, Closed
-    const defaultPipeline = pipelines.find(p => p.isDefault) || pipelines[0];
-    if (defaultPipeline) {
-      const existingNames = new Set(defaultPipeline.stages.map(s => s.name.trim().toLowerCase()));
-      const standardStages = [
-        { name: 'New Lead', color: '#818CF8', order: 0, probability: 20 },
-        { name: 'Proposal Sent', color: '#FBBF24', order: 1, probability: 60 },
-        { name: 'Closed', color: '#34D399', order: 2, probability: 100, isWon: true },
-      ];
-      let maxOrder = defaultPipeline.stages.reduce((max, s) => Math.max(max, s.order), -1);
-      let added = false;
-      for (const st of standardStages) {
-        if (!existingNames.has(st.name.trim().toLowerCase())) {
-          maxOrder++;
-          await db.pipelineStage.create({
-            data: {
-              pipelineId: defaultPipeline.id,
-              name: st.name,
-              color: st.color,
-              order: maxOrder,
-              probability: st.probability,
-              isWon: Boolean(st.isWon),
-            }
-          });
-          added = true;
-        }
-      }
-      if (added) {
-        pipelines = await db.pipeline.findMany({
-          where: { workspaceId },
-          include: { stages: { orderBy: { order: 'asc' } } },
-        });
-      }
-    }
   }
 
   return pipelines;
@@ -1578,6 +1648,8 @@ export async function deletePipeline(id: string, workspaceId: string) {
 export async function listTasks(workspaceId: string, filters: Record<string, string>) {
   const where: any = { workspaceId };
   if (filters.contactId) where.contactId = filters.contactId;
+  if (filters.companyId) where.companyId = filters.companyId;
+  if (filters.dealId) where.dealId = filters.dealId;
   if (filters.status) where.status = filters.status;
   if (filters.priority) where.priority = filters.priority;
   return db.task.findMany({ where, include: { contact: true }, orderBy: { dueDate: 'asc' } });
@@ -1799,7 +1871,7 @@ export async function deleteSmartList(id: string, workspaceId: string) {
   return db.smartList.delete({ where: { id, workspaceId } });
 }
 
-export async function getSmartListContacts(id: string, workspaceId: string, page = 1, limit = 50) {
+export async function getSmartListContacts(id: string, workspaceId: string, page = 1, limit = 50, search?: string) {
   const list = await db.smartList.findUnique({ where: { id, workspaceId } });
   if (!list) return null;
 
@@ -1825,7 +1897,7 @@ export async function getSmartListContacts(id: string, workspaceId: string, page
 
   const group = { matchMode: list.matchMode || matchMode || 'all', rules };
   const filtersJson = JSON.stringify(group);
-  return listContacts(workspaceId, { filtersJson, page, limit });
+  return listContacts(workspaceId, { filtersJson, page, limit, search });
 }
 
 // ── Tags ──────────────────────────────────────────────────────────────────────

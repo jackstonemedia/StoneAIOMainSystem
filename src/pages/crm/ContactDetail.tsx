@@ -3,14 +3,15 @@ import {
   ChevronLeft, Plus, Phone, 
   Clock, CheckCircle2, Edit2, Mail, 
   ChevronDown, Lock, Smile, FileText, Sparkles,
-  RefreshCw, Send, CheckSquare, Folder, X, Calendar, Search, Tag
+  RefreshCw, Send, CheckSquare, Briefcase, X, Calendar, Search, Tag
 } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import ActivityTimeline from '../../components/crm/ActivityTimeline';
 import ContactAppointmentsTab from '../../components/crm/ContactAppointmentsTab';
-import ContactDocumentsTab from '../../components/crm/ContactDocumentsTab';
 import ContactDealsTab from '../../components/crm/ContactDealsTab';
+import ContactTasksTab from '../../components/crm/ContactTasksTab';
+import CrmTimeline from '../../components/crm/CrmTimeline';
+import CustomFieldValues from '../../components/crm/CustomFieldValues';
 import { useToast } from '../../components/ui/Toast';
 import { getTagColor } from '../../lib/tagColors';
 import { apiFetch } from '../../lib/apiClient';
@@ -30,7 +31,7 @@ export default function ContactDetail() {
   
   const [hideEmptyFields, setHideEmptyFields] = useState(false);
   const [leftTab, setLeftTab] = useState<'contact' | 'company'>('contact');
-  const [rightTab, setRightTab] = useState<'activity' | 'notes' | 'documents' | 'appointments' | 'deals' | 'money'>('documents');
+  const [rightTab, setRightTab] = useState<'activity' | 'notes' | 'appointments' | 'deals' | 'tasks'>('activity');
   const [isRightPanelOpen, setIsRightPanelOpen] = useState(true);
   const [newNote, setNewNote] = useState('');
   const [isCreatingNote, setIsCreatingNote] = useState(false);
@@ -56,21 +57,29 @@ export default function ContactDetail() {
   const [showAdvancedMethods, setShowAdvancedMethods] = useState(false);
   const [showAdvancedCrm, setShowAdvancedCrm] = useState(false);
 
-  const { data: contacts = [] } = useQuery<any[]>({
-    queryKey: ['contacts'],
-    queryFn: () => apiFetch('/api/crm/contacts').then(r => r.ok ? r.json().then(d => d.contacts || []) : [])
-  });
-  const contact = contacts.find((c: any) => c.id === id);
-
-  // Lead-score breakdown (item 7): the list row carries the stored score,
-  // but the checkable breakdown lives on the detail endpoint only — the
-  // list must not pay for a per-contact compute.
-  const { data: contactDetail } = useQuery<any>({
+  // Phase 2 Slice 4: the detail endpoint is the source of truth. The old
+  // page loaded the contact from the paginated list (cap 50, slim select),
+  // so contacts past page 1 rendered as perpetual skeletons and saving
+  // wiped fields the list never returned (DOB, title, location, website).
+  const { data: contactDetail, isLoading: contactLoading, error: contactError } = useQuery<any>({
     queryKey: ['contact', id],
-    queryFn: () => apiFetch(`/api/crm/contacts/${id}`).then(r => (r.ok ? r.json() : null)),
+    queryFn: async () => {
+      const r = await apiFetch(`/api/crm/contacts/${id}`);
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error(`Contact failed to load (${r.status})`);
+      return r.json();
+    },
+    enabled: Boolean(id),
   });
+  const contact = contactDetail
+    ? {
+        ...contactDetail,
+        jobTitle: contactDetail.title ?? '',
+        tags: contactDetail.tags ?? (() => { try { return JSON.parse(contactDetail.tagsJson || '[]'); } catch { return []; } })(),
+      }
+    : null;
 
-  const { data: events = [], isLoading: eventsLoading } = useQuery<any[]>({
+  const { data: events = [] } = useQuery<any[]>({
     queryKey: ['contact-events', id],
     queryFn: () => apiFetch(`/api/crm/contacts/${id}/events`).then(r => r.ok ? r.json() : [])
   });
@@ -96,6 +105,7 @@ export default function ContactDetail() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['contact-events', id] });
+      qc.invalidateQueries({ queryKey: ['contact', id, 'timeline'] });
       setCommsText('');
       toast('success', 'Activity logged successfully');
     },
@@ -119,6 +129,7 @@ export default function ContactDetail() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['contacts'] });
+      qc.invalidateQueries({ queryKey: ['contact', id] });
     },
     onError: () => toast('error', 'Failed to update contact')
   });
@@ -147,33 +158,58 @@ export default function ContactDetail() {
     const formData = new FormData(e.currentTarget);
     const data = Object.fromEntries(formData.entries());
     
-    const patch = {
-      // NOTE (Tier 2 fix 11, found in this handler): the form's fields are
-      // named firstName/lastName — the old code read data.fullName, which
-      // no input ever sends, so every detail save blanked the first name.
-      firstName: (data.firstName as string) || '',
-      lastName: (data.lastName as string) || '',
-      preferredName: data.preferredName,
-      title: data.jobTitle,
-      dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth as string).toISOString() : null,
-      email: data.email,
-      phone: data.phone,
-      location: data.address,
-      socialProfilesJson: JSON.stringify({ website: data.website }),
-      status: data.contactType,
-      source: data.source,
-      // "Contact Owner" is one concept in the UI; ownerId is the canonical
-      // column and assignedUserId is kept in sync for legacy readers.
-      ownerId: (data.contactOwner as string) || null,
-      assignedUserId: (data.contactOwner as string) || null,
-      businessName: data.businessName,
-      leadScore: Number(data.leadScore) || 0,
-    };
+    // Only send fields the form actually carries; hidden-empty-fields mode
+    // omits empty inputs, and an omitted field must not wipe the stored
+    // value (server drops undefined keys).
+    const patch: Record<string, any> = {};
+    if (data.firstName !== undefined) patch.firstName = data.firstName;
+    if (data.lastName !== undefined) patch.lastName = data.lastName;
+    if (data.jobTitle !== undefined) patch.title = data.jobTitle || null;
+    if (data.dateOfBirth !== undefined) {
+      patch.dateOfBirth = data.dateOfBirth ? new Date(data.dateOfBirth as string).toISOString() : null;
+    }
+    if (data.email !== undefined) patch.email = data.email || null;
+    if (data.phone !== undefined) patch.phone = data.phone || null;
+    if (data.address !== undefined) patch.location = data.address || null;
+    if (data.website !== undefined) {
+      let profiles: Record<string, any> = {};
+      try { profiles = JSON.parse(contact?.socialProfilesJson || '{}'); } catch { profiles = {}; }
+      patch.socialProfilesJson = JSON.stringify({ ...profiles, website: data.website || undefined });
+    }
+    if (data.contactType !== undefined) patch.status = data.contactType || null;
+    if (data.source !== undefined) patch.source = data.source || null;
+    // "Contact Owner" is one concept in the UI; ownerId is the canonical
+    // column and assignedUserId is kept in sync for legacy readers.
+    if (data.contactOwner !== undefined) {
+      patch.ownerId = (data.contactOwner as string) || null;
+      patch.assignedUserId = (data.contactOwner as string) || null;
+    }
+    if (data.businessName !== undefined) patch.businessName = data.businessName;
     
     updateContact.mutate(patch, {
       onSuccess: () => toast('success', 'Contact updated successfully')
     });
   };
+
+  if (!contactLoading && !contactError && !contact) return (
+    <div className="flex flex-col items-center justify-center h-full w-full bg-bg space-y-3 p-12 text-center">
+      <h2 className="text-[18px] font-bold text-text-main">Contact not found</h2>
+      <p className="text-[13px] text-text-muted">This contact does not exist in your workspace, or was deleted.</p>
+      <Link to="/crm/contacts" className="px-4 py-2 bg-primary text-white text-[12px] font-semibold rounded-[6px]">
+        Back to Contacts
+      </Link>
+    </div>
+  );
+
+  if (contactError) return (
+    <div className="flex flex-col items-center justify-center h-full w-full bg-bg space-y-3 p-12 text-center">
+      <h2 className="text-[18px] font-bold text-text-main">Contact failed to load</h2>
+      <p className="text-[13px] text-red-400">{(contactError as Error).message}</p>
+      <Link to="/crm/contacts" className="px-4 py-2 bg-primary text-white text-[12px] font-semibold rounded-[6px]">
+        Back to Contacts
+      </Link>
+    </div>
+  );
 
   if (!contact) return (
     <div className="flex flex-col h-full w-full relative bg-bg">
@@ -220,12 +256,6 @@ export default function ContactDetail() {
       </div>
     </div>
   );
-
-  const filteredEvents = events.filter((e: any) => {
-    if (activeTab === 'notes' && e.type !== 'note') return false;
-    if (e.type === 'internal_comment') return false;
-    return true;
-  });
 
   return (
     <div className="flex flex-col h-full w-full relative bg-bg">
@@ -313,8 +343,8 @@ export default function ContactDetail() {
               </div>
               
               {[
-                { label: 'First Name', name: 'firstName', value: contact.name ? contact.name.split(' ')[0] : '' },
-                { label: 'Last Name', name: 'lastName', value: contact.name ? contact.name.split(' ').slice(1).join(' ') : '' },
+                { label: 'First Name', name: 'firstName', value: contact.firstName || '' },
+                { label: 'Last Name', name: 'lastName', value: contact.lastName || '' },
                 { label: 'Email', name: 'email', value: contact.email },
                 { label: 'Phone', name: 'phone', value: contact.phone },
                 { label: 'Date Of Birth', name: 'dateOfBirth', value: contact.dateOfBirth ? new Date(contact.dateOfBirth).toISOString().split('T')[0] : '' },
@@ -470,43 +500,46 @@ export default function ContactDetail() {
               )}
             </div>
 
-            {/* DND / Compliance Flags */}
+            {/* Do Not Disturb — dndEnabled is the one real column. The old
+                SMS/Email toggles wrote non-columns (smsOptOut /
+                emailUnsubscribed) that Prisma rejected, so they never
+                actually saved. Email unsubscribes live in Suppression. */}
             <div className="space-y-3 pt-5 border-t border-border/50 mt-6">
               <div className="flex items-center gap-2 text-white mb-2">
                 <Lock className="w-3.5 h-3.5 text-red-400" />
                 <span className="text-[13px] font-bold">Do Not Disturb</span>
               </div>
-
-              {[
-                {
-                  key: 'smsOptOut',
-                  label: 'SMS Opted Out',
-                  description: 'Will not receive SMS messages (TCPA)',
-                  value: !!(contact as any).smsOptOut,
-                },
-                {
-                  key: 'emailUnsubscribed',
-                  label: 'Email Unsubscribed',
-                  description: 'Will not receive emails (CAN-SPAM)',
-                  value: !!(contact as any).emailUnsubscribed,
-                },
-              ].map(flag => (
-                <div key={flag.key} className="flex items-center justify-between gap-2">
-                  <div>
-                    <p className={`text-[12px] font-semibold ${flag.value ? 'text-red-400' : 'text-text-muted'}`}>{flag.label}</p>
-                    <p className="text-[10px] text-text-muted/70">{flag.description}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => updateContact.mutate({ [flag.key]: !flag.value })}
-                    className={`relative w-10 h-5 rounded-full transition-all shrink-0 ${flag.value ? 'bg-red-500' : 'bg-border'}`}
-                  >
-                    <span
-                      className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-all ${flag.value ? 'left-5' : 'left-0.5'}`}
-                    />
-                  </button>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className={`text-[12px] font-semibold ${contact.dndEnabled ? 'text-red-400' : 'text-text-muted'}`}>Do not contact</p>
+                  <p className="text-[10px] text-text-muted/70">Flags this contact as do-not-disturb across outreach</p>
                 </div>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => updateContact.mutate({ dndEnabled: !contact.dndEnabled })}
+                  className={`relative w-10 h-5 rounded-full transition-all shrink-0 ${contact.dndEnabled ? 'bg-red-500' : 'bg-border'}`}
+                >
+                  <span
+                    className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-all ${contact.dndEnabled ? 'left-5' : 'left-0.5'}`}
+                  />
+                </button>
+              </div>
+            </div>
+
+            {/* Custom fields — workspace definitions + this contact's values */}
+            <div className="space-y-3 pt-5 border-t border-border/50 mt-6">
+              <div className="flex items-center gap-2 text-white mb-2">
+                <span className="text-[13px] font-bold">Custom Fields</span>
+              </div>
+              {id && (
+                <CustomFieldValues
+                  entityType="contact"
+                  entityId={id}
+                  valuesJson={contact.customFieldsJson}
+                  savePath={`/api/crm/contacts/${id}`}
+                  invalidateKeys={[['contact', id], ['contacts']]}
+                />
+              )}
             </div>
 
             {/* The form previously had no submit control at all — edits (including
@@ -629,7 +662,7 @@ export default function ContactDetail() {
               {/* Header */}
               <div className="flex items-center justify-between px-6 py-4 border-b border-border/50 bg-surface shrink-0">
                 <span className="text-[14px] font-bold text-text-main capitalize">
-                  {rightTab === 'notes' && isCreatingNote ? 'Add note' : rightTab}
+                  {rightTab === 'notes' && isCreatingNote ? 'Add note' : rightTab === 'deals' ? 'Opportunities' : rightTab}
                 </span>
                 <div className="flex items-center gap-3">
                   {(!isCreatingNote || rightTab !== 'notes') && rightTab !== 'activity' && (
@@ -651,60 +684,9 @@ export default function ContactDetail() {
               
               <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] bg-transparent">
                 <div className="p-6 flex flex-col h-full">
-                  {rightTab === 'activity' && (
-                  <>
-                    {eventsLoading ? (
-                      <div className="space-y-4">
-                        {[1,2,3].map(i => (
-                          <div key={i} className="flex gap-3">
-                            <div className="skeleton w-8 h-8 rounded-full shrink-0" />
-                            <div className="space-y-2 flex-1 pt-1">
-                              <div className="skeleton h-3 rounded" style={{ width: `${40 + i * 15}%` }} />
-                              <div className="skeleton h-3 w-3/4 rounded" />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : filteredEvents.length === 0 ? (
-                      <div className="text-center py-12 mt-8">
-                        <div className="w-48 h-32 mx-auto mb-6 relative">
-                           <div className="absolute inset-0 bg-[url('https://cdn-icons-png.flaticon.com/512/7486/7486747.png')] bg-contain bg-center bg-no-repeat opacity-40 invert dark:invert-0 filter drop-shadow-md"></div>
-                        </div>
-                        <h4 className="text-[16px] font-bold text-text-main mb-2">No activities yet!</h4>
-                        <p className="text-[13px] text-text-muted max-w-[280px] mx-auto leading-relaxed">
-                          Page visits, form submissions, appointments, calls, and more will appear here. Engage now to start tracking!
-                        </p>
-                      </div>
-                    ) : (
-                      <ActivityTimeline 
-                        activities={filteredEvents.map((e: any) => {
-                          let meta: any = {};
-                          if (typeof e.metadataJson === 'string') {
-                            try { meta = JSON.parse(e.metadataJson); } catch {}
-                          } else if (e.metadata && typeof e.metadata === 'object') {
-                            meta = e.metadata;
-                          }
-                          const isAssistant = Boolean(
-                            meta.createdByAssistant ||
-                            meta.source === 'assistant' ||
-                            (e.title && /ai assistant/i.test(e.title))
-                          );
-                          return {
-                            id: e.id,
-                            type: e.type,
-                            title: e.title,
-                            description: e.content,
-                            timestamp: e.createdAt,
-                            relatedName: meta.type ? String(meta.type).charAt(0).toUpperCase() + String(meta.type).slice(1) : undefined,
-                            createdByAssistant: isAssistant,
-                            createdForUserName: meta.createdForUserName || meta.userName,
-                          };
-                        })} 
-                        compact={false}
-                      />
-                    )}
-                  </>
-                )}
+                  {rightTab === 'activity' && id && (
+                    <CrmTimeline endpoint={`/api/crm/contacts/${id}/timeline`} queryKey={['contact', id]} />
+                  )}
 
                 {rightTab === 'notes' && (
                   <div className="space-y-6 flex flex-col h-full pb-8">
@@ -802,18 +784,18 @@ export default function ContactDetail() {
                               ? new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
                               : new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
                             .map((note: any) => (
-                            <div key={note.id} className="p-4 rounded-[8px] flex flex-col gap-3 relative shadow-sm" style={{ backgroundColor: note.metadata?.color || 'rgba(40, 54, 77, 0.05)', border: note.metadata?.color ? '1px solid rgba(0,0,0,0.05)' : '1px solid rgba(40, 54, 77, 0.2)' }} >
+                            <div key={note.id} className="p-4 rounded-[8px] flex flex-col gap-3 relative shadow-sm" style={{ backgroundColor: (note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) || 'rgba(40, 54, 77, 0.05)', border: (note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) ? '1px solid rgba(0,0,0,0.05)' : '1px solid rgba(40, 54, 77, 0.2)' }} >
                               <div className="flex items-start justify-between">
-                                <div className={`text-[14px] prose prose-p:my-0 font-medium leading-snug pr-6 ${note.metadata?.color ? 'text-black prose-p:text-black' : 'text-text-main prose-invert'}`} dangerouslySetInnerHTML={{ __html: note.content }} />
+                                <div className={`text-[14px] prose prose-p:my-0 font-medium leading-snug pr-6 ${(note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) ? 'text-black prose-p:text-black' : 'text-text-main prose-invert'}`} dangerouslySetInnerHTML={{ __html: note.content }} />
                               </div>
                               
                               <div className="flex items-center justify-between mt-1">
-                                <div className={`flex items-center gap-1.5 text-[12px] font-medium ${note.metadata?.color ? 'text-black/60' : 'text-text-muted'}`}>
+                                <div className={`flex items-center gap-1.5 text-[12px] font-medium ${(note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) ? 'text-black/60' : 'text-text-muted'}`}>
                                   {new Date(note.createdAt).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}, {new Date(note.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
                                 </div>
                                 
                                 <div className="flex items-center gap-2">
-                                  <button className={`${note.metadata?.color ? 'text-black/40 hover:text-black' : 'text-text-muted hover:text-text-main'} ml-1`}>
+                                  <button className={`${(note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) ? 'text-black/40 hover:text-black' : 'text-text-muted hover:text-text-main'} ml-1`}>
                                     <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
                                   </button>
                                 </div>
@@ -832,9 +814,15 @@ export default function ContactDetail() {
                   </div>
                 )}
 
-                {rightTab === 'documents' && id && (
+                {rightTab === 'deals' && id && (
                   <div className="h-full">
-                    <ContactDocumentsTab contactId={id} />
+                    <ContactDealsTab contactId={id} />
+                  </div>
+                )}
+
+                {rightTab === 'tasks' && id && (
+                  <div className="h-full">
+                    <ContactTasksTab contactId={id} />
                   </div>
                 )}
 
@@ -853,7 +841,8 @@ export default function ContactDetail() {
             {[
               { id: 'activity', icon: Clock, label: 'Activity' },
               { id: 'notes', icon: FileText, label: 'Notes' },
-              { id: 'documents', icon: Folder, label: 'Documents' },
+              { id: 'deals', icon: Briefcase, label: 'Opportunities' },
+              { id: 'tasks', icon: CheckSquare, label: 'Tasks' },
               { id: 'appointments', icon: Calendar, label: 'Appointments' },
             ].map((tab) => (
               <button 

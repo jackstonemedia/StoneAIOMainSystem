@@ -408,6 +408,7 @@ model InboxConversation {
   @@index([inboxChannelId])
   @@index([status])
   @@index([assignedUserId])
+  @@index([workspaceId, crmContactId])
   @@map("inbox_conversations")
 }
 
@@ -746,6 +747,8 @@ model Deal {
 
   @@index([workspaceId])
   @@index([pipelineStageId])
+  @@index([workspaceId, contactId])
+  @@index([workspaceId, companyId])
   @@map("deals")
 }
 
@@ -770,6 +773,9 @@ model Task {
   deal        Deal?     @relation(fields: [dealId], references: [id], onDelete: Cascade)
   captureEvents CaptureEvent[]
 
+  @@index([workspaceId, contactId])
+  @@index([workspaceId, companyId])
+  @@index([workspaceId, dealId])
   @@map("tasks")
 }
 
@@ -788,6 +794,9 @@ model Activity {
   deal        Deal?    @relation(fields: [dealId], references: [id], onDelete: Cascade)
   company     Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
+  @@index([workspaceId, contactId])
+  @@index([workspaceId, companyId])
+  @@index([workspaceId, dealId])
   @@map("activities")
 }
 
@@ -892,6 +901,7 @@ model Appointment {
   captureEvent  CaptureEvent?  @relation(fields: [captureEventId], references: [id], onDelete: SetNull)
 
   @@index([workspaceId, startTime])
+  @@index([contactId, startTime])
   @@map("appointments")
 }
 
@@ -915,6 +925,8 @@ model Conversation {
   contact             Contact?              @relation(fields: [contactId], references: [id], onDelete: SetNull)
   messages            ConversationMessage[]
 
+  @@index([contactId])
+  @@index([workspaceId, contactId])
   @@map("conversations")
 }
 
@@ -945,6 +957,7 @@ model ContactEvent {
   createdAt    DateTime @default(now()) @map("created_at")
   contact      Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
 
+  @@index([contactId, createdAt])
   @@map("contact_events")
 }
 
@@ -958,7 +971,7 @@ model CompanyEvent {
   createdAt    DateTime @default(now()) @map("created_at")
   company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
-  @@index([companyId])
+  @@index([companyId, createdAt])
   @@map("company_events")
 }
 

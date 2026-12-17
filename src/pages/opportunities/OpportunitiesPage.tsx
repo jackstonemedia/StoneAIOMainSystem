@@ -63,6 +63,7 @@ export default function OpportunitiesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<string>('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [oppLimit, setOppLimit] = useState(100);
 
   // Filters State
   const [filters, setFilters] = useState<FilterState>({
@@ -129,15 +130,11 @@ export default function OpportunitiesPage() {
     }
   }, [activePipeline, activePipelineId]);
 
-  const DEFAULT_CUSTOMARY_STAGES: Stage[] = [
-    { id: 'stage-lead-default', name: 'New Lead', color: '#818CF8', order: 0, probability: 20 },
-    { id: 'stage-proposal-default', name: 'Proposal Sent', color: '#FBBF24', order: 1, probability: 60 },
-    { id: 'stage-closed-default', name: 'Closed', color: '#34D399', order: 2, probability: 100, isWon: true },
-  ];
-
-  const stages = (activePipeline?.stages && activePipeline.stages.length > 0)
-    ? activePipeline.stages
-    : DEFAULT_CUSTOMARY_STAGES;
+  // Phase 2 Slice 4: real stages only. A pipeline with no stages shows an
+  // honest empty board with Add Stage — the old DEFAULT_CUSTOMARY_STAGES
+  // invented New Lead / Proposal Sent / Closed columns with fake ids that
+  // drag-and-drop and create-opportunity then wrote against.
+  const stages: Stage[] = activePipeline?.stages || [];
 
   // Set default reassignment stage whenever stageToDelete is chosen
   React.useEffect(() => {
@@ -167,6 +164,7 @@ export default function OpportunitiesPage() {
         search: searchQuery,
         sortBy,
         sortOrder,
+        oppLimit,
       }
     ],
     queryFn: () => opportunitiesApi.list({
@@ -185,7 +183,7 @@ export default function OpportunitiesPage() {
       search: searchQuery || undefined,
       sortBy,
       sortOrder,
-      limit: 500,
+      limit: oppLimit,
     }),
     enabled: Boolean(activePipeline?.id),
     placeholderData: (prev) => prev,
@@ -410,13 +408,14 @@ export default function OpportunitiesPage() {
       qc.invalidateQueries({ queryKey: ['opportunities'] });
     } catch (e: any) {
       qc.invalidateQueries({ queryKey: ['opportunities'] });
-      toast('error', 'Failed to move deal', e.message);
+      toast('error', 'Failed to move opportunity', e.message);
     }
   };
 
   // ── Bulk Actions ─────────────────────────────────────────────────────────────
   const handleBulkAction = async (action: string, payload?: any) => {
     if (selectedIds.length === 0) return;
+    const requested = selectedIds.length;
     try {
       const res = await opportunitiesApi.bulk(action, selectedIds, payload);
       if (action === 'export' && typeof res.csv === 'string') {
@@ -426,10 +425,17 @@ export default function OpportunitiesPage() {
         a.href = url;
         a.download = `opportunities-selected.csv`;
         a.click();
+        URL.revokeObjectURL(url);
       }
+      const affected = typeof res.affected === 'number' ? res.affected : requested;
+      const failed = Array.isArray(res.failedIds) ? res.failedIds.length : requested - affected;
       setSelectedIds([]);
       qc.invalidateQueries({ queryKey: ['opportunities'] });
-      toast('success', 'Bulk action completed');
+      if (failed > 0) {
+        toast('warning', `Bulk action partially completed`, `${affected} of ${requested} opportunities updated; ${failed} failed.`);
+      } else {
+        toast('success', 'Bulk action completed', `${affected} of ${requested} opportunities updated.`);
+      }
     } catch (e: any) {
       toast('error', 'Bulk action failed', e.message);
     }
@@ -730,7 +736,7 @@ export default function OpportunitiesPage() {
                                   </div>
                                 </div>
 
-                                {/* Column Droppable Body for Deals */}
+                                {/* Column Droppable Body for Opportunities */}
                                 <Droppable droppableId={stage.id} type="DEAL">
                                   {(provided, snapshot) => (
                                     <div
@@ -966,7 +972,7 @@ export default function OpportunitiesPage() {
 
                           {/* Deals Count Badge */}
                           <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-surface border border-border text-slate-200 font-bold font-mono">
-                            {stageDeals.length} Deals
+                            {stageDeals.length} Opportunities
                           </span>
 
                           {/* Stage Color Swatch Button */}
@@ -1072,13 +1078,13 @@ export default function OpportunitiesPage() {
                                     className="w-3.5 h-3.5 rounded text-primary"
                                   />
                                 </th>
-                                <th className="py-3 px-4 font-semibold text-white min-w-[200px]">Deal</th>
+                                <th className="py-3 px-4 font-semibold text-white min-w-[200px]">Opportunity</th>
                                 <th className="py-3 px-4 font-semibold text-slate-300 text-center min-w-[130px]">Activities</th>
                                 <th className="py-3 px-4 font-semibold text-slate-300 text-center min-w-[130px]">Stage</th>
                                 <th className="py-3 px-4 font-semibold text-slate-300 text-center min-w-[100px]">Owner</th>
-                                <th className="py-3 px-4 font-semibold text-slate-300 text-center min-w-[110px]">Deal Value</th>
+                                <th className="py-3 px-4 font-semibold text-slate-300 text-center min-w-[110px]">Opportunity Value</th>
                                 <th className="py-3 px-4 font-semibold text-slate-300 min-w-[140px]">Contacts</th>
-                                <th className="py-3 px-4 font-semibold text-slate-300 min-w-[140px]">Accounts</th>
+                                <th className="py-3 px-4 font-semibold text-slate-300 min-w-[140px]">Companies</th>
                                 <th className="py-3 px-3 text-right w-12 text-slate-300"></th>
                               </tr>
                             </thead>
@@ -1139,7 +1145,7 @@ export default function OpportunitiesPage() {
                                                 />
                                               </td>
 
-                                              {/* Deal Title + Sparkle */}
+                                              {/* Opportunity Title + Sparkle */}
                                               <td className="py-3 px-4 font-bold text-white">
                                                 <div className="flex items-center gap-2">
                                                   <span className="text-white hover:text-primary transition-colors text-[13.5px]">
@@ -1182,7 +1188,7 @@ export default function OpportunitiesPage() {
                                                 </div>
                                               </td>
 
-                                              {/* Deal Value */}
+                                              {/* Opportunity Value */}
                                               <td className="py-3 px-4 text-center font-bold font-mono text-white text-[13.5px]">
                                                 ${deal.amount.toLocaleString()}
                                               </td>
@@ -1199,7 +1205,7 @@ export default function OpportunitiesPage() {
                                                 )}
                                               </td>
 
-                                              {/* Accounts / Company Pill */}
+                                              {/* Company Pill */}
                                               <td className="py-3 px-4 text-xs" onClick={e => e.stopPropagation()}>
                                                 {deal.company ? (
                                                   <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-hover/60 border border-border text-slate-200 font-medium">
@@ -1230,7 +1236,7 @@ export default function OpportunitiesPage() {
                                   })}
                                   {provided.placeholder}
 
-                                  {/* Inline + Add Deal Row (Monday.com style) */}
+                                  {/* Inline + Add Opportunity Row */}
                                   <tr
                                     onClick={() => {
                                       setCreateStageTargetId(stage.id);
@@ -1440,7 +1446,7 @@ export default function OpportunitiesPage() {
             setRequiredFieldsTargetStage(null);
             toast('success', `Moved to ${requiredFieldsTargetStage.name}`);
           } catch (e: any) {
-            toast('error', 'Failed to move deal', e.message);
+            toast('error', 'Failed to move opportunity', e.message);
           }
         }}
       />
@@ -1465,7 +1471,7 @@ export default function OpportunitiesPage() {
             }
             await opportunitiesApi.update(wonLostPromptDeal.deal.id, updatePayload);
             qc.invalidateQueries({ queryKey: ['opportunities'] });
-            toast('success', `Deal marked as ${wonLostPromptDeal.type}`);
+            toast('success', `Opportunity marked as ${wonLostPromptDeal.type}`);
           } catch (e: any) {
             toast('error', 'Failed to update deal', e.message);
           }
@@ -1622,7 +1628,7 @@ export default function OpportunitiesPage() {
                   <label className="text-xs font-semibold text-text-muted block mb-1">Pipeline Name</label>
                   <input
                     type="text"
-                    placeholder="e.g. Strategic Deals, Partnerships, Expansion..."
+                    placeholder="e.g. Strategic Opportunities, Partnerships, Expansion..."
                     value={newPipelineName}
                     onChange={e => setNewPipelineName(e.target.value)}
                     className="w-full px-3 py-2 bg-surface border border-border rounded-xl text-xs text-text-main focus:outline-none focus:border-primary"
@@ -1640,7 +1646,7 @@ export default function OpportunitiesPage() {
                     <option value="sales">Standard B2B Sales (New Lead, Proposal Sent, Closed)</option>
                     <option value="saas">SaaS Inbound & Expansion (Discovery, Demo, Contract, Won)</option>
                     <option value="consulting">Consulting & Agency (Inquiry, Scoping, Proposal, Signed)</option>
-                    <option value="realestate">Real Estate Deals (Lead, Tour, Offer, Closing)</option>
+                    <option value="realestate">Real Estate Opportunities (Lead, Tour, Offer, Closing)</option>
                   </select>
                 </div>
               </div>
@@ -1832,10 +1838,19 @@ export default function OpportunitiesPage() {
           </div>
 
           <span className="w-1 h-1 rounded-full bg-border" />
-          <span>{opportunities.length} opportunities</span>
+          <span>Showing {opportunities.length} of {totalCount} opportunities</span>
+          {opportunities.length < totalCount && (
+            <button
+              type="button"
+              onClick={() => setOppLimit((l) => Math.min(500, l + 100))}
+              className="px-2.5 py-1 rounded-lg border border-border text-[11px] font-bold text-text-main hover:bg-surface-hover transition-colors"
+            >
+              Load more
+            </button>
+          )}
           <span className="w-1 h-1 rounded-full bg-border" />
           <span className="text-text-main font-bold">
-            ${(summary?.totalValue || opportunities.reduce((sum, d) => sum + (Number(d.amount) || 0), 0)).toLocaleString()} pipeline value
+            ${(summary?.totalValue || 0).toLocaleString()} pipeline value
           </span>
         </div>
       </div>

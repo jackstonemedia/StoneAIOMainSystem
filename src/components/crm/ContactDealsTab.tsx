@@ -33,8 +33,8 @@ export default function ContactDealsTab({ contactId }: Props) {
         <div className="grid grid-cols-3 gap-3">
           {[
             { label: 'Total Pipeline', value: `$${totalValue.toLocaleString()}`, icon: DollarSign, color: 'text-primary' },
-            { label: 'Open Deals', value: openDeals.length, icon: TrendingUp, color: 'text-blue-400' },
-            { label: 'Won Deals', value: wonDeals.length, icon: TrendingUp, color: 'text-emerald-400' },
+            { label: 'Open Opportunities', value: openDeals.length, icon: TrendingUp, color: 'text-blue-400' },
+            { label: 'Won Opportunities', value: wonDeals.length, icon: TrendingUp, color: 'text-emerald-400' },
           ].map(stat => (
             <div key={stat.label} className="bg-bg border border-border rounded-[8px] p-3 flex items-center gap-2.5">
               <stat.icon className={`w-4 h-4 ${stat.color} shrink-0`} />
@@ -58,7 +58,7 @@ export default function ContactDealsTab({ contactId }: Props) {
         </button>
       </div>
 
-      {/* Deals List */}
+      {/* Opportunities List */}
       {isLoading ? (
         <div className="space-y-3">
           {[1, 2].map(i => (

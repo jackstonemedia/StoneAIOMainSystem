@@ -13,6 +13,8 @@ import { useToast } from '../../components/ui/Toast';
 import { NotionEditor } from '../../components/editor/NotionEditor';
 import { AssistantLauncher } from '../../components/assistant/AssistantLauncher';
 import LeadScoreRing from '../../components/crm/LeadScoreRing';
+import CrmTimeline from '../../components/crm/CrmTimeline';
+import CustomFieldValues from '../../components/crm/CustomFieldValues';
 
 interface Company {
   id: string;
@@ -30,6 +32,9 @@ interface Company {
   /** Company health, Option A (item 7) — computed on read by GET /companies/:id; null renders "—" */
   healthScore?: number | null;
   healthDetail?: { contactCount: number; openDealCount: number };
+  customFieldsJson?: string | null;
+  contacts?: Contact[];
+  deals?: Deal[];
 }
 
 interface Contact {
@@ -94,24 +99,29 @@ export default function CompanyDetail() {
   const [newDealForm, setNewDealForm] = useState({ title: '', amount: '', stageId: '' });
 
   // ── Fetch Company ──────────────────────────────────────────────────────────
-  const { data: company, isLoading } = useQuery<Company>({
+  // Phase 2 Slice 4: contacts + opportunities come from the detail
+  // response's included relations. The old page filtered the paginated
+  // contact list by a companyId the list select never returned, so
+  // Contacts (0) showed for every company.
+  const { data: company, isLoading, error: companyError } = useQuery<Company | null>({
     queryKey: ['company', id],
-    queryFn: () => apiFetch(`/api/crm/companies/${id}`).then(r => (r.ok ? r.json() : null)),
+    queryFn: async () => {
+      const r = await apiFetch(`/api/crm/companies/${id}`);
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error(`Company failed to load (${r.status})`);
+      return r.json();
+    },
+    enabled: Boolean(id),
   });
+  const companyContacts: Contact[] = company?.contacts || [];
+  const companyDeals: Deal[] = company?.deals || [];
 
-  // Fetch all contacts
+  // All contacts only for the link-contact picker (searchable, capped).
   const { data: allContacts = [] } = useQuery<Contact[]>({
-    queryKey: ['contacts'],
-    queryFn: () => apiFetch('/api/crm/contacts').then(r => (r.ok ? r.json().then(d => d.contacts || d || []) : [])),
+    queryKey: ['contacts', 'link-picker'],
+    queryFn: () => apiFetch('/api/crm/contacts?limit=50').then(r => (r.ok ? r.json().then(d => d.contacts || d || []) : [])),
+    enabled: linkContactOpen,
   });
-  const companyContacts = allContacts.filter(c => c.companyId === id);
-
-  // Fetch all deals
-  const { data: allDeals = [] } = useQuery<Deal[]>({
-    queryKey: ['deals'],
-    queryFn: () => apiFetch('/api/crm/deals').then(r => (r.ok ? r.json() : [])),
-  });
-  const companyDeals = allDeals.filter(d => d.companyId === id);
 
   // Fetch pipelines for stages
   const { data: pipelines = [] } = useQuery<any[]>({
@@ -121,11 +131,11 @@ export default function CompanyDetail() {
   const allStages = pipelines.flatMap(p => p.stages || []);
 
   // Fetch tasks
-  const { data: allTasks = [] } = useQuery<Task[]>({
-    queryKey: ['tasks'],
-    queryFn: () => apiFetch('/api/crm/tasks').then(r => (r.ok ? r.json() : [])),
+  const { data: companyTasks = [] } = useQuery<Task[]>({
+    queryKey: ['tasks', 'company', id],
+    queryFn: () => apiFetch(`/api/crm/tasks?companyId=${id}`).then(r => (r.ok ? r.json() : [])),
+    enabled: Boolean(id),
   });
-  const companyTasks = allTasks.filter(t => t.companyId === id);
 
   // Fetch workspace tags
   const { data: workspaceTags = [] } = useQuery<string[]>({
@@ -160,7 +170,7 @@ export default function CompanyDetail() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['company', id] });
       qc.invalidateQueries({ queryKey: ['companies'] });
-      toast('success', 'Account updated');
+      toast('success', 'Company updated');
     },
     onError: () => toast('error', 'Failed to update'),
   });
@@ -177,9 +187,10 @@ export default function CompanyDetail() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['contacts'] });
+      qc.invalidateQueries({ queryKey: ['company', id] });
       setLinkContactOpen(false);
       setSelectedContactToLink('');
-      toast('success', 'Contact linked to account');
+      toast('success', 'Contact linked to company');
     },
   });
 
@@ -191,6 +202,7 @@ export default function CompanyDetail() {
         body: JSON.stringify({ companyId: null }),
       });
       qc.invalidateQueries({ queryKey: ['contacts'] });
+      qc.invalidateQueries({ queryKey: ['company', id] });
       toast('success', 'Contact unlinked');
     } catch {}
   };
@@ -211,9 +223,10 @@ export default function CompanyDetail() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['deals'] });
+      qc.invalidateQueries({ queryKey: ['company', id] });
       setNewDealOpen(false);
       setNewDealForm({ title: '', amount: '', stageId: '' });
-      toast('success', 'Opportunity created for account');
+      toast('success', 'Opportunity created for company');
     },
   });
 
@@ -224,7 +237,7 @@ export default function CompanyDetail() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           type,
-          title: title || (type === 'internal_comment' ? 'Internal Note' : type === 'email' ? 'Email' : 'Call Log'),
+          title: title || (type === 'internal_comment' ? 'Internal Note' : type === 'email' ? 'Email (logged)' : 'Call Log'),
           content,
         }),
       });
@@ -236,6 +249,7 @@ export default function CompanyDetail() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['company-events', id] });
+      qc.invalidateQueries({ queryKey: ['company', id, 'timeline'] });
       setCommsText('');
       toast('success', 'Activity logged');
     },
@@ -278,10 +292,26 @@ export default function CompanyDetail() {
     updateCompany.mutate({ tagsJson: JSON.stringify(updated) });
   };
 
-  if (isLoading || !company) {
+  if (isLoading) {
     return (
       <div className="h-full flex items-center justify-center bg-bg">
         <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+      </div>
+    );
+  }
+
+  if (companyError || !company) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full w-full bg-bg space-y-3 p-12 text-center">
+        <h2 className="text-[18px] font-bold text-text-main">
+          {companyError ? 'Company failed to load' : 'Company not found'}
+        </h2>
+        <p className="text-[13px] text-text-muted">
+          {companyError ? (companyError as Error).message : 'This company does not exist in your workspace, or was deleted.'}
+        </p>
+        <Link to="/crm/companies" className="px-4 py-2 bg-primary text-white text-[12px] font-semibold rounded-[6px]">
+          Back to Companies
+        </Link>
       </div>
     );
   }
@@ -339,7 +369,7 @@ export default function CompanyDetail() {
           className="flex-1 flex w-full rounded-[16px] shadow-luxury ring-1 ring-white/5 backdrop-blur-xl border border-border/50 overflow-hidden"
           style={{ background: 'var(--glass-bg)' }}
         >
-          {/* Column 1: Account Properties Panel (~340px) */}
+          {/* Column 1: Company Properties Panel (~340px) */}
           <div className="w-[340px] flex flex-col shrink-0 bg-transparent border-r border-border overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
             {/* Header: Chevron Back + Company Name (Logo/letter icon removed completely) */}
             <div className="flex items-center justify-between p-4 border-b border-border gap-2 shrink-0">
@@ -363,7 +393,7 @@ export default function CompanyDetail() {
             </div>
 
             {/* Company health (item 7, Option A): average lead score of its
-                contacts, or the pipeline component of its open deals when it
+                contacts, or the pipeline component of its open opportunities when it
                 has no contacts. Null / 0 renders as "—": no signal yet. */}
             <div className="px-4 py-3 flex items-center gap-3 border-b border-border/50">
               <LeadScoreRing score={company.healthScore ?? 0} size={38} strokeWidth={3} />
@@ -374,7 +404,7 @@ export default function CompanyDetail() {
                     ? 'No signals yet'
                     : company.healthDetail?.contactCount
                       ? `Average lead score across ${company.healthDetail.contactCount} contact${company.healthDetail.contactCount !== 1 ? 's' : ''}`
-                      : `From ${company.healthDetail?.openDealCount ?? 0} open deal${(company.healthDetail?.openDealCount ?? 0) !== 1 ? 's' : ''}`}
+                      : `From ${company.healthDetail?.openDealCount ?? 0} open opportunit${(company.healthDetail?.openDealCount ?? 0) !== 1 ? 'ies' : 'y'}`}
                 </span>
               </div>
             </div>
@@ -394,11 +424,11 @@ export default function CompanyDetail() {
               <span className="text-[12px] font-medium text-white">Hide empty fields</span>
             </div>
 
-            {/* Account Details Form */}
+            {/* Company Details Form */}
             <div className="flex-1 flex flex-col p-5 pb-20 space-y-6">
               <div className="space-y-4">
                 <div className="flex items-center gap-2 text-white mb-2">
-                  <span className="text-[14px] font-bold">Account Overview</span>
+                  <span className="text-[14px] font-bold">Company Overview</span>
                 </div>
 
                 {/* Company Name */}
@@ -489,12 +519,12 @@ export default function CompanyDetail() {
                 {/* Description */}
                 {(!hideEmptyFields || company.description) && (
                   <div className="flex flex-col relative group">
-                    <label className="text-[12px] font-semibold text-slate-300 mb-1.5">About Account</label>
+                    <label className="text-[12px] font-semibold text-slate-300 mb-1.5">About Company</label>
                     <textarea
                       rows={3}
                       defaultValue={company.description || ''}
                       onBlur={e => handleSaveField('description', e.target.value)}
-                      placeholder="Account notes and summary..."
+                      placeholder="Company notes and summary..."
                       className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-white py-2 px-3 focus:outline-none focus:border-white transition-all placeholder:text-text-muted/50 resize-none"
                     />
                   </div>
@@ -568,6 +598,22 @@ export default function CompanyDetail() {
                   </div>
                 )}
               </div>
+
+              {/* Custom fields — workspace definitions + this company's values */}
+              <div className="space-y-3 pt-5 border-t border-border/50 mt-6">
+                <div className="flex items-center gap-2 text-white mb-2">
+                  <span className="text-[13px] font-bold">Custom Fields</span>
+                </div>
+                {id && (
+                  <CustomFieldValues
+                    entityType="company"
+                    entityId={id}
+                    valuesJson={company.customFieldsJson}
+                    savePath={`/api/crm/companies/${id}`}
+                    invalidateKeys={[['company', id], ['companies']]}
+                  />
+                )}
+              </div>
             </div>
           </div>
 
@@ -615,7 +661,7 @@ export default function CompanyDetail() {
                     <Clock className="w-8 h-8 mx-auto opacity-30 text-white" />
                     <p className="text-[14px] font-bold text-white">No communications logged yet</p>
                     <p className="text-[12px] text-slate-300 max-w-xs mx-auto leading-relaxed">
-                      Use the composer below to record internal account notes, emails, and call logs.
+                      Use the composer below to record internal company notes, emails, and call logs.
                     </p>
                   </div>
                 )}
@@ -627,7 +673,7 @@ export default function CompanyDetail() {
               <div className="flex items-center border-b border-border px-5 pt-3 gap-6">
                 {[
                   { id: 'internal', label: 'Internal Note' },
-                  { id: 'email', label: 'Email' },
+                  { id: 'email', label: 'Log Email' },
                   { id: 'call', label: 'Call Log' },
                 ].map(t => (
                   <button
@@ -651,9 +697,9 @@ export default function CompanyDetail() {
                   minHeight="min-h-[100px]"
                   placeholder={
                     commsTab === 'internal'
-                      ? 'Type internal note for this account...'
+                      ? 'Type internal note for this company...'
                       : commsTab === 'email'
-                      ? 'Log or draft email...'
+                      ? 'Log an email you sent or received (this does not send)...'
                       : 'Log call notes...'
                   }
                 />
@@ -667,7 +713,7 @@ export default function CompanyDetail() {
                     className="px-4 py-2 bg-primary hover:bg-primary-hover text-white text-[12px] font-bold rounded-lg flex items-center gap-1.5 transition-colors shadow-sm disabled:opacity-40"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>{commsTab === 'internal' ? 'Log Note' : commsTab === 'call' ? 'Save Call' : 'Send'}</span>
+                    <span>{commsTab === 'internal' ? 'Log Note' : commsTab === 'call' ? 'Save Call' : 'Log Email'}</span>
                   </button>
                 </div>
               </div>
@@ -703,7 +749,7 @@ export default function CompanyDetail() {
                         onClick={() => setNewDealOpen(true)}
                         className="flex items-center gap-1 text-[12px] font-semibold text-white hover:text-white/80 transition-colors"
                       >
-                        <Plus className="w-3.5 h-3.5 text-white" /> New Deal
+                        <Plus className="w-3.5 h-3.5 text-white" /> New Opportunity
                       </button>
                     )}
                     <button
@@ -754,7 +800,7 @@ export default function CompanyDetail() {
                     </div>
                   )}
 
-                  {/* Deals / Opportunities Tab */}
+                  {/* Opportunities Tab */}
                   {rightTab === 'deals' && (
                     <div className="space-y-3">
                       {companyDeals.map(d => (
@@ -832,7 +878,7 @@ export default function CompanyDetail() {
                             content={newNote}
                             onChange={html => setNewNote(html)}
                             minHeight="min-h-[120px]"
-                            placeholder="Add account note content..."
+                            placeholder="Add company note content..."
                           />
                           <div className="flex items-center justify-between pt-2">
                             <button
@@ -850,7 +896,7 @@ export default function CompanyDetail() {
                                 if (newNote.trim()) {
                                   addEventMut.mutate({
                                     type: 'note',
-                                    title: newNoteTitle || 'Account Note',
+                                    title: newNoteTitle || 'Company Note',
                                     content: newNote,
                                   });
                                   setIsCreatingNote(false);
@@ -868,45 +914,9 @@ export default function CompanyDetail() {
                     </div>
                   )}
 
-                  {/* Activity Tab */}
-                  {rightTab === 'activity' && (
-                    <div className="space-y-3">
-                      <div className="p-3 rounded-lg bg-surface-hover/50 border border-border text-xs space-y-1">
-                        <span className="text-white font-semibold block">Account Created</span>
-                        <span className="text-[11px] text-slate-400">
-                          {new Date(company.createdAt).toLocaleString()}
-                        </span>
-                      </div>
-                      {events.map((e: any) => {
-                        let meta: any = {};
-                        if (typeof e.metadataJson === 'string') {
-                          try { meta = JSON.parse(e.metadataJson); } catch {}
-                        } else if (e.metadata && typeof e.metadata === 'object') {
-                          meta = e.metadata;
-                        }
-                        const isAssistant = Boolean(
-                          meta.createdByAssistant ||
-                          meta.source === 'assistant' ||
-                          (e.title && /ai assistant/i.test(e.title))
-                        );
-                        return (
-                          <div key={e.id} className="p-3 rounded-lg bg-surface-hover/50 border border-border text-xs space-y-1">
-                            <div className="flex items-center justify-between">
-                              <span className="text-white font-semibold block">{e.title || 'Activity'}</span>
-                              {isAssistant && (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded-[4px]">
-                                  AI Assistant{meta.createdForUserName ? ` for ${meta.createdForUserName}` : ''}
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-slate-300 text-[11px]" dangerouslySetInnerHTML={{ __html: e.content }} />
-                            <span className="text-[10px] text-slate-400 block">
-                              {new Date(e.createdAt).toLocaleString()}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
+                  {/* Activity Tab — unified timeline */}
+                  {rightTab === 'activity' && id && (
+                    <CrmTimeline endpoint={`/api/crm/companies/${id}/timeline`} queryKey={['company', id]} />
                   )}
                 </div>
               </div>
@@ -961,7 +971,7 @@ export default function CompanyDetail() {
 
               <div className="space-y-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-300 block mb-1">Deal Title *</label>
+                  <label className="text-xs font-semibold text-slate-300 block mb-1">Opportunity Title *</label>
                   <input
                     type="text"
                     value={newDealForm.title}
@@ -971,7 +981,7 @@ export default function CompanyDetail() {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-300 block mb-1">Deal Value ($)</label>
+                  <label className="text-xs font-semibold text-slate-300 block mb-1">Opportunity Value ($)</label>
                   <input
                     type="number"
                     value={newDealForm.amount}

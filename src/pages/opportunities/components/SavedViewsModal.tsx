@@ -112,7 +112,7 @@ export function SavedViewsModal({
             <div className="space-y-2">
               <input
                 type="text"
-                placeholder="View name (e.g. High Value Q3 Deals)"
+                placeholder="View name (e.g. High Value Q3 Opportunities)"
                 value={viewName}
                 onChange={e => setViewName(e.target.value)}
                 className="w-full px-3.5 py-2 bg-surface-hover/50 border border-border rounded-xl text-[13px] text-text-main focus:outline-none focus:border-primary"

@@ -90,6 +90,16 @@ export const opportunitiesApi = {
       method: 'POST',
       body: JSON.stringify({ action, opportunityIds, payload }),
     });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Bulk action failed (${res.status})`);
+    }
+    // Export returns CSV text; everything else returns JSON counts.
+    // Parsing the CSV as JSON used to throw and break bulk export.
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('text/csv')) {
+      return { csv: await res.text(), affected: opportunityIds.length, requested: opportunityIds.length, failedIds: [] };
+    }
     return res.json();
   },
 
@@ -109,6 +119,7 @@ export const opportunitiesApi = {
       }
     }
     const res = await apiFetch(`/api/opportunities/export?${qs.toString()}`);
+    if (!res.ok) throw new Error(`Export failed (${res.status})`);
     return res.text();
   },
 

@@ -168,11 +168,19 @@ export default function Contacts() {
       if (!res.ok) throw new Error('Failed bulk action');
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (data: any, variables: any) => {
       qc.invalidateQueries({ queryKey: ['contacts'] });
       setSelected(new Set());
       setPanelOpen(null);
-      toast('success', 'Bulk action completed');
+      const requested = variables.contactIds.length;
+      const affected = typeof data?.affected === 'number' ? data.affected : requested;
+      const failed = Array.isArray(data?.failedIds) ? data.failedIds.length : requested - affected;
+      if (variables.action === 'delete') return; // handleConfirmDelete toasts the delete result
+      if (failed > 0) {
+        toast('warning', 'Bulk action partially completed', `${affected} of ${requested} contacts updated; ${failed} failed.`);
+      } else {
+        toast('success', 'Bulk action completed', `${affected} of ${requested} contacts updated.`);
+      }
     },
   });
 
@@ -245,11 +253,25 @@ export default function Contacts() {
     }
   };
 
-  const handleConfirmDelete = () => {
-    selected.forEach(id => deleteContact.mutate(id));
-    toast('success', 'Contacts deleted', `Removed ${selected.size} contact${selected.size === 1 ? '' : 's'} from your workspace.`);
-    setSelected(new Set());
-    setDeleteConfirmOpen(false);
+  // Bulk delete goes through /bulk and the toast waits for the real
+  // result — the old code fired per-contact deletes and toasted success
+  // before any of them settled.
+  const handleConfirmDelete = async () => {
+    const contactIds = Array.from(selected);
+    try {
+      const data = await bulkAction.mutateAsync({ action: 'delete', contactIds });
+      const affected = typeof data?.affected === 'number' ? data.affected : 0;
+      const failed = Array.isArray(data?.failedIds) ? data.failedIds.length : contactIds.length - affected;
+      if (failed > 0) {
+        toast('warning', 'Contacts partially deleted', `Removed ${affected} of ${contactIds.length} contacts; ${failed} could not be deleted.`);
+      } else {
+        toast('success', 'Contacts deleted', `Removed ${affected} contact${affected === 1 ? '' : 's'} from your workspace.`);
+      }
+    } catch (err: any) {
+      toast('error', 'Could not delete contacts', err?.message || 'Request failed');
+    } finally {
+      setDeleteConfirmOpen(false);
+    }
   };
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkSmsMessage, setBulkSmsMessage] = useState('');
@@ -963,7 +985,7 @@ export default function Contacts() {
                               <span className="truncate text-right">{c.email || c.phone}</span>
                             </label>
                           ))}
-                          <p className="text-[11px] text-text-muted mt-2">Pick the record to keep — the others are merged into it (deals, tasks, notes and history move over) and deleted.</p>
+                          <p className="text-[11px] text-text-muted mt-2">Pick the record to keep — the others are merged into it (opportunities, tasks, notes and history move over) and deleted.</p>
                           <button
                             onClick={() => handleMergeGroup(group)}
                             disabled={mergingGroup === group.key}

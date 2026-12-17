@@ -18,6 +18,7 @@ import {
 import { validate } from '../middleware/validate.js';
 import { db } from '../../infrastructure/database/client.js';
 import { scopedFindOrThrow, findScopedStageOrThrow } from '../middleware/tenant-guard.js';
+import { getOpportunityTimeline } from '../services/crm-timeline.service.js';
 
 const router = Router();
 
@@ -56,6 +57,8 @@ router.get('/', async (req: Request, res: Response) => {
       sortOrder: (q.sortOrder === 'asc' || q.sortOrder === 'desc') ? q.sortOrder : undefined,
       page: q.page ? parseInt(q.page) : 1,
       limit: q.limit ? parseInt(q.limit) : 50,
+      contactId: q.contactId,
+      companyId: q.companyId,
     };
     const result = await oppService.listOpportunities(req.workspaceId!, params);
     res.json(result);
@@ -404,6 +407,21 @@ router.get('/:id/logs', async (req: Request, res: Response) => {
       orderBy: { createdAt: 'desc' },
     });
     res.json(logs.map((log) => ({ ...log, content: log.description })));
+  } catch (e) {
+    sendErr(res, e);
+  }
+});
+
+// GET /api/opportunities/:id/timeline — unified merged history (Slice 4).
+router.get('/:id/timeline', async (req: Request, res: Response) => {
+  try {
+    const page = await getOpportunityTimeline(req.params.id, req.workspaceId!, {
+      kind: typeof req.query.kind === 'string' ? req.query.kind : undefined,
+      cursor: typeof req.query.cursor === 'string' ? req.query.cursor : undefined,
+      limit: req.query.limit ? parseInt(String(req.query.limit)) : undefined,
+    });
+    if (!page) return res.status(404).json({ error: 'Opportunity not found' });
+    res.json(page);
   } catch (e) {
     sendErr(res, e);
   }
