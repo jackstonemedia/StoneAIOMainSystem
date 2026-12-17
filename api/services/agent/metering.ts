@@ -9,6 +9,7 @@
 // lowest tier, never higher.
 import type { PrismaClient } from '@prisma/client';
 import { TRIAL_DAYS } from '../billing/plans.js';
+import { getActiveGrant } from '../billing/entitlement.js';
 
 /** Monthly token budgets by workspace plan string. */
 export const MONTHLY_BUDGETS: Record<string, number> = {
@@ -212,7 +213,14 @@ export async function checkBudget(
     select: { plan: true, trialEndsAt: true, subscriptionStatus: true },
   });
   const plan = ws?.plan ?? null;
-  const budget = budgetForWorkspace(ws);
+  // Phase 3: an active beta access grant raises the budget floor to its
+  // AI cap (default 2.5M) — max(paid/trial budget, grant cap). The grant
+  // never grants Complete's 10M through its feature level, and a paid
+  // workspace above the cap keeps its higher paid budget.
+  const grant = await getActiveGrant(db as any, workspaceId);
+  const budget = grant
+    ? Math.max(budgetForWorkspace(ws), grant.aiTokenCap)
+    : budgetForWorkspace(ws);
   const used = (await getUsage(db, workspaceId, month)).total;
   return {
     allowed: opts.bypass === true || used < budget,

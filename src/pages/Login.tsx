@@ -3,6 +3,7 @@ import { useAuth, useSignIn } from '@clerk/clerk-react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Loader2, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import EnterpriseAuthLayout from '../components/layout/EnterpriseAuthLayout';
+import { postAuthDestination } from '../lib/accessApi';
 
 function GoogleIcon() {
   return (
@@ -22,7 +23,7 @@ export default function Login() {
 
   // Already logged in — go straight to dashboard
   useEffect(() => {
-    if (isSignedIn) navigate('/dashboard', { replace: true });
+    if (isSignedIn) navigate(postAuthDestination(window.location.search), { replace: true });
   }, [isSignedIn]);
 
   const [email, setEmail] = useState('');
@@ -58,7 +59,7 @@ export default function Login() {
       const result: any = await signIn.attemptFirstFactor({ strategy: 'reset_password_email_code', code: resetCode, password: newPassword } as any);
       if (result.status === 'complete') {
         await setActive!({ session: result.createdSessionId });
-        navigate('/dashboard');
+        navigate(postAuthDestination(window.location.search));
       } else {
         setError('Password reset incomplete. Please try again.');
       }
@@ -75,7 +76,7 @@ export default function Login() {
       await signIn.authenticateWithRedirect({
         strategy: 'oauth_google',
         redirectUrl: `${window.location.origin}/sso-callback`,
-        redirectUrlComplete: `${window.location.origin}/dashboard`,
+        redirectUrlComplete: `${window.location.origin}${postAuthDestination(window.location.search)}`,
         // @ts-ignore
         additionalData: {
           prompt: 'select_account'
@@ -85,7 +86,7 @@ export default function Login() {
       setOauthLoading(false);
       const code = err?.errors?.[0]?.code;
       if (code === 'identifier_already_signed_in' || err?.status === 400) {
-        navigate('/dashboard', { replace: true });
+        navigate(postAuthDestination(window.location.search), { replace: true });
         return;
       }
       setError(err?.errors?.[0]?.longMessage || err?.message || 'Google sign-in failed.');
@@ -101,7 +102,7 @@ export default function Login() {
       const result = await signIn!.create({ identifier: email, password });
       if (result.status === 'complete') {
         await setActive!({ session: result.createdSessionId });
-        navigate('/dashboard');
+        navigate(postAuthDestination(window.location.search));
       } else {
         setError('Sign in incomplete. Please try again.');
       }

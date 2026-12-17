@@ -108,7 +108,7 @@ export const workflowTools: ToolDefinition[] = [
       // Slice 3: this used to return a fake 'triggered' without running
       // anything. Now it enqueues a real manual run through the same
       // queue the Run now button uses. The engine plan-gates below
-      // Complete, so a downgraded workspace gets a real PLAN_REQUIRED
+      // Plus, so a downgraded workspace gets a real PLAN_REQUIRED
       // error here instead of a fake success. And the run's real
       // outcome is reported: enqueue surfaces the engine status
       // in-process, so a FAILED run throws here instead of being

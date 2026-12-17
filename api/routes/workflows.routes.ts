@@ -5,15 +5,16 @@ import { nodeRegistry } from '../services/workflow-engine/node-runner.js';
 import { encryptJson } from '../services/channels/encryption.js';
 import { scopedFindOrThrow } from '../middleware/tenant-guard.js';
 import { requirePlan } from '../middleware/plan-guard.js';
+import { EMAIL_AND_AUTOMATION_PLAN } from '../services/billing/plans.js';
 
 const router = Router();
 
-// Billing Core: automations require Complete. Reads stay open; every
+// Automations require Plus (EMAIL_AND_AUTOMATION_PLAN). Reads stay open; every
 // mutation (create/update/delete/publish/pause/test/duplicate and
 // folders/credentials/templates writes) goes through this gate.
 router.use((req, res, next) => {
   if (req.method === 'GET') return next();
-  return requirePlan('complete')(req, res, next);
+  return requirePlan(EMAIL_AND_AUTOMATION_PLAN)(req, res, next);
 });
 
 
@@ -788,7 +789,7 @@ router.post('/:id/test-native', async (req, res) => {
 // (mode 'manual') — side effects happen. Works on drafts and published
 // workflows alike: a manual run is an explicit user action, not a
 // trigger firing on its own. Non-GET routes are already plan-gated to
-// Complete at the top of this router, and the engine gates again.
+// Plus at the top of this router, and the engine gates again.
 router.post('/:id/run', async (req, res) => {
   try {
     await scopedFindOrThrow(db.workflow, req.params.id, req.workspaceId!);

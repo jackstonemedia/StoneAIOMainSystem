@@ -15,6 +15,7 @@
  */
 
 import { Router, type Request, type Response } from 'express';
+import { EMAIL_AND_AUTOMATION_PLAN } from '../services/billing/plans.js';
 import {
   getProfile,
   upsertProfile,
@@ -383,7 +384,7 @@ function m3Error(err: unknown, res: Response): void {
   // 403 with the code, matching the requirePlan middleware, instead of a
   // generic 500 that hides the upgrade message from the UI.
   if ((err as any)?.code === 'PLAN_REQUIRED') {
-    res.status(403).json({ error: (err as Error).message, code: 'PLAN_REQUIRED', requiredPlan: 'complete' });
+    res.status(403).json({ error: (err as Error).message, code: 'PLAN_REQUIRED', requiredPlan: (err as any).requiredPlan ?? EMAIL_AND_AUTOMATION_PLAN });
     return;
   }
   console.error('[CreateWithAI] M3 route error:', err instanceof Error ? err.message : err);

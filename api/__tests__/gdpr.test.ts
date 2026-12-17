@@ -124,6 +124,8 @@ function seed() {
     twoFactorSession: [{ sessionId: 's_1', userId: 'user_1' }],
     agentConversation: [{ id: 'ac_1', workspaceId: 'ws_shared', userId: 'user_1', title: 'mine' }],
     agentMemory: [{ id: 'am_1', workspaceId: 'ws_shared', userId: 'user_1', content: 'pref' }],
+    workspaceAccessGrant: [{ id: 'gr_1', workspaceId: 'ws_test', ownerId: 'user_1', status: 'active', featurePlan: 'complete', aiTokenCap: 2500000 }],
+    accessAuditEvent: [{ id: 'ae_1', workspaceId: 'ws_test', grantId: 'gr_1', eventType: 'grant_redeemed' }],
   };
   state.role = 'admin';
   state.clerkDeleted = [];
@@ -157,6 +159,10 @@ describe('GDPR export (item 5)', () => {
     expect(JSON.stringify(exported)).not.toContain('SECRET-TOKEN');
     expect(exported.data.channelConnection[0]).not.toHaveProperty('credentialsJson');
     expect(exported.data.workspaceInvite[0]).not.toHaveProperty('token');
+    // Phase 3: grant + audit export; access-link token hashes never do.
+    expect(exported.counts.workspaceAccessGrant).toBe(1);
+    expect(exported.counts.accessAuditEvent).toBe(1);
+    expect(JSON.stringify(exported)).not.toContain('tokenHash');
     expect(exported.totalRows).toBe(Object.values(exported.counts).reduce((a: number, b: number) => a + b, 0));
   });
 
@@ -168,7 +174,7 @@ describe('GDPR export (item 5)', () => {
     for (const block of models) {
       const name = block.split(' ')[0];
       const body = block.split('\n}')[0];
-      const wsRel = /workspace\s+Workspace\s+@relation\(fields: \[workspaceId\]/.test(body);
+      const wsRel = /workspace\s+Workspace\??\s+@relation\(fields: \[workspaceId\]/.test(body);
       if (wsRel) wsModels.push(name);
     }
     const directKeys = new Set(EXPORT_DIRECT_TABLES.map((t) => t.delegate));

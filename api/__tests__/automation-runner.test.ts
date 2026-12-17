@@ -448,11 +448,11 @@ describe('automation runner (complete-platform item 1)', () => {
     expect(fakeDb.enrollments).toHaveLength(0);
   });
 
-  it('enrollContactManually refuses when the plan is below Complete', async () => {
+  it('enrollContactManually refuses when the plan is below Plus', async () => {
     fakeDb.workspaces[0].plan = 'basic';
     const contact = seedContact();
     seedAutomation({ triggerType: 'MANUAL_ENROLLMENT' });
-    await expect(enrollContactManually('ws1', 'au1', contact.id)).rejects.toThrow(/Complete plan/);
+    await expect(enrollContactManually('ws1', 'au1', contact.id)).rejects.toThrow(/Plus plan/);
     expect(fakeDb.enrollments).toHaveLength(0);
   });
 

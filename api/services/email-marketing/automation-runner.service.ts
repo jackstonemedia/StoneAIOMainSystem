@@ -22,7 +22,7 @@
  *   the enrollment at that step with `lastError` set. It is NOT retried
  *   silently and does NOT pretend the step ran.
  * - Automations are a Complete-tier feature: evaluation and resumption
- *   refuse when the workspace plan is below Complete (item 7 — a downgraded
+ *   refuse when the workspace plan is below Plus (item 7 — a downgraded
  *   workspace's automations stop, they do not keep running).
  */
 import { db } from '../../../infrastructure/database/client.js';

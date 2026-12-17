@@ -7,7 +7,8 @@ import {
   Palette, Bell, Users, Shield, Save, Check, Building2,
   Plug, Globe, Phone, Mail, Copy, Plus,
   ChevronRight, RefreshCw, CheckCircle2, X, Loader2,
-  QrCode, Monitor, Trash2, ExternalLink, Unlink, CreditCard, Database
+  QrCode, Monitor, Trash2, ExternalLink, Unlink, CreditCard, Database,
+  MessageSquare, KeyRound
 } from 'lucide-react';
 import Billing from './Billing';
 import DataPrivacySettings from './settings/DataPrivacySettings';
@@ -17,6 +18,9 @@ import { apiFetch } from '../lib/apiClient';
 import { channelConnectionsApi } from '../lib/api/conversations';
 import { OutreachMailboxesSettings } from '../components/settings/OutreachMailboxesSettings';
 import LeadCaptureKit from '../components/settings/LeadCaptureKit';
+import AdminAccessSettings from '../components/settings/AdminAccessSettings';
+import FeedbackSettings from '../components/settings/FeedbackSettings';
+import { accessFetch, type AccessStatus } from '../lib/accessApi';
 
 const TABS = [
   { id: 'general', label: 'General', icon: Building2 },
@@ -29,7 +33,10 @@ const TABS = [
   { id: 'team', label: 'Team', icon: Users },
   { id: 'security', label: 'Security', icon: Shield },
   { id: 'privacy', label: 'Data & Privacy', icon: Database },
+  { id: 'feedback', label: 'Feedback', icon: MessageSquare },
 ];
+
+const ADMIN_TAB = { id: 'admin-access', label: 'Beta Access (Admin)', icon: KeyRound };
 
 const INTEGRATIONS = [
   {
@@ -155,6 +162,19 @@ export default function SettingsPage() {
     if (workspaceData?.name && !wsNameEdited) setWsName(workspaceData.name);
   }, [workspaceData?.name, wsNameEdited]);
 
+  // Beta access status: drives the platform-admin tab (Phase 3 Slice 3).
+  // The server re-checks admin rights on every /admin/* call — hiding
+  // the tab is convenience, not the security boundary.
+  const { data: accessStatus } = useQuery<AccessStatus | null>({
+    queryKey: ['access', 'status'],
+    queryFn: async () => {
+      const r = await accessFetch<AccessStatus>('/api/access/status');
+      return r.ok ? r.data : null;
+    },
+  });
+  const isPlatformAdmin = accessStatus?.isPlatformAdmin === true;
+  const visibleTabs = isPlatformAdmin ? [...TABS, ADMIN_TAB] : TABS;
+
   const { data: channelConnections = [] } = useQuery<any[]>({
     queryKey: ['channel-connections'],
     queryFn: () => channelConnectionsApi.list(),
@@ -233,6 +253,8 @@ export default function SettingsPage() {
 
   const tabContent: Record<string, React.ReactNode> = {
     billing: <Billing />,
+    feedback: <FeedbackSettings />,
+    ...(isPlatformAdmin ? { 'admin-access': <AdminAccessSettings /> } : {}),
     outreach: <OutreachMailboxesSettings />,
     general: (
       <div className="space-y-6">
@@ -772,7 +794,7 @@ export default function SettingsPage() {
             <p className="text-[11px] text-text-muted mt-0.5">Manage workspace preferences</p>
           </div>
           <nav className="p-3 space-y-0.5">
-            {TABS.map(tab => {
+            {visibleTabs.map(tab => {
               const Icon = tab.icon;
               return (
                 <button
@@ -797,7 +819,7 @@ export default function SettingsPage() {
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-6 sm:p-8">
-          <div className={activeTab === 'billing' || activeTab === 'outreach' ? 'w-full max-w-5xl mx-auto' : 'max-w-[680px]'}>
+          <div className={activeTab === 'billing' || activeTab === 'outreach' || activeTab === 'admin-access' || activeTab === 'feedback' ? 'w-full max-w-5xl mx-auto' : 'max-w-[680px]'}>
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeTab}

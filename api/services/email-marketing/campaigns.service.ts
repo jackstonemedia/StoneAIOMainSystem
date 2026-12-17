@@ -13,6 +13,7 @@ import { CampaignStatus, SubscriptionStatus, Prisma } from '@prisma/client';
 import { emailMarketingSendQueue } from './email-send-worker.service.js';
 import { evaluateSegment } from './audience.service.js';
 import { coldSendContext } from './cold-outreach.service.js';
+import { EMAIL_AND_AUTOMATION_PLAN } from '../billing/plans.js';
 
 // ── Template CRUD ─────────────────────────────────────────────────────────────
 
@@ -65,11 +66,11 @@ export async function createCampaign(
     abTestConfig?: Record<string, any> | null;
   }
 ) {
-  // Billing Core: creating campaigns requires Complete (Plus and
-  // below exclude email marketing). Reads stay open; this gate
-  // covers routes, agent tools, and any other caller in one place.
+  // Creating campaigns requires Plus (EMAIL_AND_AUTOMATION_PLAN).
+  // Reads stay open; this gate covers routes, agent tools, and any
+  // other caller in one place.
   const { assertPlan } = await import('../../middleware/plan-guard.js');
-  await assertPlan(workspaceId, 'complete');
+  await assertPlan(workspaceId, EMAIL_AND_AUTOMATION_PLAN);
   return db.campaign.create({
     data: {
       workspaceId,
@@ -465,10 +466,10 @@ export async function sendCampaign(
   workspaceId: string,
   campaignId: string
 ): Promise<{ queued: number; failed?: number; totalDays?: number; multiDay?: boolean }> {
-  // Billing Core: sending campaigns requires Complete. This covers
-  // routes, agent tools, and the scheduled cron in one place.
+  // Sending campaigns requires Plus (EMAIL_AND_AUTOMATION_PLAN). This
+  // covers routes, agent tools, and the scheduled cron in one place.
   const { assertPlan } = await import('../../middleware/plan-guard.js');
-  await assertPlan(workspaceId, 'complete');
+  await assertPlan(workspaceId, EMAIL_AND_AUTOMATION_PLAN);
   const campaign = await db.campaign.findFirst({
     where: { id: campaignId, workspaceId },
   });

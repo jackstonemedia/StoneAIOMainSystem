@@ -16,6 +16,7 @@ import * as crm from '../services/crm.service.js';
 import { getContactTimeline, getCompanyTimeline } from '../services/crm-timeline.service.js';
 import { emitTrigger } from '../services/trigger-emitter.service.js';
 import { scopedFindOrThrow, findScopedStageOrThrow } from '../middleware/tenant-guard.js';
+import { EMAIL_AND_AUTOMATION_PLAN } from '../services/billing/plans.js';
 
 const router = Router();
 
@@ -783,8 +784,8 @@ router.post('/bulk', async (req, res) => {
 // Bulk email — creates a REAL email-marketing campaign draft addressed to the
 // selected contacts and returns it, so the UI can open the editor. Nothing
 // is sent here; the draft waits in Email Marketing until the user finishes
-// and sends it. Creating campaigns requires the Complete plan (enforced by
-// createCampaign via assertPlan) — a below-Complete workspace gets a 403
+// and sends it. Creating campaigns requires the Plus plan (enforced by
+// createCampaign via assertPlan) — a below-Plus workspace gets a 403
 // with code PLAN_REQUIRED, never a fake success toast.
 router.post('/bulk-email', async (req, res) => {
   try {
@@ -828,7 +829,7 @@ router.post('/bulk-email', async (req, res) => {
     });
   } catch (e: any) {
     if (e?.code === 'PLAN_REQUIRED') {
-      return res.status(403).json({ error: e.message, code: 'PLAN_REQUIRED', requiredPlan: 'complete' });
+      return res.status(403).json({ error: e.message, code: 'PLAN_REQUIRED', requiredPlan: e.requiredPlan ?? EMAIL_AND_AUTOMATION_PLAN });
     }
     dbErr(res, e);
   }

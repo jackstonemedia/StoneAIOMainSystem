@@ -26,6 +26,7 @@ const PublicBookingPage   = lazy(() => import('./pages/public/PublicBookingPage'
 const PublicLandingPage   = lazy(() => import('./pages/public/PublicLandingPage'));
 const PublicFunnelStep    = lazy(() => import('./pages/public/PublicFunnelStep'));
 const InviteAcceptPage    = lazy(() => import('./pages/InviteAccept'));
+const AccessPage          = lazy(() => import('./pages/Access'));
 
 // CRM / Automations
 const Workflows          = lazy(() => import('./pages/Workflows'));
@@ -170,6 +171,7 @@ function AppRoutes({ withAuth = false }: { withAuth?: boolean }) {
           <Route path="/terms"      element={<TermsOfService />} />
           <Route path="/privacy"    element={<PrivacyPolicy />} />
           <Route path="/invite/:token" element={<InviteAcceptPage />} />
+          <Route path="/access/:token" element={<AccessPage />} />
 
           {/* ── Protected shell ────────────────────────────────────────────── */}
           <Route element={<AppShell />}>
