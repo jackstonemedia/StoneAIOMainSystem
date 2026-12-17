@@ -3,6 +3,7 @@ import { useSignUp, useClerk } from '@clerk/clerk-react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Loader2, Eye, EyeOff, AlertCircle, ArrowLeft } from 'lucide-react';
 import EnterpriseAuthLayout from '../components/layout/EnterpriseAuthLayout';
+import { postAuthDestination } from '../lib/accessApi';
 
 function GoogleIcon() {
   return (
@@ -41,7 +42,7 @@ export default function Signup() {
       await signUp.authenticateWithRedirect({
         strategy: 'oauth_google',
         redirectUrl: `${window.location.origin}/sso-callback`,
-        redirectUrlComplete: `${window.location.origin}/dashboard`,
+        redirectUrlComplete: `${window.location.origin}${postAuthDestination(window.location.search)}`,
         // @ts-ignore
         additionalData: {
           prompt: 'select_account'
@@ -62,7 +63,7 @@ export default function Signup() {
       const result = await signUp!.create({ firstName, lastName, emailAddress: email, password });
       if (result.status === 'complete') {
         await setActive!({ session: result.createdSessionId });
-        navigate('/dashboard');
+        navigate(postAuthDestination(window.location.search));
         return;
       }
       // Email verification required
@@ -84,7 +85,7 @@ export default function Signup() {
       const result = await signUp!.attemptEmailAddressVerification({ code });
       if (result.status === 'complete') {
         await setActive!({ session: result.createdSessionId });
-        navigate('/dashboard');
+        navigate(postAuthDestination(window.location.search));
       } else {
         setError('Verification incomplete. Please try again.');
       }

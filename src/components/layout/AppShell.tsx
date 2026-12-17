@@ -6,6 +6,7 @@ import { Menu, X } from 'lucide-react';
 import { SignedIn, SignedOut, RedirectToSignIn } from '@clerk/clerk-react';
 import { IS_DEV_AUTH_BYPASS } from '../../lib/clerkConfig';
 import TopBar from './TopBar';
+import BetaAccessBanner from './BetaAccessBanner';
 import CommandPalette from '../ui/CommandPalette';
 import NotificationPanel from '../ui/NotificationPanel';
 
@@ -124,6 +125,7 @@ export default function AppShell() {
                 onOpenNotifications={() => setNotificationPanelOpen(true)}
               />
             )}
+            <BetaAccessBanner />
             <Suspense fallback={<ContentFallback />}>
               <div key={location.pathname.split('/').slice(0, 2).join('/')} className="flex flex-col h-full w-full" style={{ animation: 'appShellFadeIn 0.18s cubic-bezier(0.16,1,0.3,1) both' }}>
                 {/* 2FA gate (Tranche A fix 17): blocks the shell until this

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Inbox, Users, CalendarCheck, Mail, Workflow, Bot, Check } from 'lucide-react';
+import { DISCORD_INVITE_URL } from '../lib/community';
 
 const FEATURES = [
   { icon: Users, title: 'CRM & pipeline', body: 'Every lead, contact, company, and deal in one place — with lead scores explained from real activity, not invented numbers.' },
@@ -98,9 +99,16 @@ export default function Landing() {
             30 days through a special access link, with a Discord community shaping
             what gets built next. No card required for beta access.
           </p>
-          <Link to="/signup" className="inline-flex bg-primary text-white px-8 py-3.5 rounded-lg font-medium hover:bg-primary/90 transition-all items-center justify-center gap-2">
-            Create your account <ArrowRight className="w-4 h-4" />
-          </Link>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+            <Link to="/signup" className="inline-flex bg-primary text-white px-8 py-3.5 rounded-lg font-medium hover:bg-primary/90 transition-all items-center justify-center gap-2">
+              Create your account <ArrowRight className="w-4 h-4" />
+            </Link>
+            {DISCORD_INVITE_URL && (
+              <a href={DISCORD_INVITE_URL} target="_blank" rel="noreferrer" className="inline-flex bg-surface text-text-main border border-border px-8 py-3.5 rounded-lg font-medium hover:bg-surface-hover transition-colors items-center justify-center gap-2">
+                Join the Discord community
+              </a>
+            )}
+          </div>
         </div>
       </section>
 

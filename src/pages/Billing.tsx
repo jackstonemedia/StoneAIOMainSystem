@@ -3,6 +3,13 @@ import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, CreditCard, Download, Zap, Clock, ExternalLink, Loader2, Sparkles, ShieldCheck } from 'lucide-react';
 import { apiClient } from '../lib/apiClient';
+import {
+  accessFetch,
+  daysLeftLabel,
+  daysRemainingUntil,
+  planLabel,
+  type AccessStatus,
+} from '../lib/accessApi';
 import { useToast } from '../components/ui/Toast';
 
 export default function Billing() {
@@ -76,6 +83,26 @@ export default function Billing() {
       return data?.invoices || [];
     },
   });
+
+  // Beta access entitlement (Phase 3 Slice 3): distinguishes beta /
+  // paid / past-due / free honestly instead of reading the paid plan
+  // alone — a grant workspace is Complete-level on a Free paid plan.
+  const { data: accessStatus } = useQuery({
+    queryKey: ['access', 'status'],
+    queryFn: async () => {
+      const r = await accessFetch<AccessStatus>('/api/access/status');
+      return r.ok ? r.data : null;
+    },
+  });
+  const grantActive = accessStatus?.source === 'grant' && !!accessStatus.grant;
+  const grantDaysLeft = accessStatus?.grant ? daysRemainingUntil(accessStatus.grant.endsAt) : 0;
+  const grantEndsLabel = accessStatus?.grant
+    ? new Date(accessStatus.grant.endsAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    : null;
+  const pastDue = accessStatus?.billingBlocked === true
+    || ['past_due', 'unpaid', 'incomplete_expired'].includes(billingStatus?.subscriptionStatus ?? '');
+  const betaExpired = accessStatus?.reminder?.state === 'expired';
+  const effectivePlan = accessStatus?.effectivePlan || billingStatus?.plan || 'free';
 
   const currentPlan = billingStatus?.plan || 'free';
   // The enforced meter is AI token usage (Phase 5 metering); the legacy
@@ -162,7 +189,7 @@ export default function Billing() {
       price: '$99',
       period: '/month',
       desc: 'For teams that need everything.',
-      features: ['10,000,000 AI tokens/month', 'Everything in Plus', 'Email marketing + automations', 'Team workspaces', 'Dedicated support', '7-day free trial'],
+      features: ['10,000,000 AI tokens/month', 'Everything in Plus', 'Team workspaces', 'Dedicated support', '7-day free trial'],
       color: 'border-primary',
     },
   ];
@@ -213,6 +240,47 @@ export default function Billing() {
           </div>
         )}
 
+        {grantActive && accessStatus?.grant && (
+          <div className="rounded-xl border border-primary/30 bg-primary/10 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[14px] font-bold text-text-main">
+                Beta access active — {planLabel(accessStatus.grant.featurePlan)}-level features, {daysLeftLabel(grantDaysLeft)}
+              </p>
+              <p className="text-[12px] text-text-muted mt-0.5">
+                Free until {grantEndsLabel}, no card on file. When it ends this workspace moves to the
+                Free plan unless you pick a paid plan — your data stays intact either way. Need more
+                time? Ask us in the community; extensions are granted case by case.
+              </p>
+            </div>
+            <a href="#billing-plans" className="btn-primary px-4 py-2 text-[13px] shrink-0">Pick a plan</a>
+          </div>
+        )}
+
+        {!grantActive && betaExpired && (
+          <div className="rounded-xl border border-border bg-surface px-5 py-4">
+            <p className="text-[13px] text-text-main">
+              Your beta access has ended and this workspace is on the Free plan. Your data is intact —
+              upgrade any time below to restore full access.
+            </p>
+          </div>
+        )}
+
+        {pastDue && (
+          <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[13px] text-red-400">
+              Your last payment did not go through, so paid features are paused until billing is
+              resolved. Your data is intact. Update your payment method in the Stripe portal to restore access.
+            </p>
+            <button
+              onClick={handleOpenPortal}
+              disabled={isOpeningPortal}
+              className="px-3 py-1.5 rounded-[6px] border border-red-500/40 text-[12px] font-semibold text-red-400 hover:bg-red-500/10 disabled:opacity-50 shrink-0"
+            >
+              Fix payment method
+            </button>
+          </div>
+        )}
+
         {/* Usage & Payment Overview */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           
@@ -244,13 +312,17 @@ export default function Billing() {
               <span className="text-xs font-semibold uppercase tracking-wider">Current Plan Tier</span>
             </div>
             <div className="text-2xl font-bold text-text-main capitalize mb-1">
-              {billingStatus?.planName || currentPlan}
+              {grantActive ? `${planLabel(effectivePlan)} (beta access)` : billingStatus?.planName || currentPlan}
             </div>
             <div className="text-xs text-text-muted flex items-center gap-1.5">
               <span className={`w-2 h-2 rounded-full inline-block ${currentPlan === 'free' ? 'bg-zinc-400' : 'bg-emerald-500 animate-pulse'}`} />
-              {billingStatus?.trialEndsAt
-                ? `Trial ends ${new Date(billingStatus.trialEndsAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
-                : currentPlan === 'free' ? 'Standard free tier · paid plans include a 7-day free trial' : 'Auto-renews monthly via Stripe'}
+              {grantActive
+                ? `Beta access ends ${grantEndsLabel} · ${daysLeftLabel(grantDaysLeft)} · paid plan: ${planLabel(currentPlan)}`
+                : pastDue
+                  ? 'Payment past due — paid features paused until resolved'
+                  : billingStatus?.trialEndsAt
+                    ? `Trial ends ${new Date(billingStatus.trialEndsAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
+                    : currentPlan === 'free' ? 'Standard free tier · paid plans include a 7-day free trial' : 'Auto-renews monthly via Stripe'}
             </div>
           </div>
 
@@ -282,10 +354,12 @@ export default function Billing() {
             ) : (
               <>
                 <div className="text-sm font-semibold text-text-main mb-1">
-                  {currentPlan === 'free' ? 'No payment method needed' : 'Direct Stripe Billing'}
+                  {grantActive || currentPlan === 'free' ? 'No payment method needed' : 'Direct Stripe Billing'}
                 </div>
                 <div className="text-xs text-text-muted">
-                  {currentPlan === 'free' ? 'Payment info is collected upon plan upgrade.' : 'Managed securely via Stripe.'}
+                  {grantActive
+                    ? 'Beta access needs no card. Payment info is collected only if you pick a paid plan.'
+                    : currentPlan === 'free' ? 'Payment info is collected upon plan upgrade.' : 'Managed securely via Stripe.'}
                 </div>
               </>
             )}
@@ -293,7 +367,7 @@ export default function Billing() {
         </div>
 
         {/* Available Plans */}
-        <div className="space-y-4">
+        <div className="space-y-4" id="billing-plans">
           <div>
             <h2 className="text-lg font-bold text-text-main">Subscription Plans</h2>
             <p className="text-xs text-text-muted">Choose the plan that best fits your workflow and AI agent demands.</p>
@@ -302,6 +376,10 @@ export default function Billing() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {plans.map((plan) => {
               const isCurrent = currentPlan.toLowerCase() === plan.id.toLowerCase();
+              // Grant workspace: the effective plan card is "Beta access",
+              // not the paid plan — its upgrade button stays live so the
+              // tester can convert before day 30.
+              const isBetaEffective = grantActive && effectivePlan.toLowerCase() === plan.id.toLowerCase() && !isCurrent;
               const isLoading = loadingPlan === plan.id;
 
               return (
@@ -313,7 +391,12 @@ export default function Billing() {
                 >
                   {isCurrent && (
                     <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-primary text-white text-[10px] font-bold uppercase tracking-wider rounded-full shadow-sm">
-                      Active Plan
+                      {grantActive ? 'Paid Plan' : 'Active Plan'}
+                    </div>
+                  )}
+                  {isBetaEffective && (
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wider rounded-full shadow-sm">
+                      Beta Access · {daysLeftLabel(grantDaysLeft)}
                     </div>
                   )}
 
@@ -349,7 +432,7 @@ export default function Billing() {
                         <Loader2 className="w-4 h-4 animate-spin" /> Redirecting...
                       </>
                     ) : isCurrent ? (
-                      'Current Plan'
+                      grantActive ? 'Current Paid Plan' : 'Current Plan'
                     ) : plan.id === 'free' ? (
                       'Manage in Portal'
                     ) : (
