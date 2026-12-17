@@ -48,12 +48,12 @@ describe('Public Calendar Booking & Scheduling Engine', () => {
   });
 
   it('GET /api/public/calendar/booking-info/:slug returns public profile', async () => {
-    (db.workspace.findFirst as any).mockResolvedValue({
+    (db.workspace.findUnique as any).mockResolvedValue({
       id: 'ws-test-1',
       name: 'Alpha Growth Co',
     });
 
-    const res = await request(app).get('/api/public/calendar/booking-info/default');
+    const res = await request(app).get('/api/public/calendar/booking-info/ws-test-1');
     expect(res.status).toBe(200);
     expect(res.body.workspaceName).toBe('Alpha Growth Co');
     expect(res.body.availableDurations).toContain(30);
@@ -61,7 +61,7 @@ describe('Public Calendar Booking & Scheduling Engine', () => {
   });
 
   it('GET /api/public/calendar/slots/:slug calculates open slots without double booking', async () => {
-    (db.workspace.findFirst as any).mockResolvedValue({
+    (db.workspace.findUnique as any).mockResolvedValue({
       id: 'ws-test-1',
       name: 'Alpha Growth Co',
     });
@@ -77,7 +77,7 @@ describe('Public Calendar Booking & Scheduling Engine', () => {
     ]);
 
     const res = await request(app)
-      .get('/api/public/calendar/slots/default')
+      .get('/api/public/calendar/slots/ws-test-1')
       .query({ date: '2026-10-15', durationMinutes: 30 });
 
     expect(res.status).toBe(200);
@@ -88,7 +88,7 @@ describe('Public Calendar Booking & Scheduling Engine', () => {
   });
 
   it('POST /api/public/calendar/book/:slug creates contact and appointment', async () => {
-    (db.workspace.findFirst as any).mockResolvedValue({
+    (db.workspace.findUnique as any).mockResolvedValue({
       id: 'ws-test-1',
       name: 'Alpha Growth Co',
     });
@@ -115,7 +115,7 @@ describe('Public Calendar Booking & Scheduling Engine', () => {
     });
 
     const res = await request(app)
-      .post('/api/public/calendar/book/default')
+      .post('/api/public/calendar/book/ws-test-1')
       .send({
         name: 'Emily Watson',
         email: 'emily@techcorp.io',
@@ -130,6 +130,11 @@ describe('Public Calendar Booking & Scheduling Engine', () => {
     expect(res.body.success).toBe(true);
     expect(res.body.appointment.title).toContain('Emily Watson');
     expect(res.body.icsUrl).toContain('/api/public/calendar/appointment/appt-booked-1/ics');
+  });
+
+  it('GET booking-info/default 404s instead of booking into the first workspace', async () => {
+    const res = await request(app).get('/api/public/calendar/booking-info/default');
+    expect(res.status).toBe(404);
   });
 
   it('GET /api/public/calendar/appointment/:id/ics returns valid RFC 5545 .ics invite', async () => {

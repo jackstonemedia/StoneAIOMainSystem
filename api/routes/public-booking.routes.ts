@@ -18,11 +18,7 @@ const router = Router();
  * Resolves a workspace from a slug, UUID, or 'default' fallback.
  */
 async function resolveWorkspaceFromSlug(slug: string) {
-  if (!slug || slug === 'default') {
-    return await db.workspace.findFirst({
-      orderBy: { createdAt: 'asc' },
-    });
-  }
+  if (!slug || slug === 'default') return null;
 
   // 1. Direct match on UUID id
   const byId = await db.workspace.findUnique({
@@ -32,12 +28,12 @@ async function resolveWorkspaceFromSlug(slug: string) {
 
   // 2. Slug match against workspace name
   const allWorkspaces = await db.workspace.findMany();
-  const matched = allWorkspaces.find((w) => {
+  const matches = allWorkspaces.filter((w) => {
     const s = w.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     return s === slug.toLowerCase() || w.name.toLowerCase() === slug.toLowerCase();
   });
 
-  return matched || allWorkspaces[0] || null;
+  return matches.length === 1 ? matches[0] : null;
 }
 
 /**

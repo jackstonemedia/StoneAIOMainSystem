@@ -22,156 +22,6 @@ export interface ArtifactItem {
   tags?: string[];
 }
 
-const STARTER_ARTIFACTS: ArtifactItem[] = [
-  {
-    id: 'art-1',
-    title: 'Enterprise Cloud Migration Proposal',
-    type: 'proposal',
-    version: 2,
-    createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
-    updatedAt: new Date(Date.now() - 3600000 * 4).toISOString(),
-    tags: ['Sales', 'Enterprise', 'Closing'],
-    content: `# Enterprise Cloud Migration & Pipeline Proposal
-
-**Client**: Apex Cloud Systems  
-**Prepared By**: Stone AI Strategic Solutions  
-**Target Execution Date**: Q1 2027  
-
----
-
-### Executive Summary
-
-Apex Cloud Systems is transitioning 4 enterprise workloads to a high-availability multi-tenant cloud architecture. This proposal outlines the phased execution strategy, infrastructure requirements, and commercial pricing model.
-
-### Key Objectives
-1. **Zero Downtime Migration**: Migrate 14TB of active production transactional data with zero customer disruption.
-2. **Security Compliance**: Ensure SOC-2 Type II, HIPAA, and ISO 27001 data isolation at rest and in transit.
-3. **Pipeline Velocity**: Integrate automated CRM deal synchronization across team leads.
-
-### Commercial Investment Breakdown
-
-| Phase | Milestone Deliverables | Timeline | Investment |
-| :--- | :--- | :--- | :--- |
-| **Phase 1: Discovery** | Architecture audit & compliance validation | Weeks 1-3 | $25,000 |
-| **Phase 2: Staging** | Shadow replication & load testing | Weeks 4-7 | $45,000 |
-| **Phase 3: Cutover** | Final production sync & failover certification | Weeks 8-10 | $50,000 |
-| **Total** | **Full Turnkey Deployment** | **10 Weeks** | **$120,000** |
-
----
-
-### Acceptance & Next Milestones
-- Mutual NDA & Security Schedule execution by Friday
-- Technical stakeholder discovery workshop scheduled for Monday at 10:00 AM EST`,
-    versions: [
-      {
-        version: 1,
-        content: '# Draft Proposal\nInitial baseline proposal for Apex Cloud.',
-        createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
-      },
-      {
-        version: 2,
-        content: `# Enterprise Cloud Migration & Pipeline Proposal\n\nFull revised commercial proposal.`,
-        createdAt: new Date(Date.now() - 3600000 * 4).toISOString(),
-      },
-    ],
-  },
-  {
-    id: 'art-2',
-    title: 'Q4 Pipeline Velocity & Revenue Audit Table',
-    type: 'table',
-    version: 1,
-    createdAt: new Date(Date.now() - 86400000).toISOString(),
-    updatedAt: new Date(Date.now() - 86400000).toISOString(),
-    tags: ['Pipeline', 'Finance', 'Revenue'],
-    content: `# Active Pipeline Performance Snapshot
-
-| Deal Name | Account | Stage | Value | Probability | Expected Close | Owner |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Enterprise Cloud Migration** | Apex Cloud Systems | Closing | $120,000 | 85% | Nov 18, 2026 | J. Stone |
-| **Omnichannel Fleet Sync** | Horizon Logistics | Proposal | $85,000 | 60% | Nov 24, 2026 | M. Vance |
-| **Quarterly Retention Automation** | Vanguard Global | Negotiation | $75,000 | 75% | Dec 02, 2026 | S. Jenkins |
-| **Retail AI Copilot Pilot** | Nexa Retail Solutions | Demo Done | $45,000 | 40% | Dec 15, 2026 | E. Rostova |
-| **Automated Inbound Lead Routing** | Summit Partners | Discovery | $32,000 | 30% | Jan 08, 2027 | J. Stone |
-
-### Summary Statistics
-- **Total Pipeline**: $357,000
-- **Weighted Forecast**: $251,800
-- **Closing Velocity**: 24.2 days average deal cycle`,
-  },
-  {
-    id: 'art-3',
-    title: 'High-Touch Executive Re-engagement Sequence',
-    type: 'email',
-    version: 1,
-    createdAt: new Date(Date.now() - 3600000 * 18).toISOString(),
-    updatedAt: new Date(Date.now() - 3600000 * 18).toISOString(),
-    tags: ['Outreach', 'Sequences'],
-    content: `### Email 1: The Insight-Led Reconnect
-**Subject**: Quick thoughts on accelerating your enterprise deal velocity
-
-Hi {{firstName}},
-
-I noticed your recent announcement regarding the expansion of {{company}}'s operations into new regional hubs. Congratulations on that momentum.
-
-When teams scale distributed units at this pace, coordinating multi-channel outreach without increasing administrative overhead becomes a major hurdle. 
-
-We recently worked with a comparable organization in your space to consolidate their sales engagement and lead intelligence, which cut their lead response time from 4 hours to 9 minutes.
-
-Would you be open to a 10-minute introductory conversation this Thursday or Friday to benchmark your current setup?
-
-Best regards,  
-**Jack Stone**  
-Stone AI Solutions
-
----
-
-### Email 2: The Practical Proof Point (Send +4 Days)
-**Subject**: 3 quick metrics from our latest audit
-
-Hi {{firstName}},
-
-Following up on my previous note. I wanted to share a concrete framework our clients use to audit deal stalls:
-
-1. **First-touch velocity**: Responding within 5 minutes increases conversion rates by 8x.
-2. **Context-aware reminders**: 62% of enterprise deals stall due to generic follow-ups.
-3. **Automated approval workflows**: Eliminates 3-day internal sign-off delays.
-
-If you have 10 minutes next week, let's connect. Feel free to grab a slot directly on my calendar here: {{bookingLink}}`,
-  },
-  {
-    id: 'art-4',
-    title: 'Prospect Intelligence Dossier: Nexa Retail Solutions',
-    type: 'research',
-    version: 1,
-    createdAt: new Date(Date.now() - 3600000 * 12).toISOString(),
-    updatedAt: new Date(Date.now() - 3600000 * 12).toISOString(),
-    tags: ['Deep Research', 'Accounts'],
-    content: `# Prospect Intelligence Dossier: Nexa Retail Solutions
-
-### Company Overview
-- **Legal Entity**: Nexa Retail Technologies, Inc.
-- **Headquarters**: Chicago, IL
-- **Headcount**: 185 employees (LinkedIn estimated)
-- **Estimated Annual Revenue**: $28M - $35M ARR
-- **Primary Domain**: nexaretail.example.com
-
-### Key Decision Makers
-1. **Elena Rostova** — Chief Commercial Officer (Champion, attended initial discovery)
-2. **David Chen** — VP of Retail Technology (Technical Decision Maker)
-3. **Karen Miller** — Director of Revenue Operations (Evaluator)
-
-### Technology Stack Detected
-- **CRM**: Salesforce Sales Cloud (Legacy setup, migrating to modern stack)
-- **Marketing Automation**: HubSpot Marketing Hub
-- **Customer Support**: Zendesk Enterprise
-- **Cloud Infrastructure**: AWS (us-east-1)
-
-### Pain Points & Buying Triggers
-- High churn among first-time omnichannel shoppers.
-- Disconnected customer service and sales notes requiring manual data re-entry.
-- Looking to launch an AI automated assistant across store manager tablets in Q1 2027.`,
-  },
-];
 
 const TYPE_CONFIG: Record<ArtifactType, { label: string; color: string; icon: any }> = {
   document: { label: 'Document', color: 'bg-blue-500/10 text-blue-400 border-blue-500/30', icon: FileText },
@@ -189,12 +39,12 @@ export default function AssistantArtifactsPage() {
       const saved = localStorage.getItem('assistant_artifacts');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
     } catch {
       // Fallback
     }
-    return STARTER_ARTIFACTS;
+    return [];
   });
 
   const [selectedArtifact, setSelectedArtifact] = useState<ArtifactItem | null>(null);

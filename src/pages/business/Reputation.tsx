@@ -96,7 +96,7 @@ export default function ReputationPage() {
 
   // Request campaign form
   const [reqForm, setReqForm] = useState({
-    channel: 'sms' as 'sms' | 'email',
+    channel: 'email' as 'sms' | 'email',
     message: "Hi {first_name}! We'd love to hear about your experience with us. Would you mind leaving us a quick review? {review_link}",
     segmentFilter: 'recent_customers',
     estimatedCount: 0,
@@ -493,7 +493,7 @@ export default function ReputationPage() {
               <div>
                 <h2 className="text-[16px] font-bold text-text-main mb-0.5">Send Review Requests</h2>
                 <p className="text-[13px] text-text-muted">
-                  Automatically send personalized review requests to your contacts via SMS or email.
+                  Automatically send personalized review requests to your contacts via email.
                 </p>
               </div>
 
@@ -501,7 +501,7 @@ export default function ReputationPage() {
               <div className="space-y-2">
                 <label className="text-[12px] font-bold text-text-main">Send via</label>
                 <div className="flex gap-3">
-                  {(['sms', 'email'] as const).map(ch => (
+                  {(['email'] as const).map(ch => (
                     <button
                       key={ch}
                       onClick={() => setReqForm(p => ({ ...p, channel: ch }))}
@@ -511,7 +511,7 @@ export default function ReputationPage() {
                           : 'bg-surface-hover border-border/50 text-text-muted hover:text-text-main'
                       }`}
                     >
-                      {ch === 'sms' ? <Phone className="w-4 h-4" /> : <Mail className="w-4 h-4" />}
+                      <Mail className="w-4 h-4" />
                       {ch.toUpperCase()}
                     </button>
                   ))}
@@ -572,7 +572,7 @@ export default function ReputationPage() {
               <div className="flex items-start gap-2 p-3 bg-amber-500/5 border border-amber-500/20 rounded-xl">
                 <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                 <p className="text-[11px] text-amber-400 leading-relaxed">
-                  Only contacts who haven't opted out of {reqForm.channel === 'sms' ? 'SMS' : 'email'} communications will receive this message (TCPA/CAN-SPAM compliant).
+                  Only contacts who haven't opted out of email communications will receive this message (CAN-SPAM compliant).
                 </p>
               </div>
             </div>

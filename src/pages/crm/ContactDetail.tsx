@@ -232,8 +232,8 @@ export default function ContactDetail() {
       {/* Fixed Action Buttons - Overlaying Global Banner */}
       <div className="fixed top-2.5 right-6 z-[60] flex items-center gap-2">
         {[
-          { icon: Phone, color: 'text-black bg-white hover:opacity-90', title: 'Email Contact', action: () => { setActiveTab('activity'); setCommsTab('email'); } },
-          { icon: Mail, color: 'text-text-muted bg-surface hover:text-white hover:border-white border border-border', title: 'Send Email', action: () => { setActiveTab('activity'); setCommsTab('email'); } },
+          { icon: Phone, color: 'text-black bg-white hover:opacity-90', title: 'Email Contact', action: () => { if (contact.email) window.location.href = `mailto:${contact.email}`; } },
+          { icon: Mail, color: 'text-text-muted bg-surface hover:text-white hover:border-white border border-border', title: 'Send Email', action: () => { if (contact.email) window.location.href = `mailto:${contact.email}`; } },
           { icon: Clock, color: 'text-text-muted bg-surface hover:text-amber-500 hover:border-amber-500 border border-border', title: 'Schedule Meeting', action: () => toast('info', 'Calendar Integration Required') },
           { icon: CheckCircle2, color: 'text-text-muted bg-surface hover:text-emerald-500 hover:border-emerald-500 border border-border', title: 'View Tasks', action: () => { setActiveTab('tasks'); } }
         ].map((btn, i) => (
@@ -574,7 +574,6 @@ export default function ContactDetail() {
           <div className="border-t border-border bg-transparent flex flex-col shrink-0">
             <div className="flex items-center border-b border-border px-5 pt-3 gap-6">
               {[
-                { id: 'email', label: 'Email' },
                 { id: 'internal', label: 'Internal Comment' }
               ].map(t => (
                 <button 
@@ -597,7 +596,7 @@ export default function ContactDetail() {
                    disabled={addEvent.isPending || !commsText.trim()}
                    className="px-4 py-1.5 rounded-[6px] text-[12px] font-bold text-white transition-opacity bg-primary hover:bg-primary-hover disabled:opacity-50 flex items-center gap-1.5 shadow-sm"
                  >
-                   {addEvent.isPending ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : 'Send'}
+                   {addEvent.isPending ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : 'Log'}
                    <ChevronDown className="w-3.5 h-3.5 ml-0.5 border-l border-white/20 pl-1" />
                  </button>
               </div>

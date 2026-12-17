@@ -32,6 +32,7 @@ export default function DataPrivacySettings({ workspaceName }: { workspaceName?:
     setExporting(true);
     try {
       const r = await apiFetch('/api/gdpr/export');
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Export failed');
       const blob = await r.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -56,7 +57,8 @@ export default function DataPrivacySettings({ workspaceName }: { workspaceName?:
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ confirmName }),
       });
-      const d = await r.json();
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Workspace was not deleted');
       setWorkspaceDeleted({ name: d.workspaceName, counts: d.counts ?? {} });
     } catch (err: any) {
       toast('error', 'Workspace was not deleted', err?.message || 'Could not delete workspace');
@@ -73,7 +75,8 @@ export default function DataPrivacySettings({ workspaceName }: { workspaceName?:
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ confirm: confirmDelete }),
       });
-      const d = await r.json();
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Account was not deleted');
       setAccountDeleted(d);
     } catch (err: any) {
       toast('error', 'Account was not deleted', err?.message || 'Could not delete account');
