@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  ShieldAlert, Check, X, ExternalLink, Loader2, Sparkles, CheckCircle2
+  ShieldAlert, Check, X, ExternalLink, Loader2, Sparkles, CheckCircle2, AlertTriangle
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { assistantApi, type AssistantToolCall } from '../../lib/api/assistant';
@@ -8,15 +8,21 @@ import { assistantApi, type AssistantToolCall } from '../../lib/api/assistant';
 export function AssistantApprovalsCard() {
   const navigate = useNavigate();
   const [pendingCalls, setPendingCalls] = useState<AssistantToolCall[]>([]);
+  const [total, setTotal] = useState<number | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
   const loadPending = async () => {
     try {
-      const list = await assistantApi.listToolCalls({ status: 'pending', limit: 5 });
-      setPendingCalls(list);
+      const { items, total: trueTotal } = await assistantApi.listPendingApprovals(5);
+      setPendingCalls(items);
+      setTotal(trueTotal);
+      setLoadError(false);
     } catch (err) {
+      // Error is NOT empty: never render "all authorized" on a failed load.
       console.error('[ApprovalsCard] Failed to load pending tool calls:', err);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -62,9 +68,9 @@ export function AssistantApprovalsCard() {
           <div>
             <h3 className="text-sm font-semibold text-text-main flex items-center gap-2">
               <span>Assistant Approvals</span>
-              {pendingCalls.length > 0 && (
+              {!loadError && total != null && total > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-500 text-[10px] font-mono font-bold">
-                  {pendingCalls.length}
+                  {total}
                 </span>
               )}
             </h3>
@@ -88,6 +94,21 @@ export function AssistantApprovalsCard() {
         <div className="py-6 flex items-center justify-center text-text-muted gap-2 text-xs">
           <Loader2 className="w-4 h-4 animate-spin text-primary" />
           <span>Checking pending approvals...</span>
+        </div>
+      ) : loadError ? (
+        <div className="py-6 rounded-xl bg-rose-500/5 border border-rose-500/20 flex flex-col items-center justify-center text-center p-4">
+          <AlertTriangle className="w-6 h-6 text-rose-400 mb-2" />
+          <p className="text-xs font-medium text-text-main">Approvals could not be loaded</p>
+          <p className="text-[11px] text-text-muted mt-0.5">
+            There may be actions waiting — this is an error, not an all-clear.
+          </p>
+          <button
+            type="button"
+            onClick={() => { setLoading(true); loadPending(); }}
+            className="mt-3 text-xs font-semibold text-primary hover:underline"
+          >
+            Retry
+          </button>
         </div>
       ) : pendingCalls.length === 0 ? (
         <div className="py-6 rounded-xl bg-bg-secondary/30 border border-border/40 flex flex-col items-center justify-center text-center p-4">
@@ -146,6 +167,15 @@ export function AssistantApprovalsCard() {
               </div>
             );
           })}
+          {total != null && total > pendingCalls.length && (
+            <button
+              type="button"
+              onClick={() => navigate('/assistant')}
+              className="text-xs font-semibold text-primary hover:underline"
+            >
+              And {total - pendingCalls.length} more waiting — review all {total}
+            </button>
+          )}
         </div>
       )}
     </div>

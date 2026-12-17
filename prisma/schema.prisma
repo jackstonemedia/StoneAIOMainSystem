@@ -22,6 +22,14 @@ model Workspace {
   agentMode              String             @default("approve") @map("agent_mode")
   agentName              String             @default("AI Agent") @map("agent_name")
   onboardingCompletedAt  DateTime?          @map("onboarding_completed_at")
+  // Phase 2 Slice 3: onboarding first-win state. businessType is the
+  // validated type picked in onboarding (drives the recipe suggestion);
+  // onboardingProgressJson is { step, answers } saved per step so a
+  // refresh resumes; onboardingSkippedAt distinguishes an honest skip
+  // (resumable, checklist stays on Today) from a completed setup.
+  businessType           String?            @map("business_type")
+  onboardingProgressJson String?            @map("onboarding_progress_json")
+  onboardingSkippedAt    DateTime?          @map("onboarding_skipped_at")
   requireTwoFactor       Boolean            @default(false) @map("require_two_factor")
   createdAt         DateTime           @default(now()) @map("created_at")
   updatedAt         DateTime           @updatedAt @map("updated_at")
@@ -102,6 +110,9 @@ model Workspace {
   inboxConversations      InboxConversation[]
   inboxContacts           InboxContact[]
   inboxAgentSignatures    InboxAgentSignature[]
+  captureSources          CaptureSource[]
+  captureEvents           CaptureEvent[]
+  feedbackItems           FeedbackItem[]
 
   // Help Center
   helpCenterPortal        HelpCenterPortal?
@@ -397,6 +408,7 @@ model InboxConversation {
   @@index([inboxChannelId])
   @@index([status])
   @@index([assignedUserId])
+  @@index([workspaceId, crmContactId])
   @@map("inbox_conversations")
 }
 
@@ -643,6 +655,8 @@ model Contact {
   appointments          Appointment[]
   conversations         Conversation[]
   events                ContactEvent[]
+  captureEvents         CaptureEvent[]
+  feedbackItems         FeedbackItem[]
   smartListItems        SmartListItem[]
   relationshipsAsSource ContactRelation[] @relation("source_contact")
   relationshipsAsTarget ContactRelation[] @relation("target_contact")
@@ -690,6 +704,7 @@ model Company {
   tasks            Task[]
   activities       Activity[]
   events           CompanyEvent[]
+  feedbackItems   FeedbackItem[]
 
   @@map("companies")
 }
@@ -732,6 +747,8 @@ model Deal {
 
   @@index([workspaceId])
   @@index([pipelineStageId])
+  @@index([workspaceId, contactId])
+  @@index([workspaceId, companyId])
   @@map("deals")
 }
 
@@ -754,7 +771,11 @@ model Task {
   contact     Contact?  @relation(fields: [contactId], references: [id], onDelete: Cascade)
   company     Company?  @relation(fields: [companyId], references: [id], onDelete: Cascade)
   deal        Deal?     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  captureEvents CaptureEvent[]
 
+  @@index([workspaceId, contactId])
+  @@index([workspaceId, companyId])
+  @@index([workspaceId, dealId])
   @@map("tasks")
 }
 
@@ -773,6 +794,9 @@ model Activity {
   deal        Deal?    @relation(fields: [dealId], references: [id], onDelete: Cascade)
   company     Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
+  @@index([workspaceId, contactId])
+  @@index([workspaceId, companyId])
+  @@index([workspaceId, dealId])
   @@map("activities")
 }
 
@@ -864,6 +888,8 @@ model Appointment {
   type        String    @default("meeting")
   location    String?
   contactId   String?   @map("contact_id")
+  captureSourceId String? @map("capture_source_id")
+  captureEventId  String? @unique @map("capture_event_id")
   startTime   DateTime  @map("start_time")
   endTime     DateTime  @map("end_time")
   status      String    @default("scheduled")
@@ -871,7 +897,11 @@ model Appointment {
   updatedAt   DateTime  @updatedAt @map("updated_at")
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   contact     Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  captureSource CaptureSource? @relation(fields: [captureSourceId], references: [id], onDelete: SetNull)
+  captureEvent  CaptureEvent?  @relation(fields: [captureEventId], references: [id], onDelete: SetNull)
 
+  @@index([workspaceId, startTime])
+  @@index([contactId, startTime])
   @@map("appointments")
 }
 
@@ -895,6 +925,8 @@ model Conversation {
   contact             Contact?              @relation(fields: [contactId], references: [id], onDelete: SetNull)
   messages            ConversationMessage[]
 
+  @@index([contactId])
+  @@index([workspaceId, contactId])
   @@map("conversations")
 }
 
@@ -925,6 +957,7 @@ model ContactEvent {
   createdAt    DateTime @default(now()) @map("created_at")
   contact      Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
 
+  @@index([contactId, createdAt])
   @@map("contact_events")
 }
 
@@ -938,7 +971,7 @@ model CompanyEvent {
   createdAt    DateTime @default(now()) @map("created_at")
   company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
-  @@index([companyId])
+  @@index([companyId, createdAt])
   @@map("company_events")
 }
 
@@ -1929,6 +1962,8 @@ enum AutomationTriggerType {
   EMAIL_LINK_CLICKED
   MANUAL_ENROLLMENT
   API_EVENT
+  APPOINTMENT_REMINDER
+  APPOINTMENT_NO_SHOW
 }
 
 enum AutomationStepType {
@@ -1954,6 +1989,7 @@ enum EnrollmentExitReason {
   CONTACT_DELETED
   REPLIED
   EXITED_BY_STEP
+  APPOINTMENT_CHANGED
 }
 
 enum EmailEventType {
@@ -2127,6 +2163,9 @@ model AutomationEnrollment {
   enrolledAt    DateTime              @default(now()) @map("enrolled_at")
   exitedAt      DateTime?             @map("exited_at")
   exitReason    EnrollmentExitReason? @map("exit_reason")
+  // Phase 2 Slice 2: enrollment context (e.g. { appointmentId } for the
+  // appointment-reminder scanner dedupe / cancel-exit).
+  contextJson   Json?                 @map("context_json")
   workspace     Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   automation    Automation            @relation(fields: [automationId], references: [id], onDelete: Cascade)
   contact       Contact               @relation(fields: [contactId], references: [id], onDelete: Cascade)
@@ -2871,4 +2910,107 @@ model FunnelStepView {
   @@index([workspaceId])
   @@index([funnelId, stepId])
   @@map("funnel_step_views")
+}
+
+// ── Lead Capture spine (Phase 2 Slice 1) ────────────────────────────────────
+// One row per capture entry point a business shares (website form, booking
+// link, widget, QR code, manual import). publicKey is the unguessable key in
+// the form URL (/f/:publicKey) — never the workspace id. secretHash is
+// sha256(secret); the plaintext secret is shown once on rotate and never
+// stored. Booking config lives here so a booking link is a capture source
+// with its own slug/timezone/hours, not a hardcoded 9-5 UTC page.
+model CaptureSource {
+  id                String   @id @default(uuid())
+  workspaceId       String   @map("workspace_id")
+  kind              String   // 'form' | 'booking' | 'widget' | 'qr' | 'manual'
+  label             String
+  publicKey         String   @unique @map("public_key")
+  secretHash        String?  @map("secret_hash")
+  enabled           Boolean  @default(true)
+  tag               String?
+  createTask        Boolean  @default(true) @map("create_task")
+  taskDueHours      Int      @default(24) @map("task_due_hours")
+  allowedOriginsJson String  @default("[]") @map("allowed_origins_json")
+  // Booking config (kind='booking'; harmless defaults for other kinds)
+  slug              String?  @unique
+  timezone          String   @default("America/Los_Angeles")
+  bookingTitle      String?  @map("booking_title")
+  bookingDescription String? @map("booking_description")
+  // JSON: {"days":[1,2,3,4,5],"startHour":9,"endHour":17} (0=Sun..6=Sat, local to timezone)
+  hoursJson         String   @default("{\"days\":[1,2,3,4,5],\"startHour\":9,\"endHour\":17}") @map("hours_json")
+  durationsJson     String   @default("[15,30,45,60]") @map("durations_json")
+  isDefault         Boolean  @default(false) @map("is_default")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  workspace    Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  events       CaptureEvent[]
+  appointments Appointment[]
+
+  @@index([workspaceId, kind])
+  @@map("capture_sources")
+}
+
+// One row per capture attempt that reached the spine. status:
+// 'accepted' (contact/task/triggers fired), 'duplicate' (same identity via
+// the same source inside the dedupe window — recorded, nothing re-fired),
+// 'spam' (honeypot — recorded, no contact created). dedupeKey is unique and
+// set only on the accepted row, so a concurrent duplicate submission loses
+// the insert race instead of double-firing; identityKey (non-unique) groups
+// attempts for analytics.
+model CaptureEvent {
+  id              String   @id @default(uuid())
+  workspaceId     String   @map("workspace_id")
+  captureSourceId String?  @map("capture_source_id")
+  contactId       String?  @map("contact_id")
+  taskId          String?  @map("task_id")
+  kind            String   // 'form' | 'booking' | 'widget' | 'qr' | 'manual'
+  status          String   @default("accepted") // 'accepted' | 'duplicate' | 'spam'
+  dedupeKey       String?  @unique @map("dedupe_key")
+  identityKey     String?  @map("identity_key")
+  utmJson         String?  @map("utm_json")
+  referrer        String?
+  metadataJson    String?  @map("metadata_json")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  captureSource CaptureSource? @relation(fields: [captureSourceId], references: [id], onDelete: SetNull)
+  contact       Contact?       @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  task          Task?          @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  appointment   Appointment?
+
+  @@index([workspaceId, createdAt])
+  @@index([captureSourceId, status])
+  @@index([identityKey, createdAt])
+  @@map("capture_events")
+}
+
+// ── Feedback (Phase 2 Slice 3) ─────────────────────────────────────────────
+// One row per in-product feedback / bug / support note. Recorded honestly
+// in the workspace that submitted it; optionally linked to the contact or
+// company it is about so Slice 4's timeline can surface it. source
+// 'discord' is for items logged back from the Discord community by hand —
+// there is no Discord bot writing here.
+model FeedbackItem {
+  id          String   @id @default(uuid())
+  workspaceId String   @map("workspace_id")
+  userId      String   @map("user_id")
+  contactId   String?  @map("contact_id")
+  companyId   String?  @map("company_id")
+  kind        String   @default("feedback") // 'feedback' | 'bug' | 'support'
+  body        String
+  pageUrl     String?  @map("page_url")
+  status      String   @default("open") // 'open' | 'triaged' | 'done'
+  source      String   @default("in_app") // 'in_app' | 'discord'
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contact   Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  company   Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([contactId])
+  @@index([companyId])
+  @@map("feedback_items")
 }

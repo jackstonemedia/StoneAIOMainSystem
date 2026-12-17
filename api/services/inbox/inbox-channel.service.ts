@@ -2,11 +2,14 @@ import { db } from '../../../infrastructure/database/client.js';
 import { nanoid } from 'nanoid';
 
 export async function listChannels(workspaceId: string) {
-  return db.inboxChannel.findMany({
+  const channels = await db.inboxChannel.findMany({
     where: { workspaceId },
     include: { agents: true },
     orderBy: { createdAt: 'asc' },
   });
+  // The embed token is a credential — the list view never needs it. It is
+  // available only from the dedicated embed endpoint for one channel.
+  return channels.map(({ embedToken, ...rest }: any) => rest);
 }
 
 export async function getChannel(workspaceId: string, channelId: string) {
@@ -14,6 +17,19 @@ export async function getChannel(workspaceId: string, channelId: string) {
     where: { id: channelId, workspaceId },
     include: { agents: true },
   });
+}
+
+const CHANNEL_WRITABLE_FIELDS = [
+  'name', 'channelType', 'avatarUrl', 'welcomeMessage', 'awayMessage',
+  'widgetColor', 'isEnabled',
+] as const;
+
+function pickChannelFields(data: Record<string, any>) {
+  const out: Record<string, any> = {};
+  for (const field of CHANNEL_WRITABLE_FIELDS) {
+    if (data?.[field] !== undefined) out[field] = data[field];
+  }
+  return out;
 }
 
 export async function createChannel(workspaceId: string, data: {
@@ -24,9 +40,10 @@ export async function createChannel(workspaceId: string, data: {
   awayMessage?: string;
   widgetColor?: string;
 }) {
-  const embedToken = data.channelType === 'live_chat' ? nanoid(32) : undefined;
+  const fields = pickChannelFields(data as Record<string, any>);
+  const embedToken = fields.channelType === 'live_chat' ? nanoid(32) : undefined;
   return db.inboxChannel.create({
-    data: { workspaceId, embedToken, ...data },
+    data: { workspaceId, embedToken, ...fields } as any,
   });
 }
 
@@ -40,13 +57,16 @@ export async function updateChannel(workspaceId: string, channelId: string, data
   isEnabled: boolean;
   regenerateToken: boolean;
 }>) {
-  const { regenerateToken, ...rest } = data;
+  // Allowlist: a PATCH body must never set workspaceId/embedToken/settings
+  // directly (Phase 2 Slice 1). Token rotation is the explicit flag.
+  const { regenerateToken } = data as Record<string, any>;
+  const fields = pickChannelFields(data as Record<string, any>);
   const extra: Record<string, string> = {};
   if (regenerateToken) extra.embedToken = nanoid(32);
 
   return db.inboxChannel.update({
     where: { id: channelId, workspaceId },
-    data: { ...rest, ...extra },
+    data: { ...fields, ...extra },
   });
 }
 
@@ -76,7 +96,7 @@ export function buildEmbedCode(channel: { embedToken: string | null }, appUrl: s
   const token = channel.embedToken ?? '';
   return {
     token,
-    html: `<!-- Stone AIO Live Chat Widget -->
+    html: `<!-- Live Chat Widget -->
 <script>
   (function(d, s, id) {
     var js, fjs = d.getElementsByTagName(s)[0];

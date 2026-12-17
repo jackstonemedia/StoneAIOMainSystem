@@ -5,6 +5,7 @@ import { db } from '../../infrastructure/database/client.js';
 import { decryptString, encryptString } from '../services/channels/encryption.js';
 import { requireRole } from '../middleware/requireRole.js';
 import { getSessionId, isSessionTwoFactorVerified } from '../middleware/requireTwoFactor.js';
+import { isBusinessType } from '../services/onboarding.service.js';
 
 // TOTP clock-skew tolerance: ±30s (one step) when verifying codes.
 const TOTP_TOLERANCE_SECONDS = 30;
@@ -15,13 +16,27 @@ const router = Router();
 router.get('/workspace', async (req, res) => {
   try {
     const ws = await db.workspace.findUnique({ where: { id: req.workspaceId } });
-    res.json(ws || { id: req.workspaceId, name: 'Stone AIO', plan: 'pro' });
-  } catch (e) { res.json({ id: req.workspaceId, name: 'Stone AIO', plan: 'pro' }); }
+    // Honest errors: a missing workspace is a 404 and a failed read is a
+    // 500 — never a fabricated { name: 'Stone AIO', plan: 'pro' } that
+    // makes a broken workspace look like a healthy Pro one.
+    if (!ws) return res.status(404).json({ error: 'Workspace not found' });
+    res.json(ws);
+  } catch (e) {
+    console.error('[Workspace GET Error]', e);
+    res.status(500).json({ error: String(e) });
+  }
 });
 
 router.put('/workspace', requireRole('admin', 'owner'), async (req, res) => {
   try {
-    const { name, requireTwoFactor } = req.body;
+    const { name, requireTwoFactor, businessType, type } = req.body;
+    // Onboarding sends the picked type as `type`; Settings sends
+    // `businessType`. Either way it is validated and actually saved —
+    // it used to be silently discarded.
+    const pickedType = businessType ?? type;
+    if (pickedType != null && pickedType !== '' && !isBusinessType(pickedType)) {
+      return res.status(400).json({ error: 'Invalid business type' });
+    }
     let ws = await db.workspace.findUnique({ where: { id: req.workspaceId } });
     if (ws) {
       ws = await db.workspace.update({
@@ -29,6 +44,7 @@ router.put('/workspace', requireRole('admin', 'owner'), async (req, res) => {
         data: {
           ...(name ? { name } : {}),
           ...(typeof requireTwoFactor === 'boolean' ? { requireTwoFactor } : {}),
+          ...(pickedType ? { businessType: pickedType } : {}),
         },
       });
     } else {
@@ -38,6 +54,7 @@ router.put('/workspace', requireRole('admin', 'owner'), async (req, res) => {
           name: name || 'Stone AIO Workspace',
           ownerId: (req as any).auth?.userId || 'owner_default',
           ...(typeof requireTwoFactor === 'boolean' ? { requireTwoFactor } : {}),
+          ...(pickedType ? { businessType: pickedType } : {}),
         },
       });
     }
@@ -53,13 +70,15 @@ router.put('/workspace', requireRole('admin', 'owner'), async (req, res) => {
         },
       });
 
+      // isWon/isLost flags are the source of truth for won/lost — a stage
+      // merely NAMED 'Won' counts as open everywhere (metrics, Today).
       const defaultStages = [
-        { name: 'Lead', order: 0, color: '#64748b' },
-        { name: 'Qualified', order: 1, color: '#818cf8' },
-        { name: 'Proposal', order: 2, color: '#fbbf24' },
-        { name: 'Negotiation', order: 3, color: '#a78bfa' },
-        { name: 'Won', order: 4, color: '#34d399' },
-        { name: 'Lost', order: 5, color: '#f87171' },
+        { name: 'Lead', order: 0, color: '#64748b', probability: 10 },
+        { name: 'Qualified', order: 1, color: '#818cf8', probability: 30 },
+        { name: 'Proposal', order: 2, color: '#fbbf24', probability: 60 },
+        { name: 'Negotiation', order: 3, color: '#a78bfa', probability: 80 },
+        { name: 'Won', order: 4, color: '#34d399', probability: 100, isWon: true },
+        { name: 'Lost', order: 5, color: '#f87171', probability: 0, isLost: true },
       ];
 
       for (const stg of defaultStages) {
@@ -69,6 +88,9 @@ router.put('/workspace', requireRole('admin', 'owner'), async (req, res) => {
             name: stg.name,
             order: stg.order,
             color: stg.color,
+            probability: stg.probability,
+            isWon: Boolean((stg as any).isWon),
+            isLost: Boolean((stg as any).isLost),
           },
         });
       }

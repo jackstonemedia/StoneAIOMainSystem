@@ -145,16 +145,26 @@ export async function createMessage(workspaceId: string, conversationId: string,
   return message;
 }
 
-export async function listMessages(workspaceId: string, conversationId: string, page: number = 1, pageSize: number = 50) {
+export async function listMessages(
+  workspaceId: string,
+  conversationId: string,
+  page: number = 1,
+  pageSize: number = 50,
+  opts: { publicOnly?: boolean } = {},
+) {
+  // publicOnly is the widget visitor's view: private agent notes must never
+  // leave the workspace (Phase 2 Slice 1 — history used to include them).
+  const where: any = { workspaceId, conversationId };
+  if (opts.publicOnly) where.private = false;
   const messages = await db.inboxMessage.findMany({
-    where: { workspaceId, conversationId },
+    where,
     orderBy: { createdAt: 'asc' },
     skip: (page - 1) * pageSize,
     take: pageSize,
     include: { mentions: true },
   });
 
-  const total = await db.inboxMessage.count({ where: { workspaceId, conversationId } });
+  const total = await db.inboxMessage.count({ where });
 
   return {
     messages,

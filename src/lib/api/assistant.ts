@@ -244,6 +244,14 @@ export const assistantApi = {
     return res.data;
   },
 
+  /** Pending approvals page + TRUE total (badge must not cap at page size). */
+  listPendingApprovals: async (limit = 5) => {
+    const res = await apiClient.get<{ items: AssistantToolCall[]; total: number }>(
+      `/assistant/tool-calls?status=pending&limit=${limit}&withTotal=true`
+    );
+    return res.data;
+  },
+
   approveToolCall: async (id: string, args?: Record<string, unknown>) => {
     const res = await apiClient.post<{ success: boolean; toolCall: AssistantToolCall }>(
       `/assistant/tool-calls/${id}/approve`,

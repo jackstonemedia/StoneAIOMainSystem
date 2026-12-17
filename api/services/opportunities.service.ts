@@ -20,6 +20,8 @@ export interface ListOpportunitiesParams {
   sortOrder?: 'asc' | 'desc';
   page?: number;
   limit?: number;
+  contactId?: string;
+  companyId?: string;
   customFilters?: Record<string, any>;
 }
 
@@ -35,6 +37,7 @@ export const PIPELINE_TEMPLATES: Record<string, {
       { name: 'New Lead', color: '#818CF8', order: 0, probability: 20 },
       { name: 'Proposal Sent', color: '#FBBF24', order: 1, probability: 60 },
       { name: 'Closed', color: '#34D399', order: 2, probability: 100, isWon: true },
+      { name: 'Lost', color: '#F87171', order: 3, probability: 0, isLost: true },
     ],
     reasons: [
       { reason: 'Price / Budget fit', type: 'won' },
@@ -137,6 +140,12 @@ export async function listOpportunities(workspaceId: string, params: ListOpportu
     where.pipelineStageId = params.stageId;
   }
 
+  // Filter by linked contact / company (contact + company detail tabs).
+  // Previously ignored, so a contact's Opportunities tab listed every
+  // opportunity in the workspace.
+  if (params.contactId) where.contactId = params.contactId;
+  if (params.companyId) where.companyId = params.companyId;
+
   // Filter by status
   if (params.status && params.status !== 'all') {
     where.status = params.status;
@@ -205,7 +214,7 @@ export async function listOpportunities(workspaceId: string, params: ListOpportu
 
   // Pagination
   const page = Math.max(1, params.page || 1);
-  const limit = Math.min(100, Math.max(1, params.limit || 50));
+  const limit = Math.min(500, Math.max(1, params.limit || 50));
   const skip = (page - 1) * limit;
 
   const [totalCount, rawDeals, pipelineInfo] = await Promise.all([
@@ -243,10 +252,15 @@ export async function listOpportunities(workspaceId: string, params: ListOpportu
     };
   });
 
-  // Calculate aggregate stats
-  const totalValue = deals.reduce((acc, d) => acc + (d.amount || 0), 0);
-  const wonCount = deals.filter(d => d.status === 'won' || d.pipelineStage?.isWon).length;
-  const lostCount = deals.filter(d => d.status === 'lost' || d.pipelineStage?.isLost).length;
+  // Aggregate stats over the FULL filtered set, not just this page —
+  // the old page-only sums silently understated pipeline value past the
+  // page cap. Won/lost count status OR stage flag, matching the UI.
+  const [valueAgg, wonCount, lostCount] = await Promise.all([
+    db.deal.aggregate({ where, _sum: { amount: true } }),
+    db.deal.count({ where: { AND: [where, { OR: [{ status: 'won' }, { pipelineStage: { isWon: true } }] }] } }),
+    db.deal.count({ where: { AND: [where, { OR: [{ status: 'lost' }, { pipelineStage: { isLost: true } }] }] } }),
+  ]);
+  const totalValue = valueAgg._sum.amount || 0;
 
   return {
     opportunities: deals,
@@ -734,74 +748,114 @@ export async function deleteOpportunity(id: string, workspaceId: string) {
 // ── Bulk Actions ───────────────────────────────────────────────────────────────
 
 export async function bulkOpportunities(workspaceId: string, userId: string, action: string, opportunityIds: string[], payload: any = {}) {
-  if (!opportunityIds || opportunityIds.length === 0) return { affected: 0 };
+  // Phase 2 Slice 4: real counts — { affected, requested, failedIds }.
+  // The old move_pipeline returned opportunityIds.length unconditionally
+  // and per-row failures either threw the whole batch or vanished.
+  const requested = opportunityIds?.length || 0;
+  if (!opportunityIds || opportunityIds.length === 0) return { affected: 0, requested: 0, failedIds: [] as string[] };
+  const uniqueIds = Array.from(new Set(opportunityIds));
+  const existing = await db.deal.findMany({ where: { id: { in: uniqueIds }, workspaceId }, select: { id: true } });
+  const existingIds = new Set(existing.map((d) => d.id));
+  const missingIds = uniqueIds.filter((id) => !existingIds.has(id));
+  const result = (affected: number, failedIds: string[]) => ({
+    success: failedIds.length === 0,
+    affected,
+    requested,
+    failedIds,
+  });
 
   if (action === 'delete') {
-    await db.opportunityActivityLog.deleteMany({ where: { dealId: { in: opportunityIds } } });
-    await db.opportunityLineItem.deleteMany({ where: { dealId: { in: opportunityIds } } });
-    const res = await db.deal.deleteMany({ where: { id: { in: opportunityIds }, workspaceId } });
-    return { affected: res.count };
+    await db.opportunityActivityLog.deleteMany({ where: { dealId: { in: uniqueIds } } });
+    await db.opportunityLineItem.deleteMany({ where: { dealId: { in: uniqueIds } } });
+    const res = await db.deal.deleteMany({ where: { id: { in: uniqueIds }, workspaceId } });
+    return result(res.count, missingIds);
   }
 
   if (action === 'change_stage' && payload.stageId) {
-    const stage = await db.pipelineStage.findUnique({ where: { id: payload.stageId } });
-    if (!stage) throw new Error('Stage not found');
-
-    const deals = await db.deal.findMany({ where: { id: { in: opportunityIds }, workspaceId } });
-    for (const d of deals) {
-      await updateOpportunity(d.id, workspaceId, userId, { pipelineStageId: payload.stageId });
+    const stage = await db.pipelineStage.findUnique({ where: { id: payload.stageId }, include: { pipeline: true } });
+    if (!stage || stage.pipeline.workspaceId !== workspaceId) throw new Error('Stage not found');
+    let affected = 0;
+    const failedIds = [...missingIds];
+    for (const id of uniqueIds.filter((i) => existingIds.has(i))) {
+      try {
+        await updateOpportunity(id, workspaceId, userId, { pipelineStageId: payload.stageId });
+        affected++;
+      } catch {
+        failedIds.push(id);
+      }
     }
-    return { affected: deals.length };
+    return result(affected, failedIds);
   }
 
   if (action === 'change_owner' && payload.ownerId) {
     const res = await db.deal.updateMany({
-      where: { id: { in: opportunityIds }, workspaceId },
+      where: { id: { in: uniqueIds }, workspaceId },
       data: { ownerId: payload.ownerId }
     });
-    return { affected: res.count };
+    return result(res.count, missingIds);
   }
 
   if (action === 'add_tag' && payload.tag) {
-    const deals = await db.deal.findMany({ where: { id: { in: opportunityIds }, workspaceId } });
+    const deals = await db.deal.findMany({ where: { id: { in: uniqueIds }, workspaceId } });
+    let affected = 0;
+    const failedIds = [...missingIds];
     for (const d of deals) {
-      const currentTags = parseTags(d.tagsJson);
-      if (!currentTags.includes(payload.tag)) {
-        currentTags.push(payload.tag);
+      try {
+        const currentTags = parseTags(d.tagsJson);
+        if (!currentTags.includes(payload.tag)) {
+          currentTags.push(payload.tag);
+          await db.deal.update({
+            where: { id: d.id },
+            data: { tagsJson: JSON.stringify(currentTags) }
+          });
+        }
+        affected++;
+      } catch {
+        failedIds.push(d.id);
+      }
+    }
+    return result(affected, failedIds);
+  }
+
+  if (action === 'remove_tag' && payload.tag) {
+    const deals = await db.deal.findMany({ where: { id: { in: uniqueIds }, workspaceId } });
+    let affected = 0;
+    const failedIds = [...missingIds];
+    for (const d of deals) {
+      try {
+        const currentTags = parseTags(d.tagsJson).filter(t => t !== payload.tag);
         await db.deal.update({
           where: { id: d.id },
           data: { tagsJson: JSON.stringify(currentTags) }
         });
+        affected++;
+      } catch {
+        failedIds.push(d.id);
       }
     }
-    return { affected: deals.length };
-  }
-
-  if (action === 'remove_tag' && payload.tag) {
-    const deals = await db.deal.findMany({ where: { id: { in: opportunityIds }, workspaceId } });
-    for (const d of deals) {
-      const currentTags = parseTags(d.tagsJson).filter(t => t !== payload.tag);
-      await db.deal.update({
-        where: { id: d.id },
-        data: { tagsJson: JSON.stringify(currentTags) }
-      });
-    }
-    return { affected: deals.length };
+    return result(affected, failedIds);
   }
 
   if (action === 'move_pipeline' && payload.pipelineId) {
-    for (const id of opportunityIds) {
-      await moveOpportunityPipeline(id, workspaceId, userId, payload.pipelineId, payload.stageId);
+    let affected = 0;
+    const failedIds = [...missingIds];
+    for (const id of uniqueIds.filter((i) => existingIds.has(i))) {
+      try {
+        await moveOpportunityPipeline(id, workspaceId, userId, payload.pipelineId, payload.stageId);
+        affected++;
+      } catch {
+        failedIds.push(id);
+      }
     }
-    return { affected: opportunityIds.length };
+    return result(affected, failedIds);
   }
 
   if (action === 'export') {
-    const csv = await exportOpportunities(workspaceId, { opportunityIds });
-    return { csv };
+    const csv = await exportOpportunities(workspaceId, { opportunityIds: uniqueIds });
+    return { csv, affected: existingIds.size, requested, failedIds: missingIds };
   }
 
-  return { affected: 0 };
+  return result(0, uniqueIds);
 }
 
 // ── CSV Import & Export ────────────────────────────────────────────────────────
@@ -1083,37 +1137,10 @@ export async function ensureDefaultPipeline(workspaceId: string) {
       },
       include: { stages: { orderBy: { order: 'asc' } }, wonLostReasons: true },
     });
-  } else if (pipeline) {
-    const existingNames = new Set((pipeline.stages || []).map(s => s.name.trim().toLowerCase()));
-    const template = PIPELINE_TEMPLATES.sales;
-    let maxOrder = (pipeline.stages || []).reduce((max, s) => Math.max(max, s.order), -1);
-    let added = false;
-
-    for (const s of template.stages) {
-      if (!existingNames.has(s.name.trim().toLowerCase())) {
-        maxOrder++;
-        await db.pipelineStage.create({
-          data: {
-            pipelineId: pipeline.id,
-            name: s.name,
-            color: s.color,
-            order: maxOrder,
-            probability: s.probability,
-            isWon: s.isWon || false,
-            isLost: s.isLost || false,
-          }
-        });
-        added = true;
-      }
-    }
-
-    if (added) {
-      pipeline = await db.pipeline.findUnique({
-        where: { id: pipeline.id },
-        include: { stages: { orderBy: { order: 'asc' } }, wonLostReasons: true },
-      });
-    }
   }
+  // Phase 2 Slice 4: an existing pipeline is returned as-is. The old
+  // code re-injected New Lead / Proposal Sent / Closed on every read,
+  // so deleting/renaming a standard stage never stuck.
 
   return pipeline;
 }

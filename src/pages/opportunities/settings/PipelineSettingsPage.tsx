@@ -291,7 +291,7 @@ export default function PipelineSettingsPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[12px] font-semibold text-text-muted uppercase tracking-wider">Stale Deal Threshold (Days)</label>
+                  <label className="text-[12px] font-semibold text-text-muted uppercase tracking-wider">Stale Opportunity Threshold (Days)</label>
                   <input
                     type="number"
                     min="1"
@@ -618,7 +618,7 @@ export default function PipelineSettingsPage() {
                       <option value="sales">Standard B2B Sales (6 Stages)</option>
                       <option value="saas">SaaS Inbound & Expansion (6 Stages)</option>
                       <option value="consulting">Consulting & Agency (6 Stages)</option>
-                      <option value="realestate">Real Estate Deals (6 Stages)</option>
+                      <option value="realestate">Real Estate Opportunities (6 Stages)</option>
                     </select>
                   </div>
                 )}

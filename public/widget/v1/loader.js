@@ -11,7 +11,7 @@
   })();
 
   var token = script.getAttribute('data-inbox-token');
-  if (!token) { console.warn('[StoneAIO Widget] Missing data-inbox-token attribute.'); return; }
+  if (!token) { console.warn('[Live Chat Widget] Missing data-inbox-token attribute.'); return; }
 
   var APP_URL = script.src.replace('/widget/v1/loader.js', '');
   var IFRAME_ID = 'stone-aio-widget-iframe';
@@ -86,7 +86,7 @@
       '  <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>',
       '</svg>',
     ].join('');
-    iframe.contentWindow && iframe.contentWindow.postMessage({ type: 'widget:open' }, '*');
+    iframe.contentWindow && iframe.contentWindow.postMessage({ type: 'widget:open' }, APP_URL);
     // Clear badge
     var badge = d.getElementById('stone-aio-badge');
     if (badge) { badge.style.display = 'none'; badge.textContent = '0'; }
@@ -108,6 +108,9 @@
 
   // ── postMessage bridge ────────────────────────────────────────────────────
   w.addEventListener('message', function (e) {
+    // Only accept messages from our own widget iframe origin — any other
+    // frame on the host page could otherwise open/close/badge the widget.
+    if (e.origin !== APP_URL) return;
     if (!e.data || typeof e.data !== 'object') return;
     switch (e.data.type) {
       case 'widget:close': closeWidget(); break;

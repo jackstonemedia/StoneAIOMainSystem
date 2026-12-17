@@ -706,6 +706,23 @@ export class AssistantRepository {
       });
     });
   }
+
+  /** True total for the same filter as listToolCalls (approvals badge). */
+  async countToolCalls(
+    workspaceId: string,
+    options: { userId?: string; conversationId?: string; status?: string } = {}
+  ): Promise<number> {
+    return await withTenant(workspaceId, async (tx) => {
+      return await tx.assistantToolCall.count({
+        where: {
+          workspaceId,
+          ...(options.userId ? { userId: options.userId } : {}),
+          ...(options.conversationId ? { conversationId: options.conversationId } : {}),
+          ...(options.status ? { status: options.status } : {}),
+        },
+      });
+    });
+  }
 }
 
 export const assistantRepo = new AssistantRepository();

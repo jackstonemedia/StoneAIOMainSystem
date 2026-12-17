@@ -1,10 +1,10 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ChevronLeft, Trophy, XCircle, Copy, Trash2, User, Phone, Mail,
   Plus, X, Check, Edit2, Calendar, DollarSign, Tag as TagIcon, Clock,
-  Upload, Download, FileText, Folder, CheckSquare, Building2,
+  FileText, CheckSquare, Building2,
   Lock, RefreshCw, Send, CheckCircle2, ChevronDown
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -15,6 +15,8 @@ import { NotionEditor } from '../../components/editor/NotionEditor';
 import { WonLostReasonModal } from './components/WonLostReasonModal';
 import { RequiredFieldsModal } from './components/RequiredFieldsModal';
 import type { Opportunity, Pipeline, Stage, CustomField, Tag } from '../../types/opportunities';
+import CrmTimeline from '../../components/crm/CrmTimeline';
+import CustomFieldValues from '../../components/crm/CustomFieldValues';
 
 function parseJsonSafe<T>(jsonStr: any, fallback: T): T {
   if (!jsonStr) return fallback;
@@ -37,7 +39,7 @@ export default function OpportunityDetailPage() {
   const [commsText, setCommsText] = useState('');
 
   // Right panel tabs
-  const [rightTab, setRightTab] = useState<'activity' | 'notes' | 'files'>('activity');
+  const [rightTab, setRightTab] = useState<'activity' | 'notes' | 'tasks'>('activity');
   const [isRightPanelOpen, setIsRightPanelOpen] = useState(true);
 
   // Notes state
@@ -57,9 +59,6 @@ export default function OpportunityDetailPage() {
   const [contactSearchTerm, setContactSearchTerm] = useState('');
   const [showRequiredFieldsModal, setShowRequiredFieldsModal] = useState(false);
   const [pendingTargetStage, setPendingTargetStage] = useState<Stage | null>(null);
-
-  // File upload ref
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // ── Queries ──────────────────────────────────────────────────────────────────
   const { data: opp, isLoading, error } = useQuery<Opportunity>({
@@ -96,10 +95,15 @@ export default function OpportunityDetailPage() {
     enabled: Boolean(id),
   });
 
+  const { data: dealTasks = [] } = useQuery<any[]>({
+    queryKey: ['tasks', 'deal', id],
+    queryFn: () => apiFetch(`/api/crm/tasks?dealId=${id}`).then(r => (r.ok ? r.json() : [])),
+    enabled: Boolean(id),
+  });
+
   const pipeline = opp?.pipelineStage?.pipeline || pipelines.find(p => p.stages?.some(s => s.id === opp?.pipelineStageId));
   const stages = pipeline?.stages || [];
   const lineItems = opp?.lineItems || [];
-  const files = opp?.attachments || [];
 
   // ── Mutations ────────────────────────────────────────────────────────────────
   const updateMut = useMutation({
@@ -152,6 +156,7 @@ export default function OpportunityDetailPage() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['opportunity-events', id] });
+      qc.invalidateQueries({ queryKey: ['opportunity', id, 'timeline'] });
       qc.invalidateQueries({ queryKey: ['opportunity', id] });
       setCommsText('');
       toast('success', 'Activity logged');
@@ -216,28 +221,6 @@ export default function OpportunityDetailPage() {
     if (!opp) return;
     const updated = (opp.tags || []).filter(t => t !== tagName);
     updateMut.mutate({ tags: updated });
-  };
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      await apiFetch('/api/crm/attachments', {
-        method: 'POST',
-        body: JSON.stringify({
-          entityType: 'deal',
-          entityId: id,
-          fileName: file.name,
-          fileUrl: URL.createObjectURL(file),
-          fileSize: file.size,
-          fileType: file.type,
-        }),
-      });
-      qc.invalidateQueries({ queryKey: ['opportunity', id] });
-      toast('success', 'File uploaded');
-    } catch (err: any) {
-      toast('error', 'Upload failed', err.message);
-    }
   };
 
   if (isLoading) {
@@ -359,7 +342,7 @@ export default function OpportunityDetailPage() {
 
                 {/* Title */}
                 <div className="flex flex-col relative group">
-                  <label className="text-[12px] font-semibold text-text-muted mb-1.5">Deal Name</label>
+                  <label className="text-[12px] font-semibold text-text-muted mb-1.5">Opportunity Name</label>
                   <input
                     type="text"
                     defaultValue={opp.title}
@@ -374,7 +357,7 @@ export default function OpportunityDetailPage() {
 
                 {/* Amount */}
                 <div className="flex flex-col relative group">
-                  <label className="text-[12px] font-semibold text-text-muted mb-1.5">Deal Value ($)</label>
+                  <label className="text-[12px] font-semibold text-text-muted mb-1.5">Opportunity Value ($)</label>
                   <input
                     type="number"
                     defaultValue={opp.amount}
@@ -453,7 +436,7 @@ export default function OpportunityDetailPage() {
                 )}
               </div>
 
-              {/* Associated Contacts & Accounts */}
+              {/* Associated Contact & Company */}
               <div className="space-y-4 pt-5 border-t border-border/50 mt-6">
                 <div className="flex items-center justify-between text-white mb-2">
                   <span className="text-[14px] font-bold">Associated Details</span>
@@ -513,7 +496,7 @@ export default function OpportunityDetailPage() {
                   </div>
                 )}
 
-                {/* Company / Account Card */}
+                {/* Company Card */}
                 {opp.company ? (
                   <div className="p-3 rounded-lg bg-surface border border-border/70 flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
@@ -527,7 +510,7 @@ export default function OpportunityDetailPage() {
                         >
                           {opp.company.name}
                         </Link>
-                        <span className="text-[11px] text-text-muted">{(opp.company as any)?.industry || 'Account'}</span>
+                        <span className="text-[11px] text-text-muted">{(opp.company as any)?.industry || 'Company'}</span>
                       </div>
                     </div>
                   </div>
@@ -602,6 +585,22 @@ export default function OpportunityDetailPage() {
                   </div>
                 )}
               </div>
+
+              {/* Custom fields — workspace definitions + this opportunity's values */}
+              <div className="space-y-3 pt-5 border-t border-border/50 mt-6">
+                <div className="flex items-center gap-2 text-white mb-2">
+                  <span className="text-[13px] font-bold">Custom Fields</span>
+                </div>
+                {id && (
+                  <CustomFieldValues
+                    entityType="deal"
+                    entityId={id}
+                    valuesJson={opp.customFieldsJson ?? opp.customFields}
+                    savePath={`/api/opportunities/${id}`}
+                    invalidateKeys={[['opportunity', id], ['opportunities']]}
+                  />
+                )}
+              </div>
             </div>
           </div>
 
@@ -649,7 +648,7 @@ export default function OpportunityDetailPage() {
                     <Clock className="w-8 h-8 mx-auto opacity-30" />
                     <p className="text-[13px] font-medium text-text-main">No activities recorded yet</p>
                     <p className="text-[11px] text-text-muted max-w-xs mx-auto">
-                      Log internal notes, emails, and calls with the composer below to track deal progress.
+                      Log internal notes, emails, and calls with the composer below to track opportunity progress.
                     </p>
                   </div>
                 )}
@@ -683,7 +682,7 @@ export default function OpportunityDetailPage() {
                   minHeight="min-h-[100px]"
                   placeholder={
                     commsTab === 'internal'
-                      ? 'Type internal deal note...'
+                      ? 'Type internal opportunity note...'
                       : commsTab === 'email'
                       ? 'Compose email to contact...'
                       : 'Type a message...'
@@ -716,14 +715,6 @@ export default function OpportunityDetailPage() {
                     {rightTab}
                   </span>
                   <div className="flex items-center gap-3">
-                    {rightTab === 'files' && (
-                      <button
-                        onClick={() => fileInputRef.current?.click()}
-                        className="flex items-center gap-1 text-[12px] font-semibold text-white hover:text-white/80 transition-colors"
-                      >
-                        <Upload className="w-3.5 h-3.5 text-white" /> Upload
-                      </button>
-                    )}
                     <button
                       onClick={() => setIsRightPanelOpen(false)}
                       className="text-text-muted hover:text-text-main transition-colors"
@@ -735,30 +726,9 @@ export default function OpportunityDetailPage() {
 
                 {/* Tab Content */}
                 <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] p-6">
-                  {/* Activity Tab */}
-                  {rightTab === 'activity' && (
-                    <div className="space-y-4">
-                      <div className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
-                        Deal Timeline
-                      </div>
-                      <div className="space-y-3">
-                        <div className="p-3 rounded-lg bg-surface-hover/50 border border-border text-xs space-y-1">
-                          <span className="text-text-main font-semibold block">Opportunity Created</span>
-                          <span className="text-[11px] text-text-muted">
-                            {new Date(opp.createdAt).toLocaleString()}
-                          </span>
-                        </div>
-                        {events.map((e: any) => (
-                          <div key={e.id} className="p-3 rounded-lg bg-surface-hover/50 border border-border text-xs space-y-1">
-                            <span className="text-text-main font-semibold block">{e.title || 'Activity'}</span>
-                            <div className="text-text-muted text-[11px]" dangerouslySetInnerHTML={{ __html: e.content }} />
-                            <span className="text-[10px] text-text-muted/60 block">
-                              {new Date(e.createdAt).toLocaleString()}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
+                  {/* Activity Tab — unified timeline */}
+                  {rightTab === 'activity' && id && (
+                    <CrmTimeline endpoint={`/api/opportunities/${id}/timeline`} queryKey={['opportunity', id]} />
                   )}
 
                   {/* Notes Tab */}
@@ -809,7 +779,7 @@ export default function OpportunityDetailPage() {
                                 if (newNote.trim()) {
                                   addEventMut.mutate({
                                     type: 'note',
-                                    title: newNoteTitle || 'Deal Note',
+                                    title: newNoteTitle || 'Opportunity Note',
                                     content: newNote,
                                   });
                                   setIsCreatingNote(false);
@@ -827,38 +797,23 @@ export default function OpportunityDetailPage() {
                     </div>
                   )}
 
-                  {/* Files Tab */}
-                  {rightTab === 'files' && (
+                  {/* Tasks Tab */}
+                  {rightTab === 'tasks' && (
                     <div className="space-y-3">
-                      <input
-                        type="file"
-                        ref={fileInputRef}
-                        onChange={handleFileUpload}
-                        className="hidden"
-                      />
-                      {files.map(file => (
-                        <div
-                          key={file.id}
-                          className="p-3 rounded-xl bg-surface border border-border flex items-center justify-between text-xs"
-                        >
-                          <div className="flex items-center gap-2 truncate">
-                            <FileText className="w-4 h-4 text-text-muted shrink-0" />
-                            <span className="truncate text-text-main">{file.fileName}</span>
+                      {dealTasks.map((t: any) => (
+                        <div key={t.id} className="p-3 rounded-xl bg-surface border border-border flex items-center justify-between text-xs">
+                          <div className="flex items-center gap-2">
+                            <CheckSquare className="w-4 h-4 text-primary shrink-0" />
+                            <span className="font-bold text-text-main">{t.title}</span>
+                            <span className="text-text-muted">({t.status})</span>
                           </div>
-                          {file.fileUrl && (
-                            <a
-                              href={file.fileUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="p-1 text-text-muted hover:text-primary shrink-0"
-                            >
-                              <Download className="w-3.5 h-3.5" />
-                            </a>
+                          {t.dueDate && (
+                            <span className="text-[10px] text-text-muted">{new Date(t.dueDate).toLocaleDateString()}</span>
                           )}
                         </div>
                       ))}
-                      {files.length === 0 && (
-                        <div className="py-8 text-center text-text-muted text-xs">No files attached</div>
+                      {dealTasks.length === 0 && (
+                        <div className="py-8 text-center text-text-muted text-xs">No tasks linked to this opportunity</div>
                       )}
                     </div>
                   )}
@@ -871,7 +826,7 @@ export default function OpportunityDetailPage() {
               {[
                 { id: 'activity', icon: Clock, label: 'Activity' },
                 { id: 'notes', icon: FileText, label: 'Notes' },
-                { id: 'files', icon: Folder, label: 'Files' },
+                { id: 'tasks', icon: CheckSquare, label: 'Tasks' },
               ].map(tab => (
                 <button
                   key={tab.id}

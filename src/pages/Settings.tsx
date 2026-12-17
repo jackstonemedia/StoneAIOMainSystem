@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -6,8 +6,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   Palette, Bell, Users, Shield, Save, Check, Building2,
   Plug, Globe, Phone, Mail, Copy, Plus,
-  ChevronRight, RefreshCw, CheckCircle2, X, Loader2, Upload,
-  QrCode, Monitor, Trash2, Code, ExternalLink, Unlink, CreditCard, Bot, Database
+  ChevronRight, RefreshCw, CheckCircle2, X, Loader2,
+  QrCode, Monitor, Trash2, ExternalLink, Unlink, CreditCard, Database
 } from 'lucide-react';
 import Billing from './Billing';
 import DataPrivacySettings from './settings/DataPrivacySettings';
@@ -16,15 +16,15 @@ import { useToast } from '../components/ui/Toast';
 import { apiFetch } from '../lib/apiClient';
 import { channelConnectionsApi } from '../lib/api/conversations';
 import { OutreachMailboxesSettings } from '../components/settings/OutreachMailboxesSettings';
+import LeadCaptureKit from '../components/settings/LeadCaptureKit';
 
 const TABS = [
   { id: 'general', label: 'General', icon: Building2 },
-  { id: 'agent', label: 'AI Agent', icon: Bot },
   { id: 'billing', label: 'Billing & Plans', icon: CreditCard },
   { id: 'outreach', label: 'Email Outreach', icon: Mail },
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'integrations', label: 'Integrations', icon: Plug },
-  { id: 'api', label: 'API & Webhooks', icon: Code },
+  { id: 'capture', label: 'Lead Capture', icon: QrCode },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'team', label: 'Team', icon: Users },
   { id: 'security', label: 'Security', icon: Shield },
@@ -67,11 +67,9 @@ export default function SettingsPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState(() => searchParams.get('tab') || 'general');
-  const [wsName, setWsName] = useState('Stone AIO');
-  const [wsId, setWsId] = useState('ws_default_stone_aio');
-  const [logoPreview, setLogoPreview] = useState<string | null>(null);
-  const logoInputRef = useRef<HTMLInputElement>(null);
+  const [activeTab, setActiveTab] = useState(() => { const t = searchParams.get('tab'); return t === 'api' ? 'capture' : t === 'agent' ? 'general' : t || 'general'; });
+  const [wsName, setWsName] = useState('');
+  const [wsNameEdited, setWsNameEdited] = useState(false);
   // Notification preferences load from the API (Tranche A fix 11) — the old
   // all-true useState init was a hardcoded default, and Save only toasted.
   // notifEdits holds unsaved changes over the loaded values.
@@ -84,7 +82,7 @@ export default function SettingsPage() {
   const setNotifPrefs = (updater: (p: Record<string, boolean>) => Record<string, boolean>) =>
     setNotifEdits(edits => updater({ ...(savedNotifPrefs?.preferences ?? {}), ...(edits ?? {}) }));
   const saveNotifPrefs = useMutation({
-    mutationFn: () => apiFetch('/api/notifications/preferences', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ preferences: notifPrefs }) }).then(r => r.json()),
+    mutationFn: () => apiFetch('/api/notifications/preferences', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ preferences: notifPrefs }) }).then(async r => { if (!r.ok) throw new Error('Failed to save'); return r.json(); }),
     onSuccess: () => { setNotifEdits(null); qc.invalidateQueries({ queryKey: ['settings', 'notification-preferences'] }); toast('success', 'Notification preferences saved!'); },
     onError: () => toast('error', 'Could not save notification preferences. Please try again.'),
   });
@@ -92,8 +90,9 @@ export default function SettingsPage() {
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
-    if (tabParam && tabParam !== activeTab) {
-      setActiveTab(tabParam);
+    const normalizedTab = tabParam === 'api' ? 'capture' : tabParam === 'agent' ? 'general' : tabParam;
+    if (normalizedTab && normalizedTab !== activeTab) {
+      setActiveTab(normalizedTab);
     }
     const connected = searchParams.get('channel_connected');
     if (connected) {
@@ -143,12 +142,18 @@ export default function SettingsPage() {
 
   const { data: workspaceData } = useQuery<any>({
     queryKey: ['settings', 'workspace'],
-    queryFn: () => apiFetch('/api/settings/workspace').then(r => r.ok ? r.json() : null),
-    onSuccess: (d: any) => {
-      if (d?.name) setWsName(d.name);
-      if (d?.id) setWsId(d.id);
-    }
-  } as any);
+    queryFn: () => apiFetch('/api/settings/workspace').then(async r => {
+      if (!r.ok) throw new Error('Failed to load workspace');
+      return r.json();
+    }),
+  });
+  // Derived from the query (useQuery onSuccess no longer exists in
+  // react-query v5 — the old derivation silently never ran, leaving a
+  // placeholder workspace id in the webhook URL).
+  const wsId: string = workspaceData?.id ?? '';
+  useEffect(() => {
+    if (workspaceData?.name && !wsNameEdited) setWsName(workspaceData.name);
+  }, [workspaceData?.name, wsNameEdited]);
 
   const { data: channelConnections = [] } = useQuery<any[]>({
     queryKey: ['channel-connections'],
@@ -175,7 +180,7 @@ export default function SettingsPage() {
   });
 
   const saveWorkspace = useMutation({
-    mutationFn: () => apiFetch('/api/settings/workspace', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: wsName }) }).then(r => r.json()),
+    mutationFn: () => apiFetch('/api/settings/workspace', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: wsName }) }).then(async r => { if (!r.ok) throw new Error('Failed to save'); return r.json(); }),
     onSuccess: () => { toast('success', 'Settings saved!'); qc.invalidateQueries({ queryKey: ['settings'] }); },
     onError: () => toast('error', 'Failed to save settings'),
   });
@@ -187,116 +192,6 @@ export default function SettingsPage() {
     onSuccess: (_d, next) => { toast('success', next ? 'Two-factor authentication is now required for all members' : 'Workspace 2FA requirement turned off'); qc.invalidateQueries({ queryKey: ['settings', 'workspace'] }); qc.invalidateQueries({ queryKey: ['settings', '2fa-status'] }); },
     onError: () => toast('error', 'Could not change the workspace 2FA requirement (admins only)'),
   });
-
-  // Phase 2: AI Agent settings — display name, latitude mode, grants.
-  const [agentDisplayName, setAgentDisplayName] = useState('AI Agent');
-  const [agentModeSetting, setAgentModeSetting] = useState('approve');
-  const [agentGrants, setAgentGrants] = useState<any[]>([]);
-  const [agentSaving, setAgentSaving] = useState(false);
-
-  // Phase 5: AI Agent token usage — this month's metered usage + budget.
-  const [agentUsage, setAgentUsage] = useState<any>(null);
-
-  // Phase 3: AI Agent memories — distilled facts/corrections the agent keeps.
-  const [agentMemories, setAgentMemories] = useState<any[]>([]);
-  const [newMemoryContent, setNewMemoryContent] = useState('');
-  const [newMemoryKind, setNewMemoryKind] = useState('fact');
-  const [editingMemoryId, setEditingMemoryId] = useState<string | null>(null);
-  const [editingMemoryContent, setEditingMemoryContent] = useState('');
-
-  const loadAgentSettings = async () => {
-    try {
-      const s = await apiFetch('/api/agent/settings').then(r => r.ok ? r.json() : null);
-      if (s) {
-        if (s.name) setAgentDisplayName(s.name);
-        if (s.mode) setAgentModeSetting(s.mode);
-      }
-      const g = await apiFetch('/api/agent/grants').then(r => r.ok ? r.json() : null);
-      if (g) setAgentGrants(g.grants ?? []);
-      const m = await apiFetch('/api/agent/memories').then(r => r.ok ? r.json() : null);
-      if (m) setAgentMemories(m.memories ?? []);
-      const u = await apiFetch('/api/agent/usage').then(r => r.ok ? r.json() : null);
-      if (u) setAgentUsage(u);
-    } catch { /* agent settings stay defaulted */ }
-  };
-
-  useEffect(() => {
-    if (activeTab === 'agent') loadAgentSettings();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab]);
-
-  const saveAgentSettings = async () => {
-    setAgentSaving(true);
-    try {
-      const res = await apiFetch('/api/agent/settings', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: agentDisplayName, mode: agentModeSetting }),
-      });
-      if (!res.ok) throw new Error('Failed to save agent settings');
-      toast('success', 'Agent settings saved!');
-    } catch {
-      toast('error', 'Failed to save agent settings');
-    } finally {
-      setAgentSaving(false);
-    }
-  };
-
-  const revokeAgentGrant = async (id: string) => {
-    try {
-      const res = await apiFetch(`/api/agent/grants/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to revoke grant');
-      setAgentGrants(prev => prev.filter(g => g.id !== id));
-      toast('success', 'Grant revoked — the agent will ask again for that kind of thing.');
-    } catch {
-      toast('error', 'Failed to revoke grant');
-    }
-  };
-
-  const addAgentMemory = async () => {
-    if (!newMemoryContent.trim()) return;
-    try {
-      const res = await apiFetch('/api/agent/memories', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: newMemoryContent, kind: newMemoryKind }),
-      });
-      if (!res.ok) throw new Error('Failed to add memory');
-      const body = await res.json();
-      setAgentMemories(prev => [body.memory, ...prev]);
-      setNewMemoryContent('');
-      toast('success', 'Memory saved.');
-    } catch {
-      toast('error', 'Failed to add memory');
-    }
-  };
-
-  const saveAgentMemoryEdit = async (id: string) => {
-    if (!editingMemoryContent.trim()) return;
-    try {
-      const res = await apiFetch(`/api/agent/memories/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: editingMemoryContent }),
-      });
-      if (!res.ok) throw new Error('Failed to save memory');
-      const body = await res.json();
-      setAgentMemories(prev => prev.map(m => (m.id === id ? body.memory : m)));
-      setEditingMemoryId(null);
-    } catch {
-      toast('error', 'Failed to save memory');
-    }
-  };
-
-  const deleteAgentMemory = async (id: string) => {
-    try {
-      const res = await apiFetch(`/api/agent/memories/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete memory');
-      setAgentMemories(prev => prev.filter(m => m.id !== id));
-    } catch {
-      toast('error', 'Failed to delete memory');
-    }
-  };
 
   const inviteMember = useMutation({
     mutationFn: ({ email, role }: { email: string; role: string }) =>
@@ -331,15 +226,6 @@ export default function SettingsPage() {
     onError: (err: any) => toast('error', 'Failed to update password', err?.errors?.[0]?.longMessage || err?.errors?.[0]?.message || err?.message),
   });
 
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 2 * 1024 * 1024) { toast('error', 'Image must be under 2MB'); return; }
-    const reader = new FileReader();
-    reader.onload = () => { setLogoPreview(reader.result as string); toast('success', 'Logo updated!'); };
-    reader.readAsDataURL(file);
-  };
-
   // Connected = a real channel connection exists. (Tranche A fix 14: the old
   // check read the orphan ApiKey store, so pasting any credential marked the
   // integration "Connected" even though nothing ever used the key.)
@@ -348,172 +234,6 @@ export default function SettingsPage() {
   const tabContent: Record<string, React.ReactNode> = {
     billing: <Billing />,
     outreach: <OutreachMailboxesSettings />,
-    agent: (
-      <div className="space-y-6">
-        <div>
-          <h2 className="text-[18px] font-bold text-text-main mb-0.5">AI Agent</h2>
-          <p className="text-[13px] text-text-muted">Name, latitude mode, and what the agent may do on its own.</p>
-        </div>
-        <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
-          <div className="px-6 py-5 border-b border-border bg-surface-hover/20">
-            <h3 className="text-[13px] font-bold text-text-main">Identity</h3>
-          </div>
-          <div className="p-6 space-y-3">
-            <label className="block text-[12px] font-medium text-text-muted">Display name</label>
-            <input
-              value={agentDisplayName}
-              onChange={e => setAgentDisplayName(e.target.value)}
-              placeholder="AI Agent"
-              className="w-full px-3 py-2 bg-bg border border-border rounded-[6px] text-[13px] text-text-main focus:outline-none focus:border-primary"
-            />
-            <p className="text-[12px] text-text-muted">The name the agent greets you with in the chat panel.</p>
-          </div>
-        </div>
-        <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
-          <div className="px-6 py-5 border-b border-border bg-surface-hover/20">
-            <h3 className="text-[13px] font-bold text-text-main">Latitude mode</h3>
-          </div>
-          <div className="p-6 space-y-3">
-            {([
-              { id: 'approve', label: 'Approve', desc: 'The agent states its plan in chat and does exactly what you approve.' },
-              { id: 'autonomy', label: 'Autonomy', desc: 'The agent does granted things on its own. A new kind of thing needs approval once, then joins the granted set. Sends, posts, money, deletes, and exports always need your exact approval.' },
-              { id: 'read-only', label: 'Read-only', desc: 'The agent sees everything and drafts, but changes nothing on its own.' },
-            ] as const).map(m => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setAgentModeSetting(m.id)}
-                className={`w-full text-left rounded-[8px] border px-4 py-3 ${agentModeSetting === m.id ? 'border-primary' : 'border-border'}`}
-              >
-                <span className="block text-[13px] font-semibold text-text-main">{m.label}</span>
-                <span className="block text-[12px] text-text-muted mt-0.5">{m.desc}</span>
-              </button>
-            ))}
-            <button
-              onClick={saveAgentSettings}
-              disabled={agentSaving || !agentDisplayName.trim()}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-[6px] text-[13px] font-semibold bg-text-main text-bg disabled:opacity-40"
-            >
-              {agentSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-              Save agent settings
-            </button>
-          </div>
-        </div>
-        <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
-          <div className="px-6 py-5 border-b border-border bg-surface-hover/20">
-            <h3 className="text-[13px] font-bold text-text-main">Granted in Autonomy mode</h3>
-          </div>
-          <div className="p-6 space-y-2">
-            {agentGrants.length === 0 ? (
-              <p className="text-[13px] text-text-muted">Nothing granted yet. In Autonomy mode, approving a new kind of thing once adds it here. Revoking makes the agent ask again.</p>
-            ) : (
-              agentGrants.map(g => (
-                <div key={g.id} className="flex items-center justify-between rounded-[8px] border border-border px-4 py-3">
-                  <div>
-                    <span className="block text-[13px] font-medium text-text-main">{g.toolName}</span>
-                    <span className="block text-[12px] text-text-muted">Granted {new Date(g.grantedAt).toLocaleString()}</span>
-                  </div>
-                  <button
-                    onClick={() => revokeAgentGrant(g.id)}
-                    className="px-3 py-1.5 rounded-[6px] text-[12px] border border-border text-text-main hover:bg-black/5"
-                  >
-                    Revoke
-                  </button>
-                </div>
-              ))
-            )}
-            <p className="text-[12px] text-text-muted pt-1">Sends, publishing, money, deletes, and exports never appear here — they always need your exact approval.</p>
-          </div>
-        </div>
-        <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
-          <div className="px-6 py-5 border-b border-border bg-surface-hover/20">
-            <h3 className="text-[13px] font-bold text-text-main">Memories</h3>
-          </div>
-          <div className="p-6 space-y-3">
-            <p className="text-[12px] text-text-muted">Distilled facts and corrections the agent keeps and uses in every chat. The agent never stores raw conversation, and never changes a memory on its own — only you edit or delete here. Corrections are used first, newest first.</p>
-            <div className="flex gap-2">
-              <input
-                value={newMemoryContent}
-                onChange={e => setNewMemoryContent(e.target.value)}
-                placeholder="Something for the agent to remember…"
-                className="flex-1 px-3 py-2 bg-bg border border-border rounded-[6px] text-[13px] text-text-main focus:outline-none focus:border-primary"
-              />
-              <select
-                value={newMemoryKind}
-                onChange={e => setNewMemoryKind(e.target.value)}
-                className="px-2 py-2 bg-bg border border-border rounded-[6px] text-[13px] text-text-main focus:outline-none"
-              >
-                {(['fact', 'preference', 'correction', 'decision', 'rule'] as const).map(k => (
-                  <option key={k} value={k}>{k}</option>
-                ))}
-              </select>
-              <button
-                onClick={addAgentMemory}
-                disabled={!newMemoryContent.trim()}
-                className="px-4 py-2 rounded-[6px] text-[13px] font-semibold bg-text-main text-bg disabled:opacity-40"
-              >
-                Add
-              </button>
-            </div>
-            {agentMemories.length === 0 ? (
-              <p className="text-[13px] text-text-muted">No memories yet. Say “remember that …” in chat, or add one here.</p>
-            ) : (
-              agentMemories.map(m => (
-                <div key={m.id} className="rounded-[8px] border border-border px-4 py-3">
-                  {editingMemoryId === m.id ? (
-                    <div className="flex gap-2">
-                      <input
-                        value={editingMemoryContent}
-                        onChange={e => setEditingMemoryContent(e.target.value)}
-                        className="flex-1 px-3 py-2 bg-bg border border-border rounded-[6px] text-[13px] text-text-main focus:outline-none focus:border-primary"
-                      />
-                      <button onClick={() => saveAgentMemoryEdit(m.id)} className="px-3 py-1.5 rounded-[6px] text-[12px] font-semibold bg-text-main text-bg">Save</button>
-                      <button onClick={() => setEditingMemoryId(null)} className="px-3 py-1.5 rounded-[6px] text-[12px] border border-border text-text-main">Cancel</button>
-                    </div>
-                  ) : (
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <span className="inline-block text-[11px] px-1.5 py-0.5 rounded-md border mr-2" style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}>{m.kind}</span>
-                        <span className="text-[13px] text-text-main">{m.content}</span>
-                        <span className="block text-[12px] text-text-muted mt-0.5">{new Date(m.createdAt).toLocaleString()}</span>
-                      </div>
-                      <div className="flex gap-1 shrink-0">
-                        <button onClick={() => { setEditingMemoryId(m.id); setEditingMemoryContent(m.content); }} className="px-2.5 py-1 rounded-[6px] text-[12px] border border-border text-text-main hover:bg-black/5">Edit</button>
-                        <button onClick={() => deleteAgentMemory(m.id)} className="px-2.5 py-1 rounded-[6px] text-[12px] border border-border text-text-main hover:bg-black/5">Delete</button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-        <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
-          <div className="px-6 py-5 border-b border-border bg-surface-hover/20">
-            <h3 className="text-[13px] font-bold text-text-main">Token usage</h3>
-          </div>
-          <div className="p-6 space-y-3">
-            {!agentUsage ? (
-              <p className="text-[13px] text-text-muted">Usage loads with the rest of this tab.</p>
-            ) : (
-              <>
-                <p className="text-[13px] text-text-main">
-                  {agentUsage.used.toLocaleString()} of {agentUsage.budget.toLocaleString()} tokens used in {agentUsage.month}
-                  {agentUsage.plan ? ` · plan ${agentUsage.plan}` : ''}
-                </p>
-                <div className="h-2 rounded-full bg-black/10 overflow-hidden">
-                  <div className="h-full bg-primary rounded-full" style={{ width: `${Math.min(100, agentUsage.pct)}%` }} />
-                </div>
-                <p className="text-[12px] text-text-muted">
-                  {agentUsage.input.toLocaleString()} input · {agentUsage.output.toLocaleString()} output · {agentUsage.remaining.toLocaleString()} remaining.
-                  Budgets are provisional and reset on the 1st of each month. At 100% the agent pauses new chats until the reset.
-                </p>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-    ),
     general: (
       <div className="space-y-6">
         <div>
@@ -525,16 +245,14 @@ export default function SettingsPage() {
             <h3 className="text-[13px] font-bold text-text-main">Workspace</h3>
           </div>
           <div className="p-6 space-y-5">
+            {/* No logo upload: there is no logo storage yet, and the old
+                control previewed locally + toasted "Logo updated!"
+                without persisting anything (Phase 2 Slice 5). The
+                initial avatar is the honest placeholder until storage
+                exists. */}
             <div className="flex items-center gap-5">
               <div className="w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center text-2xl font-bold text-primary shrink-0 select-none overflow-hidden">
-                {logoPreview ? <img src={logoPreview} alt="logo" className="w-full h-full object-cover" /> : wsName.charAt(0)}
-              </div>
-              <div>
-                <input ref={logoInputRef} type="file" accept="image/png,image/jpeg,image/svg+xml" className="hidden" onChange={handleLogoUpload} />
-                <button onClick={() => logoInputRef.current?.click()} className="flex items-center gap-1.5 text-[13px] font-semibold text-primary hover:opacity-80 transition-opacity">
-                  <Upload className="w-3.5 h-3.5" /> Upload logo
-                </button>
-                <p className="text-[11px] text-text-muted mt-0.5">PNG, JPG or SVG. Max 2MB.</p>
+                {wsName.charAt(0)}
               </div>
             </div>
             <div>
@@ -732,66 +450,7 @@ export default function SettingsPage() {
       </div>
     ),
 
-    api: (
-      <div className="space-y-6">
-        <div>
-          <h2 className="text-[18px] font-bold text-text-main mb-0.5">API & Webhooks</h2>
-          <p className="text-[13px] text-text-muted">Connect external applications and lead capture forms to your CRM.</p>
-        </div>
-
-        <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
-          <div className="px-6 py-5 border-b border-border bg-surface-hover/20">
-            <h3 className="text-[13px] font-bold text-text-main">Lead Capture Form Webhook</h3>
-          </div>
-          <div className="p-6 space-y-4">
-            <p className="text-[13px] text-text-muted leading-relaxed">
-              Use this webhook URL in your external websites to automatically send new leads into Stone AIO.
-              The form should send a <code className="text-primary font-mono text-[11px] bg-primary/10 px-1 py-0.5 rounded">POST</code> request with a JSON payload containing <code className="text-primary font-mono text-[11px] bg-primary/10 px-1 py-0.5 rounded">firstName</code>, <code className="text-primary font-mono text-[11px] bg-primary/10 px-1 py-0.5 rounded">lastName</code>, <code className="text-primary font-mono text-[11px] bg-primary/10 px-1 py-0.5 rounded">email</code>, and <code className="text-primary font-mono text-[11px] bg-primary/10 px-1 py-0.5 rounded">phone</code>.
-            </p>
-
-            <div>
-              <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1.5">Webhook URL</label>
-              <div className="flex items-center gap-2">
-                <input readOnly value={`${window.location.origin}/f/${wsId}`}
-                  className="flex-1 px-3 py-2 bg-surface-hover border border-border rounded-[6px] text-[12px] text-text-main font-mono focus:outline-none focus:ring-1 focus:ring-primary/50" />
-                <button onClick={() => { navigator.clipboard?.writeText(`${window.location.origin}/f/${wsId}`); toast('success', 'Copied URL!'); }}
-                  className="w-9 h-9 flex items-center justify-center rounded-[6px] border border-border text-text-muted hover:text-primary hover:border-primary/40 transition-colors bg-bg shrink-0">
-                  <Copy className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="bg-bg rounded-lg border border-border mt-6 overflow-hidden">
-              <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-surface-hover/30">
-                <h4 className="text-[12px] font-bold text-text-main">Example JavaScript Payload</h4>
-                <button onClick={() => { 
-                  const code = `fetch('${window.location.origin}/f/${wsId}', {\n  method: 'POST',\n  headers: { 'Content-Type': 'application/json' },\n  body: JSON.stringify({\n    firstName: 'John',\n    lastName: 'Doe',\n    email: 'john@example.com',\n    phone: '555-0199'\n  })\n});`;
-                  navigator.clipboard?.writeText(code); 
-                  toast('success', 'Copied code snippet!'); 
-                }}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-border bg-surface text-[11px] font-semibold text-text-muted hover:text-primary hover:border-primary/40 transition-colors">
-                  <Copy className="w-3 h-3" /> Copy Code
-                </button>
-              </div>
-              <div className="p-4 overflow-x-auto">
-                <pre className="text-[12px] font-mono text-text-muted whitespace-pre">
-{`fetch('${window.location.origin}/f/${wsId}', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({
-    firstName: 'John',
-    lastName: 'Doe',
-    email: 'john@example.com',
-    phone: '555-0199'
-  })
-});`}
-                </pre>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    ),
+    capture: <LeadCaptureKit />,
 
     notifications: (
       <div className="space-y-6">

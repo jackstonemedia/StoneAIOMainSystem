@@ -110,6 +110,8 @@ import {
   isSafeRedirectUrl,
 } from '../lib/crypto-tokens.js';
 import { env } from '../../infrastructure/config/env.js';
+import { requirePlan, assertPlan } from '../middleware/plan-guard.js';
+import { EMAIL_AND_AUTOMATION_PLAN } from '../services/billing/plans.js';
 import { recomputeLeadScore } from '../services/crm.service.js';
 
 const router = Router();
@@ -449,15 +451,56 @@ router.post('/campaigns/:campaignId/recipients/:contactId/reply', asyncHandler(a
 
 router.get('/automations', asyncHandler(async (req, res) => {
   const { db } = await import('../../infrastructure/database/client.js');
+  const { automationCounts } = await import('../services/email-marketing/recipes.js');
   const automations = await db.automation.findMany({
     where: { workspaceId: getWid(req) },
     orderBy: { updatedAt: 'desc' },
     include: { _count: { select: { enrollments: true } } },
   });
-  res.json(automations);
+  // Honest counts (Phase 2 Slice 2): active = still in the automation,
+  // completed = finished/goal-met, errored = stopped on a step error.
+  const counts = await automationCounts(getWid(req));
+  res.json(automations.map((a: any) => ({
+    ...a,
+    activeCount: counts.get(a.id)?.active ?? 0,
+    completedCount: counts.get(a.id)?.completed ?? 0,
+    erroredCount: counts.get(a.id)?.errored ?? 0,
+  })));
 }));
 
-router.post('/automations', asyncHandler(async (req, res) => {
+// ── Recipes (Phase 2 Slice 2) ────────────────────────────────────────────────
+// Catalog + installed state + plan/mailbox preflight. Reads stay open;
+// activation is plan-gated in the service preflight (plain-words reasons).
+router.get('/recipes', asyncHandler(async (req, res) => {
+  const { listRecipes } = await import('../services/email-marketing/recipes.js');
+  res.json(await listRecipes(getWid(req)));
+}));
+
+router.post('/recipes/:recipeKey/preview', asyncHandler(async (req, res) => {
+  const { previewRecipe } = await import('../services/email-marketing/recipes.js');
+  try {
+    res.json({ previews: previewRecipe(req.params.recipeKey, (req.body?.config ?? {}) as Record<string, string>) });
+  } catch (err) {
+    res.status(404).json({ error: err instanceof Error ? err.message : 'Recipe not found.' });
+  }
+}));
+
+router.post('/recipes/:recipeKey/activate', asyncHandler(async (req, res) => {
+  const { activateRecipe, RecipePreflightError } = await import('../services/email-marketing/recipes.js');
+  try {
+    const result = await activateRecipe(getWid(req), req.params.recipeKey, (req.body?.config ?? {}) as Record<string, string>);
+    res.status(result.alreadyInstalled ? 200 : 201).json(result);
+  } catch (err) {
+    if (err instanceof RecipePreflightError) {
+      res.status(400).json({ error: err.message, reasons: err.reasons });
+      return;
+    }
+    const message = err instanceof Error ? err.message : 'Activation failed.';
+    res.status(/not found/i.test(message) ? 404 : 400).json({ error: message });
+  }
+}));
+
+router.post('/automations', requirePlan(EMAIL_AND_AUTOMATION_PLAN), asyncHandler(async (req, res) => {
   const { name, triggerType, triggerConfig, canvasJson, reentryAllowed, reentryCooldownDays, status } = req.body;
   if (!name || !triggerType) { res.status(400).json({ error: 'name and triggerType are required' }); return; }
   const { db } = await import('../../infrastructure/database/client.js');
@@ -485,6 +528,20 @@ router.get('/automations/:automationId', asyncHandler(async (req, res) => {
 
 router.patch('/automations/:automationId', asyncHandler(async (req, res) => {
   const { name, triggerConfig, canvasJson, status, reentryAllowed, reentryCooldownDays } = req.body;
+  if (status !== undefined && !['DRAFT', 'ACTIVE', 'PAUSED', 'ARCHIVED'].includes(status)) {
+    res.status(400).json({ error: `Unknown automation status: ${String(status)}` });
+    return;
+  }
+  // Activating is plan-gated (Phase 2 Slice 2); pausing/editing never is —
+  // a downgraded workspace can always stop its automations.
+  if (status === 'ACTIVE') {
+    try {
+      await assertPlan(getWid(req), EMAIL_AND_AUTOMATION_PLAN);
+    } catch (err) {
+      res.status(403).json({ error: err instanceof Error ? err.message.replace(' (PLAN_REQUIRED)', '') : 'Plan required.', code: 'PLAN_REQUIRED', requiredPlan: EMAIL_AND_AUTOMATION_PLAN });
+      return;
+    }
+  }
   const { db } = await import('../../infrastructure/database/client.js');
   await db.automation.updateMany({
     where: { id: req.params.automationId, workspaceId: getWid(req) },
@@ -509,7 +566,7 @@ router.delete('/automations/:automationId', asyncHandler(async (req, res) => {
 // Slice 1c: manual enrollment — the "Enroll" button in AutomationsList.
 // Only MANUAL_ENROLLMENT automations accept it; the service throws a
 // plain-words error otherwise (surfaced as 400 here).
-router.post('/automations/:automationId/enroll', asyncHandler(async (req, res) => {
+router.post('/automations/:automationId/enroll', requirePlan(EMAIL_AND_AUTOMATION_PLAN), asyncHandler(async (req, res) => {
   const { contactId } = req.body as { contactId?: unknown };
   if (typeof contactId !== 'string' || !contactId.trim()) {
     res.status(400).json({ error: 'contactId is required.' });
@@ -529,6 +586,53 @@ router.post('/automations/:automationId/enroll', asyncHandler(async (req, res) =
     const message = err instanceof Error ? err.message : 'Enrollment failed.';
     const status = /not found/i.test(message) ? 404 : 400;
     res.status(status).json({ error: message });
+  }
+}));
+
+// Phase 2 Slice 2: bulk enroll (by contactIds or tag, capped, per-contact results).
+router.post('/automations/:automationId/enroll-bulk', requirePlan(EMAIL_AND_AUTOMATION_PLAN), asyncHandler(async (req, res) => {
+  const { bulkEnroll } = await import('../services/email-marketing/recipes.js');
+  try {
+    res.json(await bulkEnroll(getWid(req), req.params.automationId, {
+      contactIds: Array.isArray(req.body?.contactIds) ? req.body.contactIds : undefined,
+      tag: typeof req.body?.tag === 'string' ? req.body.tag : undefined,
+    }));
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Bulk enrollment failed.';
+    res.status(/not found/i.test(message) ? 404 : 400).json({ error: message });
+  }
+}));
+
+// Phase 2 Slice 2: enrollments list with honest counts + lastError visibility.
+router.get('/automations/:automationId/enrollments', asyncHandler(async (req, res) => {
+  const { listEnrollments } = await import('../services/email-marketing/recipes.js');
+  const page = Math.max(1, parseInt(String(req.query.page ?? '1'), 10) || 1);
+  const pageSize = Math.min(200, Math.max(1, parseInt(String(req.query.pageSize ?? '50'), 10) || 50));
+  try {
+    res.json(await listEnrollments(getWid(req), req.params.automationId, page, pageSize));
+  } catch (err) {
+    res.status(404).json({ error: err instanceof Error ? err.message : 'Automation not found.' });
+  }
+}));
+
+// Phase 2 Slice 2: preview email steps with sample data. Renders only — no send.
+router.get('/automations/:automationId/preview', asyncHandler(async (req, res) => {
+  const { previewAutomation } = await import('../services/email-marketing/recipes.js');
+  try {
+    res.json(await previewAutomation(getWid(req), req.params.automationId));
+  } catch (err) {
+    res.status(404).json({ error: err instanceof Error ? err.message : 'Automation not found.' });
+  }
+}));
+
+// Phase 2 Slice 2: send a labeled test to the requester's own mailbox inbox.
+router.post('/automations/:automationId/send-test', requirePlan(EMAIL_AND_AUTOMATION_PLAN), asyncHandler(async (req, res) => {
+  const { sendAutomationTestToMe } = await import('../services/email-marketing/recipes.js');
+  try {
+    res.json({ ok: true, ...(await sendAutomationTestToMe(getWid(req), req.params.automationId)) });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Test send failed.';
+    res.status(/not found/i.test(message) ? 404 : 400).json({ error: message });
   }
 }));
 

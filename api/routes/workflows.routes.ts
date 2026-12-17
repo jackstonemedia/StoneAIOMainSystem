@@ -552,7 +552,12 @@ router.post('/:id/definition', async (req, res) => {
     const workspaceId = req.workspaceId!;
 
     // 1. Verify workspace ownership
-    await db.workflow.findFirstOrThrow({ where: { id: workflowId, workspaceId } });
+    const workflow = await db.workflow.findFirstOrThrow({ where: { id: workflowId, workspaceId } });
+    // Phase 2 Slice 2: saving a definition used to recreate every trigger
+    // subscription/schedule/webhook as inactive — editing a published
+    // workflow silently killed its live triggers until re-publish. Preserve
+    // activation: published workflows keep active triggers after a save.
+    const triggersActive = (workflow as any).status === 'published';
 
     // 2. Save definition
     await db.nativeWorkflowDefinition.upsert({
@@ -585,20 +590,20 @@ router.post('/:id/definition', async (req, res) => {
       if (type === 'trigger.schedule') {
         const cron = config.cronExpression || '* * * * *';
         await db.workflowSchedule.create({
-          data: { workspaceId, workflowId, nodeId: node.id, cronExpr: cron, timezone: 'UTC', active: false } as any,
+          data: { workspaceId, workflowId, nodeId: node.id, cronExpr: cron, timezone: 'UTC', active: triggersActive } as any,
         });
       } else if (type === 'trigger.webhook') {
         const method = config.method || 'POST';
         const path = existingWebhookMap.get(node.id) || `/hooks/${nanoid(16)}`;
         await db.workflowWebhook.create({
-          data: { workspaceId, workflowId, nodeId: node.id, method, path, active: false } as any,
+          data: { workspaceId, workflowId, nodeId: node.id, method, path, active: triggersActive } as any,
         });
       } else if (type === 'trigger.crm_event') {
         const eventStr = config.eventType || 'contact.created';
         const [entityType, eventType] = eventStr.split('.');
         const filters = config.filters || {};
         await db.crmTriggerSubscription.create({
-          data: { workspaceId, workflowId, nodeId: node.id, entityType, eventType, active: false, filtersJson: JSON.stringify(filters) } as any,
+          data: { workspaceId, workflowId, nodeId: node.id, entityType, eventType, active: triggersActive, filtersJson: JSON.stringify(filters) } as any,
         });
       }
     }
@@ -618,7 +623,21 @@ router.post('/:id/definition', async (req, res) => {
       }
     }
 
-    res.json({ success: true });
+    // Re-arm schedulers/registry for a published workflow (same as publish).
+    if (triggersActive) {
+      const { schedulerService } = await import('../services/workflow-engine/scheduler.service.js');
+      const schedules = await db.workflowSchedule.findMany({ where: { workflowId } });
+      for (const schedule of schedules) {
+        schedulerService.scheduleWorkflow({ ...schedule, active: true } as any);
+      }
+      const webhooks = await db.workflowWebhook.findMany({ where: { workflowId } });
+      if (webhooks.length > 0) {
+        const { webhookRegistry } = await import('../services/workflow-engine/webhook-registry.js');
+        await webhookRegistry.reload();
+      }
+    }
+
+    res.json({ success: true, triggersActive });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
   }

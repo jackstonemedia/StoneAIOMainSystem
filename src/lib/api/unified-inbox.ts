@@ -14,6 +14,7 @@ export interface UnifiedThread {
   unreadCount: number;
   status: string;
   assignedUserId: string | null;
+  snoozedUntil: string | null;
 }
 
 export interface UnifiedMessage {
@@ -54,4 +55,19 @@ export const unifiedInboxApi = {
 
   markRead: (source: UnifiedSource, id: string) =>
     apiClient.post(`/inbox/unified/${source}/${id}/mark-read`).then((r) => r.data),
+
+  // Assign / snooze / archive / status (Phase 2 Slice 5).
+  patchThread: (
+    source: UnifiedSource,
+    id: string,
+    patch: { assignedUserId?: string | null; status?: string; snoozedUntil?: string | null },
+  ) =>
+    apiClient
+      .patch<{ thread: UnifiedThread }>(`/inbox/unified/${source}/${id}`, patch)
+      .then((r) => r.data),
+
+  members: () =>
+    apiClient
+      .get<{ members: { userId: string; role: string; displayName: string }[] }>('/inbox/unified/members')
+      .then((r) => r.data.members),
 };

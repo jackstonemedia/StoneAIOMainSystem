@@ -24,7 +24,8 @@ import { NativeConfigPanel } from '../../components/builder/native/NativeConfigP
 import { RunLogPanel } from '../../components/builder/RunLogPanel';
 
 import { nanoid } from 'nanoid';
-import { apiClient } from '../../lib/apiClient';
+import { apiClient, extractApiError } from '../../lib/apiClient';
+import { useToast } from '../../components/ui/Toast';
 
 const NODE_TYPES = {
   nativeStep: NativeStepNode,
@@ -34,6 +35,7 @@ const NODE_TYPES = {
 export default function WorkflowBuilder() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { toast } = useToast();
 
   // Basic Details
   const { data: workflow, isLoading: isLoadingWorkflow, error } = useWorkflow(id!);
@@ -382,25 +384,35 @@ export default function WorkflowBuilder() {
         nodeImplType: n.data.nodeImplType ?? n.data.nodeImpl?.type ?? n.data.node?.type ?? n.type,
       }
     }));
-    await saveNativeDef.mutateAsync({ nodes: payloadNodes, edges });
-
-    if (title !== workflow?.name) {
-      await updateWorkflow.mutateAsync({ name: title });
+    try {
+      await saveNativeDef.mutateAsync({ nodes: payloadNodes, edges });
+      if (title !== workflow?.name) {
+        await updateWorkflow.mutateAsync({ name: title });
+      }
+    } catch (err) {
+      // Phase 2 Slice 2: save failures were silent (unhandled rejection,
+      // canvas still looked saved). Say so, keep the dirty flag, and let
+      // callers (test/run/publish) abort instead of running stale state.
+      toast('error', 'Save failed', extractApiError(err));
+      throw err;
     }
 
     setIsDirty(false);
     setSaveSuccess(true);
     setTimeout(() => setSaveSuccess(false), 2000);
-  }, [nodes, edges, title, workflow, saveNativeDef, updateWorkflow]);
+  }, [nodes, edges, title, workflow, saveNativeDef, updateWorkflow, toast]);
 
   const handleTest = useCallback(async () => {
+    // Phase 2 Slice 2 honesty: "Test" runs the workflow for real — emails
+    // send, records change. There is no dry-run engine yet, so say so.
+    if (!window.confirm('Test runs this workflow for real — emails will send and records will change. Continue?')) return;
     setTestError(null);
     try {
       await handleSave();
       const run = await testNative.mutateAsync({});
       setSelectedRunId(run.runId);
     } catch (e: any) {
-      setTestError(e.message ?? 'Test failed');
+      setTestError(extractApiError(e));
     }
   }, [handleSave, testNative]);
 
@@ -413,25 +425,31 @@ export default function WorkflowBuilder() {
       const run = await runWorkflow.mutateAsync({});
       setSelectedRunId(run.runId);
     } catch (e: any) {
-      setTestError(e.message ?? 'Run failed');
+      setTestError(extractApiError(e));
     }
   }, [handleSave, runWorkflow]);
 
   const handleTogglePublish = useCallback(async () => {
-    if (isDirty) {
-      await handleSave();
+    try {
+      if (isDirty) {
+        await handleSave();
+      }
+      if (workflow?.status === 'published') {
+        await pauseNative.mutateAsync();
+        toast('success', 'Workflow paused');
+      } else {
+        await publishNative.mutateAsync();
+        toast('success', 'Workflow published');
+      }
+    } catch (err) {
+      toast('error', workflow?.status === 'published' ? 'Pause failed' : 'Publish failed', extractApiError(err));
     }
-    if (workflow?.status === 'published') {
-      await pauseNative.mutateAsync();
-    } else {
-      await publishNative.mutateAsync();
-    }
-  }, [workflow, pauseNative, publishNative, isDirty, handleSave]);
+  }, [workflow, pauseNative, publishNative, isDirty, handleSave, toast]);
 
   // --- Keyboard shortcuts ---
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.key === 's') { e.preventDefault(); handleSave(); }
+      if (e.ctrlKey && e.key === 's') { e.preventDefault(); handleSave().catch(() => {}); }
       if (e.ctrlKey && !e.shiftKey && e.key === 'z') { e.preventDefault(); undo(); }
       if (e.ctrlKey && e.shiftKey && e.key === 'z') { e.preventDefault(); redo(); }
     };
@@ -507,9 +525,10 @@ export default function WorkflowBuilder() {
 
           <button
             onClick={handleTest}
+            title="Runs the workflow for real — emails send and records change. There is no dry run yet."
             className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-text-main bg-bg hover:bg-surface border border-border rounded-lg"
           >
-            <Play className="w-3.5 h-3.5" /> Test
+            <Play className="w-3.5 h-3.5" /> Test (sends for real)
           </button>
 
           <button
@@ -521,7 +540,7 @@ export default function WorkflowBuilder() {
           </button>
 
           <button
-            onClick={handleSave}
+            onClick={() => handleSave().catch(() => {})}
             disabled={!isDirty}
             className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-text-main bg-bg hover:bg-surface border border-border rounded-lg disabled:opacity-50"
           >

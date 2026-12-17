@@ -144,7 +144,7 @@ describe('Billing Security & Plan Guardrails (C2 & C7)', () => {
         .send({ sessionId: 'cs_foreign_session' });
 
       expect(res.status).toBe(403);
-      expect(res.body.error).toContain('Forbidden: Checkout session belongs to a different workspace');
+      expect(res.body.error).toContain('Forbidden: Checkout session does not belong to this workspace');
       expect(mockWorkspaceUpdate).not.toHaveBeenCalled();
     });
 

@@ -74,6 +74,14 @@
     const urlParams = new URLSearchParams(window.location.search);
     const TOKEN = urlParams.get('token');
     const ORIGIN = urlParams.get('origin');
+    // Only talk to the parent page that embedded us (loader passes its
+    // origin). Messages from any other origin are ignored, and our
+    // postMessages are addressed to that origin instead of '*'.
+    let PARENT_ORIGIN = null;
+    try { PARENT_ORIGIN = ORIGIN ? new URL(ORIGIN).origin : null; } catch (e) { PARENT_ORIGIN = null; }
+    function postToParent(msg) {
+      window.parent.postMessage(msg, PARENT_ORIGIN || '*');
+    }
     
     // State
     let conversationId = localStorage.getItem(`inbox_conv_${TOKEN}`);
@@ -92,7 +100,7 @@
 
     // Notify parent to close
     function closeWidget() {
-      window.parent.postMessage({ type: 'widget:close' }, '*');
+      postToParent({ type: 'widget:close' });
     }
 
     // Auto-resize textarea
@@ -143,7 +151,16 @@
       const isMe = msg.senderType === 'contact';
       const div = document.createElement('div');
       div.className = `message ${isMe ? 'outgoing' : 'incoming'}`;
-      div.innerHTML = `<div class="bubble">${msg.content.replace(/\\n/g, '<br>')}</div>`;
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      // Message content is plain text, never HTML: build it with
+      // textContent so markup in a message renders as text instead
+      // of executing in the visitor's page.
+      String(msg.content == null ? '' : msg.content).split('\n').forEach((line, idx) => {
+        if (idx > 0) bubble.appendChild(document.createElement('br'));
+        bubble.appendChild(document.createTextNode(line));
+      });
+      div.appendChild(bubble);
       messagesList.appendChild(div);
       scrollToBottom();
     }
@@ -190,7 +207,9 @@
           body: JSON.stringify({ contact: { name, email } })
         });
         const data = await res.json();
-        
+        if (!res.ok || !data.conversation) {
+          throw new Error(data.error || 'Failed to start chat');
+        }
         conversationId = data.conversation.id;
         contactId = data.contact.id;
         
@@ -215,7 +234,7 @@
         if (data.type === 'message.created' && data.payload.senderType === 'agent') {
           appendMessage(data.payload);
           // Notify parent frame if closed
-          window.parent.postMessage({ type: 'widget:unread', count: 1 }, '*');
+          postToParent({ type: 'widget:unread', count: 1 });
         }
       };
     }
@@ -228,8 +247,37 @@
       scrollToBottom();
     }
 
+    // Channel config: name, color, welcome message come from the
+    // business's live-chat settings, not hardcoded defaults.
+    async function loadChannelConfig() {
+      if (!TOKEN) return;
+      try {
+        const res = await fetch('/api/widget/channels/current', {
+          headers: { 'x-inbox-token': TOKEN }
+        });
+        if (!res.ok) return;
+        const cfg = await res.json();
+        if (cfg.name) {
+          document.getElementById('header-title').textContent = cfg.name;
+          document.getElementById('chat-title').textContent = cfg.name;
+        }
+        if (cfg.welcomeMessage) {
+          document.getElementById('welcome-msg').textContent = cfg.welcomeMessage;
+        }
+        if (cfg.widgetColor && /^#[0-9a-fA-F]{3,8}$/.test(cfg.widgetColor)) {
+          document.documentElement.style.setProperty('--primary', cfg.widgetColor);
+          document.documentElement.style.setProperty('--bubble-out', cfg.widgetColor);
+        }
+      } catch (err) {
+        // Defaults stay — config is cosmetic, chat still works.
+      }
+    }
+    loadChannelConfig();
+
     // Init
     window.addEventListener('message', (e) => {
+      if (PARENT_ORIGIN && e.origin !== PARENT_ORIGIN) return;
+      if (!e.data || typeof e.data !== 'object') return;
       if (e.data.type === 'widget:open') {
         if (!isConnected) {
           isConnected = true;
@@ -243,7 +291,7 @@
     });
 
     // Notify ready
-    window.parent.postMessage({ type: 'widget:ready' }, '*');
+    postToParent({ type: 'widget:ready' });
   </script>
 </body>
 </html>

@@ -27,7 +27,7 @@ interface Company {
   updatedAt?: string;
 }
 
-const ALL_COLUMNS = ['Account Name', 'Website / Domain', 'Industry', 'Headquarters', 'Employees', 'Revenue', 'Description'];
+const ALL_COLUMNS = ['Company Name', 'Website / Domain', 'Industry', 'Headquarters', 'Employees', 'Revenue', 'Description'];
 
 export default function Companies() {
   const qc = useQueryClient();
@@ -99,7 +99,7 @@ export default function Companies() {
       qc.invalidateQueries({ queryKey: ['companies'] });
       setNewCompany({ name: '', website: '', industry: '', employees: '', location: '', description: '', revenue: '', logoUrl: '' });
       setPanelOpen(null);
-      toast('success', 'Account created successfully');
+      toast('success', 'Company created successfully');
     },
     onError: (err: any) => toast('error', err.message || 'Failed to create company')
   });
@@ -112,7 +112,7 @@ export default function Companies() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['companies'] });
-      toast('success', 'Account removed');
+      toast('success', 'Company removed');
     }
   });
 
@@ -218,7 +218,7 @@ export default function Companies() {
             <Search className="w-4 h-4 absolute left-3 text-text-muted" />
             <input
               type="text"
-              placeholder="Search Accounts"
+              placeholder="Search Companies"
               value={searchQuery}
               onChange={e => {
                 setSearchQuery(e.target.value);
@@ -229,7 +229,7 @@ export default function Companies() {
           </div>
 
           <button onClick={() => setPanelOpen('new_company')} className="btn-secondary">
-            <Plus className="w-4 h-4" /> Add Account
+            <Plus className="w-4 h-4" /> Add Company
           </button>
 
           <div className="w-[1px] h-5 bg-border mx-1" />
@@ -314,9 +314,9 @@ export default function Companies() {
                   </button>
                 </th>
 
-                {visibleCols.has('Account Name') && (
+                {visibleCols.has('Company Name') && (
                   <th className="p-3 text-[13px] font-bold text-text-muted whitespace-nowrap">
-                    Account Name
+                    Company Name
                   </th>
                 )}
                 {visibleCols.has('Website / Domain') && (
@@ -351,7 +351,7 @@ export default function Companies() {
                       onClick={() => setPanelOpen('new_company')}
                       className="mt-3 px-4 py-2 bg-primary text-white rounded-lg text-[13px] font-bold shadow-sm"
                     >
-                      + Add Account
+                      + Add Company
                     </button>
                   </td>
                 </tr>
@@ -377,7 +377,7 @@ export default function Companies() {
                       </button>
                     </td>
 
-                    {visibleCols.has('Account Name') && (
+                    {visibleCols.has('Company Name') && (
                       <td className="p-3">
                         <div className="flex items-center gap-3">
                           <span className="text-[13px] font-bold text-text-main hover:text-primary transition-colors">
@@ -589,7 +589,7 @@ export default function Companies() {
         </div>
       </div>
 
-      {/* ── SlideOver Panels (New Account, Filter, Manage Columns) ── */}
+      {/* ── SlideOver Panels (New Company, Filter, Manage Columns) ── */}
       <AnimatePresence>
         {panelOpen && (
           <>
@@ -609,7 +609,7 @@ export default function Companies() {
             >
               <div className="px-6 py-5 flex items-center justify-between border-b border-border bg-surface-hover/50">
                 <h2 className="text-[16px] font-bold text-text-main">
-                  {panelOpen === 'filter' ? 'Advanced Account Filters' : panelOpen === 'manage' ? 'Manage Columns' : 'Create New Account'}
+                  {panelOpen === 'filter' ? 'Advanced Company Filters' : panelOpen === 'manage' ? 'Manage Columns' : 'Create New Company'}
                 </h2>
                 <button
                   onClick={() => setPanelOpen(null)}
@@ -625,7 +625,7 @@ export default function Companies() {
                   <div className="space-y-4">
                     <div className="space-y-1.5">
                       <label className="text-[12px] font-bold text-text-main">
-                        Company / Account Name <span className="text-red-400">*</span>
+                        Company Name <span className="text-red-400">*</span>
                       </label>
                       <input
                         type="text"
@@ -900,7 +900,7 @@ export default function Companies() {
                   }}
                   className="px-4 py-2 rounded-lg text-[13px] font-bold bg-primary text-white shadow-sm hover:opacity-90 disabled:opacity-50"
                 >
-                  {panelOpen === 'new_company' ? 'Create Account' : 'Apply'}
+                  {panelOpen === 'new_company' ? 'Create Company' : 'Apply'}
                 </button>
               </div>
             </motion.div>

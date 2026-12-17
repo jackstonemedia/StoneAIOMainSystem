@@ -1,9 +1,10 @@
 /**
- * Public Booking Page — Stone AIO
+ * Public Booking Page.
  *
- * Standalone, unauthenticated scheduling interface for prospective clients and leads.
- * Allows picking appointment duration, selecting a date and time slot, entering contact info,
- * and receiving instant calendar invites (.ics, Google Calendar, Outlook).
+ * Standalone, unauthenticated scheduling interface for a business's leads.
+ * Carries the workspace's name only — no platform branding. Slots are in
+ * the business's booking timezone (shown on the page); calendar invites via
+ * .ics / Google / Outlook links.
  */
 
 import React, { useState, useEffect } from 'react';
@@ -32,6 +33,8 @@ interface BookingInfo {
   bookingDescription: string;
   availableDurations: number[];
   defaultDuration: number;
+  timezone?: string;
+  hours?: { days: number[]; startHour: number; endHour: number };
 }
 
 interface BookingConfirmation {
@@ -44,12 +47,8 @@ interface BookingConfirmation {
     durationMinutes: number;
     status: string;
   };
-  contact: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-  };
+  workspaceName?: string;
+  confirmationEmail?: 'sent' | 'not_configured' | 'failed';
   icsUrl?: string;
 }
 
@@ -216,7 +215,7 @@ export default function PublicBookingPage() {
     const { title, startTime, endTime } = bookingConfirmation.appointment;
     const s = new Date(startTime).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
     const e = new Date(endTime).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-    const details = encodeURIComponent('Confirmed discovery meeting with Stone AIO.');
+    const details = encodeURIComponent(`Confirmed booking with ${bookingInfo?.workspaceName || 'us'}.`);
     return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${s}/${e}&details=${details}&location=Online+Video+Meeting`;
   };
 
@@ -227,7 +226,7 @@ export default function PublicBookingPage() {
     const s = encodeURIComponent(new Date(startTime).toISOString());
     const e = encodeURIComponent(new Date(endTime).toISOString());
     const subject = encodeURIComponent(title);
-    const body = encodeURIComponent('Confirmed discovery meeting with Stone AIO.');
+    const body = encodeURIComponent(`Confirmed booking with ${bookingInfo?.workspaceName || 'us'}.`);
     return `https://outlook.office.com/calendar/0/deeplink/compose?subject=${subject}&startdt=${s}&enddt=${e}&body=${body}&location=Online+Meeting`;
   };
 
@@ -268,7 +267,11 @@ export default function PublicBookingPage() {
             <span className="text-xs uppercase tracking-widest font-bold text-blue-400 mb-2">Booking Confirmed</span>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white mb-3">You're on the calendar!</h1>
             <p className="text-slate-400 text-sm max-w-md mb-8">
-              A calendar invitation has been reserved for <strong className="text-slate-200">{name}</strong> ({email}).
+              {bookingConfirmation.confirmationEmail === 'sent' ? (
+                <>A confirmation email is on its way to <strong className="text-slate-200">{email}</strong>.</>
+              ) : (
+                <>You're booked, <strong className="text-slate-200">{name}</strong>. Add it to your calendar below so you don't miss it.</>
+              )}
             </p>
 
             <div className="w-full bg-slate-950/60 border border-slate-800/80 rounded-2xl p-5 mb-8 text-left space-y-3">
@@ -282,7 +285,7 @@ export default function PublicBookingPage() {
               </div>
               <div className="flex items-center gap-3 text-slate-200 text-sm">
                 <User className="w-4 h-4 text-blue-400 shrink-0" />
-                <span>{bookingInfo?.workspaceName || 'Stone AIO'}</span>
+                <span>{bookingInfo?.workspaceName || 'Your host'}</span>
               </div>
             </div>
 
@@ -346,10 +349,10 @@ export default function PublicBookingPage() {
             <div>
               <div className="flex items-center gap-2.5 mb-6">
                 <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center font-black text-white text-base shadow-md">
-                  S
+                  {(bookingInfo?.workspaceName || 'B').trim().charAt(0).toUpperCase()}
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white tracking-wide">{bookingInfo?.workspaceName || 'Stone AIO'}</h3>
+                  <h3 className="text-sm font-bold text-white tracking-wide">{bookingInfo?.workspaceName || 'Book a time'}</h3>
                   <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 font-medium">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                     Available to book
@@ -400,8 +403,8 @@ export default function PublicBookingPage() {
             </div>
 
             <div className="pt-8 text-[11px] text-slate-500 flex items-center justify-between">
-              <span>Powered by <strong>Stone AIO</strong></span>
-              <span>UTC Scheduling Engine</span>
+              <span>{bookingInfo?.workspaceName || ''}</span>
+              <span>{bookingInfo?.timezone ? `Times in ${bookingInfo.timezone.replace(/_/g, ' ')}` : ''}</span>
             </div>
           </div>
 
@@ -452,7 +455,8 @@ export default function PublicBookingPage() {
                     {Array.from({ length: daysInMonth }).map((_, i) => {
                       const dayNumber = i + 1;
                       const dayDate = new Date(year, month, dayNumber);
-                      const isPast = dayDate < new Date(new Date().setHours(0, 0, 0, 0));
+                      const isClosed = bookingInfo?.hours ? !bookingInfo.hours.days.includes(dayDate.getDay()) : false;
+                      const isPast = isClosed || dayDate < new Date(new Date().setHours(0, 0, 0, 0));
                       const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNumber).padStart(2, '0')}`;
                       const isSelected = selectedDate === dateStr;
 
@@ -484,7 +488,7 @@ export default function PublicBookingPage() {
                       Available Slots for {new Date(selectedDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                     </span>
                     <span className="text-[11px] text-slate-500">
-                      {slots.length} available
+                      {slots.length} available{bookingInfo?.timezone ? ` · ${bookingInfo.timezone.replace(/_/g, ' ')}` : ''}
                     </span>
                   </div>
 

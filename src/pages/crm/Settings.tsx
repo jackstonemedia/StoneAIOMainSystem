@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Settings, Users, Database, Bell, Shield, Webhook, ChevronRight, Check, Tag, Plus, Trash2 } from 'lucide-react';
+import { Database, Shield, Webhook, ChevronRight, Tag, Plus, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { TagsSettings } from './TagsSettings';
 import { apiFetch } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
 
-type SectionId = 'general' | 'users' | 'data' | 'tags' | 'notifications' | 'security' | 'integrations';
+type SectionId = 'data' | 'tags' | 'security' | 'integrations';
 
 interface Section {
   id: SectionId;
@@ -18,110 +18,26 @@ interface Section {
   link?: string;
 }
 
+// Only sections backed by real behaviour live here (Phase 2 Slice 5).
+// General / Users & Teams / Notifications persisted fields (CRM name,
+// currency, fiscal year, stage labels, admin email, default role,
+// notify toggles, weekly digest) that NO code ever read — saved and
+// ignored. They are gone until a consumer exists; team + notification
+// settings live in global Settings.
 const sections: Section[] = [
-  { id: 'general',        title: 'General',         icon: Settings,   description: 'Basic CRM settings and preferences.' },
-  { id: 'users',          title: 'Users & Teams',   icon: Users,      description: 'Manage team access and role permissions.' },
   { id: 'data',           title: 'Data Management', icon: Database,   description: 'Import, export, and manage custom fields.' },
   { id: 'tags',           title: 'Tag Management',  icon: Tag,        description: 'Rename, delete, and merge contact tags.' },
-  { id: 'notifications',  title: 'Notifications',   icon: Bell,       description: 'Configure email and in-app alerts.' },
   // Security and Integrations live in global Settings — these cards link
   // there instead of showing a "Pro" badge for a plan gate that doesn't exist.
   { id: 'security',       title: 'Security',        icon: Shield,     description: 'Permissions, audit logs, and 2FA.',         link: '/settings?tab=security' },
   { id: 'integrations',   title: 'Integrations',    icon: Webhook,    description: 'Connect external tools and webhooks.',      link: '/settings?tab=integrations' },
 ];
 
-interface FieldDef {
-  key: string;
-  label: string;
-  type: string;
-  placeholder?: string;
-}
-
-const SECTION_CONTENT: Record<SectionId, { fields: FieldDef[] }> = {
-  general: {
-    fields: [
-      { key: 'crmName',         label: 'CRM Name',         type: 'text', placeholder: 'CRM name…' },
-      { key: 'defaultCurrency', label: 'Default Currency', type: 'text', placeholder: 'Currency…' },
-      { key: 'fiscalYearStart', label: 'Fiscal Year Start',type: 'text', placeholder: 'Month…' },
-      { key: 'dealStageLabels', label: 'Deal Stage Labels',type: 'text', placeholder: 'Labels…' },
-    ],
-  },
-  users: {
-    fields: [
-      { key: 'adminEmail',  label: 'Admin Email',  type: 'email', placeholder: 'Admin email…' },
-      { key: 'defaultRole', label: 'Default Role', type: 'text',  placeholder: 'Role…' },
-      // No Invite Link field: invites are created in Settings → Team, not stored here.
-    ],
-  },
-  data: { fields: [] },
-  tags: { fields: [] },
-  notifications: {
-    fields: [
-      { key: 'notifyNewLead',   label: 'Notify on new lead',   type: 'toggle' },
-      { key: 'notifyDealWon',   label: 'Notify on deal won',   type: 'toggle' },
-      { key: 'notifyDealLost',  label: 'Notify on deal lost',  type: 'toggle' },
-      { key: 'weeklyDigest',    label: 'Weekly digest email',  type: 'toggle' },
-    ],
-  },
-  security: { fields: [] },
-  integrations: { fields: [] },
-};
-
-type SettingsForm = Record<string, string | boolean>;
-
 export default function CrmSettings() {
   const navigate = useNavigate();
-  const qc = useQueryClient();
-  const { toast } = useToast();
   const [activeSection, setActiveSection] = useState<SectionId | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [form, setForm] = useState<SettingsForm>({});
-
-  // Load the saved row (blanks when the workspace has never saved).
-  const { data: settings, isLoading: settingsLoading } = useQuery<any>({
-    queryKey: ['crm_settings'],
-    queryFn: () => apiFetch('/api/crm/settings').then(r => r.json()),
-  });
-
-  useEffect(() => {
-    if (!settings) return;
-    const next: SettingsForm = {};
-    for (const section of Object.values(SECTION_CONTENT)) {
-      for (const f of section.fields) {
-        const v = settings[f.key];
-        next[f.key] = f.type === 'toggle' ? Boolean(v) : (typeof v === 'string' ? v : '');
-      }
-    }
-    setForm(next);
-  }, [settings]);
-
-  const handleSave = async () => {
-    setSaving(true);
-    setSaveError(null);
-    try {
-      const res = await apiFetch('/api/crm/settings', {
-        method: 'PUT',
-        body: JSON.stringify(form),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || 'Save failed');
-      }
-      await qc.invalidateQueries({ queryKey: ['crm_settings'] });
-      setSaved(true);
-      setTimeout(() => setSaved(false), 2000);
-    } catch (err: any) {
-      setSaveError(err?.message || 'Save failed');
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const active = sections.find(s => s.id === activeSection);
-  const content = activeSection ? SECTION_CONTENT[activeSection] : null;
-  const showSaveButton = activeSection && activeSection !== 'tags' && activeSection !== 'data';
 
   return (
     <div className="h-full flex flex-col">
@@ -174,7 +90,7 @@ export default function CrmSettings() {
 
           {/* Expanded Section */}
           <AnimatePresence>
-            {activeSection && content && (content.fields.length > 0 || activeSection === 'tags' || activeSection === 'data') && (
+            {activeSection && (activeSection === 'tags' || activeSection === 'data') && (
               <motion.div
                 key={activeSection}
                 initial={{ opacity: 0, y: -8 }}
@@ -190,53 +106,11 @@ export default function CrmSettings() {
                 <div className="space-y-4">
                   {activeSection === 'tags' ? (
                     <TagsSettings />
-                  ) : activeSection === 'data' ? (
+                  ) : (
                     <CustomFieldsManager />
-                  ) : settingsLoading ? (
-                    <p className="text-[13px] text-text-muted">Loading saved settings…</p>
-                  ) : content.fields.map((field) => (
-                    <div key={field.key}>
-                      <label className="block text-[12px] font-semibold text-text-muted uppercase tracking-wider mb-1.5">
-                        {field.label}
-                      </label>
-                      {field.type === 'toggle' ? (
-                        <label className="relative inline-flex items-center cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(form[field.key])}
-                            onChange={e => setForm(prev => ({ ...prev, [field.key]: e.target.checked }))}
-                            className="sr-only peer"
-                          />
-                          <div className="w-9 h-5 bg-border rounded-full peer peer-checked:bg-primary peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-surface after:rounded-full after:h-4 after:w-4 after:transition-all" />
-                        </label>
-                      ) : (
-                        <input
-                          type={field.type}
-                          value={typeof form[field.key] === 'string' ? form[field.key] as string : ''}
-                          onChange={e => setForm(prev => ({ ...prev, [field.key]: e.target.value }))}
-                          placeholder={field.placeholder}
-                          className="w-full px-3.5 py-2.5 bg-surface-hover border border-border rounded-[8px] text-[13px] text-text-main focus:outline-none focus:border-primary transition-all placeholder:text-text-muted"
-                        />
-                      )}
-                    </div>
-                  ))}
+                  )}
                 </div>
 
-                {showSaveButton && (
-                  <div className="mt-6 pt-4 border-t border-border flex flex-col items-end gap-2">
-                    {saveError && (
-                      <p className="text-[12px] text-red-400">Couldn't save: {saveError}</p>
-                    )}
-                    <button
-                      onClick={handleSave}
-                      disabled={saving || settingsLoading}
-                      className="flex items-center gap-2 px-5 py-2 rounded-[8px] text-[13px] font-semibold text-white transition-all disabled:opacity-40"
-                      style={{ backgroundColor: 'var(--primary)' }}
-                    >
-                      {saved ? <><Check className="w-4 h-4" /> Saved!</> : saving ? 'Saving…' : 'Save Changes'}
-                    </button>
-                  </div>
-                )}
               </motion.div>
             )}
           </AnimatePresence>

@@ -33,9 +33,10 @@ vi.mock('../../infrastructure/database/client.js', () => ({
         if (where?.startTime) {
           const gte = where.startTime.gte ? new Date(where.startTime.gte).getTime() : -Infinity;
           const lte = where.startTime.lte ? new Date(where.startTime.lte).getTime() : Infinity;
+          const lt = where.startTime.lt ? new Date(where.startTime.lt).getTime() : Infinity;
           list = list.filter((a: any) => {
             const t = new Date(a.startTime).getTime();
-            return t >= gte && t <= lte;
+            return t >= gte && t <= lte && t < lt;
           });
         }
         // getAvailableSlots excludes cancelled / no-show in its query.
@@ -49,17 +50,24 @@ vi.mock('../../infrastructure/database/client.js', () => ({
 }));
 
 const WS = 'ws-test';
-const DAY = '2026-11-20';
+// A Monday comfortably in the future (past dates now correctly offer no
+// slots — Phase 2 Slice 1). January = PST (UTC-8).
+const DAY = '2027-01-18';
 
 function appt(startHHMM: string, endHHMM: string, status = 'scheduled') {
-  // UTC times: getAvailableSlots computes its grid in UTC, matching how
-  // the database stores appointment times.
+  // Local booking-timezone times (America/Los_Angeles, PST = UTC-8 in
+  // January): the slot grid is computed in that timezone (Phase 2 Slice 1),
+  // so a 10:00 local appointment is stored as 18:00Z.
+  const toUtc = (hhmm: string) => {
+    const [h, m] = hhmm.split(':').map(Number);
+    return new Date(Date.UTC(2027, 0, 18, h + 8, m));
+  };
   return {
     id: `apt-${startHHMM}`,
     workspaceId: WS,
     title: `Meeting ${startHHMM}`,
-    startTime: new Date(`${DAY}T${startHHMM}:00.000Z`),
-    endTime: new Date(`${DAY}T${endHHMM}:00.000Z`),
+    startTime: toUtc(startHHMM),
+    endTime: toUtc(endHHMM),
     status,
     contact: null,
   };
@@ -114,7 +122,7 @@ describe('Tier 2 fix 19 — calendar honesty', () => {
     expect(r.suggestedSlots).toEqual(['09:00', '09:30', '11:00']);
     expect(r.suggestedSlots.length).toBeLessThanOrEqual(3);
     expect(r.date).toBe(DAY);
-    expect(r.rationale).toMatch(/Free 30-minute slots on 2026-11-20, checked against the workspace's existing appointments/);
+    expect(r.rationale).toMatch(/Free 30-minute slots on 2027-01-18 \(America\/Los_Angeles\), checked against the workspace's existing appointments/);
   });
 
   it('suggest: a cancelled appointment does not block its slot', async () => {
@@ -126,7 +134,7 @@ describe('Tier 2 fix 19 — calendar honesty', () => {
   it('suggest: an empty day returns the first free slots, not canned times', async () => {
     const r = await generateAiScheduleSuggestion(WS, { date: DAY, durationMinutes: 30 });
     expect(r.suggestedSlots).toEqual(['09:00', '09:30', '10:00']);
-    expect(r.rationale).toMatch(/Free 30-minute slots on 2026-11-20/);
+    expect(r.rationale).toMatch(/Free 30-minute slots on 2027-01-18/);
   });
 
   it('suggest: a fully booked day returns no slots and says so', async () => {

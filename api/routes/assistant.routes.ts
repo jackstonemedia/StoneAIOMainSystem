@@ -544,6 +544,15 @@ router.get('/tool-calls', async (req: Request, res: Response, next: NextFunction
       limit: limit ? parseInt(limit, 10) : 100,
     });
 
+    // Opt-in true total (approvals card badge must not cap at page size).
+    if (req.query.withTotal === 'true') {
+      const total = await assistantRepo.countToolCalls(workspaceId, {
+        status,
+        userId: effectiveUserId,
+        conversationId,
+      });
+      return res.json({ items: toolCalls, total });
+    }
     res.json(toolCalls);
   } catch (err) {
     next(err);

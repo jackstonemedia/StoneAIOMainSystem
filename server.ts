@@ -24,8 +24,10 @@ import crmRouter           from './api/routes/crm.routes.js';
 import opportunitiesRouter from './api/routes/opportunities.routes.js';
 import businessRouter      from './api/routes/business.routes.js';
 import settingsRouter      from './api/routes/settings.routes.js';
+import captureRouter       from './api/routes/capture.routes.js';
 import gdprRouter          from './api/routes/gdpr.routes.js';
 import onboardingRouter    from './api/routes/onboarding.routes.js';
+import feedbackRouter      from './api/routes/feedback.routes.js';
 import workspacesRouter    from './api/routes/workspaces.routes.js';
 import notificationsRouter from './api/routes/notifications.routes.js';
 import billingRouter, { stripeWebhookHandler } from './api/routes/billing.routes.js';
@@ -173,7 +175,7 @@ async function startServer() {
   // Facebook Leads + Stripe (agent/webhook-raw-body-fix) — both were 400ing /
   // dropping signed deliveries in production for the same reason.
   app.use(
-    ['/api/hooks/meta', '/api/hooks/facebook-leads', '/api/webhooks/stripe', '/api/stripe/webhook'],
+    ['/api/hooks/meta', '/api/hooks/facebook-leads', '/api/webhooks/stripe', '/api/stripe/webhook', /^\/f\//],
     express.raw({ type: 'application/json' }),
     (req, _res, next) => {
       (req as any).rawBody = req.body;
@@ -201,6 +203,15 @@ async function startServer() {
   const aiLimiter = rateLimit({ windowMs: 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false });
   // Webhook receivers: higher limit (Stripe/Twilio burst)
   const webhookLimiter = rateLimit({ windowMs: 60 * 1000, max: 600, standardHeaders: true, legacyHeaders: false });
+  // Public lead capture: a real form gets a handful of submits a minute per
+  // visitor IP; 30/min stops trigger-spam floods without hurting real leads.
+  const captureLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many submissions, please try again in a minute.' },
+  });
   app.use('/api', apiLimiter);
 
   // ── Health Endpoints ──────────────────────────────────────────────────────
@@ -254,15 +265,18 @@ async function startServer() {
   // Uses urlencoded body parser (NOT global json parser).
   app.post('/api/hooks/twilio-sms', express.urlencoded({ extended: false }), twilioSmsHandler);
 
-  // External Form Capture webhook — mounted at /f/:workspaceId (outside /api/*)
-  // This path is intentionally outside the /api prefix so resolveWorkspace never runs.
-  app.options('/f/:workspaceId', (_req, res) => {
+  // External Form Capture webhook — mounted at /f/:publicKey (outside /api/*).
+  // The key is a CaptureSource public key, never the workspace id (legacy
+  // workspace-id URLs get a 410 migration message). Outside the /api prefix
+  // so resolveWorkspace never runs. Rate-limited; JSON and classic
+  // urlencoded form posts both work.
+  app.options('/f/:publicKey', (_req, res) => {
     res.header('Access-Control-Allow-Origin', '*');
     res.header('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.header('Access-Control-Allow-Headers', 'Content-Type');
+    res.header('Access-Control-Allow-Headers', 'Content-Type, X-Capture-Secret, X-Capture-Signature');
     res.sendStatus(200);
   });
-  app.post('/f/:workspaceId', (req, res, next) => {
+  app.post('/f/:publicKey', captureLimiter, express.urlencoded({ extended: false, limit: '32kb' }), (req, res, next) => {
     res.header('Access-Control-Allow-Origin', '*');
     next();
   }, formCaptureWebhook);
@@ -345,13 +359,18 @@ async function startServer() {
   app.use('/api/landing-pages',  landingPagesRouter);
   app.use('/api/funnels',       funnelsRouter);
   app.use('/api/settings',       settingsRouter);
+  app.use('/api/capture',        captureRouter);
   app.use('/api/gdpr',           gdprRouter);
   app.use('/api/onboarding',     onboardingRouter);
+  app.use('/api/feedback',       feedbackRouter);
   app.use('/api/workspaces',     workspacesRouter);
   app.use('/api/invites',         invitesRouter); // accept (authed; lookup is public, above)
   app.use('/api/notifications',  notificationsRouter);
-  app.use('/api/billing',        billingRouter);
-  app.use('/api',                billingRouter); // stripe + public forms
+  // Billing router paths already carry their prefix (/billing/*,
+  // /stripe/*), so it mounts ONCE at /api (Phase 2 Slice 5 — the old
+  // extra /api/billing mount only created dead /api/billing/billing/*
+  // duplicates; every client call is /api/billing/* via this mount).
+  app.use('/api',                billingRouter);
   app.use('/api/workflows',      workflowRouter);
   app.use('/api/tables',         tablesRouter);
   app.use('/api/channels',       channelsRouter);
@@ -516,7 +535,16 @@ async function startServer() {
         }
       } catch (err) { console.error('[AutomationRunner]', err); }
     });
-    console.log('✅ Email Marketing automation runner: active (1-min WAIT resumer + daily DATE_BASED)');
+    cron.schedule('*/5 * * * *', async () => {
+      try {
+        const { scanAppointmentReminders } = await import('./api/services/email-marketing/automation-runner.service.js');
+        const r = await scanAppointmentReminders();
+        if (r.enrolled > 0 || r.exited > 0) {
+          console.log(`[AutomationRunner] Appointment reminders: enrolled ${r.enrolled}, exited ${r.exited}.`);
+        }
+      } catch (err) { console.error('[AutomationRunner]', err); }
+    });
+    console.log('✅ Email Marketing automation runner: active (1-min WAIT resumer + daily DATE_BASED + 5-min appointment reminders)');
 
     // ── Lead scoring: nightly backfill (complete-platform item 7) ─────────
     // Scores decay as the 90-day windows age, so every contact is

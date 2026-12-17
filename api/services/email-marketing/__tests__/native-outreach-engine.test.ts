@@ -50,6 +50,10 @@ vi.mock('../../../../infrastructure/database/client.js', () => ({
       findMany: vi.fn(),
       update: vi.fn(),
     },
+    automation: {
+      // Phase 2 Slice 2: stop-on-reply opt-out lookup.
+      findMany: vi.fn(async () => []),
+    },
     emailEvent: {
       create: vi.fn(),
     },

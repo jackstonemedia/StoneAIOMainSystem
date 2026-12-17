@@ -7,6 +7,7 @@ import {
   RefreshCw, Trash2, ChevronDown, ChevronUp, Search, Phone,
 } from 'lucide-react';
 import type { ChannelConnection } from '../../../types/conversation';
+import { useToast } from '../../../components/ui/Toast';
 
 // ── Gmail section ─────────────────────────────────────────────────────────────
 function GmailSection({ connections, onDisconnect, onReconnect }: {
@@ -16,11 +17,18 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const qc = useQueryClient();
+  const { toast } = useToast();
 
+  // Channel toggles must never fail silently (Phase 2 Slice 5): a
+  // failed save toasts and refetches so the toggle snaps back to truth.
   const update = useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<ChannelConnection> }) =>
       channelConnectionsApi.update(id, data),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.conversations.channelConnections() }),
+    onError: (err: any) => {
+      toast('error', err?.response?.data?.error || err?.message || 'Failed to save channel settings');
+      qc.invalidateQueries({ queryKey: queryKeys.conversations.channelConnections() });
+    },
   });
 
   if (connections.length === 0) {
@@ -156,6 +164,7 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
 
 export default function ConversationsChannelsSettings() {
   const qc = useQueryClient();
+  const { toast } = useToast();
   const { data: connections = [], isLoading } = useQuery({
     queryKey: queryKeys.conversations.channelConnections(),
     queryFn: channelConnectionsApi.list,
@@ -164,6 +173,7 @@ export default function ConversationsChannelsSettings() {
   const disconnect = useMutation({
     mutationFn: (id: string) => channelConnectionsApi.disconnect(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.conversations.channelConnections() }),
+    onError: (err: any) => toast('error', err?.response?.data?.error || err?.message || 'Failed to disconnect channel'),
   });
 
   const gmailConns = connections.filter(c => c.provider === 'gmail' || c.provider === 'outlook');

@@ -13,6 +13,7 @@ import {
 } from '../schemas/validation.js';
 import { validate } from '../middleware/validate.js';
 import * as crm from '../services/crm.service.js';
+import { getContactTimeline, getCompanyTimeline } from '../services/crm-timeline.service.js';
 import { emitTrigger } from '../services/trigger-emitter.service.js';
 import { scopedFindOrThrow, findScopedStageOrThrow } from '../middleware/tenant-guard.js';
 
@@ -121,9 +122,15 @@ router.delete('/contacts/:id', async (req, res) => {
   catch (e) { dbErr(res, e); }
 });
 
+// Contact events are workspace-scoped (Phase 2 Slice 4): the contact is
+// looked up in this workspace first, so one workspace cannot read or write
+// another's activity. `metadata` (object) and `metadataJson` (string) are
+// both accepted — the UI sends `metadata`, which used to be dropped.
 router.get('/contacts/:id/events', async (req, res) => {
   try {
     const { db } = await import('../../infrastructure/database/client.js');
+    const contact = await db.contact.findFirst({ where: { id: req.params.id, workspaceId: req.workspaceId }, select: { id: true } });
+    if (!contact) return res.status(404).json({ error: 'Not found' });
     const events = await db.contactEvent.findMany({
       where: { contactId: req.params.id },
       orderBy: { createdAt: 'desc' },
@@ -136,16 +143,54 @@ router.get('/contacts/:id/events', async (req, res) => {
 router.post('/contacts/:id/events', async (req, res) => {
   try {
     const { db } = await import('../../infrastructure/database/client.js');
+    const contact = await db.contact.findFirst({ where: { id: req.params.id, workspaceId: req.workspaceId }, select: { id: true } });
+    if (!contact) return res.status(404).json({ error: 'Not found' });
+    if (typeof req.body?.type !== 'string' || !req.body.type.trim() || typeof req.body?.content !== 'string' || !req.body.content.trim()) {
+      return res.status(400).json({ error: 'type and content are required' });
+    }
+    const metadataJson =
+      typeof req.body.metadataJson === 'string'
+        ? req.body.metadataJson
+        : req.body.metadata !== undefined && req.body.metadata !== null
+          ? JSON.stringify(req.body.metadata)
+          : null;
     const event = await db.contactEvent.create({
       data: {
         contactId: req.params.id,
         type: req.body.type,
-        title: req.body.title,
+        title: typeof req.body.title === 'string' && req.body.title.trim() ? req.body.title : 'Note',
         content: req.body.content,
-        metadataJson: req.body.metadataJson
+        metadataJson,
       }
     });
     res.json(event);
+  } catch (e) { dbErr(res, e); }
+});
+
+// Unified timeline (Phase 2 Slice 4): merged, deduped history across
+// events, conversations, appointments, opportunities, tasks, automations,
+// campaigns, feedback, capture, and AI-assistant events.
+router.get('/contacts/:id/timeline', async (req, res) => {
+  try {
+    const page = await getContactTimeline(req.params.id, req.workspaceId!, {
+      kind: typeof req.query.kind === 'string' ? req.query.kind : undefined,
+      cursor: typeof req.query.cursor === 'string' ? req.query.cursor : undefined,
+      limit: req.query.limit ? parseInt(String(req.query.limit)) : undefined,
+    });
+    if (!page) return res.status(404).json({ error: 'Not found' });
+    res.json(page);
+  } catch (e) { dbErr(res, e); }
+});
+
+router.get('/companies/:id/timeline', async (req, res) => {
+  try {
+    const page = await getCompanyTimeline(req.params.id, req.workspaceId!, {
+      kind: typeof req.query.kind === 'string' ? req.query.kind : undefined,
+      cursor: typeof req.query.cursor === 'string' ? req.query.cursor : undefined,
+      limit: req.query.limit ? parseInt(String(req.query.limit)) : undefined,
+    });
+    if (!page) return res.status(404).json({ error: 'Not found' });
+    res.json(page);
   } catch (e) { dbErr(res, e); }
 });
 
@@ -205,7 +250,12 @@ router.post('/companies/:id/events', async (req, res) => {
         type: req.body.type,
         title: req.body.title,
         content: req.body.content,
-        metadataJson: req.body.metadataJson,
+        metadataJson:
+          typeof req.body.metadataJson === 'string'
+            ? req.body.metadataJson
+            : req.body.metadata !== undefined && req.body.metadata !== null
+              ? JSON.stringify(req.body.metadata)
+              : null,
       },
     });
     res.json(event);
@@ -711,7 +761,7 @@ router.post('/bulk', async (req, res) => {
       res.setHeader('Content-Disposition', 'attachment; filename="contacts.csv"');
       return res.send(csv);
     }
-    const affected = typeof result.affected === 'number' ? result.affected : contactIds.length;
+    const affected = typeof result.affected === 'number' ? result.affected : 0;
     const label =
       action === 'tag' ? `Add tag: ${payload?.tag ?? ''} — ${affected} contact${affected === 1 ? '' : 's'}` :
       action === 'delete' ? `Delete ${affected} contact${affected === 1 ? '' : 's'}` :
@@ -924,10 +974,12 @@ router.delete('/smart-lists/:id', async (req, res) => {
 
 router.get('/smart-lists/:id/contacts', async (req, res) => {
   try { 
-    const { page, limit } = req.query as Record<string, string>;
+    const { page, limit, search } = req.query as Record<string, string>;
     const parsedPage = Math.max(1, parseInt(String(page)) || 1);
     const parsedLimit = Math.min(50, Math.max(1, parseInt(String(limit)) || 50));
-    res.json(await crm.getSmartListContacts(req.params.id, req.workspaceId, parsedPage, parsedLimit)); 
+    const result = await crm.getSmartListContacts(req.params.id, req.workspaceId, parsedPage, parsedLimit, search);
+    if (!result) return res.status(404).json({ error: 'Not found' });
+    res.json(result);
   }
   catch (e) { dbErr(res, e); }
 });

@@ -1,0 +1,552 @@
+/**
+ * Lead Capture Kit — Settings → Lead Capture (Phase 2 Slice 1).
+ *
+ * Simple on purpose: each capture source is a card with the link to copy,
+ * a QR download, and a test button. Everything else (tag, follow-up task,
+ * secret, allowed origins, booking hours/timezone) is tucked under
+ * "Advanced". Links always contain the source's real public key / booking
+ * slug from the API — never a placeholder, never the workspace id.
+ */
+import React, { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import QRCode from 'qrcode';
+import { Copy, Download, Loader2, Plus, QrCode, RefreshCw, Trash2 } from 'lucide-react';
+import { apiFetch } from '../../lib/apiClient';
+import { useToast } from '../ui/Toast';
+
+interface CaptureSource {
+  id: string;
+  kind: 'form' | 'booking' | 'widget' | 'qr' | 'manual';
+  label: string;
+  publicKey: string;
+  hasSecret: boolean;
+  enabled: boolean;
+  tag: string | null;
+  createTask: boolean;
+  taskDueHours: number;
+  allowedOrigins: string[];
+  slug: string | null;
+  timezone: string;
+  bookingTitle: string | null;
+  bookingDescription: string | null;
+  hours: { days: number[]; startHour: number; endHour: number };
+  durations: number[];
+  isDefault: boolean;
+}
+
+interface Analytics {
+  totals: { accepted: number; duplicate: number; spam: number; booked: number };
+  bySource: { captureSourceId: string | null; accepted: number; duplicate: number; spam: number; booked: number }[];
+}
+
+const KIND_LABELS: Record<string, string> = {
+  form: 'Website form',
+  booking: 'Booking link',
+  qr: 'QR code',
+  widget: 'Website chat',
+  manual: 'Manual',
+};
+
+const TIMEZONES = [
+  'America/Los_Angeles', 'America/Denver', 'America/Chicago', 'America/New_York',
+  'America/Phoenix', 'Pacific/Honolulu', 'America/Anchorage',
+  'Europe/London', 'Europe/Paris', 'Australia/Sydney', 'UTC',
+];
+
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+async function jsonOrThrow(res: Response) {
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.error || `Request failed (${res.status})`);
+  }
+  return res.json();
+}
+
+function sourceLink(source: CaptureSource): string {
+  const origin = window.location.origin;
+  return source.kind === 'booking' && source.slug
+    ? `${origin}/book/${source.slug}`
+    : `${origin}/f/${source.publicKey}`;
+}
+
+function embedSnippet(source: CaptureSource): string {
+  if (source.kind === 'booking') {
+    return `<a href="${sourceLink(source)}">Book a time</a>`;
+  }
+  return [
+    `fetch('${sourceLink(source)}', {`,
+    `  method: 'POST',`,
+    `  headers: { 'Content-Type': 'application/json' },`,
+    `  body: JSON.stringify({`,
+    `    firstName: 'John', lastName: 'Doe',`,
+    `    email: 'john@example.com', phone: '555-0199',`,
+    `    company_website: '' // honeypot: keep empty, hide the field`,
+    `  })`,
+    `});`,
+  ].join('\n');
+}
+
+export default function LeadCaptureKit() {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [newLabel, setNewLabel] = useState('');
+  const [newKind, setNewKind] = useState<'form' | 'booking' | 'qr'>('form');
+  const [revealedSecret, setRevealedSecret] = useState<{ sourceId: string; secret: string } | null>(null);
+  const [qrBySource, setQrBySource] = useState<Record<string, string>>({});
+  const [utm, setUtm] = useState({ source: '', medium: '', campaign: '' });
+
+  const { data, isLoading, error } = useQuery<{ sources: CaptureSource[] }>({
+    queryKey: ['capture', 'sources'],
+    queryFn: () => apiFetch('/api/capture/sources').then(jsonOrThrow),
+  });
+  const { data: analytics } = useQuery<Analytics>({
+    queryKey: ['capture', 'analytics'],
+    queryFn: () => apiFetch('/api/capture/analytics?days=30').then(jsonOrThrow),
+  });
+  const sources = data?.sources ?? [];
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const out: Record<string, string> = {};
+      for (const s of sources) {
+        try { out[s.id] = await QRCode.toDataURL(sourceLink(s), { width: 320, margin: 1 }); } catch { /* QR optional */ }
+      }
+      if (!cancelled) setQrBySource(out);
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(sources.map((s) => [s.id, s.publicKey, s.slug]))]);
+
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['capture'] });
+  };
+
+  const createSource = useMutation({
+    mutationFn: () => apiFetch('/api/capture/sources', {
+      method: 'POST',
+      body: JSON.stringify({ kind: newKind, label: newLabel.trim() || undefined }),
+    }).then(jsonOrThrow),
+    onSuccess: () => { setNewLabel(''); invalidate(); toast('success', 'Capture source created'); },
+    onError: (e: any) => toast('error', 'Could not create source', e?.message),
+  });
+
+  const patchSource = useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: Record<string, unknown> }) =>
+      apiFetch(`/api/capture/sources/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }).then(jsonOrThrow),
+    onSuccess: () => { invalidate(); toast('success', 'Saved'); },
+    onError: (e: any) => toast('error', 'Could not save', e?.message),
+  });
+
+  const deleteSource = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/capture/sources/${id}`, { method: 'DELETE' }).then(jsonOrThrow),
+    onSuccess: () => { invalidate(); toast('success', 'Capture source deleted'); },
+    onError: (e: any) => toast('error', 'Could not delete', e?.message),
+  });
+
+  const rotateSecret = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/capture/sources/${id}/rotate-secret`, { method: 'POST' }).then(jsonOrThrow),
+    onSuccess: (d: any, id: string) => {
+      setRevealedSecret({ sourceId: id, secret: d.secret });
+      invalidate();
+      toast('success', 'New secret created', 'Copy it now — it is shown only once.');
+    },
+    onError: (e: any) => toast('error', 'Could not rotate secret', e?.message),
+  });
+
+  const clearSecret = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/capture/sources/${id}/clear-secret`, { method: 'POST' }).then(jsonOrThrow),
+    onSuccess: () => { setRevealedSecret(null); invalidate(); toast('success', 'Secret removed'); },
+    onError: (e: any) => toast('error', 'Could not remove secret', e?.message),
+  });
+
+  const testCapture = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/capture/sources/${id}/test`, { method: 'POST', body: '{}' }).then(jsonOrThrow),
+    onSuccess: (d: any) => { invalidate(); toast('success', 'Test capture', d.message); },
+    onError: (e: any) => toast('error', 'Test capture failed', e?.message),
+  });
+
+  const copy = async (text: string, what: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('success', `${what} copied`);
+    } catch {
+      toast('error', 'Copy failed', 'Select the text and copy it manually.');
+    }
+  };
+
+  const utmLink = (source: CaptureSource) => {
+    const params = new URLSearchParams();
+    if (utm.source) params.set('utm_source', utm.source);
+    if (utm.medium) params.set('utm_medium', utm.medium);
+    if (utm.campaign) params.set('utm_campaign', utm.campaign);
+    const qs = params.toString();
+    return qs ? `${sourceLink(source)}?${qs}` : sourceLink(source);
+  };
+
+  const statsFor = (id: string) => analytics?.bySource.find((b) => b.captureSourceId === id);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center gap-2 text-[13px] text-text-muted py-8">
+        <Loader2 className="w-4 h-4 animate-spin" /> Loading capture sources…
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <div className="p-4 rounded-xl border border-border bg-surface text-[13px] text-text-main">
+        Could not load capture sources. {(error as Error).message}
+        <button onClick={() => invalidate()} className="ml-3 text-primary font-semibold">Retry</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-[18px] font-bold text-text-main mb-0.5">Lead Capture</h2>
+        <p className="text-[13px] text-text-muted">
+          Share a link, embed a form, or print a QR code. Every lead lands in Contacts with a
+          follow-up task — no duplicates, no spam triggers.
+        </p>
+        {analytics && (
+          <p className="text-[12px] text-text-muted mt-2">
+            Last 30 days: <strong className="text-text-main">{analytics.totals.accepted}</strong> leads captured
+            {' · '}<strong className="text-text-main">{analytics.totals.booked}</strong> booked
+            {' · '}{analytics.totals.duplicate} duplicates filtered
+            {' · '}{analytics.totals.spam} spam blocked
+          </p>
+        )}
+      </div>
+
+      {/* Create a labeled source */}
+      <div className="bg-surface border border-border rounded-[12px] p-4 flex flex-col sm:flex-row gap-2">
+        <input
+          value={newLabel}
+          onChange={(e) => setNewLabel(e.target.value)}
+          placeholder="Label — e.g. Discord, Website, Truck QR, Beta booking"
+          className="flex-1 px-3 py-2 bg-bg border border-border rounded-[6px] text-[13px] text-text-main focus:outline-none focus:ring-1 focus:ring-primary/50"
+        />
+        <select
+          value={newKind}
+          onChange={(e) => setNewKind(e.target.value as any)}
+          className="px-3 py-2 bg-bg border border-border rounded-[6px] text-[13px] text-text-main"
+        >
+          <option value="form">Website form</option>
+          <option value="booking">Booking link</option>
+          <option value="qr">QR code</option>
+        </select>
+        <button
+          onClick={() => createSource.mutate()}
+          disabled={createSource.isPending}
+          className="flex items-center justify-center gap-1.5 px-4 py-2 bg-primary text-white rounded-[6px] text-[13px] font-semibold hover:opacity-90 disabled:opacity-50"
+        >
+          <Plus className="w-4 h-4" /> Add source
+        </button>
+      </div>
+
+      {sources.map((source) => {
+        const stats = statsFor(source.id);
+        const link = sourceLink(source);
+        return (
+          <div key={source.id} className="bg-surface border border-border rounded-[12px] overflow-hidden">
+            <div className="px-5 py-4 flex items-start justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-[14px] font-bold text-text-main">{source.label}</h3>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted bg-bg border border-border rounded px-1.5 py-0.5">
+                    {KIND_LABELS[source.kind] || source.kind}
+                  </span>
+                  {!source.enabled && (
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Off</span>
+                  )}
+                </div>
+                <p className="text-[12px] text-text-muted mt-1">
+                  {stats
+                    ? `${stats.accepted} leads · ${stats.booked} booked · ${stats.duplicate} duplicates · ${stats.spam} spam (30 days)`
+                    : 'No captures yet in the last 30 days.'}
+                </p>
+              </div>
+              <label className="flex items-center gap-2 text-[12px] text-text-muted shrink-0 cursor-pointer">
+                {source.enabled ? 'On' : 'Off'}
+                <input
+                  type="checkbox"
+                  checked={source.enabled}
+                  onChange={(e) => patchSource.mutate({ id: source.id, patch: { enabled: e.target.checked } })}
+                  className="sr-only peer"
+                />
+                <span className="w-9 h-5 bg-border rounded-full peer-checked:bg-primary relative after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-surface after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full inline-block" />
+              </label>
+            </div>
+
+            <div className="px-5 pb-4 space-y-3">
+              <div className="flex items-center gap-2">
+                <input
+                  readOnly
+                  value={link}
+                  className="flex-1 px-3 py-2 bg-bg border border-border rounded-[6px] text-[12px] text-text-main font-mono focus:outline-none"
+                />
+                <button
+                  onClick={() => copy(link, source.kind === 'booking' ? 'Booking link' : 'Form link')}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-[6px] border border-border text-[12px] font-semibold text-text-muted hover:text-primary shrink-0"
+                >
+                  <Copy className="w-3.5 h-3.5" /> Copy link
+                </button>
+                <button
+                  onClick={() => copy(embedSnippet(source), 'Embed code')}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-[6px] border border-border text-[12px] font-semibold text-text-muted hover:text-primary shrink-0"
+                >
+                  <Copy className="w-3.5 h-3.5" /> Embed
+                </button>
+                {qrBySource[source.id] && (
+                  <a
+                    href={qrBySource[source.id]}
+                    download={`${source.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-qr.png`}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-[6px] border border-border text-[12px] font-semibold text-text-muted hover:text-primary shrink-0"
+                  >
+                    <QrCode className="w-3.5 h-3.5" /> QR
+                    <Download className="w-3 h-3" />
+                  </a>
+                )}
+                <button
+                  onClick={() => testCapture.mutate(source.id)}
+                  disabled={testCapture.isPending}
+                  className="px-3 py-2 rounded-[6px] border border-border text-[12px] font-semibold text-text-muted hover:text-primary shrink-0 disabled:opacity-50"
+                >
+                  Send test lead
+                </button>
+              </div>
+
+              {/* UTM builder (tucked) */}
+              <details>
+                <summary className="text-[12px] font-semibold text-text-muted cursor-pointer">Campaign link (UTM)</summary>
+                <div className="flex flex-col sm:flex-row gap-2 mt-2">
+                  {(['source', 'medium', 'campaign'] as const).map((field) => (
+                    <input
+                      key={field}
+                      value={utm[field]}
+                      onChange={(e) => setUtm((u) => ({ ...u, [field]: e.target.value }))}
+                      placeholder={`utm_${field}`}
+                      className="flex-1 px-3 py-2 bg-bg border border-border rounded-[6px] text-[12px] text-text-main font-mono focus:outline-none"
+                    />
+                  ))}
+                  <button
+                    onClick={() => copy(utmLink(source), 'Campaign link')}
+                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-[6px] border border-border text-[12px] font-semibold text-text-muted hover:text-primary shrink-0"
+                  >
+                    <Copy className="w-3.5 h-3.5" /> Copy campaign link
+                  </button>
+                </div>
+              </details>
+
+              {/* Advanced (tucked) */}
+              <details>
+                <summary className="text-[12px] font-semibold text-text-muted cursor-pointer">Advanced</summary>
+                <div className="mt-3 space-y-4 text-[13px]">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <label className="block">
+                      <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">Tag new leads</span>
+                      <input
+                        defaultValue={source.tag || ''}
+                        placeholder="e.g. discord"
+                        onBlur={(e) => {
+                          if ((e.target.value.trim() || null) !== source.tag) {
+                            patchSource.mutate({ id: source.id, patch: { tag: e.target.value.trim() || null } });
+                          }
+                        }}
+                        className="mt-1 w-full px-3 py-2 bg-bg border border-border rounded-[6px] text-text-main focus:outline-none"
+                      />
+                    </label>
+                    <label className="flex items-center gap-2 pt-5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={source.createTask}
+                        onChange={(e) => patchSource.mutate({ id: source.id, patch: { createTask: e.target.checked } })}
+                      />
+                      Create follow-up task
+                    </label>
+                    <label className="block">
+                      <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">Task due (hours)</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={720}
+                        defaultValue={source.taskDueHours}
+                        onBlur={(e) => {
+                          const v = Number(e.target.value);
+                          if (v && v !== source.taskDueHours) {
+                            patchSource.mutate({ id: source.id, patch: { taskDueHours: v } });
+                          }
+                        }}
+                        className="mt-1 w-full px-3 py-2 bg-bg border border-border rounded-[6px] text-text-main focus:outline-none"
+                      />
+                    </label>
+                  </div>
+
+                  {source.kind !== 'booking' && (
+                    <>
+                      <label className="block">
+                        <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
+                          Allowed website origins (one per line, blank = any)
+                        </span>
+                        <textarea
+                          defaultValue={source.allowedOrigins.join('\n')}
+                          rows={2}
+                          placeholder="https://yourwebsite.com"
+                          onBlur={(e) => {
+                            const origins = e.target.value.split('\n').map((o) => o.trim()).filter(Boolean);
+                            if (JSON.stringify(origins) !== JSON.stringify(source.allowedOrigins)) {
+                              patchSource.mutate({ id: source.id, patch: { allowedOrigins: origins } });
+                            }
+                          }}
+                          className="mt-1 w-full px-3 py-2 bg-bg border border-border rounded-[6px] text-text-main font-mono text-[12px] focus:outline-none"
+                        />
+                      </label>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-text-muted">
+                          {source.hasSecret
+                            ? 'A secret is set — submissions must send it (x-capture-secret header).'
+                            : 'No secret set — anyone with the link can submit (rate-limited + spam-filtered).'}
+                        </span>
+                        <button
+                          onClick={() => rotateSecret.mutate(source.id)}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-border text-[12px] font-semibold text-text-muted hover:text-primary"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" /> {source.hasSecret ? 'Rotate secret' : 'Add secret'}
+                        </button>
+                        {source.hasSecret && (
+                          <button
+                            onClick={() => clearSecret.mutate(source.id)}
+                            className="px-3 py-1.5 rounded-[6px] border border-border text-[12px] font-semibold text-text-muted hover:text-primary"
+                          >
+                            Remove secret
+                          </button>
+                        )}
+                      </div>
+                      {revealedSecret?.sourceId === source.id && (
+                        <div className="flex items-center gap-2 p-3 rounded-[6px] border border-border bg-bg">
+                          <code className="flex-1 text-[12px] font-mono text-text-main break-all">{revealedSecret.secret}</code>
+                          <button
+                            onClick={() => copy(revealedSecret.secret, 'Secret')}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-border text-[12px] font-semibold text-text-muted hover:text-primary shrink-0"
+                          >
+                            <Copy className="w-3.5 h-3.5" /> Copy
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {source.kind === 'booking' && (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <label className="block">
+                          <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">Booking title</span>
+                          <input
+                            defaultValue={source.bookingTitle || ''}
+                            placeholder="Book a time with us"
+                            onBlur={(e) => {
+                              if ((e.target.value.trim() || null) !== source.bookingTitle) {
+                                patchSource.mutate({ id: source.id, patch: { bookingTitle: e.target.value.trim() || null } });
+                              }
+                            }}
+                            className="mt-1 w-full px-3 py-2 bg-bg border border-border rounded-[6px] text-text-main focus:outline-none"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">Timezone</span>
+                          <select
+                            value={source.timezone}
+                            onChange={(e) => patchSource.mutate({ id: source.id, patch: { timezone: e.target.value } })}
+                            className="mt-1 w-full px-3 py-2 bg-bg border border-border rounded-[6px] text-text-main"
+                          >
+                            {[...new Set([source.timezone, ...TIMEZONES])].map((tz) => (
+                              <option key={tz} value={tz}>{tz.replace(/_/g, ' ')}</option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">Days</span>
+                        {DAY_NAMES.map((name, day) => (
+                          <label key={day} className="flex items-center gap-1 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={source.hours.days.includes(day)}
+                              onChange={(e) => {
+                                const days = e.target.checked
+                                  ? [...source.hours.days, day].sort()
+                                  : source.hours.days.filter((d) => d !== day);
+                                if (days.length) patchSource.mutate({ id: source.id, patch: { hours: { ...source.hours, days } } });
+                              }}
+                            />
+                            {name}
+                          </label>
+                        ))}
+                        <label className="flex items-center gap-1">
+                          From
+                          <input
+                            type="number" min={0} max={23} defaultValue={source.hours.startHour}
+                            onBlur={(e) => {
+                              const v = Number(e.target.value);
+                              if (Number.isInteger(v) && v !== source.hours.startHour) {
+                                patchSource.mutate({ id: source.id, patch: { hours: { ...source.hours, startHour: v } } });
+                              }
+                            }}
+                            className="w-16 px-2 py-1 bg-bg border border-border rounded-[6px] text-text-main"
+                          />
+                        </label>
+                        <label className="flex items-center gap-1">
+                          To
+                          <input
+                            type="number" min={1} max={24} defaultValue={source.hours.endHour}
+                            onBlur={(e) => {
+                              const v = Number(e.target.value);
+                              if (Number.isInteger(v) && v !== source.hours.endHour) {
+                                patchSource.mutate({ id: source.id, patch: { hours: { ...source.hours, endHour: v } } });
+                              }
+                            }}
+                            className="w-16 px-2 py-1 bg-bg border border-border rounded-[6px] text-text-main"
+                          />
+                        </label>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">Lengths</span>
+                        {[15, 30, 45, 60].map((dur) => (
+                          <label key={dur} className="flex items-center gap-1 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={source.durations.includes(dur)}
+                              onChange={(e) => {
+                                const durations = e.target.checked
+                                  ? [...source.durations, dur].sort((a, b) => a - b)
+                                  : source.durations.filter((d) => d !== dur);
+                                if (durations.length) patchSource.mutate({ id: source.id, patch: { durations } });
+                              }}
+                            />
+                            {dur}m
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {!source.isDefault && (
+                    <button
+                      onClick={() => deleteSource.mutate(source.id)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-border text-[12px] font-semibold text-text-muted hover:text-red-500"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Delete source
+                    </button>
+                  )}
+                </div>
+              </details>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

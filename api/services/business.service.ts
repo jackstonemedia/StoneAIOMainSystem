@@ -4,6 +4,20 @@
  */
 import { db } from '../../infrastructure/database/client.js';
 import { emitTrigger } from './trigger-emitter.service.js';
+import {
+  DEFAULT_BOOKING_DURATIONS,
+  DEFAULT_BOOKING_HOURS,
+  DEFAULT_BOOKING_TIMEZONE,
+  computeSlots,
+  isValidTimezone,
+  parseBookingDurations,
+  parseBookingHours,
+  validateBookingStart,
+  zonedTimeToUtc,
+  type BookingHours,
+} from './capture/booking-time.js';
+import { captureLead, type CaptureSourceRow } from './capture/capture.service.js';
+import { FEATURES } from '../../infrastructure/config/features.js';
 
 /**
  * Complete-platform item 10 — one day definition.
@@ -135,6 +149,8 @@ export async function getBusinessMetrics(workspaceId: string, from?: string, to?
     activeWorkflowsCount,
     allWorkflows,
     workflowRuns,
+    upcomingAppointmentsCount,
+    awaitingConvos,
   ] = await Promise.all([
     db.contact.count({ where: { workspaceId, createdAt: { gte: currentFrom, lte: currentTo } } }),
     db.contact.count({ where: { workspaceId, createdAt: { gte: prevFrom, lt: currentFrom } } }),
@@ -174,7 +190,7 @@ export async function getBusinessMetrics(workspaceId: string, from?: string, to?
       orderBy: { startTime: 'desc' },
     }),
     db.appointment.findMany({
-      where: { workspaceId, startTime: { gte: now } },
+      where: { workspaceId, startTime: { gte: now }, status: { notIn: ['cancelled', 'no_show'] } },
       include: { contact: { select: { firstName: true, lastName: true, email: true, phone: true } } },
       orderBy: { startTime: 'asc' },
       take: 5,
@@ -201,6 +217,21 @@ export async function getBusinessMetrics(workspaceId: string, from?: string, to?
       include: { workflow: { select: { id: true, name: true } } },
       orderBy: { startedAt: 'desc' },
       take: 100,
+    }),
+    // True upcoming count — the list above is capped at 5 for display and
+    // must never be reported as the count. Cancelled/no-show excluded.
+    db.appointment.count({
+      where: { workspaceId, startTime: { gte: now }, status: { notIn: ['cancelled', 'no_show'] } },
+    }),
+    // Awaiting-reply true count: every open thread whose LAST message is
+    // inbound. The old code scanned the 50 most recent conversations and
+    // reported the capped list length (max 5) as the count.
+    db.conversation.findMany({
+      where: { workspaceId, status: 'open' },
+      include: {
+        contact: { select: { firstName: true, lastName: true, email: true } },
+        messages: { orderBy: { createdAt: 'desc' }, take: 1 },
+      },
     }),
   ]);
 
@@ -322,24 +353,24 @@ export async function getBusinessMetrics(workspaceId: string, from?: string, to?
   });
   const avgFirstResponseMinutes = respondedCount > 0 ? Math.round(totalResponseMins / respondedCount) : null;
 
-  const awaitingReplyList = allConvos
-    .filter((c) => {
-      if (c.status !== 'open' || c.messages.length === 0) return false;
-      const last = c.messages[c.messages.length - 1];
-      return last.direction === 'inbound';
-    })
+  const awaitingAll = awaitingConvos
+    .filter((c: any) => c.messages.length > 0 && c.messages[0].direction === 'inbound')
+    .sort((a: any, b: any) =>
+      new Date(a.messages[0].createdAt).getTime() - new Date(b.messages[0].createdAt).getTime());
+  const awaitingReplyList = awaitingAll
     .slice(0, 5)
-    .map((c) => ({
+    .map((c: any) => ({
       id: c.id,
       subject: c.subject || 'Direct message',
       contactName: c.contact ? `${c.contact.firstName} ${c.contact.lastName || ''}`.trim() : 'Customer',
       lastMessageAt: c.lastMessageAt,
-      snippet: c.messages[c.messages.length - 1]?.body?.slice(0, 90) || '',
+      snippet: c.messages[0]?.body?.slice(0, 90) || '',
     }));
 
   // 4. Calendar
-  const todayAppointmentsCount = allAppointments.filter((a) => a.startTime >= startOfToday && a.startTime <= endOfToday).length;
-  const thisWeekAppointmentsCount = allAppointments.filter((a) => a.startTime >= startOfWeek && a.startTime <= endOfWeek).length;
+  const liveAppointments = allAppointments.filter((a) => a.status !== 'cancelled' && a.status !== 'no_show');
+  const todayAppointmentsCount = liveAppointments.filter((a) => a.startTime >= startOfToday && a.startTime <= endOfToday).length;
+  const thisWeekAppointmentsCount = liveAppointments.filter((a) => a.startTime >= startOfWeek && a.startTime <= endOfWeek).length;
   const calendarStatusBreakdown = {
     booked: allAppointments.filter((a) => a.status === 'confirmed' || a.status === 'booked' || a.status === 'scheduled').length,
     completed: allAppointments.filter((a) => a.status === 'completed').length,
@@ -361,13 +392,18 @@ export async function getBusinessMetrics(workspaceId: string, from?: string, to?
     emailEvents.filter((e) => e.eventType === 'SENT').length,
     campaignRecipients.filter((r) => r.status === 'SENT' || r.sentAt).length,
   );
-  const emailDeliveredCount = emailEvents.filter((e) => e.eventType === 'DELIVERED').length || emailSentCount;
+  // Delivered is the real DELIVERED event count — never invented from
+  // sent. (Gmail sends produce no DELIVERED events, so this is often 0;
+  // rates below then use sent as the denominator, which is labelled by
+  // the sent/delivered figures shown beside them.)
+  const emailDeliveredCount = emailEvents.filter((e) => e.eventType === 'DELIVERED').length;
+  const rateDenominator = emailDeliveredCount > 0 ? emailDeliveredCount : emailSentCount;
   const uniqueOpens = new Set(emailEvents.filter((e) => e.eventType === 'OPENED').map((e) => e.contactId)).size;
   const uniqueClicks = new Set(emailEvents.filter((e) => e.eventType === 'CLICKED').map((e) => e.contactId)).size;
   const emailBouncedCount = emailEvents.filter((e) => e.eventType === 'BOUNCED').length;
   const emailUnsubscribedCount = emailEvents.filter((e) => e.eventType === 'UNSUBSCRIBED').length;
-  const openRatePct = emailDeliveredCount > 0 ? Math.round((uniqueOpens / emailDeliveredCount) * 1000) / 10 : 0;
-  const clickRatePct = emailDeliveredCount > 0 ? Math.round((uniqueClicks / emailDeliveredCount) * 1000) / 10 : 0;
+  const openRatePct = rateDenominator > 0 ? Math.round((uniqueOpens / rateDenominator) * 1000) / 10 : 0;
+  const clickRatePct = rateDenominator > 0 ? Math.round((uniqueClicks / rateDenominator) * 1000) / 10 : 0;
 
   const lastCampaignCard = lastSentCampaign
     ? {
@@ -386,7 +422,7 @@ export async function getBusinessMetrics(workspaceId: string, from?: string, to?
   const succeededRuns = runsInPeriod.filter((r) => r.status === 'SUCCEEDED').length;
   const failedRuns = runsInPeriod.filter((r) => r.status === 'FAILED').length;
   const totalRuns = runsInPeriod.length;
-  const automationSuccessRate = totalRuns > 0 ? Math.round((succeededRuns / totalRuns) * 100) : 100;
+  const automationSuccessRate = totalRuns > 0 ? Math.round((succeededRuns / totalRuns) * 100) : null;
   const recentFailedRuns = workflowRuns
     .filter((r) => r.status === 'FAILED')
     .slice(0, 5)
@@ -489,7 +525,7 @@ export async function getBusinessMetrics(workspaceId: string, from?: string, to?
         openThreads: openConvosCount,
       },
       upcomingAppointments: {
-        count: upcomingAppointments.length,
+        count: upcomingAppointmentsCount,
       },
     },
     crm: {
@@ -515,7 +551,7 @@ export async function getBusinessMetrics(workspaceId: string, from?: string, to?
       },
       avgFirstResponseMinutes,
       awaitingReply: {
-        count: awaitingReplyList.length,
+        count: awaitingAll.length,
         items: awaitingReplyList,
       },
     },
@@ -678,6 +714,11 @@ export async function updateAppointment(id: string, raw: any) {
         contactId: appointment.contactId,
         reason: (appointment as any).cancellationReason,
       }).catch(console.error);
+    } else if (appointment.status === 'no_show') {
+      emitTrigger(appointment.workspaceId, 'appointment.no_show', {
+        appointmentId: appointment.id,
+        contactId: appointment.contactId,
+      }).catch(console.error);
     } else if (appointment.status === 'completed') {
       emitTrigger(appointment.workspaceId, 'appointment.completed', {
         appointmentId: appointment.id,
@@ -695,48 +736,89 @@ export async function deleteAppointment(id: string) {
 }
 
 // ── Calendar Slot Engine & Booking ──────────────────────────────────────────
+// Phase 2 Slice 1: slots are computed in the booking source's timezone with
+// its configured days/hours (defaults: Mon–Fri 9–5 America/Los_Angeles,
+// durations 15/30/45/60). Past times, closed days, off-grid times, and
+// non-allowlisted durations cannot book. The contact goes through the
+// capture spine (dedupe, source/tag, follow-up task), and the appointment
+// insert re-checks conflicts inside a transaction under a per-workspace
+// advisory lock, so two simultaneous bookings cannot take the same slot.
 
-export async function getAvailableSlots(workspaceId: string, options: { date: string; durationMinutes?: number }) {
-  const duration = options.durationMinutes || 30;
-  const targetDateStr = options.date.split('T')[0];
-  const dayStart = new Date(`${targetDateStr}T00:00:00.000Z`);
-  const dayEnd = new Date(`${targetDateStr}T23:59:59.999Z`);
+export interface BookingConfig {
+  timezone: string;
+  hours: BookingHours;
+  durations: number[];
+}
 
-  const existingAppointments = await db.appointment.findMany({
-    where: {
-      workspaceId,
-      startTime: { gte: dayStart, lte: dayEnd },
-      status: { notIn: ['cancelled', 'no_show'] },
-    },
-  });
-
-  const slots: string[] = [];
-  const startHour = 9;
-  const endHour = 17;
-
-  for (let hour = startHour; hour < endHour; hour++) {
-    for (let min = 0; min < 60; min += duration) {
-      if (hour + (min + duration) / 60 > endHour) continue;
-      const timeStr = `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
-      const slotStart = new Date(`${targetDateStr}T${timeStr}:00.000Z`);
-      const slotEnd = new Date(slotStart.getTime() + duration * 60_000);
-
-      const hasConflict = existingAppointments.some((apt: any) => {
-        const aStart = new Date(apt.startTime).getTime();
-        const aEnd = new Date(apt.endTime).getTime();
-        return slotStart.getTime() < aEnd && slotEnd.getTime() > aStart;
-      });
-
-      if (!hasConflict) {
-        slots.push(timeStr);
-      }
-    }
+export function bookingConfigFromSource(source?: CaptureSourceRow | null): BookingConfig {
+  if (!source) {
+    return {
+      timezone: DEFAULT_BOOKING_TIMEZONE,
+      hours: { ...DEFAULT_BOOKING_HOURS },
+      durations: [...DEFAULT_BOOKING_DURATIONS],
+    };
   }
+  return {
+    timezone: isValidTimezone(source.timezone) ? source.timezone : DEFAULT_BOOKING_TIMEZONE,
+    hours: parseBookingHours(source.hoursJson),
+    durations: parseBookingDurations(source.durationsJson),
+  };
+}
+
+export class BookingError extends Error {
+  code: 'invalid' | 'past' | 'closed' | 'duration' | 'conflict';
+  constructor(message: string, code: BookingError['code']) {
+    super(message);
+    this.code = code;
+  }
+}
+
+export async function getAvailableSlots(
+  workspaceId: string,
+  options: { date: string; durationMinutes?: number; config?: BookingConfig; now?: Date },
+) {
+  const config = options.config ?? bookingConfigFromSource(null);
+  const duration = options.durationMinutes || 30;
+  const targetDateStr = (options.date || '').split('T')[0];
+
+  if (!config.durations.includes(duration)) {
+    return {
+      date: targetDateStr,
+      durationMinutes: duration,
+      timezone: config.timezone,
+      availableSlots: [] as string[],
+      reason: 'invalid_duration' as const,
+    };
+  }
+
+  // Existing appointments overlapping the local day (in UTC instants).
+  const dayStart = zonedTimeToUtc(config.timezone, targetDateStr, '00:00');
+  const dayEnd = dayStart ? new Date(dayStart.getTime() + 36 * 60 * 60 * 1000) : null;
+  const existingAppointments = dayStart && dayEnd
+    ? await db.appointment.findMany({
+        where: {
+          workspaceId,
+          startTime: { gte: new Date(dayStart.getTime() - 12 * 60 * 60 * 1000), lt: dayEnd },
+          status: { notIn: ['cancelled', 'no_show'] },
+        },
+      })
+    : [];
+
+  const { slots, reason } = computeSlots({
+    dateStr: targetDateStr,
+    durationMinutes: duration,
+    timezone: config.timezone,
+    hours: config.hours,
+    existing: existingAppointments,
+    now: options.now,
+  });
 
   return {
     date: targetDateStr,
     durationMinutes: duration,
+    timezone: config.timezone,
     availableSlots: slots,
+    ...(reason ? { reason } : {}),
   };
 }
 
@@ -748,46 +830,80 @@ export async function bookPublicAppointment(workspaceId: string, data: {
   time: string;
   durationMinutes?: number;
   notes?: string;
+  source?: CaptureSourceRow | null;
+  config?: BookingConfig;
+  utm?: Record<string, unknown> | null;
+  referrer?: string | null;
+  now?: Date;
 }) {
+  const config = data.config ?? bookingConfigFromSource(data.source ?? null);
   const duration = data.durationMinutes || 30;
-  const targetDateStr = data.date.split('T')[0];
-  const startTime = new Date(`${targetDateStr}T${data.time}:00.000Z`);
-  const endTime = new Date(startTime.getTime() + duration * 60_000);
+  const dateStr = (data.date || '').split('T')[0];
 
-  const nameParts = (data.name || '').trim().split(' ');
-  const firstName = nameParts[0] || 'Guest';
-  const lastName = nameParts.slice(1).join(' ') || '';
-
-  let contact = await db.contact.findFirst({
-    where: { workspaceId, email: data.email },
+  const validated = validateBookingStart({
+    dateStr,
+    timeStr: data.time,
+    durationMinutes: duration,
+    timezone: config.timezone,
+    hours: config.hours,
+    durations: config.durations,
+    now: data.now,
   });
+  if ('error' in validated) throw new BookingError(validated.error, validated.code);
+  const { start: startTime, end: endTime } = validated;
 
-  if (!contact) {
-    contact = await db.contact.create({
-      data: {
+  // Lead through the capture spine first: deduped contact, source/tag,
+  // follow-up task, owner notification. Even if the slot turns out to be
+  // taken, the business still has the lead and a task to follow up.
+  const capture = await captureLead({
+    workspaceId,
+    source: data.source ?? null,
+    kind: 'booking',
+    name: data.name,
+    email: data.email,
+    phone: data.phone,
+    utm: data.utm,
+    referrer: data.referrer,
+    dedupeScope: `${(data.email || '').trim().toLowerCase()}:${startTime.toISOString()}`,
+    taskTitle: `Prepare for booking with ${data.name.trim()}`,
+    now: data.now,
+  });
+  const contact = capture.contact;
+
+  const title = data.source?.bookingTitle
+    ? `${data.source.bookingTitle} with ${data.name.trim()}`
+    : `Meeting with ${data.name.trim()}`;
+
+  // Conflict re-check + insert in one transaction under a per-workspace
+  // advisory lock — the slot list the visitor saw is not a reservation.
+  const appointment = await db.$transaction(async (tx: any) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${workspaceId}))`;
+    const conflict = await tx.appointment.findFirst({
+      where: {
         workspaceId,
-        firstName,
-        lastName,
-        email: data.email,
-        phone: data.phone,
+        status: { notIn: ['cancelled', 'no_show'] },
+        startTime: { lt: endTime },
+        endTime: { gt: startTime },
       },
     });
-  }
-
-  const appointment = await db.appointment.create({
-    data: {
-      workspaceId,
-      title: `Discovery Session with ${data.name}`,
-      description: data.notes || null,
-      type: 'discovery',
-      contactId: contact.id,
-      startTime,
-      endTime,
-      status: 'confirmed',
-    },
-    include: {
-      contact: true,
-    },
+    if (conflict) {
+      throw new BookingError('The selected time slot is no longer available. Please select another time.', 'conflict');
+    }
+    return tx.appointment.create({
+      data: {
+        workspaceId,
+        title,
+        description: data.notes || null,
+        type: 'discovery',
+        contactId: contact.id,
+        captureSourceId: data.source?.id ?? null,
+        captureEventId: capture.event?.id ?? null,
+        startTime,
+        endTime,
+        status: 'confirmed',
+      },
+      include: { contact: true },
+    });
   });
 
   emitTrigger(workspaceId, 'appointment.booked', {
@@ -799,7 +915,7 @@ export async function bookPublicAppointment(workspaceId: string, data: {
     type: appointment.type,
   }).catch(console.error);
 
-  return { contact, appointment };
+  return { contact, appointment, capture };
 }
 
 export async function getCalendarSyncStatus(workspaceId: string) {
@@ -831,25 +947,31 @@ export async function getCalendarSyncStatus(workspaceId: string) {
 export async function generateAiScheduleSuggestion(workspaceId: string, data: any) {
   // Real suggestions from the workspace's actual appointments — never canned
   // times. Delegates to getAvailableSlots, the same free-slot computer the
-  // public booking flow uses; returns the first 3 free slots.
-  const duration = Math.max(15, Math.min(240, Number(data?.durationMinutes) || 30));
+  // public booking flow uses; returns the first 3 free slots. Durations snap
+  // to the booking allowlist so a suggestion is always a bookable slot.
+  const requested = Number(data?.durationMinutes) || 30;
+  const duration = DEFAULT_BOOKING_DURATIONS.find((d) => d >= requested) ?? 60;
   const dateStr =
     typeof data?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.date)
       ? data.date
       : new Date().toISOString().slice(0, 10);
+  const config = bookingConfigFromSource(null);
+  if (isValidTimezone(data?.timezone)) config.timezone = data.timezone;
   const { availableSlots } = await getAvailableSlots(workspaceId, {
     date: dateStr,
     durationMinutes: duration,
+    config,
   });
   const suggestedSlots = availableSlots.slice(0, 3);
   return {
     date: dateStr,
     durationMinutes: duration,
+    timezone: config.timezone,
     suggestedSlots,
     rationale:
       suggestedSlots.length > 0
-        ? `Free ${duration}-minute slots on ${dateStr}, checked against the workspace's existing appointments.`
-        : `No free ${duration}-minute slots on ${dateStr} between 09:00 and 17:00 — the day is fully booked.`,
+        ? `Free ${duration}-minute slots on ${dateStr} (${config.timezone}), checked against the workspace's existing appointments.`
+        : `No free ${duration}-minute slots on ${dateStr} (${config.timezone}) during booking hours — the day is fully booked or closed.`,
   };
 }
 
@@ -1049,5 +1171,342 @@ export async function getAnalyticsOverview(workspaceId: string, days = 30) {
     conversations: { open: openConvos },
     appointments: { total: totalAppointments, completed: completedApts },
     monthlyRevenue,
+  };
+}
+
+// ── Today queue (Phase 2 Slice 3) ───────────────────────────────────────────
+// The command center: lead in → reply/follow up → book/move pipeline →
+// done. One bounded payload, one section per next-action kind. Every
+// section is computed independently (Promise.allSettled): a section that
+// fails reports { status: 'error' } and NEVER zeros or empties the rest —
+// error is not zero, and an empty section is a real, verified empty.
+// Counts are true totals; items are the top few, oldest/most-urgent first.
+
+export interface TodaySection<T = any> {
+  status: 'ok' | 'error';
+  count: number | null;
+  items: T[];
+  error?: string;
+  [extra: string]: unknown;
+}
+
+const TODAY_ITEM_LIMIT = 5;
+
+function sectionOk<T>(count: number, items: T[], extra: Record<string, unknown> = {}): TodaySection<T> {
+  return { status: 'ok', count, items, ...extra };
+}
+
+async function todayAwaitingReply(workspaceId: string, now: Date) {
+  // Both conversation stores (unified inbox read-both: no writer writes
+  // the same message to both, so merging cannot double-count).
+  const [convos, inboxConvos] = await Promise.all([
+    db.conversation.findMany({
+      where: { workspaceId, status: 'open' },
+      include: {
+        contact: { select: { id: true, firstName: true, lastName: true, email: true } },
+        messages: { orderBy: { createdAt: 'desc' }, take: 1 },
+      },
+    }),
+    db.inboxConversation.findMany({
+      where: { workspaceId, status: 'open' },
+      include: {
+        inboxContact: { select: { name: true, email: true } },
+        messages: { where: { private: false }, orderBy: { createdAt: 'desc' }, take: 1 },
+      },
+    }),
+  ]);
+  const snoozed = (c: any) => c.snoozedUntil && new Date(c.snoozedUntil) > now;
+  const items: any[] = [];
+  for (const c of convos as any[]) {
+    const last = c.messages?.[0];
+    if (!last || last.direction !== 'inbound' || snoozed(c)) continue;
+    items.push({
+      id: c.id,
+      source: 'conversation',
+      contactId: c.contactId ?? c.contact?.id ?? null,
+      contactName: c.contact
+        ? `${c.contact.firstName} ${c.contact.lastName || ''}`.trim() || c.contact.email || 'Customer'
+        : 'Customer',
+      subject: c.subject || null,
+      snippet: (last.body || '').slice(0, 90),
+      waitingSince: last.createdAt,
+      waitMinutes: Math.max(0, Math.floor((now.getTime() - new Date(last.createdAt).getTime()) / 60_000)),
+      link: '/conversations',
+    });
+  }
+  for (const c of inboxConvos as any[]) {
+    const last = c.messages?.[0];
+    if (!last || last.senderType !== 'contact' || snoozed(c)) continue;
+    items.push({
+      id: c.id,
+      source: 'inbox',
+      contactId: c.crmContactId ?? null,
+      contactName: c.inboxContact?.name || c.inboxContact?.email || 'Website visitor',
+      subject: c.subject || null,
+      snippet: (last.content || '').slice(0, 90),
+      waitingSince: last.createdAt,
+      waitMinutes: Math.max(0, Math.floor((now.getTime() - new Date(last.createdAt).getTime()) / 60_000)),
+      link: '/conversations',
+    });
+  }
+  items.sort((a, b) => new Date(a.waitingSince).getTime() - new Date(b.waitingSince).getTime());
+  return sectionOk(items.length, items.slice(0, TODAY_ITEM_LIMIT));
+}
+
+async function todayTasksDue(workspaceId: string, endOfToday: Date, now: Date) {
+  const where = {
+    workspaceId,
+    status: { not: 'completed' },
+    dueDate: { not: null, lte: endOfToday },
+  };
+  const [count, overdueCount, rows] = await Promise.all([
+    db.task.count({ where }),
+    db.task.count({ where: { ...where, dueDate: { lt: now } } }),
+    db.task.findMany({
+      where,
+      include: {
+        contact: { select: { id: true, firstName: true, lastName: true } },
+        deal: { select: { id: true, title: true } },
+      },
+      orderBy: { dueDate: 'asc' },
+      take: TODAY_ITEM_LIMIT,
+    }),
+  ]);
+  return sectionOk(count, (rows as any[]).map((t) => ({
+    id: t.id,
+    title: t.title,
+    type: t.type,
+    priority: t.priority,
+    dueDate: t.dueDate,
+    overdue: new Date(t.dueDate) < now,
+    contactId: t.contactId ?? null,
+    contactName: t.contact ? `${t.contact.firstName} ${t.contact.lastName || ''}`.trim() : null,
+    dealId: t.dealId ?? null,
+    dealTitle: t.deal?.title ?? null,
+    link: '/crm/tasks',
+  })), { overdueCount });
+}
+
+async function todayAppointments(workspaceId: string, startOfToday: Date, endOfToday: Date) {
+  const rows = await db.appointment.findMany({
+    where: {
+      workspaceId,
+      startTime: { gte: startOfToday, lte: endOfToday },
+      status: { notIn: ['cancelled', 'no_show'] },
+    },
+    include: { contact: { select: { id: true, firstName: true, lastName: true } } },
+    orderBy: { startTime: 'asc' },
+  });
+  return sectionOk(rows.length, (rows as any[]).slice(0, TODAY_ITEM_LIMIT).map((a) => ({
+    id: a.id,
+    title: a.title,
+    startTime: a.startTime,
+    endTime: a.endTime,
+    status: a.status,
+    contactId: a.contactId ?? null,
+    contactName: a.contact ? `${a.contact.firstName} ${a.contact.lastName || ''}`.trim() : null,
+    link: '/business/calendar',
+  })));
+}
+
+async function todayDealsNeedingNextStep(workspaceId: string, now: Date) {
+  // Open deal (by status AND stage flags — never by stage name) with no
+  // open task attached: nobody has a next step scheduled. Sorted by
+  // urgency: closing soonest first, then stalest.
+  const deals = await db.deal.findMany({
+    where: {
+      workspaceId,
+      status: { notIn: ['won', 'lost'] },
+      OR: [{ pipelineStageId: null }, { pipelineStage: { isWon: false, isLost: false } }],
+      tasks: { none: { status: { not: 'completed' } } },
+    },
+    include: {
+      pipelineStage: { select: { name: true } },
+      contact: { select: { id: true, firstName: true, lastName: true } },
+    },
+  });
+  const soonMs = 14 * 86_400_000;
+  const scored = (deals as any[]).map((d) => {
+    const closeMs = d.closeDate ? new Date(d.closeDate).getTime() - now.getTime() : null;
+    const staleDays = Math.floor((now.getTime() - new Date(d.updatedAt).getTime()) / 86_400_000);
+    return { d, closeMs, staleDays, urgent: closeMs != null && closeMs <= soonMs };
+  });
+  scored.sort((a, b) => {
+    if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
+    if (a.urgent && b.urgent) return (a.closeMs ?? 0) - (b.closeMs ?? 0);
+    return b.staleDays - a.staleDays;
+  });
+  return sectionOk(scored.length, scored.slice(0, TODAY_ITEM_LIMIT).map(({ d, staleDays }) => ({
+    id: d.id,
+    title: d.title,
+    amount: d.amount,
+    stage: d.pipelineStage?.name ?? 'Open',
+    closeDate: d.closeDate ?? null,
+    staleDays,
+    contactId: d.contactId ?? null,
+    contactName: d.contact ? `${d.contact.firstName} ${d.contact.lastName || ''}`.trim() : null,
+    link: `/crm/opportunities/${d.id}`,
+  })));
+}
+
+async function todayApprovals(workspaceId: string) {
+  // AssistantToolCall pending is the real queue. Legacy AIAction rows are
+  // only counted when the legacy AI surface is actually enabled — with
+  // the flag off those routes don't exist, so counting them would send
+  // the owner to approve something they cannot reach.
+  const [count, rows, legacyCount] = await Promise.all([
+    db.assistantToolCall.count({ where: { workspaceId, status: 'pending' } }),
+    db.assistantToolCall.findMany({
+      where: { workspaceId, status: 'pending' },
+      orderBy: { createdAt: 'asc' },
+      take: TODAY_ITEM_LIMIT,
+      select: { id: true, toolName: true, risk: true, createdAt: true },
+    }),
+    FEATURES.legacyAi
+      ? db.aIAction.count({ where: { workspaceId, status: 'pending' } })
+      : Promise.resolve(0),
+  ]);
+  return sectionOk(count + legacyCount, (rows as any[]).map((r) => ({
+    id: r.id,
+    toolName: r.toolName,
+    risk: r.risk,
+    createdAt: r.createdAt,
+    link: '/assistant',
+  })), { assistantCount: count, legacyCount });
+}
+
+async function todayCaptureHealth(workspaceId: string, now: Date) {
+  const since = new Date(now.getTime() - 7 * 86_400_000);
+  const [recent, lastAccepted, sources] = await Promise.all([
+    db.captureEvent.findMany({
+      where: { workspaceId, createdAt: { gte: since } },
+      select: {
+        id: true, kind: true, status: true, createdAt: true, captureSourceId: true, contactId: true,
+        contact: { select: { id: true, firstName: true, lastName: true, email: true } },
+        captureSource: { select: { id: true, label: true, kind: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    }),
+    db.captureEvent.findFirst({
+      where: { workspaceId, status: 'accepted' },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, kind: true, createdAt: true, contactId: true },
+    }),
+    db.captureSource.findMany({
+      where: { workspaceId },
+      select: { id: true, kind: true, label: true, enabled: true },
+    }),
+  ]);
+  const byKind: Record<string, { accepted: number; duplicate: number; spam: number }> = {};
+  for (const e of recent as any[]) {
+    const row = byKind[e.kind] ?? { accepted: 0, duplicate: 0, spam: 0 };
+    if (e.status === 'accepted') row.accepted += 1;
+    else if (e.status === 'duplicate') row.duplicate += 1;
+    else if (e.status === 'spam') row.spam += 1;
+    byKind[e.kind] = row;
+  }
+  const accepted7d = (recent as any[]).filter((e) => e.status === 'accepted').length;
+  // New leads are a Today next action, not just a health count: the
+  // newest accepted captures (last 7d, top 5) ride along as items so a
+  // fresh lead is obvious and one click from the contact. count stays
+  // the true 7d accepted total; items are only the newest few.
+  const kindLabel: Record<string, string> = {
+    form: 'Website form', booking: 'Booking', widget: 'Website widget', qr: 'QR code', manual: 'Manual entry',
+  };
+  const newLeads = (recent as any[])
+    .filter((e) => e.status === 'accepted')
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, TODAY_ITEM_LIMIT)
+    .map((e) => {
+      const contactName = [e.contact?.firstName, e.contact?.lastName].filter(Boolean).join(' ').trim()
+        || e.contact?.email || 'New lead';
+      const href = e.contactId ? `/crm/contacts/${e.contactId}` : '/conversations';
+      return {
+        id: e.id,
+        contactId: e.contactId ?? null,
+        contactName,
+        contactEmail: e.contact?.email ?? null,
+        kind: e.kind,
+        sourceLabel: e.captureSource?.label || kindLabel[e.kind] || e.kind,
+        capturedAt: e.createdAt,
+        href,
+        link: href,
+      };
+    });
+  return sectionOk(accepted7d, newLeads, {
+    windowDays: 7,
+    byKind,
+    duplicates7d: (recent as any[]).filter((e) => e.status === 'duplicate').length,
+    spam7d: (recent as any[]).filter((e) => e.status === 'spam').length,
+    lastCaptureAt: lastAccepted?.createdAt ?? null,
+    lastCaptureKind: lastAccepted?.kind ?? null,
+    sourcesTotal: (sources as any[]).length,
+    sourcesEnabled: (sources as any[]).filter((s) => s.enabled).length,
+    link: '/settings?tab=capture',
+  });
+}
+
+async function todayRecipeHealth(workspaceId: string, now: Date) {
+  const since = new Date(now.getTime() - 7 * 86_400_000);
+  const [activeAutomations, activeEnrollments, errorEnrollments] = await Promise.all([
+    db.automation.count({ where: { workspaceId, status: 'ACTIVE' } }),
+    db.automationEnrollment.count({ where: { workspaceId, exitedAt: null } }),
+    db.automationEnrollment.findMany({
+      where: { workspaceId, exitedAt: null, lastError: { not: null } },
+      include: { automation: { select: { id: true, name: true } } },
+      orderBy: { enrolledAt: 'desc' },
+      take: TODAY_ITEM_LIMIT,
+    }),
+  ]);
+  const recentErrors = (errorEnrollments as any[]).filter(
+    (e) => new Date(e.enrolledAt) >= since || e.lastError,
+  );
+  return sectionOk(recentErrors.length, recentErrors.map((e) => ({
+    id: e.id,
+    automationId: e.automationId,
+    automationName: e.automation?.name ?? 'Automation',
+    error: e.lastError,
+    enrolledAt: e.enrolledAt,
+    link: '/email-marketing/automations',
+  })), {
+    activeAutomations,
+    activeEnrollments,
+    errorCount: recentErrors.length,
+    link: '/email-marketing/automations',
+  });
+}
+
+export async function getTodayQueue(workspaceId: string, tz?: string, now: Date = new Date()) {
+  const bounds = tz ? dayBoundsInTimezone(tz, now) : null;
+  const startOfToday = bounds?.startOfToday
+    ?? new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+  const endOfToday = bounds?.endOfToday
+    ?? new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+  const sections = {
+    awaitingReply: () => todayAwaitingReply(workspaceId, now),
+    tasksDue: () => todayTasksDue(workspaceId, endOfToday, now),
+    appointmentsToday: () => todayAppointments(workspaceId, startOfToday, endOfToday),
+    dealsNeedingNextStep: () => todayDealsNeedingNextStep(workspaceId, now),
+    approvals: () => todayApprovals(workspaceId),
+    captureHealth: () => todayCaptureHealth(workspaceId, now),
+    recipeHealth: () => todayRecipeHealth(workspaceId, now),
+  } as const;
+
+  const keys = Object.keys(sections) as Array<keyof typeof sections>;
+  const settled = await Promise.allSettled(keys.map((k) => sections[k]()));
+  const out: Record<string, TodaySection> = {};
+  settled.forEach((r, i) => {
+    out[keys[i]] = r.status === 'fulfilled'
+      ? r.value
+      : { status: 'error', count: null, items: [], error: 'This section could not be loaded.' };
+    if (r.status === 'rejected') console.error(`[Today:${keys[i]}]`, r.reason);
+  });
+
+  return {
+    date: startOfToday.toISOString(),
+    timezone: bounds && tz ? tz : null,
+    generatedAt: now.toISOString(),
+    sections: out,
   };
 }
