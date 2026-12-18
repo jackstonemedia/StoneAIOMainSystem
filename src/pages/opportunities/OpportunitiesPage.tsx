@@ -898,7 +898,7 @@ export default function OpportunitiesPage() {
           /* ── Monday.com-styled Grouped Stages List View ────────── */
           <div className="flex-1 overflow-y-auto p-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <DragDropContext onDragEnd={handleDragEnd}>
-              <div className="space-y-8 max-w-7xl mx-auto pb-16">
+              <div className="space-y-8 w-full pb-16">
                 {stages.map(stage => {
                   const stageDeals = dealsByStage[stage.id] || [];
                   const stageTotal = stageDeals.reduce((sum, d) => sum + (d.amount || 0), 0);
