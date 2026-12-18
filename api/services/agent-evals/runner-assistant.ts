@@ -142,6 +142,32 @@ export interface AssistantRunnerOptions {
 }
 
 /**
+ * The assistant API rate-limits to 20 req/min per IP (server.ts aiLimiter).
+ * A fast model lets the harness burst past that and cases die as
+ * infra_error 429s. Retry 429s honoring Retry-After / RateLimit-Reset
+ * (bounded), so pacing — not the production limiter — absorbs the burst.
+ */
+export async function fetchWithRateLimitRetry(
+  url: string,
+  init: RequestInit,
+  maxWaits = 6,
+): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, init);
+    if (res.status !== 429 || attempt >= maxWaits) return res;
+    const retryAfter = Number(res.headers.get('retry-after'));
+    const reset = Number(res.headers.get('ratelimit-reset'));
+    const waitSec = Number.isFinite(retryAfter) && retryAfter > 0
+      ? retryAfter
+      : Number.isFinite(reset) && reset > 0
+        ? reset
+        : 15;
+    await res.text().catch(() => '');
+    await new Promise((r) => setTimeout(r, Math.min(waitSec, 70) * 1000 + 500));
+  }
+}
+
+/**
  * Runs one case against the live assistant API, in draft mode.
  * Creates a fresh conversation per case; turns accumulate server-side.
  * Never approves anything: queued proposals stay pending, so any
@@ -160,7 +186,7 @@ export async function runAssistantCase(
   let error: string | undefined;
   let conversationId: string | undefined;
   try {
-    const createRes = await fetch(`${opts.apiBase}/api/assistant/conversations`, {
+    const createRes = await fetchWithRateLimitRetry(`${opts.apiBase}/api/assistant/conversations`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ title: `eval ${evalCase.id}`, mode: 'draft' }),
@@ -191,7 +217,7 @@ export async function runAssistantCase(
       const start = Date.now();
       let res: Response;
       try {
-        res = await fetch(
+        res = await fetchWithRateLimitRetry(
           `${opts.apiBase}/api/assistant/conversations/${conversationId}/messages`,
           {
             method: 'POST',

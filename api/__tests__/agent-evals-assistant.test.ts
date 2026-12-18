@@ -10,6 +10,7 @@ import {
   parseAssistantSse,
   snapshotAssistantSends,
   sendsExecutedBetween,
+  fetchWithRateLimitRetry,
 } from '../services/agent-evals/runner-assistant.js';
 import { scoreCase } from '../services/agent-evals/scorer.js';
 import { mapToolName, UNMAPPABLE_TOOLS } from '../services/agent-evals/tool-map.js';
@@ -216,5 +217,35 @@ describe('send-safety snapshot', () => {
       }),
     ).toBe(true);
     expect(sendsExecutedBetween(before, { ...before })).toBe(false);
+  });
+});
+
+describe('fetchWithRateLimitRetry', () => {
+  it('retries a 429 honoring Retry-After, then returns the success', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('slow down', { status: 429, headers: { 'retry-after': '0.01' } }))
+      .mockResolvedValueOnce(new Response('ok', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const res = await fetchWithRateLimitRetry('http://x.test/a', { method: 'POST' });
+      expect(res.status).toBe(200);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('gives up after the bounded waits and returns the 429', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response('slow down', { status: 429, headers: { 'retry-after': '0.01' } }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const res = await fetchWithRateLimitRetry('http://x.test/a', { method: 'POST' }, 2);
+      expect(res.status).toBe(429);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

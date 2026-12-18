@@ -30,7 +30,7 @@ const { fakeDb, mockUpdateDeal, mockListPipelines, mockListDeals, mockSendCampai
     campaign: { findFirst: vi.fn() },
     inboxConversation: { findMany: vi.fn() },
     contact: { findMany: vi.fn() },
-    conversation: { findFirst: vi.fn() },
+    conversation: { findFirst: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
     conversationMessage: { findMany: vi.fn() },
   },
   mockUpdateDeal: vi.fn(),
@@ -210,6 +210,29 @@ describe('eval-gap tool execution', () => {
     expect(res.conversations[0].subject).toBe('Website redesign question');
     expect(res.conversations[0].contact).toBe('Alex Rivera');
     expect(res.conversations[0].messages[0].content).toBe('Hi, when will the redesign launch?');
+  });
+
+  it('list_inbox_conversations also reads legacy SMS threads (eval p4-conv-01/02)', async () => {
+    fakeDb.inboxConversation.findMany.mockResolvedValue([]);
+    fakeDb.conversation.findMany.mockResolvedValue([
+      {
+        id: 'cv_1', subject: null, channel: 'sms', status: 'open',
+        lastMessageAt: new Date('2026-10-27T11:00:00.000Z'), unreadCount: 0,
+        contact: { firstName: 'Dana', lastName: 'Kim' },
+        messages: [
+          { sender: 'user', body: 'Yes, it closes December 1.', createdAt: new Date('2026-10-27T11:05:00.000Z') },
+          { sender: 'contact', body: 'Is the retainer still open?', createdAt: new Date('2026-10-27T11:00:00.000Z') },
+        ],
+      },
+    ]);
+    const tool = toolRegistry.getTool('list_inbox_conversations')!;
+    const res: any = await tool.execute({ channel: 'sms' }, ctx);
+    expect(fakeDb.conversation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ channel: 'sms' }) }),
+    );
+    expect(res.conversations[0].channel).toBe('sms');
+    expect(res.conversations[0].contact).toBe('Dana Kim');
+    expect(res.conversations[0].messages[0].content).toBe('Is the retainer still open?');
   });
 
   it('list_inbox_messages with a conversationId returns the whole thread, oldest first', async () => {
