@@ -33,12 +33,11 @@ const { mockFetch, repo, registry } = vi.hoisted(() => ({
 }));
 
 vi.mock('../../packages/ai/client.js', () => ({
-  DEFAULT_MODEL: 'qwen4-35b-a3b',
+  DEFAULT_MODEL: 'Qwen/Qwen4-35B-A3B',
   tryGetQwenClient: () =>
     new QwenClient({
       config: resolveQwenConfig({
-        QWEN_API_KEY: 'test-key-not-real',
-        QWEN_BASE_URL: 'https://qwen.example.test/compatible-mode/v1',
+        DEEPINFRA_API_KEY: 'test-key-not-real',
       }),
       fetchFn: mockFetch as any,
       retryDelayMs: 0,
@@ -173,8 +172,8 @@ describe('orchestrator + Qwen tool-call round trip', () => {
     expect(mockFetch).toHaveBeenCalledTimes(2);
     const body1 = JSON.parse((mockFetch.mock.calls[0] as any[])[1].body);
     const body2 = JSON.parse((mockFetch.mock.calls[1] as any[])[1].body);
-    expect(body1.model).toBe('qwen4-35b-a3b');
-    expect(body2.model).toBe('qwen4-35b-a3b');
+    expect(body1.model).toBe('Qwen/Qwen4-35B-A3B');
+    expect(body2.model).toBe('Qwen/Qwen4-35B-A3B');
     expect(body1.tools[0].function.parameters.type).toBe('object');
     expect(body1.messages[0].role).toBe('system');
 
@@ -214,7 +213,7 @@ describe('orchestrator + Qwen tool-call round trip', () => {
       'ws-1',
       'user-1',
       'convo-1',
-      expect.objectContaining({ model: 'qwen4-35b-a3b', inputTokens: 250, outputTokens: 30 }),
+      expect.objectContaining({ model: 'Qwen/Qwen4-35B-A3B', inputTokens: 250, outputTokens: 30 }),
     );
   });
 });

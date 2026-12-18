@@ -1,8 +1,7 @@
 /**
  * AI Client Facade — Stone AIO (single-model launch architecture)
  *
- * Launch runs exactly ONE model: hosted `qwen4-35b-a3b` via the pinned
- * QWEN_BASE_URL endpoint (see qwen-client.ts). DEFAULT / INTERVIEW /
+ * Launch runs exactly ONE model: `Qwen/Qwen4-35B-A3B` hosted directly by DeepInfra (see qwen-client.ts). DEFAULT / INTERVIEW /
  * SUMMARY are the same model on purpose — there is no cheap/flagship
  * split and no provider fallback. Unconfigured Qwen means an honest
  * AI-unavailable state; the core product is unaffected.
@@ -37,12 +36,12 @@ let _qwenFingerprint = '';
 
 /**
  * Returns the shared Qwen client.
- * Throws QwenNotConfiguredError when QWEN_API_KEY/QWEN_BASE_URL are
- * unset, QwenConfigError when QWEN_MODEL names a non-launch model.
+ * Throws QwenNotConfiguredError when DEEPINFRA_API_KEY is unset, QwenConfigError when QWEN_MODEL names a non-launch model.
  */
 export function getQwenClient(): QwenClient {
   if (isAiKillSwitchOn()) throw new AiKillSwitchError();
   const config = resolveQwenConfig({
+    DEEPINFRA_API_KEY: env.DEEPINFRA_API_KEY,
     QWEN_API_KEY: env.QWEN_API_KEY,
     QWEN_BASE_URL: env.QWEN_BASE_URL,
     QWEN_MODEL: env.QWEN_MODEL,
@@ -56,7 +55,7 @@ export function getQwenClient(): QwenClient {
 }
 
 /**
- * Returns the Qwen client if configured, null when QWEN_* env is
+ * Returns the Qwen client if configured, null when the DeepInfra key is
  * absent (graceful AI-unavailable degradation). A wrong-model config
  * or the AI kill switch still throws — both must be loud, not silently "off".
  */

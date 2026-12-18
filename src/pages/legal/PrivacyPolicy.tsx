@@ -13,7 +13,7 @@ function P({ children }: { children: React.ReactNode }) {
 
 export default function PrivacyPolicy() {
   return (
-    <LegalLayout title="Privacy Policy" updated="December 17, 2026">
+    <LegalLayout title="Privacy Policy" updated="December 18, 2026">
       <P>
         This policy explains what Stone AIO collects, how it is used, and the
         choices you have. Stone AI Platform (“we”, “us”) operates the Service.
@@ -35,12 +35,14 @@ export default function PrivacyPolicy() {
       <P>
         When you use the AI agent, copilots, or AI campaign tools, the relevant
         workspace content (for example, a conversation thread or a campaign
-        brief) is sent to our AI model provider — Alibaba Cloud Model
-        Studio, running the Qwen model — to generate a response. The
-        provider processes it to produce the output. We are verifying the
-        provider’s data-retention terms and will update this policy with
-        the confirmed terms; until then we make no zero-retention or
-        no-training claim.
+        brief) is sent to our AI model provider — DeepInfra, running the
+        Qwen model — to generate a response. Under DeepInfra’s terms for
+        directly hosted models, prompts and outputs from ordinary
+        inference are not retained and are not used to train models,
+        subject to exceptions for non-content metadata and records
+        required for legal, security, fraud, or abuse purposes, support
+        you authorize, and optional features we elect to enable.
+        DeepInfra states its hosted inference runs in US data centers.
         The agent’s
         memory stores only short statements you or your corrections create,
         visible and deletable from Settings, and never shared across
@@ -57,7 +59,7 @@ export default function PrivacyPolicy() {
       <P>
         We share data only with the processors needed to run the Service:
         Stripe (payments), Clerk (authentication), our hosting and database
-        providers, Alibaba Cloud Model Studio (AI generation only, as
+        providers, DeepInfra (AI generation only, as
         above), Google (Gmail, only for a mailbox you connect), and Sentry
         (error reporting, if enabled). If you join our Discord community,
         Discord processes what you post there under its own policy.

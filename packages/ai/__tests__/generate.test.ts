@@ -38,7 +38,7 @@ describe('generateAI helper (single Qwen model)', () => {
       text: '{"ok":true}',
       toolCalls: [],
       usage: { input: 10, output: 5, cachedInput: 0, total: 15 },
-      model: 'qwen4-35b-a3b',
+      model: 'Qwen/Qwen4-35B-A3B',
       costUsd: 0.000002,
     });
   });
@@ -51,7 +51,7 @@ describe('generateAI helper (single Qwen model)', () => {
       temperature: 0.2,
     });
     expect(res.text).toBe('{"ok":true}');
-    expect(res.model).toBe('qwen4-35b-a3b');
+    expect(res.model).toBe('Qwen/Qwen4-35B-A3B');
     const arg = mockChat.mock.calls[0][0];
     expect(arg.responseFormat).toBe('json_object');
     expect(arg.messages[0].role).toBe('system');

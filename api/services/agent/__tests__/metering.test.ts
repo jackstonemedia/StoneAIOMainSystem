@@ -298,8 +298,8 @@ describe('daily caps + cost aggregation (Qwen slice 4)', () => {
     const state = getAiCostState('ws-cost');
     expect(state.dailyTokens).toBe(2_000_000);
     expect(state.dailyActions).toBe(1);
-    // 1M in @ $0.057 + 1M out @ $0.339 = $0.396
-    expect(state.dailyEstCostUsd).toBeCloseTo(0.396, 6);
+    // 1M in @ $0.06 + 1M out @ $0.36 = $0.42 (DeepInfra rates)
+    expect(state.dailyEstCostUsd).toBeCloseTo(0.42, 6);
     expect(state.dailyCapExceeded).toBe(false);
   });
 

@@ -30,12 +30,12 @@ vi.mock('../../../infrastructure/database/client.js', () => {
 // Mock generation so it throws the real not-configured error.
 vi.mock('../../../packages/ai/generate.js', () => ({
   generateAI: () => {
-    throw new Error('Qwen AI is not configured on the server (QWEN_API_KEY and QWEN_BASE_URL not set).');
+    throw new Error('Qwen AI is not configured on the server (DEEPINFRA_API_KEY not set).');
   },
 }));
 vi.mock('../../../packages/ai/client.js', () => ({
-  DEFAULT_MODEL: 'qwen4-35b-a3b',
-  SUMMARY_MODEL: 'qwen4-35b-a3b',
+  DEFAULT_MODEL: 'Qwen/Qwen4-35B-A3B',
+  SUMMARY_MODEL: 'Qwen/Qwen4-35B-A3B',
 }));
 
 import { db } from '../../../infrastructure/database/client.js';
