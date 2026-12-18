@@ -121,4 +121,14 @@ describe('Assistant Frontend Components Suite', () => {
     expect(link).toHaveAttribute('href', 'https://example.com/cat.png');
     expect(screen.getByText(/example\.com/)).toBeInTheDocument();
   });
+
+  it('MarkdownRenderer binds prose colors to theme tokens so assistant text is white on dark themes', () => {
+    const { container } = render(<MarkdownRenderer content={'Hello **world**\n\n- item'} />);
+    const root = container.firstElementChild as HTMLElement;
+    // prose defaults are dark gray; dark:prose-invert keys off OS scheme, not Stone theme classes
+    expect(root.className).toContain('[--tw-prose-body:var(--text-main)]');
+    expect(root.className).toContain('[--tw-prose-headings:var(--text-main)]');
+    expect(root.className).toContain('text-text-main');
+    expect(root.className).not.toContain('dark:prose-invert');
+  });
 });
