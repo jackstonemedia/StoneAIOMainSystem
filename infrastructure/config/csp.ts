@@ -47,9 +47,17 @@ export function productionCspDirectives(publishableKey?: string) {
   ];
   return {
     defaultSrc: ["'self'"],
-    scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", ...clerkSources, 'https://challenges.cloudflare.com', 'https://js.stripe.com'],
-    connectSrc: ["'self'", ...clerkSources, 'https://api.stripe.com', 'https://*.sentry.io'],
-    frameSrc: ["'self'", ...clerkSources, 'https://challenges.cloudflare.com', 'https://js.stripe.com', 'https://hooks.stripe.com'],
+    // Clerk Protect (Device Intelligence + suspicious-signup challenge)
+    // loads from *.protect.clerk.com. Without these exact sources the
+    // browser blocks Device Intelligence, and Clerk's default-on
+    // "Require Device Intelligence checks" protection blocks every
+    // browser sign-up as suspicious (action_blocked). The connect-src
+    // port wildcard is required: Protect hosts serve on non-443 ports,
+    // and a CSP source with no port matches 443 only.
+    // https://clerk.com/docs/guides/secure/best-practices/csp-headers
+    scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", ...clerkSources, 'https://challenges.cloudflare.com', 'https://*.protect.clerk.com', 'https://js.stripe.com'],
+    connectSrc: ["'self'", ...clerkSources, 'https://*.protect.clerk.com:*', 'https://api.stripe.com', 'https://*.sentry.io'],
+    frameSrc: ["'self'", ...clerkSources, 'https://challenges.cloudflare.com', 'https://*.protect.clerk.com', 'https://js.stripe.com', 'https://hooks.stripe.com'],
     styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
     fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
     imgSrc: ["'self'", 'data:', 'https://img.clerk.com', 'https://*.stripe.com'],
