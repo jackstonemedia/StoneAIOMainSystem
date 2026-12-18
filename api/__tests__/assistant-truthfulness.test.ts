@@ -17,7 +17,7 @@ const mockDb = vi.hoisted(() => ({
   conversationMessage: { create: vi.fn() },
   contact: { findFirst: vi.fn() },
   contactEvent: { create: vi.fn() },
-  inboxConversation: { findUnique: vi.fn(), update: vi.fn() },
+  inboxConversation: { findUnique: vi.fn(), findFirst: vi.fn(async ({ where }: any) => ({ id: where.id })), update: vi.fn() },
   inboxMessage: { create: vi.fn() },
   inboxMention: { create: vi.fn() },
 }));

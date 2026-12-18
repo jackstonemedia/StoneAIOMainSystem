@@ -62,6 +62,12 @@ export async function getConversation(workspaceId: string, id: string) {
 }
 
 export async function createConversation(workspaceId: string, data: { inboxChannelId: string; inboxContactId?: string; subject?: string }) {
+  const channel = await db.inboxChannel.findFirst({ where: { id: data.inboxChannelId, workspaceId }, select: { id: true } });
+  if (!channel) throw new Error('Inbox channel not found');
+  if (data.inboxContactId) {
+    const contact = await db.inboxContact.findFirst({ where: { id: data.inboxContactId, workspaceId }, select: { id: true } });
+    if (!contact) throw new Error('Inbox contact not found');
+  }
   const result = await db.$transaction(async (tx: any) => {
     const seq = await tx.inboxDisplayIdSequence.upsert({
       where: { workspaceId },
@@ -103,7 +109,12 @@ export async function createConversation(workspaceId: string, data: { inboxChann
   return result;
 }
 
-export async function updateConversation(workspaceId: string, id: string, data: any) {
+export async function updateConversation(workspaceId: string, id: string, rawData: any) {
+  // Phase 6b (H2): allowlist writable fields — workspaceId/id and other
+  // tenant/identity columns are never client-writable.
+  const ALLOWED = ['status','priority','assignedUserId','teamId','subject','resolvedAt','snoozedUntil','unreadCount'] as const;
+  const data: any = {};
+  for (const k of ALLOWED) if (rawData?.[k] !== undefined) data[k] = rawData[k];
   if (data.status === 'resolved' && !data.resolvedAt) data.resolvedAt = new Date();
   if (data.status === 'open' && data.resolvedAt) data.resolvedAt = null;
 
@@ -126,6 +137,11 @@ export async function deleteConversation(workspaceId: string, id: string) {
 }
 
 export async function addConversationLabel(workspaceId: string, conversationId: string, labelId: string) {
+  const [convo, label] = await Promise.all([
+    db.inboxConversation.findFirst({ where: { id: conversationId, workspaceId }, select: { id: true } }),
+    db.inboxLabel.findFirst({ where: { id: labelId, workspaceId }, select: { id: true } }),
+  ]);
+  if (!convo || !label) throw new Error('Conversation or label not found');
   const result = await db.inboxConversationLabel.create({
     data: { conversationId, labelId },
     include: { label: true }
@@ -135,6 +151,8 @@ export async function addConversationLabel(workspaceId: string, conversationId: 
 }
 
 export async function removeConversationLabel(workspaceId: string, conversationId: string, labelId: string) {
+  const convo = await db.inboxConversation.findFirst({ where: { id: conversationId, workspaceId }, select: { id: true } });
+  if (!convo) throw new Error('Conversation not found');
   await db.inboxConversationLabel.delete({
     where: { conversationId_labelId: { conversationId, labelId } }
   });

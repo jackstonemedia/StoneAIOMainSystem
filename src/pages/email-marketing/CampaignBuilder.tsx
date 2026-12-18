@@ -116,7 +116,7 @@ const SEQUENCE_TEMPLATES: {
         subject: 'Welcome to Stone AIO, {{first_name}}! Here is your quick start guide',
         delayDays: 0,
         delayHours: 0,
-        body: `Hi {{first_name}},\n\nWelcome aboard! We are thrilled to partner with {{business_name}}.\n\nHere are 3 quick things you can set up right now:\n1. Connect your Gmail or Outlook inbox\n2. Import your existing contacts or create a Smart List\n3. Launch your first outreach campaign\n\nIf you ever have questions, simply reply to this email!\n\nCheers,\n{{name}}`,
+        body: `Hi {{first_name}},\n\nWelcome aboard! We are thrilled to partner with {{business_name}}.\n\nHere are 3 quick things you can set up right now:\n1. Connect your Gmail inbox\n2. Import your existing contacts or create a Smart List\n3. Launch your first outreach campaign\n\nIf you ever have questions, simply reply to this email!\n\nCheers,\n{{name}}`,
         threadWithPrevious: false,
       },
       {
@@ -900,7 +900,7 @@ export default function CampaignBuilder() {
 
       // Verify active outreach mailboxes are available
       if (!outreachCapacity || outreachCapacity.activeMailboxesCount === 0) {
-        toast('error', 'No Active Mailbox Connected', 'Please connect a Google Workspace or Outlook inbox in Settings → Email Outreach before launching campaigns.');
+        toast('error', 'No Active Mailbox Connected', 'Please connect a Google Workspace (Gmail) inbox in Settings → Email Outreach before launching campaigns.');
         return;
       }
 
@@ -1960,7 +1960,7 @@ export default function CampaignBuilder() {
                           <AlertCircle className="w-3.5 h-3.5" /> No Connected Mailboxes
                         </div>
                         <p className="text-[11px] text-text-muted leading-relaxed">
-                          Connect your Google Workspace or Outlook inbox in Settings to send authentic campaigns from your domain.
+                          Connect your Google Workspace (Gmail) inbox in Settings to send authentic campaigns from your domain.
                         </p>
                         <button
                           type="button"
@@ -2281,7 +2281,7 @@ export default function CampaignBuilder() {
                             <AlertCircle className="w-3.5 h-3.5" /> No Active Outreach Mailbox
                           </div>
                           <p className="text-[11px] text-text-muted leading-relaxed">
-                            You must connect at least one Google Workspace or Outlook inbox in Settings → Email Outreach before launching.
+                            You must connect at least one Google Workspace (Gmail) inbox in Settings → Email Outreach before launching.
                           </p>
                           <button
                             type="button"

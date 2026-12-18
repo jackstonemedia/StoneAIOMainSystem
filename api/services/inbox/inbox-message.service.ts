@@ -9,6 +9,13 @@ export async function createMessage(workspaceId: string, conversationId: string,
   contentAttributes?: any;
   private?: boolean;
 }) {
+  // Phase 6b (security audit H2): conversation must belong to this
+  // workspace before any insert/dispatch/realtime publish.
+  const owned = await db.inboxConversation.findFirst({
+    where: { id: conversationId, workspaceId },
+    select: { id: true },
+  });
+  if (!owned) throw new Error('Conversation not found');
   // Outbound agent sends need a real delivery path. The dispatch below only
   // covers email/gmail, and live_chat replies reach the visitor through the
   // widget's realtime events. Every other channel (SMS included) has no
