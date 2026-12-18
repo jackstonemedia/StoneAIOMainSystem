@@ -546,7 +546,7 @@ export default function CrmTasks() {
   return (
     <div className="flex flex-col h-full w-full relative bg-bg overflow-hidden">
       {/* Frosted overlay */}
-      <div className="absolute inset-0 bg-glass-bg backdrop-blur-[24px] pointer-events-none -z-10" />
+      
 
       {/* ── Header Bar ── */}
       <HeaderPortal>
@@ -641,7 +641,7 @@ export default function CrmTasks() {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 73 }}
             exit={{ opacity: 0, height: 0 }}
-            className="px-8 flex items-center justify-between border-b border-border bg-surface-hover/50 relative shadow-sm w-full overflow-hidden"
+            className="px-6 flex items-center justify-between border-b border-border bg-surface relative w-full overflow-hidden shrink-0"
           >
             <div className="flex items-center justify-between w-full">
               <div className="flex items-center gap-4">
@@ -685,7 +685,7 @@ export default function CrmTasks() {
           <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
         </div>
       ) : (
-        <div className="flex-1 overflow-auto mx-8 mt-4 mb-6 rounded-[8px] bg-transparent border border-border/50 shadow-luxury ring-1 ring-white/5 relative z-10 flex flex-col">
+        <div className="flex-1 overflow-auto w-full bg-bg relative z-10 flex flex-col">
           <table className="w-full text-left">
             <thead className="sticky top-0 z-10 border-b border-border/50 bg-surface/80 backdrop-blur-md shadow-sm">
               <tr>

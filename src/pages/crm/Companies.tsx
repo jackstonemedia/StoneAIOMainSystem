@@ -209,7 +209,7 @@ export default function Companies() {
   return (
     <div className="flex flex-col h-full w-full relative bg-bg overflow-hidden">
       {/* Full-tab frosted glass overlay */}
-      <div className="absolute inset-0 bg-glass-bg backdrop-blur-[24px] pointer-events-none -z-10" />
+      
 
       {/* Header Bar Portal matching Contacts design */}
       <HeaderPortal>
@@ -299,7 +299,7 @@ export default function Companies() {
           <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
         </div>
       ) : (
-        <div className="flex-1 overflow-auto mx-8 mt-6 mb-6 rounded-[8px] bg-transparent border border-border/50 shadow-luxury ring-1 ring-white/5 relative z-10 flex flex-col">
+        <div className="flex-1 overflow-auto w-full bg-bg relative z-10 flex flex-col">
           <table className="w-full text-left">
             <thead className="sticky top-0 z-10 border-b border-border/50 bg-surface/80 backdrop-blur-md shadow-sm">
               <tr>
@@ -395,7 +395,7 @@ export default function Companies() {
                             target="_blank"
                             rel="noreferrer"
                             onClick={e => e.stopPropagation()}
-                            className="text-[13px] font-medium text-primary hover:underline flex items-center gap-1.5"
+                            className="text-[13px] font-medium text-[var(--accent-blue)] hover:underline flex items-center gap-1.5"
                           >
                             <Globe className="w-3.5 h-3.5 shrink-0" />
                             <span className="truncate max-w-[160px]">{company.website.replace(/^https?:\/\//, '')}</span>

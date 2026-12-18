@@ -43,7 +43,7 @@ export default function BulkActions() {
   return (
     <div className="flex flex-col h-full w-full relative bg-bg overflow-hidden">
       {/* Frosted overlay */}
-      <div className="absolute inset-0 bg-glass-bg backdrop-blur-[24px] pointer-events-none -z-10" />
+      
 
       {/* Header Bar Portal */}
       <HeaderPortal>
@@ -62,7 +62,7 @@ export default function BulkActions() {
       </HeaderPortal>
 
       {/* Content area inside Frosted Glass Panel */}
-      <div className="flex-1 overflow-auto mx-8 mt-6 mb-6 rounded-[8px] flex flex-col border border-border/50 bg-transparent shadow-luxury ring-1 ring-white/5 relative z-10">
+      <div className="flex-1 overflow-auto w-full bg-bg relative z-10 flex flex-col">
         <table className="w-full text-left border-collapse min-w-[1000px] h-full">
           <thead className="sticky top-0 z-10 border-b border-border/50 bg-surface/80 backdrop-blur-md shadow-sm">
             <tr>
