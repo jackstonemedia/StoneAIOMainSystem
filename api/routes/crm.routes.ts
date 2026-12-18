@@ -842,7 +842,7 @@ router.post('/bulk-email', async (req, res) => {
 // contact gets its own conversation + outbound message row; a contact with
 // no phone is skipped (counted, no row). Per-contact send failures are
 // counted, never swallowed — the message row is marked failed by dispatch.
-router.post('/bulk-sms', async (req, res) => {
+router.post('/bulk-sms', (req,res,next)=>{ if(process.env.ENABLE_SMS!=='true') return res.status(410).json({error:'SMS is not available at launch.'}); next(); }, async (req, res) => {
   try {
     const { db } = await import('../../infrastructure/database/client.js');
     const contactIds = req.body?.contactIds;

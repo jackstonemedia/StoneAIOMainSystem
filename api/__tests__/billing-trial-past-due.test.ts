@@ -40,7 +40,7 @@ const { mockGetUser, mockSendGmail, fakeDb } = vi.hoisted(() => ({
 }));
 
 vi.mock('../../infrastructure/database/idempotency.js', () => ({
-  claimWebhookEvent: vi.fn().mockResolvedValue(true),
+  claimWebhookEvent: vi.fn().mockResolvedValue(true), completeWebhookEvent: vi.fn().mockResolvedValue(undefined), releaseWebhookEvent: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('../../infrastructure/database/client.js', () => ({ db: fakeDb }));
 vi.mock('@clerk/express', () => ({
@@ -214,7 +214,7 @@ describe('Tier 2 fix 3 — trial / past-due billing gap', () => {
   it('checkout.session.completed without metadata.planId → no Plus grant, plan untouched', async () => {
     const req = signedEventReq('checkout.session.completed', {
       id: 'cs_test',
-      object: 'checkout.session',
+      object: 'checkout.session', payment_status: 'paid', status: 'complete',
       client_reference_id: 'ws_1',
       customer: 'cus_1',
       metadata: {},
@@ -232,7 +232,7 @@ describe('Tier 2 fix 3 — trial / past-due billing gap', () => {
   it('checkout.session.completed with a valid planId still grants the plan (regression)', async () => {
     const req = signedEventReq('checkout.session.completed', {
       id: 'cs_test',
-      object: 'checkout.session',
+      object: 'checkout.session', payment_status: 'paid', status: 'complete',
       client_reference_id: 'ws_1',
       customer: 'cus_1',
       metadata: { planId: 'plus' },

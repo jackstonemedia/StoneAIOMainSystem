@@ -48,6 +48,7 @@ export const communicationSendSms: NodeImplementation = {
   ] as NodeConfigField[],
 
   async execute(config: Record<string, unknown>, _items: WorkflowItem[], context: ExecutionContext): Promise<NodeExecuteResult> {
+    if (process.env.ENABLE_SMS !== 'true') throw new Error('SMS is not available at launch. Use email instead.');
     const body = config.body as string;
 
     if (!body) throw new Error('Message body is required.');

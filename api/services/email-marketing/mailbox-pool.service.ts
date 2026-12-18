@@ -53,7 +53,7 @@ export async function getAvailableMailboxes(workspaceId: string): Promise<Availa
   const connections = await db.channelConnection.findMany({
     where: {
       workspaceId,
-      provider: { in: ['gmail', 'outlook'] },
+      provider: 'gmail',
       isActive: true,
       status: 'ACTIVE',
     },
@@ -88,7 +88,7 @@ export async function getWorkspaceOutreachCapacity(workspaceId: string): Promise
   const connections = await db.channelConnection.findMany({
     where: {
       workspaceId,
-      provider: { in: ['gmail', 'outlook'] },
+      provider: 'gmail',
     },
     select: {
       id: true,
@@ -151,7 +151,7 @@ export async function selectNextMailbox(
       where: {
         id: preferredConnectionId,
         workspaceId,
-        provider: { in: ['gmail', 'outlook'] },
+        provider: 'gmail',
         isActive: true,
         status: 'ACTIVE',
       },
@@ -262,7 +262,7 @@ export async function resetDailyQuotas(targetDate: Date = new Date()): Promise<{
 
   const result = await db.channelConnection.updateMany({
     where: {
-      provider: { in: ['gmail', 'outlook'] },
+      provider: 'gmail',
       OR: [
         { lastResetAt: null },
         { lastResetAt: { lt: startOfTodayUtc } },

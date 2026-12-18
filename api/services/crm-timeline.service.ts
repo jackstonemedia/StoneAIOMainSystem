@@ -488,7 +488,7 @@ async function captureItems(contactIds: string[], workspaceId: string): Promise<
     id: `capture:${c.id}`,
     kind: 'capture',
     occurredAt: iso(c.createdAt),
-    title: `Captured via ${c.kind}${c.captureSource?.label ? `: ${c.captureSource.name}` : ''} (${c.status})`,
+    title: `Captured via ${c.kind}${c.captureSource?.label ? `: ${c.captureSource.label}` : ''} (${c.status})`,
     body: c.referrer || null,
     actor: 'Contact',
     source: 'capture_event',

@@ -24,7 +24,7 @@ describe('Webhook Idempotency Layer (P1.2)', () => {
       data: {
         provider: 'stripe',
         eventId: 'evt_stripe_100',
-        status: 'processed',
+        status: 'processing',
         metaJson: JSON.stringify({ type: 'checkout.session.completed' }),
       },
     });

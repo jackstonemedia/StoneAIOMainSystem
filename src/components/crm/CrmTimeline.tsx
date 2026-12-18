@@ -160,10 +160,9 @@ export default function CrmTimeline({ endpoint, queryKey }: { endpoint: string; 
                   <div className="flex-1 min-w-0">
                     <span className="font-bold text-[13px] text-text-main block">{item.title}</span>
                     {item.body && (
-                      <div
-                        className="mt-1 text-[12.5px] text-text-muted prose prose-sm prose-invert max-w-none break-words [&_*]:!text-text-muted"
-                        dangerouslySetInnerHTML={{ __html: item.body }}
-                      />
+                      <div className="mt-1 text-[12.5px] text-text-muted max-w-none break-words whitespace-pre-wrap">
+                        {item.body}
+                      </div>
                     )}
                     <div className="mt-1.5 flex items-center gap-2 flex-wrap text-[11px] text-text-muted">
                       <span>{formatWhen(item.occurredAt)}</span>

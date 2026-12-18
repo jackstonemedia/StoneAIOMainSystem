@@ -338,7 +338,7 @@ describe('public booking', () => {
 
   it('ICS carries the workspace name and no Stone AIO branding', async () => {
     stores().appointments.push({
-      id: 'appt_ics_1', workspaceId: 'ws_1', title: 'Meeting with Emily Watson',
+      id: 'appt_ics_1', workspaceId: 'ws_1', captureEventId: 'ce_ics_1', title: 'Meeting with Emily Watson',
       description: null, location: null, status: 'confirmed',
       startTime: new Date(`${MONDAY}T18:00:00.000Z`),
       endTime: new Date(`${MONDAY}T18:30:00.000Z`),

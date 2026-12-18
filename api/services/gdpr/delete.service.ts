@@ -17,6 +17,13 @@
  *   business, not the person.
  */
 import { db } from '../../../infrastructure/database/client.js';
+import Stripe from 'stripe';
+export async function cancelStripeBeforeDelete(workspace:any){
+ if(!workspace?.stripeSubscriptionId || !['active','trialing','past_due','incomplete'].includes(workspace.subscriptionStatus||'')) return;
+ if(!process.env.STRIPE_SECRET_KEY) throw Object.assign(new Error('Cancel the active Stripe subscription in Billing before deleting; Stripe is not configured here to cancel it safely.'),{status:409});
+ const stripe=new Stripe(process.env.STRIPE_SECRET_KEY,{apiVersion:'2026-04-22.dahlia' as any});
+ await stripe.subscriptions.cancel(workspace.stripeSubscriptionId);
+}
 
 /** Tables counted (then deleted by cascade) for a workspace delete. */
 const WORKSPACE_DELETE_COUNTS = [
@@ -56,6 +63,7 @@ export async function deleteWorkspaceWithCounts(
     throw Object.assign(new Error('Type the workspace name exactly to confirm deletion'), { status: 400 });
   }
 
+  await cancelStripeBeforeDelete(workspace);
   const counts: Record<string, number> = {};
   for (const delegate of WORKSPACE_DELETE_COUNTS) {
     counts[delegate] = await (db as any)[delegate].count({ where: { workspaceId } });
@@ -119,6 +127,7 @@ export async function deleteAccount(
 
     if (ws.ownerId === userId && others.length === 0) {
       // Sole owner, sole member: the workspace is theirs alone — delete it.
+      await cancelStripeBeforeDelete(ws);
       await db.workspace.delete({ where: { id: ws.id } });
       workspacesDeleted.push(ws.id);
       continue;

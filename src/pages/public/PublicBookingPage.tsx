@@ -166,6 +166,8 @@ export default function PublicBookingPage() {
           time: selectedSlot,
           durationMinutes: selectedDuration,
           notes: notes.trim() || undefined,
+          utm: Object.fromEntries(['utm_source','utm_medium','utm_campaign','utm_term','utm_content'].map(k=>[k,new URLSearchParams(window.location.search).get(k)]).filter(([,v])=>v)),
+          referrer: document.referrer || undefined,
         }),
       });
 

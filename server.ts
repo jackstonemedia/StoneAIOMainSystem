@@ -75,7 +75,7 @@ import channelsRouter from './api/routes/channels.routes.js';
 import landingPagesRouter from './api/routes/landing-pages.routes.js';
 import funnelsRouter from './api/routes/funnels.routes.js';
 import { twilioSmsHandler } from './api/webhooks/twilio-sms.handler.js';
-import { formCaptureWebhook } from './api/webhooks/forms.webhook.js';
+import { formCaptureWebhook, formCapturePage } from './api/webhooks/forms.webhook.js';
 import { outlookWebhookHandler } from './api/webhooks/outlook-messages.handler.js';
 import { metaWebhookVerify, metaWebhookPost } from './api/webhooks/meta.handler.js';
 import { initRealtime } from './api/services/channels/realtime.service.js';
@@ -112,9 +112,9 @@ async function startServer() {
     contentSecurityPolicy: env.NODE_ENV === 'production' ? {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", "https://*.clerk.accounts.dev", "https://clerk.com", "https://js.stripe.com"],
-        connectSrc: ["'self'", "https://*.clerk.accounts.dev", "https://clerk.com", "https://api.stripe.com", "https://*.sentry.io"],
-        frameSrc: ["'self'", "https://*.clerk.accounts.dev", "https://js.stripe.com", "https://hooks.stripe.com"],
+        scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", "https://*.clerk.accounts.dev", "https://clerk.com", "https://clerk.*", "https://accounts.*", "https://challenges.cloudflare.com", "https://js.stripe.com"],
+        connectSrc: ["'self'", "https://*.clerk.accounts.dev", "https://clerk.com", "https://clerk.*", "https://accounts.*", "https://api.stripe.com", "https://*.sentry.io"],
+        frameSrc: ["'self'", "https://*.clerk.accounts.dev", "https://clerk.*", "https://accounts.*", "https://challenges.cloudflare.com", "https://js.stripe.com", "https://hooks.stripe.com"],
         styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         fontSrc: ["'self'", "data:", "https://fonts.gstatic.com"],
         imgSrc: ["'self'", "data:", "https://img.clerk.com", "https://*.stripe.com"],
@@ -134,25 +134,20 @@ async function startServer() {
     ...(env.ALLOWED_ORIGINS ? env.ALLOWED_ORIGINS.split(',').map(s => s.trim()) : []),
   ].filter(Boolean) as string[];
 
-  app.use(cors({
-    origin: (origin, callback) => {
-      // Allow requests with no origin (mobile apps, curl, server-to-server webhooks)
-      if (!origin) return callback(null, true);
-      if (
-        allowedOrigins.includes(origin) ||
-        allowedOrigins.some(allowed => origin.endsWith(allowed.replace(/^https?:\/\//, '')))
-      ) {
-        return callback(null, true);
-      }
-      if (env.NODE_ENV !== 'production') {
-        return callback(null, true);
-      }
-      return callback(new Error(`Origin ${origin} not allowed by CORS policy`));
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'x-workspace-id', 'x-requested-with'],
-  }));
+  app.use((req, res, next) => {
+    const publicEmbed = req.path.startsWith('/f/') || req.path.startsWith('/api/widget/');
+    cors({
+      origin: (origin, callback) => {
+        if (!origin || publicEmbed) return callback(null, true);
+        if (allowedOrigins.includes(origin)) return callback(null, true);
+        if (env.NODE_ENV !== 'production') return callback(null, true);
+        return callback(new Error(`Origin ${origin} not allowed by CORS policy`));
+      },
+      credentials: !publicEmbed,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'x-workspace-id', 'x-requested-with', 'x-capture-secret', 'x-capture-signature', 'x-widget-token'],
+    })(req, res, next);
+  });
 
   // SSE streams must never be compressed: the gzip buffer holds events until
   // it fills, so realtime messages never arrive in the browser (curl works
@@ -225,7 +220,7 @@ async function startServer() {
     } catch (e) {
       console.error('[HealthCheck] DB check failed:', e);
       const aiReady = !!(process.env.QWEN_API_KEY && process.env.QWEN_BASE_URL) && process.env.AI_KILL_SWITCH !== 'true';
-      res.status(200).json({ status: 'degraded', db: false, ai: aiReady, error: String(e), timestamp: new Date().toISOString() });
+      res.status(503).json({ status: 'degraded', db: false, ai: aiReady, error: String(e), timestamp: new Date().toISOString() });
     }
   });
 
@@ -264,7 +259,7 @@ async function startServer() {
 
   // Twilio inbound SMS — MUST be before the wildcard app.all below.
   // Uses urlencoded body parser (NOT global json parser).
-  app.post('/api/hooks/twilio-sms', express.urlencoded({ extended: false }), twilioSmsHandler);
+  app.post('/api/hooks/twilio-sms', (req,res,next)=>{ if(process.env.ENABLE_SMS!=='true') return res.status(410).json({error:'This channel is not available at launch.'}); next(); }, express.urlencoded({ extended: false }), twilioSmsHandler);
 
   // External Form Capture webhook — mounted at /f/:publicKey (outside /api/*).
   // The key is a CaptureSource public key, never the workspace id (legacy
@@ -277,6 +272,7 @@ async function startServer() {
     res.header('Access-Control-Allow-Headers', 'Content-Type, X-Capture-Secret, X-Capture-Signature');
     res.sendStatus(200);
   });
+  app.get('/f/:publicKey', captureLimiter, formCapturePage);
   app.post('/f/:publicKey', captureLimiter, express.urlencoded({ extended: false, limit: '32kb' }), (req, res, next) => {
     res.header('Access-Control-Allow-Origin', '*');
     next();
@@ -284,14 +280,14 @@ async function startServer() {
 
   // Outlook push notifications — MUST be before the wildcard app.all below.
   // POST = events, GET = Microsoft validation challenge.
-  app.post('/api/hooks/outlook-messages', outlookWebhookHandler);
-  app.get('/api/hooks/outlook-messages', outlookWebhookHandler);
+  app.post('/api/hooks/outlook-messages', (req,res,next)=>{ if(process.env.ENABLE_OUTLOOK!=='true') return res.status(410).json({error:'This channel is not available at launch.'}); next(); }, outlookWebhookHandler);
+  app.get('/api/hooks/outlook-messages', (req,res,next)=>{ if(process.env.ENABLE_OUTLOOK!=='true') return res.status(410).json({error:'This channel is not available at launch.'}); next(); }, outlookWebhookHandler);
 
   // Facebook Lead Ads webhook — BEFORE resolveWorkspace (no JWT from Facebook).
   // Raw body is captured by the pre-json middleware above (route-level raw()
   // after express.json() is a no-op — removed 2026-11-07, agent/webhook-raw-body-fix).
-  app.get('/api/hooks/facebook-leads', facebookLeadsWebhookVerify);
-  app.post('/api/hooks/facebook-leads', facebookLeadsWebhookPost);
+  app.get('/api/hooks/facebook-leads', (req,res,next)=>{ if(process.env.ENABLE_META!=='true') return res.status(410).json({error:'This channel is not available at launch.'}); next(); }, facebookLeadsWebhookVerify);
+  app.post('/api/hooks/facebook-leads', (req,res,next)=>{ if(process.env.ENABLE_META!=='true') return res.status(410).json({error:'This channel is not available at launch.'}); next(); }, facebookLeadsWebhookPost);
 
   // Meta (Facebook/Instagram) webhook
   // FIXED (2026-11-07): this used to sit BELOW the workflow wildcard, which
@@ -300,8 +296,8 @@ async function startServer() {
   // other provider hooks. It was also never signature-verified; the handler
   // now checks X-Hub-Signature-256 against META_APP_SECRET (raw body
   // captured before express.json() above).
-  app.get('/api/hooks/meta', metaWebhookVerify);
-  app.post('/api/hooks/meta', metaWebhookPost);
+  app.get('/api/hooks/meta', (req,res,next)=>{ if(process.env.ENABLE_META!=='true') return res.status(410).json({error:'This channel is not available at launch.'}); next(); }, metaWebhookVerify);
+  app.post('/api/hooks/meta', (req,res,next)=>{ if(process.env.ENABLE_META!=='true') return res.status(410).json({error:'This channel is not available at launch.'}); next(); }, metaWebhookPost);
 
   // Native workflow engine webhooks — wildcard MUST come last so specific
   // handlers above are not intercepted and killed with a 404.

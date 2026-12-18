@@ -48,15 +48,6 @@ const INTEGRATIONS = [
     bg: 'bg-red-400/10',
     isChannelOAuth: 'gmail',
   },
-  {
-    id: 'outlook',
-    label: 'Microsoft Outlook',
-    desc: 'Connect your Outlook / Microsoft 365 inbox for direct email synchronization',
-    icon: Mail,
-    color: 'text-blue-400',
-    bg: 'bg-blue-400/10',
-    isChannelOAuth: 'outlook',
-  },
 ];
 
 // Only events with a real producer belong here (Tranche A fix 11).
@@ -404,7 +395,7 @@ export default function SettingsPage() {
                                       <div className="w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]" />
                                       <div>
                                         <div className="text-[13px] font-bold text-text-main">{conn.email || conn.label || 'Connected Account'}</div>
-                                        <div className="text-[11px] text-emerald-400 font-semibold">Active & Ready (Sending & Receiving)</div>
+                                        <div className="text-[11px] text-emerald-400 font-semibold">Connected</div>
                                       </div>
                                     </div>
                                     <button
@@ -419,10 +410,10 @@ export default function SettingsPage() {
 
                                 <div className="pt-2">
                                   <button
-                                    onClick={() => providerType === 'gmail' ? channelConnectionsApi.connectGmail() : channelConnectionsApi.connectOutlook()}
+                                    onClick={() => channelConnectionsApi.connectGmail()}
                                     className="flex items-center gap-2 px-4 py-2 bg-surface hover:bg-surface-hover border border-border text-text-main rounded-lg text-[12px] font-bold transition-all shadow-sm"
                                   >
-                                    <Plus className="w-3.5 h-3.5" /> Connect Another {providerType === 'gmail' ? 'Gmail' : 'Outlook'} Account
+                                    <Plus className="w-3.5 h-3.5" /> Connect Another Gmail Account
                                   </button>
                                 </div>
                               </div>
@@ -433,34 +424,21 @@ export default function SettingsPage() {
                                     <Icon className={`w-5 h-5 ${intg.color}`} />
                                   </div>
                                   <div>
-                                    <div className="text-[14px] font-bold text-text-main">Connect your {providerType === 'gmail' ? 'Gmail' : 'Outlook'} Account</div>
+                                    <div className="text-[14px] font-bold text-text-main">Connect your Gmail Account</div>
                                     <div className="text-[12px] text-text-muted mt-0.5">Authorizes Stone AIO to send & receive customer emails securely.</div>
                                   </div>
                                 </div>
                                 <button
-                                  onClick={() => providerType === 'gmail' ? channelConnectionsApi.connectGmail() : channelConnectionsApi.connectOutlook()}
+                                  onClick={() => channelConnectionsApi.connectGmail()}
                                   className="flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-[13px] font-bold shadow-md transition-all shrink-0 cursor-pointer"
                                 >
-                                  <Mail className="w-4 h-4" /> Connect {providerType === 'gmail' ? 'Gmail' : 'Outlook'}
+                                  <Mail className="w-4 h-4" /> Connect Gmail
                                 </button>
                               </div>
                             )}
 
                           </div>
-                        ) : (
-                          <div className="p-5 rounded-xl border border-border bg-bg/60 flex flex-col sm:flex-row items-center justify-between gap-4">
-                            <div>
-                              <div className="text-[14px] font-bold text-text-main">Manage SMS numbers</div>
-                              <div className="text-[12px] text-text-muted mt-0.5">Twilio numbers are provisioned and managed in Conversations settings.</div>
-                            </div>
-                            <button
-                              onClick={() => navigate('/conversations/settings/channels')}
-                              className="flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-[13px] font-bold shadow-md transition-all shrink-0 cursor-pointer"
-                            >
-                              <Phone className="w-4 h-4" /> Manage SMS Numbers
-                            </button>
-                          </div>
-                        )}
+                        ) : null}
                       </div>
                     </motion.div>
                   )}

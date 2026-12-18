@@ -2,8 +2,8 @@
 // "what can this workspace do right now").
 //
 // A workspace's entitlement is the higher of:
-//   - its paid plan (a blocked billing status — past_due,
-//     incomplete_expired, unpaid — reads as Free until resolved), and
+//   - its paid plan (a blocked billing status — past_due, incomplete,
+//     incomplete_expired, unpaid, canceled, paused — reads as Free until resolved), and
 //   - an active WorkspaceAccessGrant (beta access link redemption:
 //     Complete-level features for a bounded window).
 //
@@ -23,7 +23,7 @@ import {
 } from './plans.js';
 
 /** Subscription statuses that suspend paid access until resolved. */
-const BLOCKED_SUBSCRIPTION_STATUSES = new Set(['past_due', 'incomplete_expired', 'unpaid']);
+const BLOCKED_SUBSCRIPTION_STATUSES = new Set(['past_due', 'incomplete', 'incomplete_expired', 'unpaid', 'canceled', 'paused']);
 
 export function isBillingBlockedStatus(status: string | null | undefined): boolean {
   return !!status && BLOCKED_SUBSCRIPTION_STATUSES.has(status);

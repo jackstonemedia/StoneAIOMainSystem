@@ -104,7 +104,7 @@ describe('Public booking routes', () => {
 
   it('GET appointment/:id/ics returns a branding-free RFC 5545 invite', async () => {
     harness.stores.appointments.push({
-      id: 'appt-12345', workspaceId: 'ws-test-1',
+      id: 'appt-12345', workspaceId: 'ws-test-1', captureEventId: 'ce-12345',
       title: 'Strategy Consultation', description: 'Review Q4 scaling plan',
       startTime: new Date(`${MONDAY}T23:00:00.000Z`),
       endTime: new Date(`${MONDAY}T23:30:00.000Z`),

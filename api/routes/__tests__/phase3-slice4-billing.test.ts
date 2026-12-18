@@ -41,7 +41,7 @@ vi.mock('../../services/trigger-emitter.service.js', () => ({
   emitTrigger: vi.fn(async () => {}),
 }));
 vi.mock('../../../infrastructure/database/idempotency.js', () => ({
-  claimWebhookEvent: vi.fn(async () => true),
+  claimWebhookEvent: vi.fn(async () => true), completeWebhookEvent: vi.fn(async () => {}), releaseWebhookEvent: vi.fn(async () => {}),
 }));
 
 vi.mock('stripe', () => ({

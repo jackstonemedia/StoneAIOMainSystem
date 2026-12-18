@@ -78,7 +78,7 @@ export interface EmailSendJobData {
   references?: string;
 }
 
-export async function processEmailSendJobDirectly(data: EmailSendJobData): Promise<{ ok: boolean; error?: string }> {
+export async function processEmailSendJobDirectly(data: EmailSendJobData): Promise<{ ok: boolean; error?: string; deferred?: boolean }> {
   // In direct mode we always run as if it's the final attempt so errors mark
   // the recipient FAILED rather than re-throwing and blocking the rest of the batch.
   const fakeJob = {
@@ -89,7 +89,12 @@ export async function processEmailSendJobDirectly(data: EmailSendJobData): Promi
   } as any;
   try {
     await processEmailSendJob(fakeJob);
-    return { ok: true };
+    const recipient = await db.campaignRecipient.findFirst({ where: { id: data.campaignRecipientId }, select: { status: true } }).catch(() => null);
+    if (recipient?.status === 'SENT') return { ok: true };
+    if (recipient?.status === 'DEFERRED_DAILY_LIMIT' || recipient?.status === 'PENDING') {
+      return { ok: false, deferred: true, error: recipient.status };
+    }
+    return { ok: false, error: recipient?.status || 'Recipient was not sent' };
   } catch (err: any) {
     // Should not reach here since last-attempt catches and marks FAILED, but be safe
     console.error(`[processEmailSendJobDirectly] Unexpected throw for contact ${data.contactId}:`, err.message);
@@ -407,6 +412,7 @@ async function processEmailSendJob(job: Job<EmailSendJobData>): Promise<void> {
           inReplyTo,
           references,
           cold,
+          buildUnsubscribeUrl(workspaceId, contactId),
         );
         messageId = result.messageId || null;
       }

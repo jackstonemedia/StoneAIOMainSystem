@@ -67,7 +67,7 @@ function formatIcsDate(date: Date): string {
 }
 
 function escapeIcs(text: string): string {
-  return text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+  return text.replace(/\r\n?/g, '\n').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
 }
 
 function generateIcs(appointment: {
@@ -78,6 +78,7 @@ function generateIcs(appointment: {
   endTime: Date;
   location?: string | null;
   workspaceName: string;
+  status?: string;
 }): string {
   return [
     'BEGIN:VCALENDAR',
@@ -93,7 +94,7 @@ function generateIcs(appointment: {
     `SUMMARY:${escapeIcs(appointment.title)}`,
     `DESCRIPTION:${escapeIcs(appointment.description || `Confirmed booking with ${appointment.workspaceName}.`)}`,
     `LOCATION:${escapeIcs(appointment.location || 'Online meeting')}`,
-    'STATUS:CONFIRMED',
+    `STATUS:${appointment.status === 'cancelled' ? 'CANCELLED' : 'CONFIRMED'}`,
     'END:VEVENT',
     'END:VCALENDAR',
   ].join('\r\n');
@@ -272,7 +273,7 @@ router.get('/appointment/:id/ics', async (req: Request, res: Response) => {
       where: { id: req.params.id },
       include: { workspace: { select: { name: true } } },
     });
-    if (!appointment) return res.status(404).send('Appointment not found');
+    if (!appointment || !appointment.captureEventId) return res.status(404).send('Appointment not found');
 
     const icsContent = generateIcs({
       id: appointment.id,
@@ -282,6 +283,7 @@ router.get('/appointment/:id/ics', async (req: Request, res: Response) => {
       endTime: appointment.endTime,
       location: appointment.location || 'Online meeting',
       workspaceName: appointment.workspace.name,
+      status: appointment.status,
     });
 
     res.setHeader('Content-Type', 'text/calendar; charset=utf-8');

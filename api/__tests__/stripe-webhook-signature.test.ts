@@ -15,7 +15,7 @@ import crypto from 'node:crypto';
 import { stripeWebhookHandler } from '../routes/billing.routes.js';
 
 vi.mock('../../infrastructure/database/idempotency.js', () => ({
-  claimWebhookEvent: vi.fn().mockResolvedValue(true),
+  claimWebhookEvent: vi.fn().mockResolvedValue(true), completeWebhookEvent: vi.fn().mockResolvedValue(undefined), releaseWebhookEvent: vi.fn().mockResolvedValue(undefined),
 }));
 
 const WEBHOOK_SECRET = 'whsec_testsecret1234567890';
