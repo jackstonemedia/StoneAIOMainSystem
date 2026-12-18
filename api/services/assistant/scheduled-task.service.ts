@@ -216,8 +216,8 @@ export class AssistantScheduledTaskService {
     }
 
     try {
-      const toolDeclarations = toolRegistry.getGeminiFunctionDeclarations();
-      const toolsConfig = toolDeclarations.length > 0 ? [{ functionDeclarations: toolDeclarations }] : undefined;
+      const toolDeclarations = toolRegistry.getOpenAIToolDeclarations();
+      const toolsConfig = toolDeclarations.length > 0 ? toolDeclarations : undefined;
 
       const systemPrompt = buildSystemPrompt({
         userName: 'Automation Runner',

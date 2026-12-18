@@ -1,16 +1,36 @@
 /**
- * Gemini Chat Engine — Stone AIO
+ * Qwen Chat Engine — Stone AIO (single-model launch architecture)
  *
- * The ONLY module that imports the Gemini SDK (@google/genai).
- * Yields typed stream events for the orchestrator.
+ * Converts the orchestrator's internal history parts into OpenAI-style
+ * messages for hosted qwen4-35b-a3b (packages/ai/qwen-client.ts) and
+ * yields typed stream events. The orchestrator contract is unchanged:
+ * delta / thought_summary / function_call / done / error events, with
+ * approvals, modes, tool permissions, sanitizer, memory/project
+ * isolation, and metering all living above this layer.
+ *
+ * Gemini concepts are gone: no contents/parts wire format, no
+ * inlineData, no thought signatures. Tool calls round-trip by
+ * tool_call_id; images go as image_url data URIs.
  */
 
-import { tryGetAIClient } from '../client.js';
-import { extractUsage, type TokenUsage } from '../usage.js';
+import { tryGetQwenClient } from '../client.js';
+import {
+  QWEN_MODEL_ID,
+  QwenConfigError,
+  QwenProviderError,
+  estimateQwenCostUsd,
+  type QwenContentPart,
+  type QwenMessage,
+  type QwenTool,
+  type QwenUsage,
+} from '../qwen-client.js';
+import { estimateTokens, type TokenUsage } from '../usage.js';
 
 export interface ChatEngineMessagePart {
   type: string;
   text?: string;
+  /** Tool-call id (function_call / function_response parts). */
+  id?: string;
   name?: string;
   args?: Record<string, unknown>;
   response?: Record<string, unknown>;
@@ -23,276 +43,308 @@ export interface ChatEngineMessage {
 }
 
 export interface ChatStreamOptions {
+  /** Must be qwen4-35b-a3b when provided — launch runs one model. */
   model?: string;
   systemPrompt?: string;
+  /**
+   * Accepted for contract compatibility. No verified thinking/effort
+   * parameter exists for the pinned endpoint yet, so nothing is sent
+   * rather than inventing a vendor parameter.
+   */
   thinking?: 'auto' | 'extended' | string;
   signal?: AbortSignal;
-  tools?: Array<{ functionDeclarations: any[] }>;
+  tools?: QwenTool[];
 }
 
 export interface FunctionCallPayload {
-  id?: string;
+  id: string;
   name: string;
   args: Record<string, unknown>;
-  thoughtSignature?: string;
+  /** Present when the model's arguments were not valid JSON (args is {} then). */
+  rawArguments?: string;
 }
 
 export type EngineStreamEvent =
   | { type: 'delta'; text: string }
   | { type: 'thought_summary'; text: string }
-  | { type: 'function_call'; id?: string; name: string; args: Record<string, unknown>; thoughtSignature?: string }
+  | { type: 'function_call'; id: string; name: string; args: Record<string, unknown>; rawArguments?: string }
   | {
       type: 'done';
       inputTokens: number;
       outputTokens: number;
+      /** Subset of inputTokens served from prompt cache, when reported. */
+      cachedInputTokens?: number;
+      /** Estimated USD cost of the call at pinned-endpoint rates. */
+      costUsd?: number;
       fullText: string;
       functionCalls?: FunctionCallPayload[];
-      thoughtSignatures?: Record<string, unknown>;
     }
   | { type: 'error'; code: string; message: string; retryable: boolean };
 
 export class ChatEngine {
-  private defaultModel: string;
-  private smallModel: string;
-
-  constructor() {
-    this.defaultModel = process.env.GEMINI_CHAT_MODEL || process.env.GEMINI_MODEL || 'gemini-3.8-flash';
-    this.smallModel = process.env.ASSISTANT_SMALL_MODEL || 'gemini-3.8-flash';
-  }
+  readonly model = QWEN_MODEL_ID;
 
   /**
-   * Formats internal conversation messages into Gemini API content format.
+   * Formats internal conversation messages into OpenAI-style messages.
+   * Legacy stored parts (Gemini-era, incl. thoughtSignature fields) are
+   * tolerated: signatures are dropped, missing tool-call ids are
+   * synthesized deterministically and matched to their responses.
    */
-  private formatContents(messages: ChatEngineMessage[]): Array<{ role: string; parts: Array<any> }> {
-    return messages.map((msg) => {
-      const role = msg.role === 'assistant' || msg.role === 'model' ? 'model' : 'user';
+  private formatMessages(messages: ChatEngineMessage[], systemPrompt?: string): QwenMessage[] {
+    const out: QwenMessage[] = [];
+    if (systemPrompt) out.push({ role: 'system', content: systemPrompt });
 
-      if (typeof msg.parts === 'string') {
-        return {
-          role,
-          parts: [{ text: msg.parts }],
-        };
+    const lastCallIdByName = new Map<string, string>();
+    let synthCounter = 0;
+    const synthId = (name: string) => `call_${name}_${synthCounter++}`;
+
+    for (const msg of messages) {
+      const parts: ChatEngineMessagePart[] =
+        typeof msg.parts === 'string' ? [{ type: 'text', text: msg.parts }] : msg.parts ?? [];
+
+      if (msg.role === 'system') {
+        const text = parts.map((p) => p.text ?? '').join('');
+        if (text) out.push({ role: 'system', content: text });
+        continue;
       }
 
-      if (Array.isArray(msg.parts)) {
-        const parts: any[] = [];
-        for (const p of msg.parts) {
-          if (p.type === 'text' && typeof p.text === 'string') {
-            parts.push({ text: p.text });
-          } else if (p.type === 'function_call' && p.name) {
-            const fcPart: Record<string, unknown> = {
-              functionCall: {
-                name: p.name,
-                args: (p.args as Record<string, unknown>) || {},
+      if (msg.role === 'assistant' || msg.role === 'model') {
+        const text = parts
+          .filter((p) => p.type === 'text' && typeof p.text === 'string')
+          .map((p) => p.text as string)
+          .join('');
+        const toolCalls = parts
+          .filter((p) => p.type === 'function_call' && p.name)
+          .map((p) => {
+            const id = typeof p.id === 'string' && p.id ? p.id : synthId(p.name as string);
+            lastCallIdByName.set(p.name as string, id);
+            return {
+              id,
+              type: 'function' as const,
+              function: {
+                name: p.name as string,
+                arguments: JSON.stringify((p.args as Record<string, unknown>) || {}),
               },
             };
-            const sig = p.thoughtSignature || (p as any).thought_signature;
-            if (sig) {
-              fcPart.thoughtSignature = sig;
-            }
-            parts.push(fcPart);
-          } else if (p.type === 'function_response' && p.name) {
-            parts.push({
-              functionResponse: {
-                name: p.name,
-                response: (p.response as Record<string, unknown>) || {},
-              },
-            });
-          } else if (p.type === 'image' && p.data && p.mimeType) {
-            parts.push({
-              inlineData: {
-                mimeType: p.mimeType as string,
-                data: (p.data as string).replace(/^data:[^;]+;base64,/, ''),
-              },
-            });
-          } else if (p.text && typeof p.text === 'string') {
-            parts.push({ text: p.text });
-          }
+          });
+        if (toolCalls.length > 0) {
+          out.push({ role: 'assistant', content: text || null, tool_calls: toolCalls });
+        } else {
+          out.push({ role: 'assistant', content: text });
         }
-        return { role, parts: parts.length > 0 ? parts : [{ text: '' }] };
+        continue;
       }
 
-      return { role, parts: [{ text: '' }] };
-    });
+      // User role: tool responses first (they must directly follow the
+      // assistant tool_calls), then any text/image content.
+      for (const p of parts) {
+        if (p.type === 'function_response' && p.name) {
+          const id =
+            typeof p.id === 'string' && p.id
+              ? p.id
+              : lastCallIdByName.get(p.name) ?? synthId(p.name);
+          out.push({
+            role: 'tool',
+            tool_call_id: id,
+            name: p.name,
+            content: JSON.stringify((p.response as Record<string, unknown>) || {}),
+          });
+        }
+      }
+
+      const contentParts: QwenContentPart[] = [];
+      for (const p of parts) {
+        if (p.type === 'text' && typeof p.text === 'string' && p.text) {
+          contentParts.push({ type: 'text', text: p.text });
+        } else if (p.type === 'image' && p.data && p.mimeType) {
+          const data = p.data as string;
+          const url = data.startsWith('data:') ? data : `data:${p.mimeType as string};base64,${data}`;
+          contentParts.push({ type: 'image_url', image_url: { url } });
+        } else if (p.type !== 'function_response' && p.text && typeof p.text === 'string') {
+          contentParts.push({ type: 'text', text: p.text });
+        }
+      }
+      if (contentParts.length === 1 && contentParts[0].type === 'text') {
+        out.push({ role: 'user', content: contentParts[0].text });
+      } else if (contentParts.length > 0) {
+        out.push({ role: 'user', content: contentParts });
+      } else if (!parts.some((p) => p.type === 'function_response')) {
+        out.push({ role: 'user', content: '' });
+      }
+    }
+
+    return out;
   }
 
   /**
-   * Stream a conversation turn with Gemini.
+   * Stream a conversation turn with Qwen.
    */
   async *stream(
     messages: ChatEngineMessage[],
-    options: ChatStreamOptions = {}
+    options: ChatStreamOptions = {},
   ): AsyncGenerator<EngineStreamEvent, void, unknown> {
-    const ai = tryGetAIClient();
+    let ai;
+    try {
+      ai = tryGetQwenClient();
+    } catch (err) {
+      // Wrong-model / invalid endpoint config: loud, honest, no fallback.
+      yield {
+        type: 'error',
+        code: 'config_error',
+        message: err instanceof Error ? err.message : 'AI configuration error.',
+        retryable: false,
+      };
+      return;
+    }
     if (!ai) {
       yield {
         type: 'error',
         code: 'not_available',
-        message: 'Google AI API key is not configured on the server.',
+        message: 'AI is not configured on the server yet (Qwen endpoint/key missing). The rest of Stone AIO works normally.',
         retryable: false,
       };
       return;
     }
 
-    const modelName = options.model || this.defaultModel;
-    const contents = this.formatContents(messages);
-
-    // Build thinking config if model supports it
-    // Auto maps to medium thinking, Extended maps to high
-    const isGemini3 = modelName.includes('3.') || modelName.includes('gemini-3');
-    let thinkingConfig: Record<string, unknown> | undefined;
-
-    if (isGemini3) {
-      thinkingConfig = {
-        thinkingLevel: options.thinking === 'extended' ? 'high' : 'medium',
-      };
-    } else {
-      thinkingConfig = {
-        thinkingBudget: options.thinking === 'extended' ? 4096 : 2048,
-      };
-    }
-
+    const wireMessages = this.formatMessages(messages, options.systemPrompt);
     let fullText = '';
-    let inputTokens = 0;
-    let outputTokens = 0;
-    const accumulatedFunctionCalls: FunctionCallPayload[] = [];
-
-    // Thought signatures do not reliably arrive on every streamed chunk:
-    // a repeat call of the same tool can arrive in a chunk whose parts
-    // carry no signature at all (verified live 2026-11-13 — the third
-    // search_contacts call in one turn arrived signature-less). Gemini
-    // 400s the NEXT round if a functionCall part is echoed back without
-    // one, so carry the last-seen signature forward (per tool, else the
-    // last seen overall) instead of yielding a signature-less call.
-    const lastSignatureByTool = new Map<string, string>();
-    let lastSignature: string | undefined;
+    let usage: QwenUsage | undefined;
+    // Tool calls stream as per-index fragments; accumulate and emit
+    // complete calls (the orchestrator collects them before acting).
+    const pending = new Map<number, { id?: string; name: string; argsJson: string }>();
 
     try {
-      const responseStream = await ai.models.generateContentStream({
-        model: modelName,
-        contents,
-        config: {
-          systemInstruction: options.systemPrompt,
-          thinkingConfig,
-          ...(options.tools && options.tools.length > 0 ? { tools: options.tools } : {}),
-        },
+      const stream = ai.streamChatCompletion({
+        messages: wireMessages,
+        tools: options.tools && options.tools.length > 0 ? options.tools : undefined,
+        toolChoice: options.tools && options.tools.length > 0 ? 'auto' : undefined,
+        model: options.model,
+        signal: options.signal,
       });
 
-      for await (const chunk of responseStream) {
-        if (options.signal?.aborted) {
-          break;
-        }
+      for await (const chunk of stream) {
+        if (options.signal?.aborted) break;
 
-        // Handle text delta
-        const textChunk = chunk.text;
-        if (textChunk) {
-          fullText += textChunk;
-          yield { type: 'delta', text: textChunk };
+        if (chunk.reasoningDelta) {
+          yield { type: 'thought_summary', text: chunk.reasoningDelta };
         }
-
-        // Handle function calls
-        const candidateParts = (chunk as any).candidates?.[0]?.content?.parts;
-        let chunkThoughtSignature: string | undefined;
-        if (Array.isArray(candidateParts)) {
-          for (const cp of candidateParts) {
-            if (cp.thoughtSignature || cp.thought_signature) {
-              chunkThoughtSignature = cp.thoughtSignature || cp.thought_signature;
-              break;
-            }
-          }
+        if (chunk.textDelta) {
+          fullText += chunk.textDelta;
+          yield { type: 'delta', text: chunk.textDelta };
         }
-        if (chunkThoughtSignature) lastSignature = chunkThoughtSignature;
-
-        const functionCalls = chunk.functionCalls;
-        if (functionCalls && Array.isArray(functionCalls)) {
-          for (const fc of functionCalls) {
-            const callPayload: FunctionCallPayload = {
-              id: (fc as any).id,
-              name: fc.name || '',
-              args: (fc as any).args || {},
-              thoughtSignature:
-                (fc as any).thoughtSignature ||
-                (fc as any).thought_signature ||
-                chunkThoughtSignature ||
-                lastSignatureByTool.get(fc.name || '') ||
-                lastSignature,
-            };
-            if (callPayload.thoughtSignature) {
-              lastSignatureByTool.set(callPayload.name, callPayload.thoughtSignature);
-              lastSignature = callPayload.thoughtSignature;
-            }
-            accumulatedFunctionCalls.push(callPayload);
-            yield {
-              type: 'function_call',
-              id: callPayload.id,
-              name: callPayload.name,
-              args: callPayload.args,
-              thoughtSignature: callPayload.thoughtSignature,
-            };
-          }
+        for (const delta of chunk.toolCallDeltas) {
+          const entry = pending.get(delta.index) ?? { name: '', argsJson: '' };
+          if (delta.id) entry.id = delta.id;
+          if (delta.nameDelta) entry.name += delta.nameDelta;
+          if (delta.argumentsDelta) entry.argsJson += delta.argumentsDelta;
+          pending.set(delta.index, entry);
         }
-
-        // Handle usage metadata if present on the chunk
-        const usage = (chunk as unknown as { usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } }).usageMetadata;
-        if (usage) {
-          if (usage.promptTokenCount) inputTokens = usage.promptTokenCount;
-          if (usage.candidatesTokenCount) outputTokens = usage.candidatesTokenCount;
-        }
+        if (chunk.usage) usage = chunk.usage;
       }
-
-      yield {
-        type: 'done',
-        inputTokens: inputTokens || Math.round(fullText.length / 4),
-        outputTokens: outputTokens || Math.round(fullText.length / 4),
-        fullText,
-        functionCalls: accumulatedFunctionCalls.length > 0 ? accumulatedFunctionCalls : undefined,
-      };
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
-      console.error('[ChatEngine Error]:', message);
-
-      if (
-        message.includes('402') ||
-        message.includes('prepayment') ||
-        message.includes('depleted') ||
-        message.includes('RESOURCE_EXHAUSTED')
-      ) {
-        yield {
-          type: 'error',
-          code: 'credits_depleted',
-          message: 'Google AI Studio: Your prepayment credits are depleted ($0.00 balance). Please refill your prepay balance at https://ai.studio/projects or create a new free API key at https://aistudio.google.com/app/apikey.',
-          retryable: false,
-        };
-      } else if (message.includes('429') || message.toLowerCase().includes('rate')) {
-        yield {
-          type: 'error',
-          code: 'rate_limited',
-          message: 'Google Gemini rate limit reached. Please try again in a moment.',
-          retryable: true,
-        };
-      } else if (message.includes('deadline') || message.includes('timeout')) {
-        yield {
-          type: 'error',
-          code: 'timeout',
-          message: 'Request to Google Gemini timed out. Please try again.',
-          retryable: true,
-        };
-      } else if (message.includes('blocked') || message.includes('safety')) {
-        yield {
-          type: 'error',
-          code: 'blocked',
-          message: 'The model flagged this content under safety guidelines. Try rephrasing your request.',
-          retryable: false,
-        };
+      if (options.signal?.aborted) {
+        // Caller stopped the turn: fall through to done with partials,
+        // matching the pre-Qwen engine's stop behavior.
       } else {
-        yield {
-          type: 'error',
-          code: 'provider_error',
-          message: message || 'Google Gemini error. Please try again.',
-          retryable: true,
-        };
+        console.error('[ChatEngine Error]:', err instanceof Error ? err.message : String(err));
+        yield this.toErrorEvent(err);
+        return;
       }
     }
+
+    const functionCalls: FunctionCallPayload[] = [...pending.entries()]
+      .sort(([a], [b]) => a - b)
+      .filter(([, entry]) => entry.name)
+      .map(([index, entry]) => {
+        let args: Record<string, unknown> = {};
+        let rawArguments: string | undefined;
+        if (entry.argsJson.trim()) {
+          try {
+            const parsed = JSON.parse(entry.argsJson);
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              args = parsed;
+            } else {
+              rawArguments = entry.argsJson;
+            }
+          } catch {
+            rawArguments = entry.argsJson;
+          }
+        }
+        return {
+          id: entry.id || `call_${entry.name}_${index}`,
+          name: entry.name,
+          args,
+          ...(rawArguments ? { rawArguments } : {}),
+        };
+      });
+
+    for (const fc of functionCalls) {
+      yield { type: 'function_call', ...fc };
+    }
+
+    const inputTokens =
+      usage && usage.input > 0
+        ? usage.input
+        : estimateTokens(JSON.stringify(wireMessages));
+    const outputTokens =
+      usage && usage.output > 0 ? usage.output : estimateTokens(fullText);
+
+    yield {
+      type: 'done',
+      inputTokens,
+      outputTokens,
+      cachedInputTokens: usage?.cachedInput,
+      costUsd: usage ? estimateQwenCostUsd(usage) : undefined,
+      fullText,
+      functionCalls: functionCalls.length > 0 ? functionCalls : undefined,
+    };
+  }
+
+  private toErrorEvent(err: unknown): EngineStreamEvent {
+    if (err instanceof QwenConfigError) {
+      return { type: 'error', code: 'config_error', message: err.message, retryable: false };
+    }
+    if (err instanceof QwenProviderError) {
+      switch (err.code) {
+        case 'qwen_credits_depleted':
+          return {
+            type: 'error',
+            code: 'credits_depleted',
+            message: 'The AI account balance is depleted. AI is unavailable until it is topped up; the rest of Stone AIO works normally.',
+            retryable: false,
+          };
+        case 'qwen_auth_error':
+          return {
+            type: 'error',
+            code: 'auth_error',
+            message: 'The AI endpoint rejected the server credentials. AI is unavailable until this is fixed.',
+            retryable: false,
+          };
+        case 'qwen_rate_limited':
+          return {
+            type: 'error',
+            code: 'rate_limited',
+            message: 'AI rate limit reached. Please try again in a moment.',
+            retryable: true,
+          };
+        case 'qwen_timeout':
+          return {
+            type: 'error',
+            code: 'timeout',
+            message: 'The AI request timed out. Please try again.',
+            retryable: true,
+          };
+        default:
+          return {
+            type: 'error',
+            code: 'provider_error',
+            message: 'The AI service hit an error. Please try again.',
+            retryable: err.retryable,
+          };
+      }
+    }
+    const message = err instanceof Error ? err.message : String(err);
+    return { type: 'error', code: 'provider_error', message: message || 'AI error. Please try again.', retryable: true };
   }
 
   /**
@@ -306,27 +358,25 @@ export class ChatEngine {
    */
   async generateTitle(userMessage: string): Promise<{ title: string; usage: TokenUsage }> {
     const fallback = userMessage.trim().slice(0, 50) || 'New Conversation';
-    const ai = tryGetAIClient();
+    let ai;
+    try {
+      ai = tryGetQwenClient();
+    } catch {
+      return { title: fallback, usage: { input: 0, output: 0 } };
+    }
     if (!ai || !userMessage.trim()) return { title: fallback, usage: { input: 0, output: 0 } };
 
     const prompt = `Generate a short, concise conversation title of 6 words or fewer summarizing this user request. Do not include quotes, markdown, or punctuation. Title only:\n\n${userMessage}`;
     try {
-      const response = await ai.models.generateContent({
-        model: this.smallModel,
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: prompt,
-              },
-            ],
-          },
-        ],
+      const response = await ai.chatCompletion({
+        messages: [{ role: 'user', content: prompt }],
+        maxTokens: 64,
       });
-
       const title = response.text?.trim().replace(/^["']|["']$/g, '');
-      const usage = extractUsage(response, prompt, response.text ?? '');
+      const usage: TokenUsage =
+        response.usage.input > 0 || response.usage.output > 0
+          ? { input: response.usage.input, output: response.usage.output }
+          : { input: estimateTokens(prompt), output: estimateTokens(response.text ?? '') };
       if (title && title.length < 80) {
         return { title, usage };
       }

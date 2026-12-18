@@ -5,6 +5,7 @@
 
 import { assistantRepo } from './assistant.repo.js';
 import { chatEngine } from '../../../packages/ai/engine/chat-engine.js';
+import { DEFAULT_MODEL } from '../../../packages/ai/client.js';
 import { buildSystemPrompt } from '../../../packages/ai/prompts/assistant.v1.js';
 import { evaluateModeGate, type AccessMode } from './modes.js';
 import { toolRegistry } from './tools/registry.js';
@@ -194,9 +195,9 @@ export class AssistantOrchestrator {
       }
     }
 
-    // Function declarations for Gemini
-    const toolDeclarations = toolRegistry.getGeminiFunctionDeclarations();
-    const toolsConfig = toolDeclarations.length > 0 ? [{ functionDeclarations: toolDeclarations }] : undefined;
+    // OpenAI-style function declarations for Qwen (JSON Schema direct)
+    const toolDeclarations = toolRegistry.getOpenAIToolDeclarations();
+    const toolsConfig = toolDeclarations.length > 0 ? toolDeclarations : undefined;
 
     let totalInputTokens = 0;
     let totalOutputTokens = 0;
@@ -223,7 +224,7 @@ export class AssistantOrchestrator {
           signal,
         });
 
-        const pendingFunctionCalls: Array<{ id?: string; name: string; args: Record<string, unknown>; thoughtSignature?: string }> = [];
+        const pendingFunctionCalls: Array<{ id: string; name: string; args: Record<string, unknown> }> = [];
 
         for await (const event of stream) {
           if (signal?.aborted) {
@@ -285,13 +286,13 @@ export class AssistantOrchestrator {
                   type: 'function_call',
                   name: fc.name,
                   args: fc.args,
-                  ...(fc.thoughtSignature ? { thoughtSignature: fc.thoughtSignature } : {}),
+                  id: fc.id,
                 },
               ],
             });
             history.push({
               role: 'user',
-              parts: [{ type: 'function_response', name: fc.name, response: { error: `Tool ${fc.name} not found.` } }],
+              parts: [{ type: 'function_response', id: fc.id, name: fc.name, response: { error: `Tool ${fc.name} not found.` } }],
             });
             continue;
           }
@@ -366,7 +367,7 @@ export class AssistantOrchestrator {
                 type: 'function_call',
                 name: fc.name,
                 args: fc.args,
-                ...(fc.thoughtSignature ? { thoughtSignature: fc.thoughtSignature } : {}),
+                id: fc.id,
               }],
             });
             history.push({
@@ -374,6 +375,7 @@ export class AssistantOrchestrator {
               parts: [
                 {
                   type: 'function_response',
+                  id: fc.id,
                   name: fc.name,
                   response: { output: execResult.result || { error: execResult.error } },
                 },
@@ -449,7 +451,7 @@ export class AssistantOrchestrator {
                   type: 'function_call',
                   name: fc.name,
                   args: fc.args,
-                  ...(fc.thoughtSignature ? { thoughtSignature: fc.thoughtSignature } : {}),
+                  id: fc.id,
                 },
               ],
             });
@@ -458,6 +460,7 @@ export class AssistantOrchestrator {
               parts: [
                 {
                   type: 'function_response',
+                  id: fc.id,
                   name: fc.name,
                   response: { output: { error: decision.reason } },
                 },
@@ -488,7 +491,7 @@ export class AssistantOrchestrator {
                   type: 'function_call',
                   name: fc.name,
                   args: fc.args,
-                  ...(fc.thoughtSignature ? { thoughtSignature: fc.thoughtSignature } : {}),
+                  id: fc.id,
                 },
               ],
             });
@@ -497,6 +500,7 @@ export class AssistantOrchestrator {
               parts: [
                 {
                   type: 'function_response',
+                  id: fc.id,
                   name: fc.name,
                   response: {
                     output: {
@@ -641,7 +645,7 @@ export class AssistantOrchestrator {
       if (accumulatedText.trim() || isStopped) {
         const assistantMessage = await assistantRepo.saveAssistantMessage(workspaceId, userId, conversationId, {
           parts: [{ type: 'text', text: accumulatedText }],
-          model: process.env.GEMINI_CHAT_MODEL || 'gemini-3.8-flash',
+          model: DEFAULT_MODEL,
           inputTokens: totalInputTokens,
           outputTokens: totalOutputTokens,
           status: isStopped ? 'stopped' : 'complete',
@@ -720,8 +724,8 @@ export class AssistantOrchestrator {
         this.sendSSE(res, 'error', {
           code: isCredits ? 'credits_depleted' : 'provider_error',
           message: isCredits
-            ? 'Google AI Studio: Your prepayment credits are depleted ($0.00 balance). Please refill your prepay balance at https://ai.studio/projects or create a new free API key at https://aistudio.google.com/app/apikey.'
-            : (errMessage || 'Google Gemini error. Please try again.'),
+            ? 'The AI account balance is depleted. AI is unavailable until it is topped up; the rest of Stone AIO works normally.'
+            : (errMessage || 'AI error. Please try again.'),
           retryable: !isCredits,
         });
       }

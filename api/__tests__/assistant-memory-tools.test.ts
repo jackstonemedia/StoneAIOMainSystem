@@ -86,8 +86,8 @@ describe('Tier 2 fix 17 — memory tools in the registry', () => {
   });
 
   it('both memory tools appear in the Gemini function declarations', () => {
-    const decls = toolRegistry.getGeminiFunctionDeclarations();
-    const names = decls.map((d) => d.name);
+    const decls = toolRegistry.getOpenAIToolDeclarations();
+    const names = decls.map((d) => d.function.name);
     expect(names).toContain('save_memory_preference');
     expect(names).toContain('list_user_memories');
     expect(decls.length).toBe(49);

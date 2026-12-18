@@ -49,51 +49,40 @@ export class ToolRegistry {
   }
 
   /**
-   * Transforms tools into Google GenAI FunctionDeclarations format.
+   * Transforms tools into OpenAI-style function declarations for Qwen.
+   * Tool parameters are already JSON Schema in the tool definitions, so
+   * they pass through directly (types normalized to lowercase) — no
+   * Gemini uppercase-type conversion.
    */
-  getGeminiFunctionDeclarations(): Array<{
-    name: string;
-    description: string;
-    parameters?: Record<string, unknown>;
+  getOpenAIToolDeclarations(): Array<{
+    type: 'function';
+    function: {
+      name: string;
+      description: string;
+      parameters: Record<string, unknown>;
+    };
   }> {
     return this.getAllTools().map((t) => ({
-      name: t.name,
-      description: t.description,
-      parameters: this.formatParameters(t.parameters),
+      type: 'function' as const,
+      function: {
+        name: t.name,
+        description: t.description,
+        parameters: this.normalizeSchema(t.parameters) as Record<string, unknown>,
+      },
     }));
   }
 
-  private formatParameters(schema: Record<string, any>): Record<string, unknown> {
-    if (!schema) return { type: 'OBJECT', properties: {} };
-
-    const type = (schema.type || 'object').toUpperCase();
-    const formatted: Record<string, unknown> = {
-      type: type === 'OBJECT' ? 'OBJECT' : type,
-      properties: {},
-    };
-
-    if (schema.description) {
-      formatted.description = schema.description;
+  private normalizeSchema(schema: unknown): unknown {
+    if (Array.isArray(schema)) return schema.map((v) => this.normalizeSchema(v));
+    if (!schema || typeof schema !== 'object') return schema;
+    const out: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(schema as Record<string, unknown>)) {
+      out[key] =
+        key === 'type' && typeof val === 'string' ? val.toLowerCase() : this.normalizeSchema(val);
     }
-
-    if (schema.required && Array.isArray(schema.required)) {
-      formatted.required = schema.required;
-    }
-
-    if (schema.properties) {
-      const properties: Record<string, unknown> = {};
-      for (const [key, val] of Object.entries(schema.properties as Record<string, any>)) {
-        properties[key] = {
-          type: (val.type || 'string').toUpperCase(),
-          description: val.description,
-          ...(val.enum ? { enum: val.enum } : {}),
-          ...(val.items ? { items: { type: (val.items.type || 'string').toUpperCase() } } : {}),
-        };
-      }
-      formatted.properties = properties;
-    }
-
-    return formatted;
+    if (!out.type) out.type = 'object';
+    if (out.type === 'object' && !out.properties) out.properties = {};
+    return out;
   }
 
   /**
