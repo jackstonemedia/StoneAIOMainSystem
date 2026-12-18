@@ -364,10 +364,9 @@ export default function CompanyDetail() {
       </div>
 
       {/* Main Layout - Floating Frosted Glass Panel */}
-      <div className="flex-1 overflow-hidden flex w-full p-6">
+      <div className="flex-1 overflow-hidden flex w-full bg-bg min-h-0">
         <div
-          className="flex-1 flex w-full rounded-[16px] shadow-luxury ring-1 ring-white/5 backdrop-blur-xl border border-border/50 overflow-hidden"
-          style={{ background: 'var(--glass-bg)' }}
+          className="flex-1 flex w-full bg-bg overflow-hidden min-h-0"
         >
           {/* Column 1: Company Properties Panel (~340px) */}
           <div className="w-[340px] flex flex-col shrink-0 bg-transparent border-r border-border overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">

@@ -151,7 +151,7 @@ export default function SmartLists() {
   if (isLoading) {
     return (
       <div className="flex flex-col h-full w-full relative bg-bg">
-        <div className="px-8 flex items-center justify-between border-b border-border bg-surface h-[73px]">
+        <div className="px-6 flex items-center justify-between border-b border-border bg-surface h-[73px] shrink-0">
           <div className="skeleton h-7 w-40 rounded-full" />
           <div className="skeleton h-8 w-32 rounded-lg" />
         </div>
@@ -174,7 +174,7 @@ export default function SmartLists() {
   return (
     <div className="flex flex-col h-full w-full relative bg-bg overflow-hidden">
       {/* Frosted overlay */}
-      <div className="absolute inset-0 bg-glass-bg backdrop-blur-[24px] pointer-events-none -z-10" />
+      
 
       {/* Header Bar Portal */}
       <HeaderPortal>
@@ -196,7 +196,7 @@ export default function SmartLists() {
       </HeaderPortal>
 
       {/* Table Content inside Frosted Glass Panel */}
-      <div className="flex-1 overflow-auto mx-8 mt-6 mb-6 rounded-[8px] bg-transparent border border-border/50 shadow-luxury ring-1 ring-white/5 relative z-10 flex flex-col">
+      <div className="flex-1 overflow-auto w-full bg-bg relative z-10 flex flex-col">
         {lists.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center p-12 text-center text-text-muted">
             <h3 className="text-[17px] font-bold text-text-main mb-2">No smart lists created</h3>

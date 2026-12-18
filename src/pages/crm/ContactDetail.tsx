@@ -229,8 +229,8 @@ export default function ContactDetail() {
           {[1,2,3,4].map(i => <div key={i} className="skeleton w-9 h-9 rounded-lg" />)}
         </div>
       </div>
-      <div className="flex-1 overflow-hidden flex mx-8 mt-6 mb-6 gap-6">
-        <div className="w-[340px] shrink-0 bg-surface/30 border border-border/50 rounded-[8px] p-6 space-y-6">
+      <div className="flex-1 overflow-hidden flex w-full bg-bg">
+        <div className="w-[340px] shrink-0 border-r border-border p-6 space-y-6">
           {[1,2,3].map(s => (
             <div key={s} className="space-y-3">
               <div className="skeleton h-3 w-28 rounded" />
@@ -238,7 +238,7 @@ export default function ContactDetail() {
             </div>
           ))}
         </div>
-        <div className="flex-1 bg-surface/30 border border-border/50 rounded-[8px] p-6 space-y-4">
+        <div className="flex-1 p-6 space-y-4">
           <div className="flex gap-6 border-b border-border/50 pb-4">
             {[1,2,3,4,5].map(t => <div key={t} className="skeleton h-4 w-16 rounded" />)}
           </div>
@@ -274,10 +274,9 @@ export default function ContactDetail() {
       </div>
 
       {/* Main Layout - Floating Frosted Glass Panel */}
-      <div className="flex-1 overflow-hidden flex w-full p-6">
+      <div className="flex-1 overflow-hidden flex w-full bg-bg min-h-0">
         <div 
-          className="flex-1 flex w-full rounded-[16px] shadow-luxury ring-1 ring-white/5 backdrop-blur-xl border border-border/50 overflow-hidden"
-          style={{ background: 'var(--glass-bg)' }}
+          className="flex-1 flex w-full bg-bg overflow-hidden min-h-0"
         >
         
         {/* Column 1: Contact Form */}

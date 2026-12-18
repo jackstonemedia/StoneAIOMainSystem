@@ -117,7 +117,7 @@ export default function Documents() {
   return (
     <div className="flex flex-col h-full w-full relative bg-bg overflow-hidden">
       {/* Frosted overlay */}
-      <div className="absolute inset-0 bg-glass-bg backdrop-blur-[24px] pointer-events-none -z-10" />
+      
 
       {/* Top Header Portal matching CRM standard */}
       <HeaderPortal>
@@ -140,7 +140,7 @@ export default function Documents() {
       </HeaderPortal>
 
       {/* Main 2-Panel Content inside Frosted Glass Panel */}
-      <div className="flex-1 overflow-hidden mx-8 mt-6 mb-6 rounded-[8px] bg-transparent border border-border/50 shadow-luxury ring-1 ring-white/5 relative z-10 flex">
+      <div className="flex-1 overflow-hidden w-full bg-bg relative z-10 flex min-h-0">
         {/* Sidebar */}
         <div className="w-[280px] flex-shrink-0 bg-surface/80 border-r border-border/60 flex flex-col h-full backdrop-blur-md">
           <div className="p-4 border-b border-border/50 flex items-center justify-between">
@@ -199,7 +199,7 @@ export default function Documents() {
         {/* Main Canvas Editor */}
         <div className="flex-1 overflow-y-auto bg-surface/30 backdrop-blur-sm h-full">
           {saveError && (
-            <div className="mx-8 mt-4 rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-2 text-[13px] text-red-300">
+            <div className="mx-6 mt-4 rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-2 text-[13px] text-red-300">
               Couldn&apos;t save: {saveError}
             </div>
           )}
