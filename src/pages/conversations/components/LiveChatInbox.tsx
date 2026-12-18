@@ -83,7 +83,7 @@ export default function LiveChatInbox() {
   });
 
   return (
-    <div className="flex-1 overflow-hidden mx-8 mt-6 mb-6 rounded-[8px] bg-transparent border border-border/50 shadow-luxury ring-1 ring-white/5 relative z-10 flex">
+    <div className="flex-1 overflow-hidden w-full bg-bg relative z-10 flex min-h-0">
       {/* ── Chat list ── */}
       <div className="w-[320px] shrink-0 border-r border-border/50 flex flex-col overflow-hidden">
         <div className="px-4 py-3 border-b border-border/50">

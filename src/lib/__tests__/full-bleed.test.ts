@@ -17,6 +17,11 @@ const PAGES = [
   'src/pages/crm/ContactDetail.tsx',
   'src/pages/crm/CompanyDetail.tsx',
   'src/pages/opportunities/OpportunityDetailPage.tsx',
+  'src/pages/conversations/components/UnifiedInbox.tsx',
+  'src/pages/conversations/components/LiveChatInbox.tsx',
+  'src/pages/conversations/ConversationsLayout.tsx',
+  'src/pages/business/calendar/CalendarSchedulePage.tsx',
+  'src/pages/business/calendar/CalendarLayout.tsx',
 ];
 
 describe('full-bleed rollout', () => {

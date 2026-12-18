@@ -13,7 +13,6 @@ export default function CalendarLayout() {
   return (
     <div className="flex flex-col h-full w-full text-sm font-sans relative z-0 bg-bg overflow-hidden">
       {/* Frosted glass overlay */}
-      <div className="absolute inset-0 bg-glass-bg backdrop-blur-[24px] pointer-events-none -z-10" />
 
       {/* ── Top Header Bar matching CRM, Dashboard & Ad Manager ──────────────── */}
       <div 

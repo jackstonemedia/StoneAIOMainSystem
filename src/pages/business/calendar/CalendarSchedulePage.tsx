@@ -705,7 +705,6 @@ export default function CalendarSchedulePage() {
     <div className="flex flex-col h-full w-full relative bg-bg overflow-hidden z-0 select-none font-sans">
       
       {/* Full-tab frosted glass overlay matching CRM */}
-      <div className="absolute inset-0 bg-glass-bg backdrop-blur-[24px] pointer-events-none -z-10" />
 
       {/* ── Top Header Search & Actions via HeaderPortal ─────────────────────── */}
       <HeaderPortal>
@@ -829,8 +828,8 @@ export default function CalendarSchedulePage() {
         </div>
       </div>
 
-      {/* ── Main CRM Content Container: mx-8 mt-6 mb-6 rounded-[8px] ────────── */}
-      <div className="flex-1 overflow-auto mx-6 sm:mx-8 mt-4 mb-6 rounded-[8px] bg-transparent border border-border/50 shadow-luxury ring-1 ring-white/5 relative z-10 flex flex-col custom-scrollbar">
+      {/* ── Main content: full-bleed flush to bars ────────── */}
+      <div className="flex-1 overflow-auto w-full bg-bg relative z-10 flex flex-col custom-scrollbar">
 
         {/* ── 1. MONTH VIEW ───────────────────────────────────────────── */}
         {view === 'month' && (
