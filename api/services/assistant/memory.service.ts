@@ -6,7 +6,7 @@
 import { withTenant } from './rls.js';
 import { assistantRepo } from './assistant.repo.js';
 import { hasMinimumRole } from './modes.js';
-import { tryGetAIClient, DEFAULT_MODEL } from '../../../packages/ai/client.js';
+import { tryGenerateAI, isAIConfigured } from '../../../packages/ai/generate.js';
 import { db } from '../../../infrastructure/database/client.js';
 import { recordUsage, extractUsage } from '../agent/metering.js';
 import type { AssistantMemory } from '@prisma/client';
@@ -342,8 +342,7 @@ export class AssistantMemoryService {
 
     if (!shouldExtractMemories(userMessage)) return;
 
-    const ai = tryGetAIClient();
-    if (!ai) return;
+    if (!isAIConfigured()) return;
 
     // Item 9: the model can only name what it can see — give it the
     // current memories (same set the prompt block feeds it every turn).
@@ -374,19 +373,8 @@ Return VALID JSON ONLY (no markdown code blocks, no other text):
 "${userMessage.replace(/"/g, '\\"')}"`;
 
     try {
-      const res = await ai.models.generateContent({
-        model: process.env.ASSISTANT_SMALL_MODEL || DEFAULT_MODEL,
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: prompt,
-              },
-            ],
-          },
-        ],
-      });
+      const res = await tryGenerateAI({ prompt, json: true });
+      if (!res) return;
 
       const rawText = res.text?.trim() || '';
       // D4: record the extraction call's tokens into the monthly bucket.

@@ -7,7 +7,7 @@ import * as biz from '../services/business.service.js';
 
 import { emitTrigger } from '../services/trigger-emitter.service.js';
 import { db } from '../../infrastructure/database/client.js';
-import { getAIClient, DEFAULT_MODEL } from '../../packages/ai/client.js';
+import { generateAI } from '../../packages/ai/generate.js';
 import { stripQuotedReply } from '../utils/email-cleaner.js';
 
 const router = Router();
@@ -850,8 +850,6 @@ router.post('/conversations/:id/ai-reply', async (req, res) => {
       ? stripQuotedReply(latestInbound.body || '')
       : (convo.messages[convo.messages.length - 1]?.body || '');
 
-    const ai = getAIClient();
-
     const systemInstruction = `You are an elite, highly professional AI email assistant for the Stone AIO business platform.
 Your job is to read the conversation thread and craft a natural, accurate, intelligent, and contextually appropriate email reply to the customer.
 Read the conversation carefully. The customer's latest message is the focus of your reply.
@@ -883,15 +881,7 @@ Return JSON:
   "explanation": "..."
 }`;
 
-    const aiRes = await ai.models.generateContent({
-      model: DEFAULT_MODEL,
-      contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-      config: {
-        systemInstruction,
-        temperature: 0.7,
-        responseMimeType: 'application/json',
-      } as any,
-    });
+    const aiRes = await generateAI({ system: systemInstruction, prompt: userPrompt, temperature: 0.7, json: true });
 
     let draft = '';
     let explanation = '';

@@ -63,7 +63,6 @@ export default defineConfig(({mode: _mode}) => {
         'retell-client-js-sdk',
         'react-grid-layout',
         'react-resizable',
-        '@google/genai',
         'zod',
       ],
       exclude: ['@templatical/editor', '@templatical/renderer'],

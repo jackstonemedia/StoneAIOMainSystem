@@ -41,14 +41,15 @@ describe('Stage S3 Tool Registry Verification', () => {
     expect(allTools.length).toBeGreaterThanOrEqual(18);
   });
 
-  it('generates valid Gemini function declarations for all tools', () => {
-    const declarations = toolRegistry.getGeminiFunctionDeclarations();
+  it('generates valid OpenAI-style function declarations for all tools (JSON Schema direct)', () => {
+    const declarations = toolRegistry.getOpenAIToolDeclarations();
     expect(declarations.length).toBe(toolRegistry.getAllTools().length);
 
     for (const d of declarations) {
-      expect(d.name).toBeTruthy();
-      expect(d.description).toBeTruthy();
-      expect(d.parameters).toHaveProperty('type', 'OBJECT');
+      expect(d.type).toBe('function');
+      expect(d.function.name).toBeTruthy();
+      expect(d.function.description).toBeTruthy();
+      expect(d.function.parameters).toHaveProperty('type', 'object');
     }
   });
 });

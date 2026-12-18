@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Phase 0 truthfulness regression test: when the AI client cannot be built
-// (no Gemini key), the copilots must fail honestly — never substitute the
+// (Qwen unconfigured), the copilots must fail honestly — never substitute the
 // old hardcoded mock replies.
 
 // Mock the database client
@@ -27,21 +27,16 @@ vi.mock('../../../infrastructure/database/client.js', () => {
   };
 });
 
-// Mock the AI client so getAIClient throws the real key-missing error.
-// NOTE (2026-11-03): this used to mock '../../packages/ai/client.js',
-// which resolves to the nonexistent api/packages/... — so the mock never
-// intercepted the real client and the tests only passed when no key was
-// present. The copilot modules import the repo-root client, so the mock
-// must use the repo-root specifier to actually apply regardless of .env.
-vi.mock('../../../packages/ai/client.js', () => {
-  return {
-    getAIClient: () => {
-      throw new Error('GOOGLE_AI_API_KEY is not configured in environment variables.');
-    },
-    DEFAULT_MODEL: 'gemini-3.8-flash',
-    SUMMARY_MODEL: 'gemini-3.8-flash',
-  };
-});
+// Mock generation so it throws the real not-configured error.
+vi.mock('../../../packages/ai/generate.js', () => ({
+  generateAI: () => {
+    throw new Error('Qwen AI is not configured on the server (QWEN_API_KEY and QWEN_BASE_URL not set).');
+  },
+}));
+vi.mock('../../../packages/ai/client.js', () => ({
+  DEFAULT_MODEL: 'qwen4-35b-a3b',
+  SUMMARY_MODEL: 'qwen4-35b-a3b',
+}));
 
 import { db } from '../../../infrastructure/database/client.js';
 import { copilotService } from '../inbox/copilot.service';
@@ -74,7 +69,7 @@ describe('Copilot truthfulness (Phase 0)', () => {
 
   it('inbox copilot draft fails honestly without a key, with no mock text', async () => {
     const err = await copilotService.generateDraftReply('conv-inbox-1', 'ws-test').catch((e) => e);
-    expect(err.message).toMatch('GOOGLE_AI_API_KEY');
+    expect(err.message).toMatch('not configured');
     expect(err.message).not.toMatch(OLD_MOCK_PHRASES);
   });
 
@@ -84,7 +79,7 @@ describe('Copilot truthfulness (Phase 0)', () => {
       () => copilotService.extractActionItems('conv-inbox-1', 'ws-test'),
     ]) {
       const err = await fn().catch((e) => e);
-      expect(err.message).toMatch('GOOGLE_AI_API_KEY');
+      expect(err.message).toMatch('not configured');
       expect(err.message).not.toMatch(OLD_MOCK_PHRASES);
     }
   });
@@ -96,7 +91,7 @@ describe('Copilot truthfulness (Phase 0)', () => {
       () => conversationCopilotService.extractActionItems('conv-1', 'ws-test'),
     ]) {
       const err = await fn().catch((e) => e);
-      expect(err.message).toMatch('GOOGLE_AI_API_KEY');
+      expect(err.message).toMatch('not configured');
       expect(err.message).not.toMatch(OLD_MOCK_PHRASES);
     }
   });

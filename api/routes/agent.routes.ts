@@ -24,7 +24,9 @@ import {
 import {
   checkBudget,
   getUsage,
+  getAiCostState,
 } from '../services/agent/metering.js';
+import { aiAvailability } from '../../packages/ai/generate.js';
 
 const router = Router();
 
@@ -152,6 +154,9 @@ router.get('/usage', async (req: Request, res: Response) => {
       output: usage.output,
       remaining: Math.max(0, check.budget - check.used),
       pct: check.pct,
+      // Slice 4: admin-visible AI availability + daily cost/cap state.
+      ai: aiAvailability(),
+      aiCost: getAiCostState(workspaceId),
     });
   } catch (err: any) {
     return res.status(500).json({ error: err.message });

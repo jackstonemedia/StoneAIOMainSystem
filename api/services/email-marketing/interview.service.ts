@@ -5,8 +5,8 @@
  * base checklists, Interview JSON validation, the two-attempt rule, question
  * caps, the escape hatch, Brief assembly, and phase transitions.
  *
- * The DB + Gemini wrapper lives at the bottom of this file (runTurn etc.).
- * Production LLM calls go through the platform's existing Gemini integration
+ * The DB + Qwen wrapper lives at the bottom of this file (runTurn etc.).
+ * Production LLM calls go through the platform's Qwen integration
  * (packages/ai/client.js, server-side only). When AI is unconfigured or the
  * call fails, the user's answers are already saved and the turn returns a
  * 503-style error — never a fabricated interview.
@@ -813,9 +813,8 @@ export async function evaluateCampaignInterviewTurn({
   isReadyToDraft: boolean;
 }> {
   try {
-    const { tryGetAIClient, INTERVIEW_MODEL } = await import('../../../packages/ai/client.js');
-    const ai = tryGetAIClient();
-    if (ai) {
+    const { tryGenerateAI, isAIConfigured } = await import('../../../packages/ai/generate.js');
+    if (isAIConfigured()) {
       const transcript = conversation
         .filter((m) => m.kind !== 'transition' && m.kind !== 'system')
         .map((m) => `${m.role === 'user' ? 'User' : 'Copywriter'}: ${m.text}`)
@@ -831,15 +830,7 @@ export async function evaluateCampaignInterviewTurn({
       ].join('\n\n');
 
       const response = await Promise.race([
-        ai.models.generateContent({
-          model: INTERVIEW_MODEL,
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          config: {
-            systemInstruction: CAMPAIGN_COPYWRITER_SYSTEM_PROMPT,
-            responseMimeType: 'application/json',
-            temperature: 0.7,
-          },
-        }) as Promise<{ text?: string }>,
+        tryGenerateAI({ system: CAMPAIGN_COPYWRITER_SYSTEM_PROMPT, prompt, json: true, temperature: 0.7, timeoutMs: 25_000 }) as Promise<{ text?: string } | null>,
         new Promise<null>((resolve) => setTimeout(() => resolve(null), 25_000)),
       ]);
 
@@ -1493,7 +1484,7 @@ export function isExpired(draft: DraftState, nowMs: number): boolean {
   return new Date(draft.expiresAt).getTime() <= nowMs;
 }
 
-/* ── Gemini provider + DB wrapper ─────────────────────────────────────────── */
+/* ── Qwen provider + DB wrapper ─────────────────────────────────────────── */
 
 import { db } from '../../../infrastructure/database/client.js';
 import { checkAssistantBudget, recordUsage, extractUsage } from '../agent/metering.js';
@@ -1535,8 +1526,10 @@ export function resetAiRateLimit(): void {
 }
 
 function isAuthError(err: unknown): boolean {
+  const code = (err as { code?: string })?.code;
+  if (code === 'qwen_auth_error' || code === 'qwen_not_configured' || code === 'qwen_config_error') return true;
   const msg = err instanceof Error ? err.message : String(err);
-  return /401|403|API key not valid|API_KEY_INVALID|UNAUTHENTICATED|PERMISSION_DENIED/i.test(msg);
+  return /401|403|not configured/i.test(msg);
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -1617,7 +1610,7 @@ export function buildSystemPrompt(phase: PhaseId, wordsToAvoid: string[]): strin
     .join('\n');
 }
 
-/** The Interview JSON schema for Gemini structured output (spec §16). */
+/** The Interview JSON schema (spec §16), sent as a schema hint; output is validated + repaired in code. */
 export function interviewResponseSchema(): Record<string, unknown> {
   const item = {
     type: 'OBJECT',
@@ -1680,7 +1673,7 @@ export interface TurnContext {
 }
 
 /** One LLM interview turn. Throws InterviewError(503) when AI is unavailable. */
-export async function geminiTurn(
+export async function qwenTurn(
   ctx: TurnContext,
   repair?: { badOutput: unknown; errors: string[] },
 ): Promise<InterviewTurnOutput> {
@@ -1699,55 +1692,34 @@ export async function geminiTurn(
       );
     }
   }
-  const { tryGetAIClient, INTERVIEW_MODEL } = await import('../../../packages/ai/client.js');
-  const ai = tryGetAIClient();
-  if (!ai) {
-    throw new InterviewError('AI is not configured on this server (GOOGLE_AI_API_KEY is missing). Your answers are saved — try again once AI is configured.', 503, true);
+  const { generateAI, isAIConfigured } = await import('../../../packages/ai/generate.js');
+  const { INTERVIEW_MODEL } = await import('../../../packages/ai/client.js');
+  if (!isAIConfigured()) {
+    throw new InterviewError('AI is not configured on this server. Your answers are saved — try again once AI is configured.', 503, true);
   }
   const snapshot = ctx.profileSnapshot as Record<string, unknown>;
   const wordsToAvoid = String(snapshot.wordsToAvoid || '')
     .split('\n')
     .map((s) => s.trim())
     .filter(Boolean);
-  const contents = repair
-    ? [
-        {
-          role: 'user',
-          parts: [
-            {
-              text: `Your previous Interview JSON output failed validation:\n${repair.errors.join('\n')}\nPrevious output:\n${JSON.stringify(repair.badOutput)}\nFix ONLY those issues and return the full corrected JSON object matching the schema.`,
-            },
-          ],
-        },
-      ]
+  const promptText = repair
+    ? `Your previous Interview JSON output failed validation:\n${repair.errors.join('\n')}\nPrevious output:\n${JSON.stringify(repair.badOutput)}\nFix ONLY those issues and return the full corrected JSON object matching the schema.`
     : [
-        {
-          role: 'user',
-          parts: [
-            {
-              text: [
-                `Business Profile: ${JSON.stringify(snapshot)}`,
-                `Current phase: ${ctx.phase}. Current checklist: ${JSON.stringify(ctx.checklist)}`,
-                `Campaign Brief so far: ${ctx.briefSoFar ? JSON.stringify(ctx.briefSoFar) : 'none yet'}`,
-                `Current phase conversation:\n${ctx.conversation.filter((m) => m.phase === ctx.phase && m.kind !== 'transition').map((m) => `${m.role}: ${m.text}`).join('\n')}`,
-                'Now produce the next Interview JSON output for the latest user message.',
-              ].join('\n\n'),
-            },
-          ],
-        },
-      ];
+        `Business Profile: ${JSON.stringify(snapshot)}`,
+        `Current phase: ${ctx.phase}. Current checklist: ${JSON.stringify(ctx.checklist)}`,
+        `Campaign Brief so far: ${ctx.briefSoFar ? JSON.stringify(ctx.briefSoFar) : 'none yet'}`,
+        `Current phase conversation:\n${ctx.conversation.filter((m) => m.phase === ctx.phase && m.kind !== 'transition').map((m) => `${m.role}: ${m.text}`).join('\n')}`,
+        'Now produce the next Interview JSON output for the latest user message.',
+      ].join('\n\n');
   const call = async (): Promise<InterviewTurnOutput> => {
     const response = await withTimeout(
-      ai.models.generateContent({
-        model: INTERVIEW_MODEL,
-        contents,
-        config: {
-          systemInstruction: buildSystemPrompt(ctx.phase, wordsToAvoid),
-          temperature: repair ? 0.3 : 0.65,
-          responseMimeType: 'application/json',
-          responseSchema: interviewResponseSchema(),
-        },
-      }) as Promise<{ text?: string; usageMetadata?: unknown }>,
+      generateAI({
+        system: buildSystemPrompt(ctx.phase, wordsToAvoid),
+        prompt: promptText,
+        temperature: repair ? 0.3 : 0.65,
+        jsonSchema: interviewResponseSchema(),
+        timeoutMs: AI_TURN_TIMEOUT_MS,
+      }),
       AI_TURN_TIMEOUT_MS,
     );
     // Spending caps (slice 2): count this turn's tokens. Recording never
@@ -1756,7 +1728,7 @@ export async function geminiTurn(
       try {
         const usage = extractUsage(
           response,
-          `${buildSystemPrompt(ctx.phase, wordsToAvoid)}\n${JSON.stringify(contents)}`,
+          `${buildSystemPrompt(ctx.phase, wordsToAvoid)}\n${promptText}`,
           response.text || '',
         );
         await recordUsage(db as any, ctx.workspaceId, usage);
@@ -2057,9 +2029,8 @@ Return pure JSON with no markdown wrapping:
 If you need to ask a clarifying question before drafting, set "email" to null. Once an email is created or if you have enough info, ALWAYS return the email object!`;
 
   try {
-    const { tryGetAIClient, INTERVIEW_MODEL } = await import('../../../packages/ai/client.js');
-    const ai = tryGetAIClient();
-    if (ai) {
+    const { tryGenerateAI, isAIConfigured } = await import('../../../packages/ai/generate.js');
+    if (isAIConfigured()) {
       // Spending caps (slice 2): a blocked workspace gets the plain-words
       // message as the reply — the draft stays intact (email: null means
       // "no new email this turn"; the existing liveEmail is untouched).
@@ -2090,14 +2061,8 @@ If you need to ask a clarifying question before drafting, set "email" to null. O
         `"${userMessage}"`,
       ].join('\n');
 
-      const response = await ai.models.generateContent({
-        model: INTERVIEW_MODEL,
-        contents: [{ role: 'user', parts: [{ text: promptPayload }] }],
-        config: {
-          responseMimeType: 'application/json',
-          temperature: 0.6,
-        },
-      });
+      const response = await tryGenerateAI({ prompt: promptPayload, json: true, temperature: 0.6 });
+      if (!response) throw new Error('AI is not configured');
 
       // Spending caps (slice 2): count this turn's tokens. Recording
       // never blocks the turn.
@@ -2106,7 +2071,7 @@ If you need to ask a clarifying question before drafting, set "email" to null. O
           const usage = extractUsage(response, promptPayload, response.text || '');
           await recordUsage(db as any, workspaceId, usage);
           console.log(
-            `[EmailBudget] recorded ${usage.input + usage.output} tokens (${INTERVIEW_MODEL}) for workspace ${workspaceId}`,
+            `[EmailBudget] recorded ${usage.input + usage.output} tokens (${response.model}) for workspace ${workspaceId}`,
           );
         } catch (err) {
           console.error('[EmailBudget] Failed to record interview usage:', (err as Error)?.message);
@@ -2147,7 +2112,7 @@ export async function runTurn(
   workspaceId: string,
   draftId: string,
   message: string,
-  _provider: InterviewProvider = geminiTurn,
+  _provider: InterviewProvider = qwenTurn,
 ): Promise<TurnResult> {
   const draft = await getDraft(workspaceId, draftId);
   const text = (message || '').trim();
@@ -2214,7 +2179,7 @@ export async function runTurn(
 export async function retryTurn(
   workspaceId: string,
   draftId: string,
-  _provider: InterviewProvider = geminiTurn,
+  _provider: InterviewProvider = qwenTurn,
 ): Promise<TurnResult> {
   const draft = await getDraft(workspaceId, draftId);
   const lastUserIdx = draft.conversation.map((m) => m.role).lastIndexOf('user');
@@ -2343,7 +2308,7 @@ export async function confirmBrief(
   workspaceId: string,
   draftId: string,
   confirmation: string,
-  provider: InterviewProvider = geminiTurn,
+  provider: InterviewProvider = qwenTurn,
 ): Promise<{ draft: DraftState; turn?: TurnResult }> {
   const draft = await getDraft(workspaceId, draftId);
   if (draft.currentPhase !== 'brief_confirm' || !draft.brief) {
@@ -2452,7 +2417,7 @@ export async function confirmReactions(
   workspaceId: string,
   draftId: string,
   confirmation: string,
-  provider: InterviewProvider = geminiTurn,
+  provider: InterviewProvider = qwenTurn,
 ): Promise<{ draft: DraftState; turn?: TurnResult }> {
   const draft = await getDraft(workspaceId, draftId);
   if (draft.currentPhase !== 'reactions_confirm') {
@@ -2525,7 +2490,7 @@ export async function confirmAbTest(
   workspaceId: string,
   draftId: string,
   confirmation: string,
-  provider: InterviewProvider = geminiTurn,
+  provider: InterviewProvider = qwenTurn,
 ): Promise<{ draft: DraftState; turn?: TurnResult }> {
   const draft = await getDraft(workspaceId, draftId);
   if (draft.currentPhase !== 'ab_confirm') {

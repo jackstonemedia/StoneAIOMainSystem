@@ -123,12 +123,12 @@ describe('estimateTokens', () => {
 });
 
 describe('extractUsage', () => {
-  it('prefers usageMetadata when present', () => {
+  it('prefers provider-reported usage when present', () => {
     expect(extractUsage(
-      { usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 80 } },
+      { usage: { input: 120, output: 80, cachedInput: 0, total: 200 } },
       'prompt text here',
       'response text here',
-    )).toEqual({ input: 120, output: 80 });
+    )).toEqual({ input: 120, output: 80, cachedInput: 0 });
   });
 
   it('falls back to estimates without metadata', () => {
@@ -277,5 +277,63 @@ describe('usage buckets with a stubbed db', () => {
     // No grant: unchanged plan budget.
     const plain = await checkBudget(mkDb('free', 0, false), 'ws_1');
     expect(plain.budget).toBe(100_000);
+  });
+});
+
+describe('daily caps + cost aggregation (Qwen slice 4)', () => {
+  const stubDb = () => ({
+    workspace: { findUnique: async () => ({ plan: 'complete' }) },
+    agentTokenUsage: {
+      findUnique: async () => null,
+      upsert: async () => ({}),
+    },
+  }) as any;
+
+  it('recordUsage aggregates estimated cost and actions for the day', async () => {
+    const { recordUsage, getAiCostState, resetDailyAiUsage } = await import('../metering.js');
+    resetDailyAiUsage();
+    delete process.env.AI_DAILY_WORKSPACE_TOKEN_CAP;
+    delete process.env.AI_DAILY_WORKSPACE_ACTION_CAP;
+    await recordUsage(stubDb(), 'ws-cost', { input: 1_000_000, output: 1_000_000, cachedInput: 0 });
+    const state = getAiCostState('ws-cost');
+    expect(state.dailyTokens).toBe(2_000_000);
+    expect(state.dailyActions).toBe(1);
+    // 1M in @ $0.057 + 1M out @ $0.339 = $0.396
+    expect(state.dailyEstCostUsd).toBeCloseTo(0.396, 6);
+    expect(state.dailyCapExceeded).toBe(false);
+  });
+
+  it('daily token cap blocks checkBudget with the honest pause message', async () => {
+    const { recordUsage, checkBudget, budgetExhaustedMessage, resetDailyAiUsage } = await import('../metering.js');
+    resetDailyAiUsage();
+    process.env.AI_DAILY_WORKSPACE_TOKEN_CAP = '1000';
+    try {
+      await recordUsage(stubDb(), 'ws-cap', { input: 600, output: 500 });
+      const check = await checkBudget(stubDb(), 'ws-cap');
+      expect(check.allowed).toBe(false);
+      expect(check.dailyCapExceeded).toBe(true);
+      expect(budgetExhaustedMessage(check)).toMatch(/paused for this workspace for the rest of today/);
+      // Another workspace is unaffected.
+      const other = await checkBudget(stubDb(), 'ws-other');
+      expect(other.allowed).toBe(true);
+    } finally {
+      delete process.env.AI_DAILY_WORKSPACE_TOKEN_CAP;
+      resetDailyAiUsage();
+    }
+  });
+
+  it('daily action cap blocks after the configured number of calls', async () => {
+    const { recordUsage, dailyCapExceeded, resetDailyAiUsage } = await import('../metering.js');
+    resetDailyAiUsage();
+    process.env.AI_DAILY_WORKSPACE_ACTION_CAP = '2';
+    try {
+      await recordUsage(stubDb(), 'ws-act', { input: 1, output: 1 });
+      expect(dailyCapExceeded('ws-act')).toBe(false);
+      await recordUsage(stubDb(), 'ws-act', { input: 1, output: 1 });
+      expect(dailyCapExceeded('ws-act')).toBe(true);
+    } finally {
+      delete process.env.AI_DAILY_WORKSPACE_ACTION_CAP;
+      resetDailyAiUsage();
+    }
   });
 });

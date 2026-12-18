@@ -164,7 +164,7 @@ export default function AdsSettings() {
               </div>
               <div>
                 <h4 className="font-medium text-text-main">AI Assisted Creative</h4>
-                <p className="text-sm text-text-muted mt-1">Default to using Gemini AI for ad copy generation.</p>
+                <p className="text-sm text-text-muted mt-1">Use Stone AIO AI for ad copy generation.</p>
               </div>
             </div>
             <label className="relative inline-flex items-center cursor-pointer mt-2">

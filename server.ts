@@ -200,7 +200,7 @@ async function startServer() {
     legacyHeaders: false,
     message: { error: 'Too many requests, please try again in a minute.' },
   });
-  // AI endpoints: 20 req/min (expensive Gemini calls)
+  // AI endpoints: 20 req/min (AI calls)
   const aiLimiter = rateLimit({ windowMs: 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false });
   // Webhook receivers: higher limit (Stripe/Twilio burst)
   const webhookLimiter = rateLimit({ windowMs: 60 * 1000, max: 600, standardHeaders: true, legacyHeaders: false });
@@ -220,11 +220,11 @@ async function startServer() {
   app.get('/api/health', async (_req, res) => {
     try {
       await db.$queryRaw`SELECT 1`;
-      const aiReady = !!(process.env.GOOGLE_AI_API_KEY || process.env.GEMINI_API_KEY);
+      const aiReady = !!(process.env.QWEN_API_KEY && process.env.QWEN_BASE_URL) && process.env.AI_KILL_SWITCH !== 'true';
       res.json({ status: 'ok', db: true, ai: aiReady, timestamp: new Date().toISOString() });
     } catch (e) {
       console.error('[HealthCheck] DB check failed:', e);
-      const aiReady = !!(process.env.GOOGLE_AI_API_KEY || process.env.GEMINI_API_KEY);
+      const aiReady = !!(process.env.QWEN_API_KEY && process.env.QWEN_BASE_URL) && process.env.AI_KILL_SWITCH !== 'true';
       res.status(200).json({ status: 'degraded', db: false, ai: aiReady, error: String(e), timestamp: new Date().toISOString() });
     }
   });
@@ -233,7 +233,7 @@ async function startServer() {
   app.get('/api/health/ready', async (_req, res) => {
     try {
       await db.$queryRaw`SELECT 1`;
-      const aiReady = !!(process.env.GOOGLE_AI_API_KEY || process.env.GEMINI_API_KEY);
+      const aiReady = !!(process.env.QWEN_API_KEY && process.env.QWEN_BASE_URL) && process.env.AI_KILL_SWITCH !== 'true';
       res.status(200).json({ status: 'ready', db: true, ai: aiReady, timestamp: new Date().toISOString() });
     } catch (e) {
       res.status(503).json({ status: 'unready', db: false, error: String(e), timestamp: new Date().toISOString() });
@@ -348,7 +348,7 @@ async function startServer() {
   // public widget, and requests with no resolved user (see middleware).
   app.use('/api', requireTwoFactorVerified);
 
-  // ── AI / Agent routes (rate-limited more aggressively — expensive Gemini calls) ──
+  // ── AI / Agent routes (rate-limited more aggressively — AI calls) ──
   if (FEATURES.legacyAi) app.use('/api/ai',             aiLimiter, aiRouter);
   if (FEATURES.legacyAi) app.use('/api/ai/actions',     aiActionsRouter);
   if (FEATURES.legacyAi) app.use('/api/workflow-ai',    aiLimiter, workflowAiRouter);

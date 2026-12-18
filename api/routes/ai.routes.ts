@@ -1,7 +1,7 @@
 /**
  * AI Routes — Stone AIO
  *
- * Unified Gemini-powered AI endpoints for the whole platform.
+ * Unified Qwen-powered AI endpoints (single launch model) for the whole platform.
  * All calls proxy securely through the backend — API key never leaves the server.
  *
  * Routes:
@@ -13,8 +13,8 @@
  */
 
 import { Router, Request, Response } from 'express';
-import { getAIClient, DEFAULT_MODEL } from '../../packages/ai/client.js';
-import { Type } from '@google/genai';
+import { generateAI } from '../../packages/ai/generate.js';
+import type { QwenMessage } from '../../packages/ai/qwen-client.js';
 import { db } from '../../infrastructure/database/client.js';
 import { executeTool, APPROVAL_REQUIRED_TOOLS, getActionLabel } from './ai-executor.js';
 import {
@@ -29,22 +29,22 @@ import {
 
 const router = Router();
 
-// ── CRM Function Declarations for Gemini ──────────────────────────────────────
+// ── CRM tool declarations (JSON Schema) ──────────────────────────────────────
 
 export const CRM_TOOLS = [
   {
     name: 'get_crm_dashboard',
     description: 'Get CRM dashboard metrics including total contacts, revenue, deals count, and pipeline status.',
-    parameters: { type: Type.OBJECT, properties: {} },
+    parameters: { type: 'object', properties: {} },
   },
   {
     name: 'search_contacts',
     description: 'Search contacts in the CRM by name, email, phone, tag, or status.',
     parameters: {
-      type: Type.OBJECT,
+      type: 'object',
       properties: {
-        search: { type: Type.STRING, description: 'Search term for contact name, email, phone, or tag' },
-        status: { type: Type.STRING, description: 'Filter by contact status (e.g. Lead, Customer, Prospect)' },
+        search: { type: 'string', description: 'Search term for contact name, email, phone, or tag' },
+        status: { type: 'string', description: 'Filter by contact status (e.g. Lead, Customer, Prospect)' },
       },
     },
   },
@@ -52,9 +52,9 @@ export const CRM_TOOLS = [
     name: 'get_contact_details',
     description: 'Get detailed information for a specific contact including notes and recent events.',
     parameters: {
-      type: Type.OBJECT,
+      type: 'object',
       properties: {
-        contactId: { type: Type.STRING, description: 'The contact ID' },
+        contactId: { type: 'string', description: 'The contact ID' },
       },
       required: ['contactId'],
     },
@@ -63,14 +63,14 @@ export const CRM_TOOLS = [
     name: 'create_contact',
     description: 'Create a new contact in the CRM.',
     parameters: {
-      type: Type.OBJECT,
+      type: 'object',
       properties: {
-        firstName: { type: Type.STRING, description: 'First name of the contact' },
-        lastName: { type: Type.STRING, description: 'Last name of the contact' },
-        email: { type: Type.STRING, description: 'Email address' },
-        phone: { type: Type.STRING, description: 'Phone number' },
-        status: { type: Type.STRING, description: 'Status (e.g. Lead, Customer, Prospect)' },
-        about: { type: Type.STRING, description: 'Notes or bio about the contact' },
+        firstName: { type: 'string', description: 'First name of the contact' },
+        lastName: { type: 'string', description: 'Last name of the contact' },
+        email: { type: 'string', description: 'Email address' },
+        phone: { type: 'string', description: 'Phone number' },
+        status: { type: 'string', description: 'Status (e.g. Lead, Customer, Prospect)' },
+        about: { type: 'string', description: 'Notes or bio about the contact' },
       },
       required: ['firstName'],
     },
@@ -79,15 +79,15 @@ export const CRM_TOOLS = [
     name: 'update_contact',
     description: 'Update an existing contact in the CRM.',
     parameters: {
-      type: Type.OBJECT,
+      type: 'object',
       properties: {
-        contactId: { type: Type.STRING, description: 'The ID of the contact to update' },
-        firstName: { type: Type.STRING, description: 'First name' },
-        lastName: { type: Type.STRING, description: 'Last name' },
-        email: { type: Type.STRING, description: 'Email address' },
-        phone: { type: Type.STRING, description: 'Phone number' },
-        status: { type: Type.STRING, description: 'Status' },
-        about: { type: Type.STRING, description: 'About/Notes' },
+        contactId: { type: 'string', description: 'The ID of the contact to update' },
+        firstName: { type: 'string', description: 'First name' },
+        lastName: { type: 'string', description: 'Last name' },
+        email: { type: 'string', description: 'Email address' },
+        phone: { type: 'string', description: 'Phone number' },
+        status: { type: 'string', description: 'Status' },
+        about: { type: 'string', description: 'About/Notes' },
       },
       required: ['contactId'],
     },
@@ -96,10 +96,10 @@ export const CRM_TOOLS = [
     name: 'add_contact_note',
     description: 'Add an internal note to a contact.',
     parameters: {
-      type: Type.OBJECT,
+      type: 'object',
       properties: {
-        contactId: { type: Type.STRING, description: 'The contact ID' },
-        note: { type: Type.STRING, description: 'The note text to add' },
+        contactId: { type: 'string', description: 'The contact ID' },
+        note: { type: 'string', description: 'The note text to add' },
       },
       required: ['contactId', 'note'],
     },
@@ -107,18 +107,18 @@ export const CRM_TOOLS = [
   {
     name: 'list_deals',
     description: 'List deals / opportunities in the CRM pipeline.',
-    parameters: { type: Type.OBJECT, properties: {} },
+    parameters: { type: 'object', properties: {} },
   },
   {
     name: 'create_deal',
     description: 'Create a new deal / opportunity in the pipeline.',
     parameters: {
-      type: Type.OBJECT,
+      type: 'object',
       properties: {
-        title: { type: Type.STRING, description: 'Deal title' },
-        amount: { type: Type.NUMBER, description: 'Deal value/amount in dollars' },
-        contactId: { type: Type.STRING, description: 'Associated contact ID' },
-        priority: { type: Type.STRING, description: 'Priority: low, medium, high' },
+        title: { type: 'string', description: 'Deal title' },
+        amount: { type: 'number', description: 'Deal value/amount in dollars' },
+        contactId: { type: 'string', description: 'Associated contact ID' },
+        priority: { type: 'string', description: 'Priority: low, medium, high' },
       },
       required: ['title'],
     },
@@ -126,18 +126,18 @@ export const CRM_TOOLS = [
   {
     name: 'list_tasks',
     description: 'List tasks in the CRM.',
-    parameters: { type: Type.OBJECT, properties: {} },
+    parameters: { type: 'object', properties: {} },
   },
   {
     name: 'create_task',
     description: 'Create a new task in the CRM.',
     parameters: {
-      type: Type.OBJECT,
+      type: 'object',
       properties: {
-        title: { type: Type.STRING, description: 'Task description / title' },
-        contactId: { type: Type.STRING, description: 'Associated contact ID' },
-        priority: { type: Type.STRING, description: 'Priority: low, medium, high' },
-        dueDate: { type: Type.STRING, description: 'Due date ISO string' },
+        title: { type: 'string', description: 'Task description / title' },
+        contactId: { type: 'string', description: 'Associated contact ID' },
+        priority: { type: 'string', description: 'Priority: low, medium, high' },
+        dueDate: { type: 'string', description: 'Due date ISO string' },
       },
       required: ['title'],
     },
@@ -146,11 +146,11 @@ export const CRM_TOOLS = [
     name: 'send_email',
     description: 'Send an email message to a CRM contact.',
     parameters: {
-      type: Type.OBJECT,
+      type: 'object',
       properties: {
-        contactId: { type: Type.STRING, description: 'The contact ID' },
-        subject: { type: Type.STRING, description: 'Email subject line' },
-        body: { type: Type.STRING, description: 'Email body text' },
+        contactId: { type: 'string', description: 'The contact ID' },
+        subject: { type: 'string', description: 'Email subject line' },
+        body: { type: 'string', description: 'Email body text' },
       },
       required: ['contactId', 'subject', 'body'],
     },
@@ -159,10 +159,10 @@ export const CRM_TOOLS = [
     name: 'send_sms',
     description: 'Send an SMS text message to a CRM contact.',
     parameters: {
-      type: Type.OBJECT,
+      type: 'object',
       properties: {
-        contactId: { type: Type.STRING, description: 'The contact ID' },
-        message: { type: Type.STRING, description: 'SMS message text' },
+        contactId: { type: 'string', description: 'The contact ID' },
+        message: { type: 'string', description: 'SMS message text' },
       },
       required: ['contactId', 'message'],
     },
@@ -170,17 +170,17 @@ export const CRM_TOOLS = [
   {
     name: 'list_campaigns',
     description: 'List email marketing campaigns.',
-    parameters: { type: Type.OBJECT, properties: {} },
+    parameters: { type: 'object', properties: {} },
   },
   {
     name: 'create_campaign',
     description: 'Create a new email marketing campaign.',
     parameters: {
-      type: Type.OBJECT,
+      type: 'object',
       properties: {
-        name: { type: Type.STRING, description: 'Campaign name' },
-        subject: { type: Type.STRING, description: 'Email subject line' },
-        bodyHtml: { type: Type.STRING, description: 'Email HTML content' },
+        name: { type: 'string', description: 'Campaign name' },
+        subject: { type: 'string', description: 'Email subject line' },
+        bodyHtml: { type: 'string', description: 'Email HTML content' },
       },
       required: ['name', 'subject'],
     },
@@ -190,9 +190,9 @@ export const CRM_TOOLS = [
     name: 'list_inbox_conversations',
     description: 'List inbox conversations with the latest message preview.',
     parameters: {
-      type: Type.OBJECT,
+      type: 'object',
       properties: {
-        status: { type: Type.STRING, description: 'Filter by status (e.g. open, resolved)' },
+        status: { type: 'string', description: 'Filter by status (e.g. open, resolved)' },
       },
     },
   },
@@ -200,9 +200,9 @@ export const CRM_TOOLS = [
     name: 'get_inbox_messages',
     description: 'Get the messages of one inbox conversation.',
     parameters: {
-      type: Type.OBJECT,
+      type: 'object',
       properties: {
-        conversationId: { type: Type.STRING, description: 'The inbox conversation ID' },
+        conversationId: { type: 'string', description: 'The inbox conversation ID' },
       },
       required: ['conversationId'],
     },
@@ -211,10 +211,10 @@ export const CRM_TOOLS = [
     name: 'list_conversations',
     description: 'List Conversations-domain threads (separate from Inbox).',
     parameters: {
-      type: Type.OBJECT,
+      type: 'object',
       properties: {
-        channel: { type: Type.STRING, description: 'Filter by channel (e.g. sms, email)' },
-        status: { type: Type.STRING, description: 'Filter by status (e.g. open, closed)' },
+        channel: { type: 'string', description: 'Filter by channel (e.g. sms, email)' },
+        status: { type: 'string', description: 'Filter by status (e.g. open, closed)' },
       },
     },
   },
@@ -222,9 +222,9 @@ export const CRM_TOOLS = [
     name: 'get_conversation_messages',
     description: 'Get the messages of one Conversations-domain thread.',
     parameters: {
-      type: Type.OBJECT,
+      type: 'object',
       properties: {
-        conversationId: { type: Type.STRING, description: 'The conversation ID' },
+        conversationId: { type: 'string', description: 'The conversation ID' },
       },
       required: ['conversationId'],
     },
@@ -233,9 +233,9 @@ export const CRM_TOOLS = [
     name: 'draft_inbox_reply',
     description: 'Draft reply text for an inbox conversation. Returns text only — it never sends anything.',
     parameters: {
-      type: Type.OBJECT,
+      type: 'object',
       properties: {
-        conversationId: { type: Type.STRING, description: 'The inbox conversation ID' },
+        conversationId: { type: 'string', description: 'The inbox conversation ID' },
       },
       required: ['conversationId'],
     },
@@ -244,9 +244,9 @@ export const CRM_TOOLS = [
     name: 'get_campaign_details',
     description: 'Get one campaign with recipient counts by status. Does not send anything.',
     parameters: {
-      type: Type.OBJECT,
+      type: 'object',
       properties: {
-        campaignId: { type: Type.STRING, description: 'The campaign ID' },
+        campaignId: { type: 'string', description: 'The campaign ID' },
       },
       required: ['campaignId'],
     },
@@ -255,9 +255,9 @@ export const CRM_TOOLS = [
     name: 'send_campaign',
     description: 'Send an email campaign to its recipients. This is a real bulk send and always needs the user\'s exact approval first. An already-SENT campaign re-sends fresh (old recipient records are cleared).',
     parameters: {
-      type: Type.OBJECT,
+      type: 'object',
       properties: {
-        campaignId: { type: Type.STRING, description: 'The campaign ID to send' },
+        campaignId: { type: 'string', description: 'The campaign ID to send' },
       },
       required: ['campaignId'],
     },
@@ -266,12 +266,12 @@ export const CRM_TOOLS = [
     name: 'list_appointments',
     description: 'List appointments, optionally filtered by contact or date range.',
     parameters: {
-      type: Type.OBJECT,
+      type: 'object',
       properties: {
-        contactId: { type: Type.STRING, description: 'Filter by contact ID' },
-        startDate: { type: Type.STRING, description: 'Earliest start time (ISO date)' },
-        endDate: { type: Type.STRING, description: 'Latest start time (ISO date)' },
-        search: { type: Type.STRING, description: 'Search in appointment titles' },
+        contactId: { type: 'string', description: 'Filter by contact ID' },
+        startDate: { type: 'string', description: 'Earliest start time (ISO date)' },
+        endDate: { type: 'string', description: 'Latest start time (ISO date)' },
+        search: { type: 'string', description: 'Search in appointment titles' },
       },
     },
   },
@@ -279,15 +279,15 @@ export const CRM_TOOLS = [
     name: 'create_appointment',
     description: 'Create an appointment. startTime and endTime must be valid dates.',
     parameters: {
-      type: Type.OBJECT,
+      type: 'object',
       properties: {
-        title: { type: Type.STRING, description: 'Appointment title' },
-        contactId: { type: Type.STRING, description: 'Contact ID for the appointment' },
-        startTime: { type: Type.STRING, description: 'Start time (ISO date-time)' },
-        endTime: { type: Type.STRING, description: 'End time (ISO date-time)' },
-        description: { type: Type.STRING, description: 'Notes' },
-        type: { type: Type.STRING, description: 'Appointment type (e.g. meeting)' },
-        location: { type: Type.STRING, description: 'Location' },
+        title: { type: 'string', description: 'Appointment title' },
+        contactId: { type: 'string', description: 'Contact ID for the appointment' },
+        startTime: { type: 'string', description: 'Start time (ISO date-time)' },
+        endTime: { type: 'string', description: 'End time (ISO date-time)' },
+        description: { type: 'string', description: 'Notes' },
+        type: { type: 'string', description: 'Appointment type (e.g. meeting)' },
+        location: { type: 'string', description: 'Location' },
       },
       required: ['startTime', 'endTime'],
     },
@@ -296,17 +296,17 @@ export const CRM_TOOLS = [
     name: 'update_deal',
     description: 'Update a deal. Only title, amount, status, pipelineStageId, contactId, priority, closeDate, and probability may change.',
     parameters: {
-      type: Type.OBJECT,
+      type: 'object',
       properties: {
-        dealId: { type: Type.STRING, description: 'The deal ID' },
-        title: { type: Type.STRING, description: 'Deal title' },
-        amount: { type: Type.NUMBER, description: 'Deal value' },
-        status: { type: Type.STRING, description: 'Deal status (e.g. open, won, lost)' },
-        pipelineStageId: { type: Type.STRING, description: 'Pipeline stage ID to move the deal to' },
-        contactId: { type: Type.STRING, description: 'Contact ID' },
-        priority: { type: Type.STRING, description: 'Priority (e.g. low, medium, high)' },
-        closeDate: { type: Type.STRING, description: 'Close date (ISO date)' },
-        probability: { type: Type.NUMBER, description: 'Win probability 0-100' },
+        dealId: { type: 'string', description: 'The deal ID' },
+        title: { type: 'string', description: 'Deal title' },
+        amount: { type: 'number', description: 'Deal value' },
+        status: { type: 'string', description: 'Deal status (e.g. open, won, lost)' },
+        pipelineStageId: { type: 'string', description: 'Pipeline stage ID to move the deal to' },
+        contactId: { type: 'string', description: 'Contact ID' },
+        priority: { type: 'string', description: 'Priority (e.g. low, medium, high)' },
+        closeDate: { type: 'string', description: 'Close date (ISO date)' },
+        probability: { type: 'number', description: 'Win probability 0-100' },
       },
       required: ['dealId'],
     },
@@ -314,55 +314,39 @@ export const CRM_TOOLS = [
   {
     name: 'list_pipelines',
     description: 'List pipelines with their stages. Never creates anything.',
-    parameters: { type: Type.OBJECT, properties: {} },
+    parameters: { type: 'object', properties: {} },
   },
   {
     name: 'get_workspace_info',
     description: 'Get the workspace name, plan, agent name and mode, and displayed credit counts. Credits are displayed only and are not enforced.',
-    parameters: { type: Type.OBJECT, properties: {} },
+    parameters: { type: 'object', properties: {} },
   },
   {
     name: 'get_pipeline_summary',
     description: 'Summarize deals grouped by pipeline stage, with counts and total values.',
-    parameters: { type: Type.OBJECT, properties: {} },
+    parameters: { type: 'object', properties: {} },
   },
 ];
 
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-export function buildCleanContents(history: { role: string; content: string }[], currentMessage: string) {
-  const cleanContents: any[] = [];
-
+export function buildCleanMessages(history: { role: string; content: string }[], currentMessage: string): QwenMessage[] {
+  const messages: QwenMessage[] = [];
   for (const h of history || []) {
     if (!h.content?.trim()) continue;
     if (h.content.startsWith('Error:') || h.content.includes('404') || h.content.startsWith('*Executing CRM Action')) continue;
-
-    const role = h.role === 'assistant' || h.role === 'model' ? 'model' : 'user';
-
-    // Ensure strict user -> model -> user alternation
-    const lastRole = cleanContents.length > 0 ? cleanContents[cleanContents.length - 1].role : null;
-    if (role !== lastRole) {
-      cleanContents.push({ role, parts: [{ text: h.content }] });
-    }
+    const role = h.role === 'assistant' || h.role === 'model' ? 'assistant' : 'user';
+    const lastRole = messages.length > 0 ? messages[messages.length - 1].role : null;
+    if (role !== lastRole) messages.push({ role, content: h.content });
   }
-
-  // Ensure history ends before user's current message with a model turn if cleanContents ends with user
-  if (cleanContents.length > 0 && cleanContents[cleanContents.length - 1].role === 'user') {
-    cleanContents.pop();
-  }
-
-  cleanContents.push({ role: 'user', parts: [{ text: currentMessage }] });
-  return cleanContents;
+  if (messages.length > 0 && messages[messages.length - 1].role === 'user') messages.pop();
+  messages.push({ role: 'user', content: currentMessage });
+  return messages;
 }
 
 async function generateText(prompt: string, systemInstruction?: string): Promise<string> {
-  const ai = getAIClient();
-  const res = await ai.models.generateContent({
-    model: DEFAULT_MODEL,
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    ...(systemInstruction ? { config: { systemInstruction, temperature: 0.7 } } : { config: { temperature: 0.7 } }),
-  });
+  const res = await generateAI({ system: systemInstruction, prompt, temperature: 0.7 });
   return res.text ?? '';
 }
 
@@ -434,17 +418,12 @@ router.post('/email/subject', async (req: Request, res: Response) => {
       html && `Email body preview:\n${html.replace(/<[^>]+>/g, ' ').trim().slice(0, 500)}`,
       'Generate 5 compelling, high-open-rate email subject line options. ' +
         'Vary the style: curiosity, urgency, personalization, benefit-driven, question. ' +
-        'Return a JSON array of strings only.',
+        'Return a JSON object: {"subjects": ["...", ...]} with 5 strings only.',
     ]
       .filter(Boolean)
       .join('\n\n');
 
-    const ai = getAIClient();
-    const response = await ai.models.generateContent({
-      model: DEFAULT_MODEL,
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      config: { responseMimeType: 'application/json', temperature: 0.9 } as any,
-    });
+    const response = await generateAI({ prompt, json: true, temperature: 0.9 });
 
     const raw = (response.text ?? '').trim();
     try {

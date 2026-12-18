@@ -9,14 +9,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ChatEngine } from '../../packages/ai/engine/chat-engine.js';
 import { estimateTokens } from '../../packages/ai/usage.js';
 
-const { mockGenerateContent, mockTryGetAIClient } = vi.hoisted(() => ({
-  mockGenerateContent: vi.fn(),
-  mockTryGetAIClient: vi.fn(),
+const { mockChatCompletion, mockTryGetQwenClient } = vi.hoisted(() => ({
+  mockChatCompletion: vi.fn(),
+  mockTryGetQwenClient: vi.fn(),
 }));
 
 vi.mock('../../packages/ai/client.js', () => ({
-  tryGetAIClient: mockTryGetAIClient,
-  DEFAULT_MODEL: 'gemini-3.8-flash',
+  tryGetQwenClient: mockTryGetQwenClient,
+  DEFAULT_MODEL: 'qwen4-35b-a3b',
 }));
 
 const TITLE_PROMPT =
@@ -26,17 +26,15 @@ describe('generateTitle usage (D4)', () => {
   const engine = new ChatEngine();
 
   beforeEach(() => {
-    mockGenerateContent.mockReset();
-    mockTryGetAIClient.mockReset();
-    mockTryGetAIClient.mockReturnValue({
-      models: { generateContent: mockGenerateContent },
-    });
+    mockChatCompletion.mockReset();
+    mockTryGetQwenClient.mockReset();
+    mockTryGetQwenClient.mockReturnValue({ chatCompletion: mockChatCompletion });
   });
 
-  it('returns the title with the model-reported usage when usageMetadata is present', async () => {
-    mockGenerateContent.mockResolvedValue({
+  it('returns the title with the model-reported usage when usage is present', async () => {
+    mockChatCompletion.mockResolvedValue({
       text: 'Open Deals Overview',
-      usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 8 },
+      usage: { input: 120, output: 8, cachedInput: 0, total: 128 },
     });
 
     const result = await engine.generateTitle('Hello, what deals do we have open?');
@@ -45,8 +43,11 @@ describe('generateTitle usage (D4)', () => {
     expect(result.usage).toEqual({ input: 120, output: 8 });
   });
 
-  it('estimates from prompt and response when usageMetadata is absent', async () => {
-    mockGenerateContent.mockResolvedValue({ text: 'Open Deals Overview' });
+  it('estimates from prompt and response when usage is absent', async () => {
+    mockChatCompletion.mockResolvedValue({
+      text: 'Open Deals Overview',
+      usage: { input: 0, output: 0, cachedInput: 0, total: 0 },
+    });
 
     const result = await engine.generateTitle('Hello, what deals do we have open?');
 
@@ -58,25 +59,25 @@ describe('generateTitle usage (D4)', () => {
   });
 
   it('returns the fallback title with zero usage when there is no AI client', async () => {
-    mockTryGetAIClient.mockReturnValue(null);
+    mockTryGetQwenClient.mockReturnValue(null);
 
     const result = await engine.generateTitle('Hello, what deals do we have open?');
 
     expect(result.title).toBe('Hello, what deals do we have open?');
     expect(result.usage).toEqual({ input: 0, output: 0 });
-    expect(mockGenerateContent).not.toHaveBeenCalled();
+    expect(mockChatCompletion).not.toHaveBeenCalled();
   });
 
   it('returns the fallback title with zero usage when the call fails, and still counts a successful call whose title falls back', async () => {
-    mockGenerateContent.mockRejectedValueOnce(new Error('boom'));
+    mockChatCompletion.mockRejectedValueOnce(new Error('boom'));
     const failed = await engine.generateTitle('Hello, what deals do we have open?');
     expect(failed.title).toBe('Hello, what deals do we have open?');
     expect(failed.usage).toEqual({ input: 0, output: 0 });
 
     // A successful call whose title is too long still spent tokens.
-    mockGenerateContent.mockResolvedValue({
+    mockChatCompletion.mockResolvedValue({
       text: 'This title is far too long to ever be used as a conversation title at all, honestly it goes on',
-      usageMetadata: { promptTokenCount: 90, candidatesTokenCount: 12 },
+      usage: { input: 90, output: 12, cachedInput: 0, total: 102 },
     });
     const longTitle = await engine.generateTitle('Hello, what deals do we have open?');
     expect(longTitle.title).toBe('Hello, what deals do we have open?');

@@ -95,15 +95,12 @@ vi.mock('../../../infrastructure/database/client.js', () => ({
   },
 }));
 
-vi.mock('../../../packages/ai/client.js', () => ({
-  DEFAULT_MODEL: 'gemini-3.8-flash',
-  tryGetAIClient: vi.fn().mockReturnValue({
-    models: {
-      generateContentStream: vi.fn().mockResolvedValue([
-        { text: 'Mock reply' },
-      ]),
-    },
-  }),
+vi.mock('../../../packages/ai/generate.js', () => ({
+  isAIConfigured: () => true,
+  streamAI: async function* () {
+    yield { text: 'Mock reply' };
+    yield { text: '', toolCalls: [] };
+  },
 }));
 
 function buildApp(workspaceId: string = 'ws-tenant-a') {

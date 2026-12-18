@@ -8,15 +8,21 @@ const envSchema = z.object({
   // Database
   DATABASE_URL: z.string().default('file:./prisma/dev.db'),
 
-  // AI
-  GOOGLE_AI_API_KEY: z.string().optional(),
-  // Gemini model ids are configurable (spec §22 default 13). The provider
-  // retires model ids without notice, so no code path may hardcode one:
-  // GEMINI_MODEL is the default, GEMINI_INTERVIEW_MODEL overrides it for
-  // interview/drafting, GEMINI_SUMMARY_MODEL for short summaries.
-  GEMINI_MODEL: z.string().optional(),
-  GEMINI_INTERVIEW_MODEL: z.string().optional(),
-  GEMINI_SUMMARY_MODEL: z.string().optional(),
+  // AI — Qwen single-model launch AI (packages/ai/qwen-client.ts). All
+  // optional at boot: unconfigured Qwen is an honest AI-unavailable
+  // state, never a server crash. QWEN_MODEL, when set, must be exactly
+  // qwen4-35b-a3b — validated in the client so a wrong value fails AI
+  // calls loudly instead of taking the whole server down.
+  QWEN_API_KEY: z.string().optional(),
+  QWEN_BASE_URL: z.string().optional(),
+  QWEN_MODEL: z.string().optional(),
+  // AI kill switch + daily per-workspace caps (slice 4). Kill switch
+  // pauses every AI surface honestly; caps pause AI for one workspace
+  // for the rest of the UTC day. Unset cap = no daily cap (monthly
+  // plan budget still applies).
+  AI_KILL_SWITCH: z.string().optional(),
+  AI_DAILY_WORKSPACE_TOKEN_CAP: z.string().optional(),
+  AI_DAILY_WORKSPACE_ACTION_CAP: z.string().optional(),
 
   // Voice
   RETELL_API_KEY: z.string().optional(),

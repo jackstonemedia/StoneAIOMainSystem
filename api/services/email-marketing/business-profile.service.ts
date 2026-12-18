@@ -324,17 +324,16 @@ export async function deleteSample(workspaceId: string, sampleId: string) {
   await db.writingSample.deleteMany({ where: { id: sampleId, profileId: profile.id } });
 }
 
-/** Generates a style summary for a sample via Gemini. Null client -> clear error. */
+/** Generates a style summary for a sample via Qwen. Unconfigured -> clear error. */
 export async function generateStyleSummary(workspaceId: string, sampleId: string) {
   const profile = await db.businessProfile.findUnique({ where: { workspaceId } });
   if (!profile) throw Object.assign(new Error('No Business Profile found.'), { status: 404 });
   const sample = await db.writingSample.findFirst({ where: { id: sampleId, profileId: profile.id } });
   if (!sample) throw Object.assign(new Error('Sample not found.'), { status: 404 });
-  const { tryGetAIClient, SUMMARY_MODEL } = await import('../../../packages/ai/client.js');
-  const ai = tryGetAIClient();
-  if (!ai) {
+  const { tryGenerateAI, isAIConfigured } = await import('../../../packages/ai/generate.js');
+  if (!isAIConfigured()) {
     throw Object.assign(
-      new Error('AI is not configured on this server (GOOGLE_AI_API_KEY is missing). The sample is saved — try generating the summary again once AI is configured.'),
+      new Error('AI is not configured on this server. The sample is saved — try generating the summary again once AI is configured.'),
       { status: 503 },
     );
   }
@@ -347,7 +346,8 @@ export async function generateStyleSummary(workspaceId: string, sampleId: string
     'Sample text:',
     sample.content.slice(0, MAX_SAMPLE_CHARS),
   ].join('\n');
-  const response = await ai.models.generateContent({ model: SUMMARY_MODEL, contents: [{ role: 'user', parts: [{ text: prompt }] }] });
+  const response = await tryGenerateAI({ prompt, json: true });
+  if (!response) throw Object.assign(new Error('AI is not configured on this server. The sample is saved — try generating the summary again once AI is configured.'), { status: 503 });
   const text = (response.text || '').trim();
   const jsonMatch = text.match(/```json\s*([\s\S]*?)\s*```/) || text.match(/(\{[\s\S]*\})/);
   const parsed = parseStyleSummary(jsonMatch ? safeJson(jsonMatch[1]) : null);

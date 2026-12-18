@@ -72,7 +72,7 @@ export function parseAssistantSse(body: string): {
         // as infra (a dead key / empty budget), matching the old runs'
         // 402 classification, instead of as an llm_error.
         if (data.code === 'credits_depleted') {
-          error = 'Gemini prepayment credits depleted (402)';
+          error = 'Qwen credits depleted (402)';
         } else {
           error = typeof data.message === 'string' ? data.message : 'assistant stream error';
         }
