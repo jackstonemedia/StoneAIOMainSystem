@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { apiFetch } from '../lib/apiClient';
 import { setSelectedWorkspaceId } from '../lib/workspaceSelection';
-import { useUser } from '@clerk/clerk-react';
+import { useUser } from '@clerk/react';
 import { IS_DEV_AUTH_BYPASS } from '../lib/clerkConfig';
 
 interface InviteInfo {

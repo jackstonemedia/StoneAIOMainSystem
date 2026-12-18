@@ -38,7 +38,7 @@ export default defineConfig(({mode: _mode}) => {
         'react-dom/client',
         'react/jsx-runtime',
         'react/jsx-dev-runtime',
-        '@clerk/clerk-react',
+        '@clerk/react',
         'react-router-dom',
         '@tanstack/react-query',
         '@tiptap/react',

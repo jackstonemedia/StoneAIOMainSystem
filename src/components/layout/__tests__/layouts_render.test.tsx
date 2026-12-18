@@ -4,9 +4,8 @@ import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-vi.mock('@clerk/clerk-react', () => ({
-  SignedIn: ({ children }: { children: React.ReactNode }) => children,
-  SignedOut: () => null,
+vi.mock('@clerk/react', () => ({
+  Show: ({ when, children }: { when: string; children: React.ReactNode }) => when === 'signed-in' ? children : null,
   RedirectToSignIn: () => null,
   UserButton: () => null,
   useUser: () => ({ user: { fullName: 'Test User' } }),

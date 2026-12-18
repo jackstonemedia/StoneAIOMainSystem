@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useSignUp, useClerk } from '@clerk/clerk-react';
+import { useSignUp, useClerk } from '@clerk/react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Loader2, Eye, EyeOff, AlertCircle, ArrowLeft } from 'lucide-react';
 import EnterpriseAuthLayout from '../components/layout/EnterpriseAuthLayout';
@@ -18,7 +18,8 @@ function GoogleIcon() {
 }
 
 export default function Signup() {
-  const { isLoaded, signUp, setActive } = useSignUp();
+  const { signUp, fetchStatus } = useSignUp();
+  const isLoaded = fetchStatus !== 'fetching';
   const clerk = useClerk();
   const navigate = useNavigate();
 
@@ -34,21 +35,19 @@ export default function Signup() {
   const [oauthLoading, setOauthLoading] = useState(false);
 
   const handleGoogleSignUp = async () => {
-    if (!isLoaded || !signUp) return;
+    if (!signUp) return;
     setOauthLoading(true);
     setError('');
     try {
       // Sign out any existing session so Google always shows account picker
       await clerk.signOut();
-      await signUp.authenticateWithRedirect({
+      const result = await signUp.sso({
         strategy: 'oauth_google',
-        redirectUrl: `${window.location.origin}/sso-callback`,
-        redirectUrlComplete: `${window.location.origin}${postAuthDestination(window.location.search)}`,
-        // @ts-ignore
-        additionalData: {
-          prompt: 'select_account'
-        }
+        redirectUrl: `${window.location.origin}${postAuthDestination(window.location.search)}`,
+        redirectCallbackUrl: `${window.location.origin}/sso-callback`,
+        oidcPrompt: 'select_account',
       });
+      if (result.error) throw result.error;
     } catch (err: any) {
       setOauthLoading(false);
       setError(err?.errors?.[0]?.longMessage || err?.message || 'Google sign-up failed. Please try again.');
@@ -61,17 +60,20 @@ export default function Signup() {
     setLoading(true);
     setError('');
     try {
-      const result = await signUp!.create({ firstName, lastName, emailAddress: email, password });
-      if (result.status === 'complete') {
-        await setActive!({ session: result.createdSessionId });
+      const result = await signUp.password({ firstName, lastName, emailAddress: email, password });
+      if (result.error) throw result.error;
+      if (signUp.status === 'complete') {
+        const finalized = await signUp.finalize();
+        if (finalized.error) throw finalized.error;
         navigate(postAuthDestination(window.location.search));
         return;
       }
       // Email verification required
-      await signUp!.prepareEmailAddressVerification({ strategy: 'email_code' });
+      const sent = await signUp.verifications.sendEmailCode();
+      if (sent.error) throw sent.error;
       setStep('verify');
     } catch (err: any) {
-      setError(err.errors?.[0]?.longMessage || err.errors?.[0]?.message || 'Failed to create account.');
+      setError(err.errors?.[0]?.longMessage || err.errors?.[0]?.message || err.longMessage || err.message || 'Failed to create account.');
     } finally {
       setLoading(false);
     }
@@ -83,15 +85,17 @@ export default function Signup() {
     setLoading(true);
     setError('');
     try {
-      const result = await signUp!.attemptEmailAddressVerification({ code });
-      if (result.status === 'complete') {
-        await setActive!({ session: result.createdSessionId });
+      const result = await signUp.verifications.verifyEmailCode({ code });
+      if (result.error) throw result.error;
+      if (signUp.status === 'complete') {
+        const finalized = await signUp.finalize();
+        if (finalized.error) throw finalized.error;
         navigate(postAuthDestination(window.location.search));
       } else {
         setError('Verification incomplete. Please try again.');
       }
     } catch (err: any) {
-      setError(err.errors?.[0]?.longMessage || err.errors?.[0]?.message || 'Invalid verification code.');
+      setError(err.errors?.[0]?.longMessage || err.errors?.[0]?.message || err.longMessage || err.message || 'Invalid verification code.');
     } finally {
       setLoading(false);
     }

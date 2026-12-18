@@ -10,7 +10,7 @@ vi.mock('../../lib/accessApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/accessApi')>();
   return { ...actual, accessFetch: (...a: any[]) => accessFetch(...a) };
 });
-vi.mock('@clerk/clerk-react', () => ({
+vi.mock('@clerk/react', () => ({
   useUser: () => ({ isSignedIn: false }),
 }));
 
