@@ -32,3 +32,25 @@ export const CLERK_AUTH_STATE = resolveClerkAuthState({
   devAuthBypass: IS_DEV_AUTH_BYPASS,
   isDev: Boolean(viteEnv.DEV),
 });
+
+/**
+ * Google SSO availability. Clerk dev instances use shared Google
+ * credentials, so the button works there. Production instances require
+ * custom Google OAuth credentials (redirect
+ * https://clerk.<domain>/v1/oauth_callback) — until Jack supplies that
+ * client and it is enabled in Clerk, "Continue with Google" would
+ * dead-end, so the button is hidden in production. After configuring
+ * Google in Clerk, set VITE_GOOGLE_SSO_ENABLED=true and redeploy.
+ */
+export function resolveGoogleSsoEnabled(input: {
+  publishableKey?: string;
+  flag?: string;
+}): boolean {
+  if (input.flag === 'true') return true;
+  return Boolean(input.publishableKey?.startsWith('pk_test_'));
+}
+
+export const IS_GOOGLE_SSO_ENABLED = resolveGoogleSsoEnabled({
+  publishableKey: CLERK_PUBLISHABLE_KEY,
+  flag: viteEnv.VITE_GOOGLE_SSO_ENABLED,
+});

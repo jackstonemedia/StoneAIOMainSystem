@@ -7,7 +7,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
-import { resolveClerkAuthState } from '../clerkConfig';
+import { resolveClerkAuthState, resolveGoogleSsoEnabled } from '../clerkConfig';
 
 const SRC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -86,5 +86,18 @@ describe('App root fails loudly without a Clerk key', () => {
     render(<App />);
     expect(screen.getByText('Authentication is not configured')).toBeTruthy();
     expect(screen.getByText(/VITE_CLERK_PUBLISHABLE_KEY/)).toBeTruthy();
+  });
+});
+
+describe('resolveGoogleSsoEnabled', () => {
+  it('enabled on dev instances (shared Google credentials)', () => {
+    expect(resolveGoogleSsoEnabled({ publishableKey: 'pk_test_abc' })).toBe(true);
+  });
+  it('hidden in production until custom Google credentials are configured', () => {
+    expect(resolveGoogleSsoEnabled({ publishableKey: 'pk_live_abc' })).toBe(false);
+    expect(resolveGoogleSsoEnabled({ publishableKey: 'pk_live_abc', flag: 'false' })).toBe(false);
+  });
+  it('enabled in production once the flag is set after Clerk Google setup', () => {
+    expect(resolveGoogleSsoEnabled({ publishableKey: 'pk_live_abc', flag: 'true' })).toBe(true);
   });
 });
