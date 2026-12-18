@@ -9,7 +9,7 @@ interface MarkdownRendererProps {
 
 export function MarkdownRenderer({ content }: MarkdownRendererProps) {
   return (
-    <div className="prose prose-sm dark:prose-invert max-w-none break-words text-[14px] leading-relaxed select-text">
+    <div className="prose prose-sm max-w-none break-words text-[14px] leading-relaxed select-text text-text-main [--tw-prose-body:var(--text-main)] [--tw-prose-headings:var(--text-main)] [--tw-prose-bold:var(--text-main)] [--tw-prose-code:var(--text-main)] [--tw-prose-lead:var(--text-main)] [--tw-prose-links:var(--text-main)] [--tw-prose-bullets:var(--text-muted)] [--tw-prose-counters:var(--text-muted)] [--tw-prose-quotes:var(--text-muted)] [--tw-prose-captions:var(--text-muted)] [--tw-prose-hr:var(--border)] [--tw-prose-quote-borders:var(--border)] [--tw-prose-th-borders:var(--border)] [--tw-prose-td-borders:var(--border)]">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
@@ -27,7 +27,7 @@ export function MarkdownRenderer({ content }: MarkdownRendererProps) {
                 href={src}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 my-1 text-xs rounded bg-bg-secondary text-primary hover:underline border border-border"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 my-1 text-xs rounded bg-bg-secondary text-[var(--accent-blue)] hover:underline border border-border"
               >
                 <span>[Image: {alt || 'Attachment'}] ({domain})</span>
               </a>
@@ -59,7 +59,7 @@ export function MarkdownRenderer({ content }: MarkdownRendererProps) {
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-primary hover:underline font-medium break-all"
+              className="text-[var(--accent-blue)] hover:underline font-medium break-all"
             >
               {children}
             </a>
