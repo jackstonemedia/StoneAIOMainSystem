@@ -592,7 +592,7 @@ export default function ContactDetail() {
                          </div>
                        ) : (
                          <div className={`p-4 rounded-[8px] bg-surface/40 border border-border/40 text-[13px] text-text-main shadow-sm ${isOutbound ? 'rounded-tr-sm' : 'rounded-tl-sm'}`}>
-                           <div className="prose prose-sm prose-invert" dangerouslySetInnerHTML={{ __html: msg.content }} />
+                           <div className="prose prose-sm text-text-main [--tw-prose-body:var(--text-main)] [--tw-prose-headings:var(--text-main)] [--tw-prose-bold:var(--text-main)] [--tw-prose-code:var(--text-main)] [--tw-prose-links:var(--accent-blue)] [--tw-prose-bullets:var(--text-muted)] [--tw-prose-counters:var(--text-muted)] [--tw-prose-quotes:var(--text-muted)] [--tw-prose-hr:var(--border)]" dangerouslySetInnerHTML={{ __html: msg.content }} />
                          </div>
                        )}
                      </div>
@@ -785,7 +785,7 @@ export default function ContactDetail() {
                             .map((note: any) => (
                             <div key={note.id} className="p-4 rounded-[8px] flex flex-col gap-3 relative shadow-sm" style={{ backgroundColor: (note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) || 'rgba(40, 54, 77, 0.05)', border: (note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) ? '1px solid rgba(0,0,0,0.05)' : '1px solid rgba(40, 54, 77, 0.2)' }} >
                               <div className="flex items-start justify-between">
-                                <div className={`text-[14px] prose prose-p:my-0 font-medium leading-snug pr-6 ${(note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) ? 'text-black prose-p:text-black' : 'text-text-main prose-invert'}`} dangerouslySetInnerHTML={{ __html: note.content }} />
+                                <div className={`text-[14px] prose prose-p:my-0 font-medium leading-snug pr-6 ${(note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) ? 'text-black prose-p:text-black' : 'text-text-main [--tw-prose-body:var(--text-main)] [--tw-prose-headings:var(--text-main)] [--tw-prose-bold:var(--text-main)] [--tw-prose-code:var(--text-main)] [--tw-prose-links:var(--accent-blue)] [--tw-prose-bullets:var(--text-muted)] [--tw-prose-counters:var(--text-muted)] [--tw-prose-quotes:var(--text-muted)] [--tw-prose-hr:var(--border)]'}`} dangerouslySetInnerHTML={{ __html: note.content }} />
                               </div>
                               
                               <div className="flex items-center justify-between mt-1">

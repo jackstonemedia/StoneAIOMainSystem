@@ -41,7 +41,7 @@ export function NotionEditor({ content, onChange, placeholder = "Press '/' for c
     content,
     editorProps: {
       attributes: {
-        class: `prose prose-sm prose-stone dark:prose-invert max-w-none focus:outline-none ${minHeight} text-text-main`,
+        class: `prose prose-sm max-w-none focus:outline-none ${minHeight} text-text-main [--tw-prose-body:var(--text-main)] [--tw-prose-headings:var(--text-main)] [--tw-prose-bold:var(--text-main)] [--tw-prose-code:var(--text-main)] [--tw-prose-links:var(--accent-blue)] [--tw-prose-bullets:var(--text-muted)] [--tw-prose-counters:var(--text-muted)] [--tw-prose-quotes:var(--text-muted)] [--tw-prose-hr:var(--border)]`,
       },
     },
     onUpdate: ({ editor }) => {

@@ -68,7 +68,7 @@ export default function ActivityTimeline({ activities, compact = false }: Activi
             className={`border rounded-[8px] flex flex-col gap-3 relative shadow-sm ${compact ? 'p-3' : 'p-4'} ${activity.type === 'internal_comment' ? 'bg-amber-500/10 border-amber-500/30' : 'bg-primary/5 border-primary/20'}`}
           >
             <div className="flex items-start justify-between">
-              <div className="text-[14px] text-text-main prose prose-invert prose-p:my-0 font-medium leading-snug pr-6 flex items-start gap-3">
+              <div className="text-[14px] prose prose-p:my-0 text-text-main [--tw-prose-body:var(--text-main)] [--tw-prose-headings:var(--text-main)] [--tw-prose-bold:var(--text-main)] [--tw-prose-code:var(--text-main)] [--tw-prose-links:var(--accent-blue)] [--tw-prose-bullets:var(--text-muted)] [--tw-prose-counters:var(--text-muted)] [--tw-prose-quotes:var(--text-muted)] [--tw-prose-hr:var(--border)] font-medium leading-snug pr-6 flex items-start gap-3">
                 <div className={`shrink-0 w-5 h-5 rounded flex items-center justify-center mt-0.5 ${config.bg}`}>
                   <Icon className={`w-3 h-3 ${config.color}`} />
                 </div>

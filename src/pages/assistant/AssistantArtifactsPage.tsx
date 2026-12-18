@@ -413,7 +413,7 @@ export default function AssistantArtifactsPage() {
                   className="w-full h-full bg-bg text-text-main font-mono text-xs p-4 rounded-xl border border-border outline-none focus:border-primary resize-none leading-relaxed"
                 />
               ) : (
-                <div className="max-w-3xl mx-auto prose prose-invert prose-sm">
+                <div className="max-w-3xl mx-auto prose prose-sm text-text-main [--tw-prose-body:var(--text-main)] [--tw-prose-headings:var(--text-main)] [--tw-prose-bold:var(--text-main)] [--tw-prose-code:var(--text-main)] [--tw-prose-links:var(--accent-blue)] [--tw-prose-bullets:var(--text-muted)] [--tw-prose-counters:var(--text-muted)] [--tw-prose-quotes:var(--text-muted)] [--tw-prose-hr:var(--border)]">
                   <MarkdownRenderer content={selectedArtifact.content} />
                 </div>
               )}
