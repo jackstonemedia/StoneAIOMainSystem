@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { mockChat, mockStream, mockTry } = vi.hoisted(() => ({
+const { mockChat, mockStream, mockTry, mockKill } = vi.hoisted(() => ({
   mockChat: vi.fn(),
   mockStream: vi.fn(),
   mockTry: vi.fn(),
+  mockKill: vi.fn(),
 }));
 
 vi.mock('../client.js', () => ({
@@ -15,15 +16,24 @@ vi.mock('../client.js', () => ({
     }
     return { chatCompletion: mockChat, streamChatCompletion: mockStream };
   },
-  tryGetQwenClient: () => (mockTry() ? { chatCompletion: mockChat } : null),
+  tryGetQwenClient: () => {
+    if (mockKill()) {
+      const err = new Error('AI features are temporarily paused by the operator (kill switch).') as Error & { code: string };
+      err.code = 'ai_kill_switch';
+      throw err;
+    }
+    return mockTry() ? { chatCompletion: mockChat } : null;
+  },
+  isAiKillSwitchOn: () => mockKill(),
 }));
 
-import { generateAI, tryGenerateAI, streamAI, isAIConfigured } from '../generate.js';
+import { generateAI, tryGenerateAI, streamAI, isAIConfigured, aiAvailability } from '../generate.js';
 
 describe('generateAI helper (single Qwen model)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockTry.mockReturnValue(true);
+    mockKill.mockReturnValue(false);
     mockChat.mockResolvedValue({
       text: '{"ok":true}',
       toolCalls: [],
@@ -55,6 +65,13 @@ describe('generateAI helper (single Qwen model)', () => {
     expect(isAIConfigured()).toBe(false);
     await expect(tryGenerateAI({ prompt: 'Hi' })).resolves.toBeNull();
     await expect(generateAI({ prompt: 'Hi' })).rejects.toThrow('not configured');
+  });
+
+  it('kill switch: unavailable everywhere with honest paused state', async () => {
+    mockKill.mockReturnValue(true);
+    expect(isAIConfigured()).toBe(false);
+    expect(aiAvailability()).toMatchObject({ available: false, reason: 'kill_switch' });
+    await expect(tryGenerateAI({ prompt: 'Hi' })).rejects.toThrow('temporarily paused');
   });
 
   it('streamAI accumulates tool call deltas into the final chunk', async () => {

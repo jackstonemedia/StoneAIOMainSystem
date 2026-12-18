@@ -19,6 +19,7 @@ import {
   QwenConfigError,
   QwenProviderError,
   estimateQwenCostUsd,
+  trimMessagesForModel,
   type QwenContentPart,
   type QwenMessage,
   type QwenTool,
@@ -206,7 +207,7 @@ export class ChatEngine {
       return;
     }
 
-    const wireMessages = this.formatMessages(messages, options.systemPrompt);
+    const wireMessages = trimMessagesForModel(this.formatMessages(messages, options.systemPrompt));
     let fullText = '';
     let usage: QwenUsage | undefined;
     // Tool calls stream as per-index fragments; accumulate and emit

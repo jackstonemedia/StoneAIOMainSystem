@@ -106,6 +106,7 @@ export function nextResetLabel(d: Date = new Date()): string {
 // which cannot import the API layer). Imported here for local use and
 // re-exported so every existing import from metering.js keeps working.
 import { estimateTokens, extractUsage, type TokenUsage } from '../../../packages/ai/usage.js';
+import { estimateQwenCostUsd, isAiKillSwitchOn } from '../../../packages/ai/qwen-client.js';
 export { estimateTokens, extractUsage, type TokenUsage } from '../../../packages/ai/usage.js';
 
 export interface UsageTotal extends TokenUsage {
@@ -164,6 +165,123 @@ export async function getAssistantUsage(
   }
 }
 
+// ── Daily caps, cost aggregation, alerts (Qwen slice 4) ─────────────
+// In-memory per-process daily counters fed by recordUsage (the shared
+// metering choke point). They reset on restart and at UTC midnight;
+// the monthly DB bucket remains the durable budget. Caps are env-set
+// (AI_DAILY_WORKSPACE_TOKEN_CAP / AI_DAILY_WORKSPACE_ACTION_CAP);
+// unset = no daily cap. Alerts are log + admin-visible state only —
+// no external sends.
+
+export interface DailyAiUsage {
+  day: string;
+  tokens: number;
+  actions: number;
+  estCostUsd: number;
+  alerted80: boolean;
+  alerted100: boolean;
+}
+
+const dailyUsage = new Map<string, DailyAiUsage>();
+
+export function dayKey(d: Date = new Date()): string {
+  return d.toISOString().slice(0, 10);
+}
+
+function dailyCap(envName: string): number | null {
+  const raw = process.env[envName]?.trim();
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+}
+
+export function dailyCaps(): { tokenCap: number | null; actionCap: number | null } {
+  return {
+    tokenCap: dailyCap('AI_DAILY_WORKSPACE_TOKEN_CAP'),
+    actionCap: dailyCap('AI_DAILY_WORKSPACE_ACTION_CAP'),
+  };
+}
+
+function dailyEntry(workspaceId: string): DailyAiUsage {
+  const day = dayKey();
+  const key = `${workspaceId}|${day}`;
+  let entry = dailyUsage.get(key);
+  if (!entry) {
+    entry = { day, tokens: 0, actions: 0, estCostUsd: 0, alerted80: false, alerted100: false };
+    dailyUsage.set(key, entry);
+    // Prune stale days so the map stays bounded.
+    for (const k of dailyUsage.keys()) if (!k.endsWith(`|${day}`)) dailyUsage.delete(k);
+  }
+  return entry;
+}
+
+/** True when today's recorded usage already hit a configured daily cap. */
+export function dailyCapExceeded(workspaceId: string): boolean {
+  const { tokenCap, actionCap } = dailyCaps();
+  if (tokenCap === null && actionCap === null) return false;
+  const entry = dailyEntry(workspaceId);
+  return (tokenCap !== null && entry.tokens >= tokenCap) ||
+    (actionCap !== null && entry.actions >= actionCap);
+}
+
+export function dailyCapMessage(): string {
+  return 'AI is paused for this workspace for the rest of today (daily AI limit reached). ' +
+    'The rest of Stone AIO works normally, and AI resumes tomorrow. Contact support if you need a higher limit.';
+}
+
+/** Admin-visible AI cost/cap state for one workspace (no secrets). */
+export function getAiCostState(workspaceId: string) {
+  const entry = dailyEntry(workspaceId);
+  const caps = dailyCaps();
+  return {
+    killSwitch: isAiKillSwitchOn(),
+    day: entry.day,
+    dailyTokens: entry.tokens,
+    dailyActions: entry.actions,
+    dailyEstCostUsd: Number(entry.estCostUsd.toFixed(6)),
+    dailyTokenCap: caps.tokenCap,
+    dailyActionCap: caps.actionCap,
+    dailyCapExceeded: dailyCapExceeded(workspaceId),
+  };
+}
+
+/** Test hook: clear in-memory daily counters. */
+export function resetDailyAiUsage(): void {
+  dailyUsage.clear();
+}
+
+function trackDaily(workspaceId: string, usage: TokenUsage): void {
+  const entry = dailyEntry(workspaceId);
+  const tokens = usage.input + usage.output;
+  entry.tokens += tokens;
+  entry.actions += 1;
+  const cost = typeof usage.costUsd === 'number'
+    ? usage.costUsd
+    : estimateQwenCostUsd({
+        input: usage.input,
+        output: usage.output,
+        cachedInput: usage.cachedInput ?? 0,
+        total: tokens,
+      });
+  entry.estCostUsd += cost;
+  console.info(
+    `[AI-COST] workspace=${workspaceId} tokens=${tokens} estUsd=${cost.toFixed(6)} ` +
+    `dayTokens=${entry.tokens} dayActions=${entry.actions} dayEstUsd=${entry.estCostUsd.toFixed(6)}`,
+  );
+  const { tokenCap, actionCap } = dailyCaps();
+  const pct = Math.max(
+    tokenCap ? entry.tokens / tokenCap : 0,
+    actionCap ? entry.actions / actionCap : 0,
+  );
+  if (pct >= 1 && !entry.alerted100) {
+    entry.alerted100 = true;
+    console.warn(`[AI-COST-ALERT] workspace=${workspaceId} daily AI cap reached (tokens=${entry.tokens}/${tokenCap ?? '-'} actions=${entry.actions}/${actionCap ?? '-'}); AI paused for this workspace until tomorrow.`);
+  } else if (pct >= 0.8 && !entry.alerted80) {
+    entry.alerted80 = true;
+    console.warn(`[AI-COST-ALERT] workspace=${workspaceId} at ${Math.round(pct * 100)}% of daily AI cap (tokens=${entry.tokens}/${tokenCap ?? '-'} actions=${entry.actions}/${actionCap ?? '-'}).`);
+  }
+}
+
 /** Add one call's usage to the month's bucket (upsert-increment). */
 export async function recordUsage(
   db: PrismaClient,
@@ -171,6 +289,7 @@ export async function recordUsage(
   usage: TokenUsage,
   month: string = monthKey(),
 ): Promise<void> {
+  trackDaily(workspaceId, usage);
   await (db as any).agentTokenUsage.upsert({
     where: { workspaceId_month: { workspaceId, month } },
     update: {
@@ -195,6 +314,8 @@ export interface BudgetCheck {
   pct: number;
   month: string;
   plan: string | null;
+  /** True when blocked by the daily cap rather than the monthly budget. */
+  dailyCapExceeded?: boolean;
 }
 
 /**
@@ -222,8 +343,10 @@ export async function checkBudget(
     ? Math.max(budgetForWorkspace(ws), grant.aiTokenCap)
     : budgetForWorkspace(ws);
   const used = (await getUsage(db, workspaceId, month)).total;
+  const dailyBlocked = opts.bypass !== true && dailyCapExceeded(workspaceId);
   return {
-    allowed: opts.bypass === true || used < budget,
+    allowed: !dailyBlocked && (opts.bypass === true || used < budget),
+    dailyCapExceeded: dailyBlocked,
     used,
     budget,
     pct: budget > 0 ? Math.round((used / budget) * 100) : 0,
@@ -266,6 +389,7 @@ export async function checkAssistantBudget(
 }
 
 export function budgetExhaustedMessage(check: BudgetCheck): string {
+  if (check.dailyCapExceeded) return dailyCapMessage();
   return (
     `Your AI Agent token budget for this month is used up (${check.used.toLocaleString()} of ` +
     `${check.budget.toLocaleString()} tokens). It resets on ${nextResetLabel()}. ` +

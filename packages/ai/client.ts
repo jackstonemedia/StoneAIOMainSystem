@@ -11,11 +11,15 @@
 
 import { env } from '../../infrastructure/config/env.js';
 import {
+  AiKillSwitchError,
   QWEN_MODEL_ID,
   QwenClient,
   QwenNotConfiguredError,
+  isAiKillSwitchOn,
   resolveQwenConfig,
 } from './qwen-client.js';
+
+export { AiKillSwitchError, isAiKillSwitchOn };
 
 export { QWEN_MODEL_ID };
 
@@ -37,6 +41,7 @@ let _qwenFingerprint = '';
  * unset, QwenConfigError when QWEN_MODEL names a non-launch model.
  */
 export function getQwenClient(): QwenClient {
+  if (isAiKillSwitchOn()) throw new AiKillSwitchError();
   const config = resolveQwenConfig({
     QWEN_API_KEY: env.QWEN_API_KEY,
     QWEN_BASE_URL: env.QWEN_BASE_URL,
@@ -53,7 +58,7 @@ export function getQwenClient(): QwenClient {
 /**
  * Returns the Qwen client if configured, null when QWEN_* env is
  * absent (graceful AI-unavailable degradation). A wrong-model config
- * still throws — misconfiguration must be loud, not silently "off".
+ * or the AI kill switch still throws — both must be loud, not silently "off".
  */
 export function tryGetQwenClient(): QwenClient | null {
   try {

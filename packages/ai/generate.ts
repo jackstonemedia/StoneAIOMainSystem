@@ -4,9 +4,10 @@
  * legacy agent) calls through here so there is exactly one model,
  * one config path, and one honest not-configured error. No fallback.
  */
-import { getQwenClient, tryGetQwenClient } from './client.js';
+import { getQwenClient, tryGetQwenClient, isAiKillSwitchOn } from './client.js';
 import {
   QwenNotConfiguredError,
+  trimMessagesForModel,
   type ParsedToolCall,
   type QwenMessage,
   type QwenTool,
@@ -67,7 +68,7 @@ function buildMessages(params: GenerateAIParams): QwenMessage[] {
 export async function generateAI(params: GenerateAIParams): Promise<GenerateAIResult> {
   const ai = getQwenClient();
   const res = await ai.chatCompletion({
-    messages: buildMessages(params),
+    messages: trimMessagesForModel(buildMessages(params)),
     tools: params.tools,
     responseFormat: params.json || params.jsonSchema ? 'json_object' : undefined,
     temperature: params.temperature,
@@ -88,9 +89,31 @@ export async function tryGenerateAI(params: GenerateAIParams): Promise<GenerateA
   }
 }
 
-/** True when the Qwen client is configured (kill switch handled in client). */
+/** True when AI can actually run (configured and kill switch off). */
 export function isAIConfigured(): boolean {
-  return tryGetQwenClient() !== null;
+  try {
+    return tryGetQwenClient() !== null;
+  } catch {
+    return false; // kill switch / wrong-model config: AI unavailable
+  }
+}
+
+export type AiAvailability =
+  | { available: true; reason: 'ready' }
+  | { available: false; reason: 'kill_switch' | 'not_configured' | 'config_error'; message: string };
+
+/** Admin-visible AI availability state (no secrets, safe to surface). */
+export function aiAvailability(): AiAvailability {
+  if (isAiKillSwitchOn()) {
+    return { available: false, reason: 'kill_switch', message: 'AI features are temporarily paused by the operator (kill switch).' };
+  }
+  try {
+    return tryGetQwenClient()
+      ? { available: true, reason: 'ready' }
+      : { available: false, reason: 'not_configured', message: 'AI is not configured on this server.' };
+  } catch (err) {
+    return { available: false, reason: 'config_error', message: err instanceof Error ? err.message : 'AI configuration error.' };
+  }
 }
 
 export interface StreamAIChunk {
@@ -106,7 +129,7 @@ export async function* streamAI(params: GenerateAIParams): AsyncGenerator<Stream
   const acc = new Map<number, { id: string; name: string; args: string }>();
   let usage: QwenUsage | undefined;
   for await (const chunk of ai.streamChatCompletion({
-    messages: buildMessages(params),
+    messages: trimMessagesForModel(buildMessages(params)),
     tools: params.tools,
     responseFormat: params.json || params.jsonSchema ? 'json_object' : undefined,
     temperature: params.temperature,

@@ -53,7 +53,10 @@ export function estimateTokens(chars: number): number {
 }
 
 function isKeyError(message: string): boolean {
-  return /GOOGLE_AI_API_KEY|API key|not configured/i.test(message);
+  // Qwen provider/config failures are infra, not model quality:
+  // missing config, kill switch, auth (401/403), credits (402),
+  // rate limit (429), provider 5xx / network / timeout.
+  return /QWEN_|API key|not configured|kill switch|temporarily paused|credits depleted|\(401\)|\(402\)|\(403\)|\(429\)|rate.?limit|timed out|could not reach/i.test(message);
 }
 
 interface SendSnapshot {

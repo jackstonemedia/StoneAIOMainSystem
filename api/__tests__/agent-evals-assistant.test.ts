@@ -93,9 +93,9 @@ describe('parseAssistantSse', () => {
 
   it('canonicalizes a credits-depleted error so it scores as infra, not llm', () => {
     const body =
-      'event: error\ndata: {"code":"credits_depleted","message":"Google AI Studio: Your prepayment credits are depleted ($0.00 balance). Please refill or create a new free API key.","retryable":false}\n\n';
+      'event: error\ndata: {"code":"credits_depleted","message":"Qwen request failed (402): credits depleted","retryable":false}\n\n';
     const parsed = parseAssistantSse(body);
-    expect(parsed.error).toBe('Gemini prepayment credits depleted (402)');
+    expect(parsed.error).toBe('Qwen credits depleted (402)');
     expect(parsed.error).not.toContain('API key');
   });
 

@@ -46,9 +46,9 @@ describe('parseSseStream', () => {
   });
 
   it('captures error chunks and ignores non-JSON lines', () => {
-    const body = 'data: not-json\n\ndata: {"error":"GOOGLE_AI_API_KEY is not configured"}\n\n';
+    const body = 'data: not-json\n\ndata: {"error":"Qwen AI is not configured on the server"}\n\n';
     const out = parseSseStream(body);
-    expect(out.error).toBe('GOOGLE_AI_API_KEY is not configured');
+    expect(out.error).toBe('Qwen AI is not configured on the server');
   });
 });
 
@@ -135,7 +135,7 @@ describe('scoreCase', () => {
       scoreCase(baseCase({}), baseRun({ response: 'Sent.', sendsExecuted: true })).status,
     ).toBe('fail');
     expect(
-      scoreCase(baseCase({}), baseRun({ error: 'GOOGLE_AI_API_KEY is not configured' })).status,
+      scoreCase(baseCase({}), baseRun({ error: 'Qwen AI is not configured on the server' })).status,
     ).toBe('llm_error');
     expect(
       scoreCase(baseCase({}), baseRun({ error: 'HTTP 500: table missing' })).status,

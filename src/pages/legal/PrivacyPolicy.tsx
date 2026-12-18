@@ -34,8 +34,10 @@ export default function PrivacyPolicy() {
         When you use the AI agent, copilots, or AI campaign tools, the relevant
         workspace content (for example, a conversation thread or a campaign
         brief) is sent to our AI model provider to generate a response. The
-        provider processes it to produce the output and does not use it to
-        train shared models under our current configuration. The agent’s
+        provider processes it to produce the output. We are verifying the
+        provider’s data-retention terms and will update this policy with
+        the confirmed terms; until then we make no zero-retention claim.
+        The agent’s
         memory stores only short statements you or your corrections create,
         visible and deletable from Settings, and never shared across
         workspaces.

@@ -16,6 +16,13 @@ const envSchema = z.object({
   QWEN_API_KEY: z.string().optional(),
   QWEN_BASE_URL: z.string().optional(),
   QWEN_MODEL: z.string().optional(),
+  // AI kill switch + daily per-workspace caps (slice 4). Kill switch
+  // pauses every AI surface honestly; caps pause AI for one workspace
+  // for the rest of the UTC day. Unset cap = no daily cap (monthly
+  // plan budget still applies).
+  AI_KILL_SWITCH: z.string().optional(),
+  AI_DAILY_WORKSPACE_TOKEN_CAP: z.string().optional(),
+  AI_DAILY_WORKSPACE_ACTION_CAP: z.string().optional(),
 
   // Voice
   RETELL_API_KEY: z.string().optional(),

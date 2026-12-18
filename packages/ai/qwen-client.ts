@@ -31,6 +31,20 @@ export const QWEN_RATES_USD_PER_1M = {
   output: 0.339,
 } as const;
 
+/** AI kill switch is on (AI_KILL_SWITCH=true): AI paused, core product unaffected. */
+export class AiKillSwitchError extends Error {
+  readonly code = 'ai_kill_switch';
+  constructor() {
+    super('AI features are temporarily paused by the operator (kill switch). The rest of Stone AIO works normally.');
+    this.name = 'AiKillSwitchError';
+  }
+}
+
+/** True when AI_KILL_SWITCH is exactly "true" (case-insensitive). */
+export function isAiKillSwitchOn(source: Record<string, string | undefined> = process.env): boolean {
+  return source.AI_KILL_SWITCH?.trim().toLowerCase() === 'true';
+}
+
 /** Qwen env vars are missing — AI is honestly unavailable, not broken. */
 export class QwenNotConfiguredError extends Error {
   readonly code = 'qwen_not_configured';
@@ -199,6 +213,52 @@ export interface QwenChatParams {
   timeoutMs?: number;
   /** Must equal the launch model when provided; anything else is a config error. */
   model?: string;
+}
+
+/**
+ * Safe token compression: cap total message chars by dropping the
+ * oldest non-system messages and truncating oversized tool results
+ * (with an explicit marker — never silently). System prompt and the
+ * latest user message are always kept. Defaults are generous
+ * (~60k tokens) so normal turns are untouched.
+ */
+export function trimMessagesForModel(
+  messages: QwenMessage[],
+  opts: { maxChars?: number; maxToolChars?: number } = {},
+): QwenMessage[] {
+  const maxChars = opts.maxChars ?? 240_000;
+  const maxToolChars = opts.maxToolChars ?? 20_000;
+  const trimmed = messages.map((m) => {
+    if (m.role === 'tool' && typeof m.content === 'string' && m.content.length > maxToolChars) {
+      return { ...m, content: `${m.content.slice(0, maxToolChars)}\n[tool result truncated for length]` };
+    }
+    return m;
+  });
+  const size = (m: QwenMessage) => (typeof m.content === 'string' ? m.content.length : JSON.stringify(m.content ?? '').length);
+  let total = trimmed.reduce((n, m) => n + size(m), 0);
+  if (total <= maxChars) return trimmed;
+  const out = [...trimmed];
+  // Drop oldest non-system messages (keeping tool-call/result pairs
+  // consistent by dropping a tool result with its assistant call).
+  let i = 0;
+  while (total > maxChars && i < out.length) {
+    const m = out[i];
+    const isLast = i === out.length - 1;
+    if (m.role === 'system' || isLast) { i++; continue; }
+    total -= size(m);
+    out.splice(i, 1);
+    // Orphaned tool results for a dropped assistant call must go too.
+    if (m.role === 'assistant' && m.tool_calls?.length) {
+      const ids = new Set(m.tool_calls.map((t) => t.id));
+      for (let j = out.length - 1; j >= i; j--) {
+        if (out[j].role === 'tool' && out[j].tool_call_id && ids.has(out[j].tool_call_id as string)) {
+          total -= size(out[j]);
+          out.splice(j, 1);
+        }
+      }
+    }
+  }
+  return out;
 }
 
 /** Extract usage (incl. cached prompt tokens) from an OpenAI-style usage object. */

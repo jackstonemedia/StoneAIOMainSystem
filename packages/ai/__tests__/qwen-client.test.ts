@@ -15,6 +15,9 @@ import {
   extractQwenUsage,
   isQwenConfigured,
   resolveQwenConfig,
+  isAiKillSwitchOn,
+  AiKillSwitchError,
+  trimMessagesForModel,
 } from '../qwen-client.js';
 
 const CONFIG = resolveQwenConfig({
@@ -296,5 +299,42 @@ describe('retry + provider errors', () => {
       code: 'qwen_timeout',
     });
     expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('kill switch + token compression (slice 4)', () => {
+  it('kill switch is on only for exact "true"', () => {
+    expect(isAiKillSwitchOn({ AI_KILL_SWITCH: 'true' })).toBe(true);
+    expect(isAiKillSwitchOn({ AI_KILL_SWITCH: ' TRUE ' })).toBe(true);
+    expect(isAiKillSwitchOn({ AI_KILL_SWITCH: '1' })).toBe(false);
+    expect(isAiKillSwitchOn({})).toBe(false);
+    expect(new AiKillSwitchError().code).toBe('ai_kill_switch');
+    expect(new AiKillSwitchError().message).toMatch(/temporarily paused/);
+  });
+
+  it('trim keeps system + latest, drops oldest, truncates tool results with marker', () => {
+    const messages = [
+      { role: 'system' as const, content: 'sys' },
+      { role: 'user' as const, content: 'x'.repeat(500) },
+      { role: 'assistant' as const, content: null, tool_calls: [{ id: 'c1', type: 'function' as const, function: { name: 't', arguments: '{}' } }] },
+      { role: 'tool' as const, tool_call_id: 'c1', content: 'y'.repeat(500) },
+      { role: 'user' as const, content: 'latest' },
+    ];
+    const out = trimMessagesForModel(messages, { maxChars: 200, maxToolChars: 50 });
+    expect(out[0].content).toBe('sys');
+    expect(out[out.length - 1].content).toBe('latest');
+    // No orphaned tool result without its assistant call.
+    const callIds = new Set(out.flatMap((m) => m.tool_calls?.map((t) => t.id) ?? []));
+    for (const m of out) if (m.role === 'tool') expect(callIds.has(m.tool_call_id as string)).toBe(true);
+    const tool = out.find((m) => m.role === 'tool');
+    if (tool) expect(tool.content).toContain('[tool result truncated for length]');
+  });
+
+  it('trim is a no-op for normal-sized turns', () => {
+    const messages = [
+      { role: 'system' as const, content: 'sys' },
+      { role: 'user' as const, content: 'hello' },
+    ];
+    expect(trimMessagesForModel(messages)).toEqual(messages);
   });
 });
