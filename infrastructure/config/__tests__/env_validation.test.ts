@@ -49,7 +49,8 @@ describe('Production Environment Validation (real schema)', () => {
     expect(w).toContain('DEEPINFRA_API_KEY');
     expect(w).toContain('Gmail');
     expect(w).toContain('REDIS_URL');
-    const acked = envSchema.parse({ ...prodBase, ALLOW_NO_REDIS: 'true', SENTRY_DSN: 'https://x@sentry.io/1', PLATFORM_ADMIN_USER_IDS: 'user_1', DEEPINFRA_API_KEY: 'k', GMAIL_CLIENT_ID: 'x', GMAIL_CLIENT_SECRET: 'y', GMAIL_REDIRECT_URI: 'https://app.example.com/cb', STRIPE_SECRET_KEY: 'sk', STRIPE_WEBHOOK_SECRET: 'whsec' }) as Env;
+    expect(w).toContain('EXA_API_KEY');
+    const acked = envSchema.parse({ ...prodBase, ALLOW_NO_REDIS: 'true', SENTRY_DSN: 'https://x@sentry.io/1', PLATFORM_ADMIN_USER_IDS: 'user_1', DEEPINFRA_API_KEY: 'k', GMAIL_CLIENT_ID: 'x', GMAIL_CLIENT_SECRET: 'y', GMAIL_REDIRECT_URI: 'https://app.example.com/cb', STRIPE_SECRET_KEY: 'sk', STRIPE_WEBHOOK_SECRET: 'whsec', EXA_API_KEY: 'exa' }) as Env;
     expect(productionConfigWarnings(acked)).toEqual([]);
   });
 });
