@@ -120,8 +120,7 @@ export async function resumeAndCompleteSending(workspaceId: string, campaignId: 
   let queued = 0;
   let failed = 0;
   for (const recipient of recipients) {
-    if (recipient.status === 'PENDING') {
-      // M7: at-cap recipients stay PENDING for the drip tick (never failed).
+    if (recipient.status === 'PENDING' || recipient.status === 'DEFERRED_DAILY_LIMIT') {
       if (!(await coldCtx.allowed())) continue;
       await coldCtx.jitter();
       const result = await processEmailSendJobDirectly({
@@ -133,17 +132,19 @@ export async function resumeAndCompleteSending(workspaceId: string, campaignId: 
       });
       if (result.ok) {
         queued++;
-      } else {
+      } else if (!result.deferred) {
         failed++;
         console.error(`[resumeAndCompleteSending] Send error for recipient ${recipient.id}:`, result.error);
       }
     }
   }
 
+  const remaining = await db.campaignRecipient.count({ where: { campaignId, status: { in: ['PENDING', 'DEFERRED_DAILY_LIMIT'] } } }).catch(() => 0);
   await db.campaign.updateMany({
     where: { id: campaignId, workspaceId },
-    data: { status: CampaignStatus.SENT, sentAtUtc: campaign.sentAtUtc || new Date() },
+    data: { status: remaining > 0 ? CampaignStatus.SENDING : CampaignStatus.SENT, sentAtUtc: campaign.sentAtUtc || new Date() },
   });
+  if (remaining > 0) return { queued, failed, deferred: remaining, status: 'SENDING' };
 
   // M3: the linked single email follows the campaign into SENT. Scoped to
   // kind 'scheduled' (the M3 single email); reaction emails (M5) own their
@@ -595,7 +596,7 @@ export async function sendCampaign(
       });
 
       if (result.ok) queued++;
-      else {
+      else if (!result.deferred) {
         failed++;
         if (result.error) errors.push(result.error);
       }
@@ -624,7 +625,7 @@ export async function sendCampaign(
       });
 
       if (result.ok) queued++;
-      else {
+      else if (!result.deferred) {
         failed++;
         if (result.error) errors.push(result.error);
       }
@@ -680,7 +681,7 @@ export async function sendCampaign(
 
       if (result.ok) {
         queued++;
-      } else {
+      } else if (!result.deferred) {
         failed++;
         if (result.error) errors.push(result.error);
         console.error(`[sendCampaign] Send failed for contact ${contactId}:`, result.error);
@@ -688,8 +689,9 @@ export async function sendCampaign(
     }
   }
 
+  const remainingRecipients = await db.campaignRecipient.count({ where: { campaignId, status: { in: ['PENDING', 'DEFERRED_DAILY_LIMIT'] } } }).catch(() => 0);
   // Update campaign status
-  if (schedulePlan.totalDays > 1) {
+  if (schedulePlan.totalDays > 1 || remainingRecipients > 0) {
     await db.campaign.updateMany({
       where: { id: campaignId, workspaceId },
       data: { status: CampaignStatus.SENDING, sentAtUtc: campaign.sentAtUtc || new Date() },

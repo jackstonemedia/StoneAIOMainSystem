@@ -26,7 +26,7 @@ vi.mock('../../../../infrastructure/database/client.js', () => ({
       updateMany: vi.fn(),
     },
     campaignRecipient: {
-      findFirst: vi.fn().mockResolvedValue({ id: 'recip-1', variant: 'A' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'recip-1', variant: 'A', status: 'SENT' }),
       findMany: vi.fn(),
       update: vi.fn(),
       updateMany: vi.fn(),

@@ -88,6 +88,11 @@ const envSchema = z.object({
 
   // Redis — consumed by bullmq and workflow queue
   REDIS_URL: z.string().optional(),
+  OAUTH_STATE_SECRET: z.string().optional(),
+  PLATFORM_ADMIN_USER_IDS: z.string().optional(),
+  ENABLE_SMS: z.string().optional(),
+  ENABLE_OUTLOOK: z.string().optional(),
+  ENABLE_META: z.string().optional(),
 }).superRefine((data, ctx) => {
   if (data.NODE_ENV === 'production') {
     // P0.2 & P0.3: Database in production MUST be PostgreSQL, never SQLite
@@ -115,6 +120,20 @@ const envSchema = z.object({
         path: ['CHANNEL_ENCRYPTION_KEY'],
         message: 'CHANNEL_ENCRYPTION_KEY is required in production and must be a 64-character hex string (32 bytes AES-256).'
       });
+    }
+    if (!data.PUBLIC_APP_URL || !data.PUBLIC_APP_URL.startsWith('https://')) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['PUBLIC_APP_URL'], message: 'PUBLIC_APP_URL must be set to the public https app URL in production.' });
+    }
+    if (data.STRIPE_SECRET_KEY && !data.STRIPE_WEBHOOK_SECRET) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['STRIPE_WEBHOOK_SECRET'], message: 'STRIPE_WEBHOOK_SECRET is required when STRIPE_SECRET_KEY is set in production.' });
+    }
+    const pk = data.VITE_CLERK_PUBLISHABLE_KEY || '';
+    const sk = data.CLERK_SECRET_KEY || '';
+    if (pk && sk && ((pk.includes('_live_') && !sk.includes('_live_')) || (pk.includes('_test_') && !sk.includes('_test_')))) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['VITE_CLERK_PUBLISHABLE_KEY'], message: 'Clerk publishable and secret keys must be from the same instance/mode.' });
+    }
+    if (!data.TRACKING_SECRET) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['TRACKING_SECRET'], message: 'TRACKING_SECRET is required in production so unsubscribe/tracking tokens survive restarts.' });
     }
   }
 });

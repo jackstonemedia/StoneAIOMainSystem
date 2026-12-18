@@ -146,3 +146,16 @@ export const formCaptureWebhook = async (req: Request, res: Response) => {
     res.status(500).json({ error: 'Internal server error' });
   }
 };
+
+const escHtml = (v: string) => v.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+export const formCapturePage = async (req: Request, res: Response) => {
+  const source = await db.captureSource.findUnique({ where: { publicKey: req.params.publicKey }, include: { workspace: { select: { name: true } } } }).catch(() => null);
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  if (!source) return res.status(404).send('<!doctype html><title>Not found</title><p>This link is not available.</p>');
+  if (!source.enabled) return res.status(410).send('<!doctype html><title>Unavailable</title><p>This form is turned off.</p>');
+  if (source.secretHash) return res.status(410).send('<!doctype html><title>Unavailable</title><p>This form accepts submissions from the business website only.</p>');
+  const title = escHtml(source.label || source.workspace?.name || 'Contact us');
+  return res.send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>body{font-family:system-ui,sans-serif;max-width:520px;margin:40px auto;padding:0 20px;color:#111}label{display:block;margin:14px 0 4px;font-weight:600}input,textarea{width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;box-sizing:border-box}button{margin-top:18px;padding:11px 18px;border:0;border-radius:8px;background:#111;color:#fff;cursor:pointer}.hp{position:absolute;left:-9999px}</style></head><body><h1>${title}</h1><form id="f"><label>Name<input name="name" autocomplete="name"></label><label>Email<input name="email" type="email" autocomplete="email"></label><label>Phone<input name="phone" autocomplete="tel"></label><label>Message<textarea name="message" rows="4"></textarea></label><input class="hp" name="company_website" tabindex="-1" autocomplete="off"><button>Send</button><p id="m" role="status"></p></form><script>
+document.getElementById('f').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.target);const body=Object.fromEntries(fd.entries());const q=new URLSearchParams(location.search);for(const k of ['utm_source','utm_medium','utm_campaign','utm_term','utm_content'])if(q.get(k))body[k]=q.get(k);body.referrer=document.referrer||undefined;const r=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});document.getElementById('m').textContent=r.ok?'Thanks — your message was received.':'Something went wrong. Please check your email or phone and try again.';if(r.ok)e.target.reset();});
+</script></body></html>`);
+};

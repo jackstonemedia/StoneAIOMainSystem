@@ -376,19 +376,6 @@ const commEmail: WorkflowNodeDefinition = {
   ]
 };
 
-const commSms: WorkflowNodeDefinition = {
-  id: 'comm-sms', category: 'Communication', name: 'Send SMS', description: 'Send an SMS via Twilio',
-  type: 'output', icon: MessageSquare,
-  colorClass: 'text-text-muted0', bgClass: 'bg-primary/100/10', borderClass: 'hover:border-primary/50',
-  outputs: [],
-  configFields: [
-    { key: 'to', label: 'To (Phone)', type: 'template', default: '{{input.phone}}', required: true, placeholder: '+1234567890' },
-    { key: 'message', label: 'Message', type: 'template', default: '', required: true, placeholder: 'Hi {{input.name}}, your appointment is tomorrow at...', helpText: '160 chars recommended for single segment' },
-    { key: 'from', label: 'From (Twilio Number)', type: 'text', default: '', advanced: true },
-    { key: 'mediaUrl', label: 'Media URL (MMS)', type: 'text', default: '', advanced: true, placeholder: 'https://...' },
-  ]
-};
-
 const commSlack: WorkflowNodeDefinition = {
   id: 'comm-slack', category: 'Communication', name: 'Slack Message', description: 'Post a message to Slack',
   type: 'output', icon: Slack,
@@ -573,7 +560,7 @@ export const WORKFLOW_NODES: WorkflowNodeDefinition[] = [
   // Data & CRM
   dataCode, dataJson, crmContact, crmTask, dbQuery, dataFilter,
   // Communication
-  commEmail, commSms, commSlack, commDiscord,
+  commEmail, commSlack, commDiscord,
   // Integrations
   intHttp, intStripe, intShopify, intGithub, intTwitter, intLinkedin, intDrive,
 ];

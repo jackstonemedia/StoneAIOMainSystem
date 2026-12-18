@@ -53,7 +53,7 @@ export async function resolveWorkspace(req: Request, res: Response, next: NextFu
       // EventSource cannot set custom headers, so SSE clients pass the JWT as a
       // query param. Accept it as a fallback only — never for mutating requests.
       const authHeader = req.headers.authorization;
-      const queryToken = typeof req.query.token === 'string' ? req.query.token : null;
+      const queryToken = req.method === 'GET' && typeof req.query.token === 'string' ? req.query.token : null;
       const rawToken = authHeader?.startsWith('Bearer ')
         ? authHeader.split(' ')[1]
         : queryToken;

@@ -26,7 +26,7 @@ vi.mock('../../infrastructure/database/client.js', () => ({
 }));
 
 vi.mock('../../infrastructure/database/idempotency.js', () => ({
-  claimWebhookEvent: vi.fn().mockResolvedValue(true),
+  claimWebhookEvent: vi.fn().mockResolvedValue(true), completeWebhookEvent: vi.fn().mockResolvedValue(undefined), releaseWebhookEvent: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('../services/ads/ads-lead.service.js', () => ({

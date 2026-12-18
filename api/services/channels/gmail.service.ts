@@ -81,21 +81,29 @@ export function buildGmailMime(opts: {
   textOnly?: boolean;
   inReplyTo?: string;
   references?: string;
+  listUnsubscribeUrl?: string;
 }): string {
-  const { fromEmail, fromName, to, subject, body, htmlBody, textOnly, inReplyTo, references } = opts;
+  const { fromEmail, fromName, to, subject, body, htmlBody, textOnly, inReplyTo, references, listUnsubscribeUrl } = opts;
+  const cleanHeader = (v: string) => v.replace(/[\r\n]+/g, ' ').replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  const encodeHeader = (v: string) => {
+    const clean = cleanHeader(v);
+    return /^[ -~]*$/.test(clean) ? clean : `=?UTF-8?B?${Buffer.from(clean, 'utf8').toString('base64')}?=`;
+  };
+  const cleanEmail = (v: string) => cleanHeader(v).replace(/[<>"\s]/g, '');
   // RFC 5321: "Display Name <email@domain>" or just the email address
   const fromHeader = fromName && fromEmail
-    ? `From: ${fromName} <${fromEmail}>`
+    ? `From: ${encodeHeader(fromName)} <${cleanEmail(fromEmail)}>`
     : fromEmail
-      ? `From: ${fromEmail}`
+      ? `From: ${cleanEmail(fromEmail)}`
       : '';
   const head = [
     ...(fromHeader ? [fromHeader] : []),
-    `To: ${to}`,
-    `Subject: ${subject}`,
+    `To: ${cleanEmail(to)}`,
+    `Subject: ${encodeHeader(subject)}`,
     'MIME-Version: 1.0',
     ...(inReplyTo ? [`In-Reply-To: ${inReplyTo.startsWith('<') ? inReplyTo : `<${inReplyTo}>`}`] : []),
-    ...(references ? [`References: ${references.startsWith('<') ? references : `<${references}>`}`] : []),
+    ...(references ? [`References: ${cleanHeader(references).startsWith('<') ? cleanHeader(references) : `<${cleanHeader(references)}>`}`] : []),
+    ...(listUnsubscribeUrl ? [`List-Unsubscribe: <${cleanHeader(listUnsubscribeUrl)}>`, 'List-Unsubscribe-Post: List-Unsubscribe=One-Click'] : []),
   ];
   if (textOnly) {
     return [...head, 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: 8bit', '', body].join('\r\n');
@@ -140,6 +148,7 @@ export async function sendGmailMessage(
   inReplyToOrTextOnly?: string | boolean,
   references?: string,
   textOnly?: boolean,
+  listUnsubscribeUrl?: string,
 ): Promise<{ messageId: string; threadId: string }> {
   let inReplyTo: string | undefined;
   let resolvedTextOnly: boolean | undefined = textOnly;
@@ -161,6 +170,7 @@ export async function sendGmailMessage(
     textOnly: resolvedTextOnly,
     inReplyTo,
     references,
+    listUnsubscribeUrl,
   });
   const raw = Buffer.from(mime).toString('base64url');
   const res = await gmail.users.messages.send({
@@ -302,12 +312,20 @@ export async function fetchGmailHistory(connectionId: string): Promise<void> {
 
   let historyRes;
   try {
-    historyRes = await gmail.users.history.list({
-      userId: 'me',
-      startHistoryId: conn.gmailHistoryId,
-      historyTypes: ['messageAdded'],
-      labelId: 'INBOX',
-    });
+    const pages: any[] = [];
+    let pageToken: string | undefined;
+    do {
+      const page = await gmail.users.history.list({
+        userId: 'me',
+        startHistoryId: conn.gmailHistoryId,
+        historyTypes: ['messageAdded'],
+        labelId: 'INBOX',
+        ...(pageToken ? { pageToken } : {}),
+      });
+      pages.push(page);
+      pageToken = page.data.nextPageToken ?? undefined;
+    } while (pageToken);
+    historyRes = { data: { history: pages.flatMap((pg: any) => pg.data.history ?? []), historyId: pages[pages.length - 1]?.data.historyId } };
   } catch (err: any) {
     if (err.code === 404) {
       // historyId expired — reset baseline
@@ -331,7 +349,7 @@ export async function fetchGmailHistory(connectionId: string): Promise<void> {
 
       // Deduplication check
       const alreadyStored = await db.conversationMessage.findFirst({
-        where: { externalId: msgId },
+        where: { externalId: msgId, conversation: { workspaceId: conn.workspaceId } },
       });
       if (alreadyStored) continue;
 
@@ -343,8 +361,8 @@ export async function fetchGmailHistory(connectionId: string): Promise<void> {
           format: 'full',
         });
       } catch (getErr: any) {
-        if (getErr.code === 404 || getErr.status === 404) continue;
-        throw getErr;
+        console.warn('[Gmail Poller] Skipping unreadable message', msgId, getErr?.message);
+        continue;
       }
 
       // Skip messages we sent
@@ -365,20 +383,20 @@ export async function fetchGmailHistory(connectionId: string): Promise<void> {
       );
       const precedence = headers.find(h => h.name.toLowerCase() === 'precedence')?.value?.toLowerCase();
       const autoSubmitted = headers.find(h => h.name.toLowerCase() === 'auto-submitted')?.value?.toLowerCase();
-      if (hasListHeader || precedence === 'bulk' || precedence === 'list' || (autoSubmitted && autoSubmitted !== 'no')) {
-        continue;
-      }
+      const isListMail = hasListHeader || precedence === 'bulk' || precedence === 'list' || (autoSubmitted && autoSubmitted !== 'no');
 
       const from = headers.find(h => h.name === 'From')?.value ?? '';
       const subject = headers.find(h => h.name === 'Subject')?.value ?? '(no subject)';
       const threadId = fullMsg.data.threadId!;
 
       const senderEmail = from.match(/<([^>]+)>/)?.[1] ?? (from.includes('@') ? from.trim() : '');
+      const sentFirst = senderEmail ? await hasSentEmailToRecipient(conn.workspaceId, senderEmail, threadId) : false;
 
       // Check sender for marketing/noreply/automated notification patterns or known automated domains
       const isAutomatedSender = /(noreply|no-reply|notifications?|updates?|alerts?|billing|newsletters?|marketing|mailer-daemon|postmaster|donotreply|security|verify|digest|support@|accounts?@|info@|sales@|orders?@|receipts?@|bounce)/i.test(senderEmail);
       const isKnownBotDomain = /(github\.com|xfinity\.com|render\.com|railway\.app|meta\.com|notion\.com|activecampaign\.com|mailchimp\.com|sendgrid\.net|hubspot\.com|slack\.com|intercom\.io)/i.test(senderEmail);
-      if (isAutomatedSender || isKnownBotDomain) {
+      if (!sentFirst && (isListMail || isAutomatedSender || isKnownBotDomain)) {
+        await recordFilteredColdInbound(conn.id);
         continue;
       }
 
@@ -386,7 +404,6 @@ export async function fetchGmailHistory(connectionId: string): Promise<void> {
       // — unless this connection opts in to cold inbound (item 3).
       // Cold + opt-in off: filter VISIBLY (count it on the connection)
       // instead of silently dropping the message.
-      const sentFirst = await hasSentEmailToRecipient(conn.workspaceId, senderEmail, threadId);
       if (shouldFilterColdInbound(sentFirst, conn.allowColdInbound ?? false)) {
         await recordFilteredColdInbound(conn.id);
         continue;

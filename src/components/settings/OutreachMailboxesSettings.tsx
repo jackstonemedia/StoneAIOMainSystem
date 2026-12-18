@@ -31,7 +31,7 @@ export function OutreachMailboxesSettings() {
 
   // Filter email inboxes only (Gmail & Outlook)
   const mailboxes = connections.filter(
-    c => c.provider === 'gmail' || c.provider === 'outlook'
+    c => c.provider === 'gmail'
   );
 
   // Mutations
@@ -97,7 +97,7 @@ export function OutreachMailboxesSettings() {
           </span>
         </div>
         <p className="text-[13px] text-text-muted leading-relaxed">
-          Connect your authentic Google Workspace / Gmail and Microsoft Outlook inboxes. Campaigns send directly from your connected mailboxes with round-robin rotation, safe daily limits (up to 40/day per inbox), human jitter pacing, and automated stop-on-reply.
+          Connect your Google Workspace / Gmail inbox. Campaigns send from your connected Gmail mailbox with daily limits and stop-on-reply.
         </p>
       </div>
 
@@ -167,10 +167,10 @@ export function OutreachMailboxesSettings() {
             </div>
           </div>
           <div className="text-[14px] font-bold text-emerald-400 flex items-center gap-1.5 mt-1">
-            <Check className="w-4 h-4" /> 100% White-Labeled
+            <Check className="w-4 h-4" /> Gmail sending
           </div>
           <div className="text-[11px] text-text-muted mt-1">
-            90–180s jitter • Stop-on-reply • Business hours only
+            Daily limits • Stop-on-reply • Unsubscribe link included
           </div>
         </div>
       </div>
@@ -189,12 +189,6 @@ export function OutreachMailboxesSettings() {
             >
               <Plus className="w-3.5 h-3.5" /> Connect Gmail
             </button>
-            <button
-              onClick={() => channelConnectionsApi.connectOutlook()}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-surface hover:bg-surface-hover border border-border text-text-main rounded-lg text-[12px] font-semibold transition-all shadow-sm"
-            >
-              <Plus className="w-3.5 h-3.5" /> Connect Outlook
-            </button>
           </div>
         </div>
 
@@ -210,7 +204,7 @@ export function OutreachMailboxesSettings() {
               </div>
               <div className="text-[14px] font-bold text-text-main">No outreach mailboxes connected yet</div>
               <p className="text-[12px] text-text-muted max-w-md mx-auto">
-                Connect your Google Workspace / Gmail or Microsoft Outlook account to launch campaigns and automations directly from your authentic domain.
+                Connect your Google Workspace / Gmail account to send campaigns and automations.
               </p>
               <div className="pt-2 flex items-center justify-center gap-3">
                 <button
@@ -218,12 +212,6 @@ export function OutreachMailboxesSettings() {
                   className="px-4 py-2 bg-primary text-white text-[12px] font-bold rounded-lg hover:opacity-90 transition-opacity shadow-sm"
                 >
                   Connect Google Workspace / Gmail
-                </button>
-                <button
-                  onClick={() => channelConnectionsApi.connectOutlook()}
-                  className="px-4 py-2 bg-surface hover:bg-surface-hover border border-border text-text-main text-[12px] font-bold rounded-lg transition-all shadow-sm"
-                >
-                  Connect Microsoft Outlook
                 </button>
               </div>
             </div>
@@ -292,7 +280,7 @@ export function OutreachMailboxesSettings() {
                       />
                     </div>
                     <div className="text-[10px] text-text-muted mt-1 flex items-center gap-2">
-                      <span>Pacing: 90–180s delay</span>
+                      <span>Daily limit applies</span>
                       <span>•</span>
                       <span>Resets nightly at 00:00 UTC</span>
                     </div>
@@ -399,32 +387,32 @@ export function OutreachMailboxesSettings() {
         <div className="flex items-center gap-2">
           <Info className="w-4 h-4 text-primary shrink-0" />
           <h4 className="text-[13px] font-bold text-text-main">
-            Why Native Multi-Inbox Outreach Outperforms Third-Party SMTP / Resend
+            How Gmail sending works
           </h4>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[12px] text-text-muted">
           <div className="p-3 rounded-lg bg-surface/50 border border-border/50 space-y-1">
             <div className="font-bold text-text-main flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> 100% Authentic Deliverability
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Sent from your Gmail
             </div>
             <p>
-              Sent directly through your connected Google Workspace or Outlook account. Avoids "via third-party mailer" red flags and lands right in the Primary Inbox.
+              Sent through your connected Gmail account. Inbox placement depends on your domain authentication and recipient filters.
             </p>
           </div>
           <div className="p-3 rounded-lg bg-surface/50 border border-border/50 space-y-1">
             <div className="font-bold text-text-main flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Safe 40 Emails/Day Limit
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Daily send limit
             </div>
             <p>
-              Stone AIO enforces a strict 40/day limit per inbox with random human pacing (90–180 seconds) during business hours to protect your domain reputation.
+              Each mailbox has a daily limit you can adjust. Sends stop at the limit and remaining recipients stay queued for resume.
             </p>
           </div>
           <div className="p-3 rounded-lg bg-surface/50 border border-border/50 space-y-1">
             <div className="font-bold text-text-main flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Multi-Inbox Scaling
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Multiple Gmail mailboxes
             </div>
             <p>
-              Connect 2 inboxes for 80/day, 5 inboxes for 200/day, or 10 inboxes for 400/day. The system automatically round-robins across all healthy mailboxes.
+              Connect more than one Gmail mailbox to increase total daily capacity. Stone AIO selects an available healthy mailbox for each send.
             </p>
           </div>
         </div>

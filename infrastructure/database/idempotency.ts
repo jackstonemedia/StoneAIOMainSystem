@@ -22,7 +22,7 @@ export async function claimWebhookEvent(
       data: {
         provider,
         eventId,
-        status: 'processed',
+        status: 'processing',
         metaJson: meta ? JSON.stringify(meta) : null,
       },
     });
@@ -37,4 +37,13 @@ export async function claimWebhookEvent(
     console.error(`[WebhookIdempotency] Failed to check event idempotency:`, error?.message || error);
     return true;
   }
+}
+
+export async function completeWebhookEvent(provider: string, eventId: string): Promise<void> {
+  if (!eventId) return;
+  await (db as any).processedWebhookEvent.updateMany({ where: { provider, eventId }, data: { status: 'processed' } }).catch(() => {});
+}
+export async function releaseWebhookEvent(provider: string, eventId: string): Promise<void> {
+  if (!eventId) return;
+  await (db as any).processedWebhookEvent.deleteMany({ where: { provider, eventId, status: 'processing' } }).catch(() => {});
 }

@@ -13,7 +13,7 @@ function getTwilioClient() {
 }
 
 // POST /api/crm/actions/sms
-router.post('/sms', async (req, res) => {
+router.post('/sms', (req,res,next)=>{ if(process.env.ENABLE_SMS!=='true') return res.status(410).json({error:'SMS is not available at launch.'}); next(); }, async (req, res) => {
   try {
     const { contactId, message } = req.body;
 

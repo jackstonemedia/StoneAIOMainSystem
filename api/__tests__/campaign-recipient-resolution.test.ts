@@ -66,6 +66,9 @@ vi.mock('../../infrastructure/database/client.js', () => ({
       }),
     },
     campaignRecipient: {
+      findFirst: vi.fn(async ({ where }: any) => state.recipients.find((r: any) => r.id === where.id) ?? null),
+      count: vi.fn(async ({ where }: any) => state.recipients.filter((r: any) => r.campaignId === where.campaignId && where.status.in.includes(r.status)).length),
+      updateMany: vi.fn(async ({ where, data }: any) => { for (const r of state.recipients) if (r.id === where.id) Object.assign(r, data); return { count: 1 }; }),
       findMany: vi.fn(async ({ where }: any) =>
         state.recipients.filter((r: any) => r.campaignId === where.campaignId),
       ),

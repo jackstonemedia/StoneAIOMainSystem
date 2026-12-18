@@ -120,7 +120,7 @@ router.get('/gmail/callback', async (req, res) => {
 });
 
 // ── Outlook OAuth — start ─────────────────────────────────────────────────────
-router.get('/outlook/connect', (req, res) => {
+router.get('/outlook/connect', (req,res,next)=>{ if(process.env.ENABLE_OUTLOOK!=='true') return res.status(410).json({error:'Outlook is not available at launch. Connect Gmail instead.'}); next(); }, (req, res) => {
   if (!process.env.OUTLOOK_CLIENT_ID) {
     return res.status(400).json({ error: 'Outlook OAuth is not configured on this server.' });
   }
@@ -139,7 +139,7 @@ router.get('/outlook/connect', (req, res) => {
 });
 
 // ── Outlook OAuth — callback ──────────────────────────────────────────────────
-router.get('/outlook/callback', async (req, res) => {
+router.get('/outlook/callback', (req,res,next)=>{ if(process.env.ENABLE_OUTLOOK!=='true') return res.status(410).json({error:'Outlook is not available at launch.'}); next(); }, async (req, res) => {
   try {
     const { code, state: rawState, error } = req.query as Record<string, string>;
     if (error) return res.status(400).send(`OAuth error: ${error}`);
@@ -194,7 +194,7 @@ router.get('/outlook/callback', async (req, res) => {
 });
 
 // ── SMS / Twilio — connect a user's own Twilio account ───────────────────────
-router.post('/sms/connect', async (req, res) => {
+router.post('/sms/connect', (req,res,next)=>{ if(process.env.ENABLE_SMS!=='true') return res.status(410).json({error:'SMS is not available at launch.'}); next(); }, async (req, res) => {
   const { accountSid, authToken, phoneNumber } = req.body ?? {};
 
   if (!accountSid || !authToken || !phoneNumber) {
@@ -314,7 +314,7 @@ router.patch('/connections/:id', async (req, res) => {
 // Live Twilio search using the workspace's own connected Twilio account
 // (the creds stored by POST /sms/connect). Without a connection there is
 // nothing honest to return — no fake 555 numbers.
-router.get('/sms/available-numbers', async (req, res) => {
+router.get('/sms/available-numbers', (req,res,next)=>{ if(process.env.ENABLE_SMS!=='true') return res.status(410).json({error:'SMS is not available at launch.'}); next(); }, async (req, res) => {
   const areaCode = (req.query.areaCode as string) || '415';
   if (!/^\d{3}$/.test(areaCode)) return res.status(400).json({ error: 'areaCode must be a 3-digit US area code' });
   try {
@@ -342,7 +342,7 @@ router.get('/sms/available-numbers', async (req, res) => {
 // ── Provision new Twilio number ───────────────────────────────────────────────
 // Buys the number from Twilio for real (this charges the Twilio account)
 // and stores the connection with the REAL credentials — never 'PROVISIONED'.
-router.post('/sms/provision', async (req, res) => {
+router.post('/sms/provision', (req,res,next)=>{ if(process.env.ENABLE_SMS!=='true') return res.status(410).json({error:'SMS is not available at launch.'}); next(); }, async (req, res) => {
   const { phoneNumber, friendlyLabel } = req.body;
   if (!phoneNumber) return res.status(400).json({ error: 'phoneNumber is required' });
 

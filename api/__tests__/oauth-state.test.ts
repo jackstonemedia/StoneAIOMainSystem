@@ -10,6 +10,8 @@ import { createHmac } from 'crypto';
 import { signOAuthState, verifyOAuthState } from '../services/channels/oauth-state.js';
 
 process.env.OAUTH_STATE_SECRET = 'test-oauth-state-secret-0123456789abcdef';
+process.env.ENABLE_META='true';
+process.env.ENABLE_OUTLOOK='true';
 process.env.CHANNEL_ENCRYPTION_KEY = 'ab'.repeat(32);
 process.env.GMAIL_CLIENT_ID = 'gmail-client-id';
 process.env.META_CLIENT_ID = 'meta-client-id';

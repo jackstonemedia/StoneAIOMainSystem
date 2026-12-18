@@ -11,6 +11,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 
+process.env.ENABLE_SMS='true';
 process.env.CHANNEL_ENCRYPTION_KEY = 'ab'.repeat(32);
 
 const state = vi.hoisted(() => ({

@@ -26,7 +26,7 @@ router.get('/', async (req, res) => {
 });
 
 // ── OAUTH ENTRYPOINT ──────────────────────────────────────────────────────────
-router.get('/auth/:provider', async (req: Request, res: Response): Promise<any> => {
+router.get('/auth/:provider', (req,res,next)=>{ if(process.env.ENABLE_META!=='true') return res.status(410).json({error:'Meta messaging is not available at launch.'}); next(); }, async (req: Request, res: Response): Promise<any> => {
   const { provider } = req.params;
   const VITE_APP_URL = process.env.VITE_APP_URL || 'http://localhost:3000';
 
@@ -56,7 +56,7 @@ router.get('/auth/:provider', async (req: Request, res: Response): Promise<any> 
 });
 
 // ── OAUTH CALLBACK ────────────────────────────────────────────────────────────
-router.get('/callback/:provider', async (req: Request, res: Response): Promise<any> => {
+router.get('/callback/:provider', (req,res,next)=>{ if(process.env.ENABLE_META!=='true') return res.status(410).json({error:'Meta messaging is not available at launch.'}); next(); }, async (req: Request, res: Response): Promise<any> => {
   const { provider } = req.params;
   const { code, state: rawState, error } = req.query;
 
@@ -138,7 +138,7 @@ router.delete('/:provider', async (req, res) => {
 });
 
 // ── OUTBOUND MESSAGE DISPATCH ─────────────────────────────────────────────────
-router.post('/messages/send', async (req: Request, res: Response): Promise<any> => {
+router.post('/messages/send', (req,res,next)=>{ if(process.env.ENABLE_META!=='true') return res.status(410).json({error:'Meta messaging is not available at launch.'}); next(); }, async (req: Request, res: Response): Promise<any> => {
   const { channel, to, body } = req.body;
   if (!channel || !body) return res.status(400).json({ error: 'Missing channel or body' });
 

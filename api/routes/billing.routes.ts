@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { db } from '../../infrastructure/database/client.js';
 import Stripe from 'stripe';
 import { emitTrigger } from '../services/trigger-emitter.service.js';
-import { claimWebhookEvent } from '../../infrastructure/database/idempotency.js';
+import { claimWebhookEvent, completeWebhookEvent, releaseWebhookEvent } from '../../infrastructure/database/idempotency.js';
 import { validate } from '../middleware/validate.js';
 import { requireRole } from '../middleware/tenant-guard.js';
 import {
@@ -24,7 +24,7 @@ const createCheckoutSchema = {
 
 const createPaymentIntentSchema = {
   body: z.object({
-    amount: z.coerce.number().positive('Amount must be greater than 0'),
+    amount: z.coerce.number().positive('Amount must be greater than 0').max(100000, 'Amount exceeds the $100,000 invoice cap'),
     dealId: z.string().min(1, 'dealId is required'),
   }),
 };
@@ -126,7 +126,12 @@ router.post('/billing/create-checkout-session', requireRole('admin', 'owner'), v
     }
 
     const normalizedPlanId = normalizePlan(planId);
+    if (normalizedPlanId === 'free') return res.status(400).json({ error: 'Free does not use checkout. Choose Basic, Plus, or Complete, or use the beta access link.' });
     const planConfig = PLAN_CONFIGS[normalizedPlanId];
+    const ws = await (db as any).workspace.findUnique({ where: { id: workspaceId } });
+    if (ws?.stripeSubscriptionId && ['active','trialing','past_due','incomplete'].includes(ws.subscriptionStatus || '')) {
+      return res.status(409).json({ error: 'This workspace already has a Stripe subscription. Use the billing portal to change or cancel it.', code: 'SUBSCRIPTION_EXISTS' });
+    }
     const stripe = getStripe();
 
     // No card trial at checkout (Phase 3 Slice 4): the beta access
@@ -176,6 +181,7 @@ router.post('/billing/create-checkout-session', requireRole('admin', 'owner'), v
       success_url: successUrl,
       cancel_url: cancelUrl,
       client_reference_id: workspaceId,
+      ...(ws?.stripeCustomerId ? { customer: ws.stripeCustomerId } : {}),
       metadata: {
         workspaceId,
         planId: normalizedPlanId,
@@ -188,7 +194,7 @@ router.post('/billing/create-checkout-session', requireRole('admin', 'owner'), v
           ...(activeGrant ? { grantId: activeGrant.id } : {}),
         },
       },
-    });
+    }, { idempotencyKey: `checkout:${workspaceId}:${normalizedPlanId}:${Math.floor(Date.now()/60000)}` });
 
     return res.json({ url: session.url, sessionId: session.id });
   } catch (error: any) {
@@ -217,7 +223,7 @@ router.post('/billing/verify-session', requireRole('admin', 'owner'), async (req
       return res.status(403).json({ error: 'Forbidden: Checkout session does not belong to this workspace.' });
     }
 
-    if (session.payment_status === 'paid' || session.status === 'complete') {
+    if (session.payment_status === 'paid' && session.status === 'complete') {
       const targetWsId = sessionWorkspaceId;
       // No Plus default (Phase 2 Slice 5, same rule as the webhook):
       // missing/unknown plan metadata is an error, not a paid tier.
@@ -232,7 +238,7 @@ router.post('/billing/verify-session', requireRole('admin', 'owner'), async (req
 
       // Prefer the live subscription's status (trialing vs active) and
       // trial end when Stripe has them; fall back to active.
-      let subscriptionStatus = 'active';
+      let subscriptionStatus: string | undefined;
       let trialEndsAt: Date | undefined;
       try {
         if (typeof session.subscription === 'string' && session.subscription) {
@@ -250,7 +256,7 @@ router.post('/billing/verify-session', requireRole('admin', 'owner'), async (req
           plan: planId,
           stripeCustomerId: (session.customer as string) || undefined,
           stripeSubscriptionId: (session.subscription as string) || undefined,
-          subscriptionStatus,
+          ...(subscriptionStatus ? { subscriptionStatus } : {}),
           ...(trialEndsAt ? { trialEndsAt } : {}),
           creditsLimit: planConfig.creditsLimit,
         }
@@ -498,7 +504,7 @@ router.get('/billing/invoices', async (req: Request, res: Response) => {
 });
 
 // ── 5. CRM Client Invoicing (Deals/Opportunities) ────────────────────────────
-router.post('/stripe/create-payment-intent', validate(createPaymentIntentSchema), async (req: Request, res: Response) => {
+router.post('/stripe/create-payment-intent', validate(createPaymentIntentSchema), requireRole('admin', 'owner'), async (req: Request, res: Response) => {
   try {
     const { amount, dealId } = req.body;
     if (!amount) return res.status(400).json({ error: 'Amount is required' });
@@ -507,10 +513,11 @@ router.post('/stripe/create-payment-intent', validate(createPaymentIntentSchema)
     let deal = null;
 
     if (dealId) {
-      deal = await db.deal.findUnique({
-        where: { id: dealId },
+      deal = await db.deal.findFirst({
+        where: { id: dealId, workspaceId: (req as any).workspaceId },
         include: { contact: true }
       });
+      if (!deal) return res.status(404).json({ error: 'Deal not found in this workspace.' });
       if (deal?.contact?.email) contactEmail = deal.contact.email;
     }
 
@@ -521,9 +528,11 @@ router.post('/stripe/create-payment-intent', validate(createPaymentIntentSchema)
     const stripe = getStripe();
 
     // 1. Create or retrieve customer
-    const customer = await stripe.customers.create({
+    const existing = await stripe.customers.list({ email: contactEmail, limit: 1 });
+    const customer = existing.data[0] ?? await stripe.customers.create({
       email: contactEmail,
       name: deal?.contact ? `${deal.contact.firstName} ${deal.contact.lastName}` : 'Client',
+      metadata: { workspaceId: (req as any).workspaceId, contactId: deal?.contact?.id || '' },
     });
 
     // 2. Create invoice item
@@ -539,7 +548,7 @@ router.post('/stripe/create-payment-intent', validate(createPaymentIntentSchema)
       customer: customer.id,
       collection_method: 'send_invoice',
       days_until_due: 7,
-      metadata: { dealId: dealId || '' }
+      metadata: { dealId: dealId || '', workspaceId: (req as any).workspaceId }
     });
 
     // 4. Send invoice
@@ -659,7 +668,9 @@ export async function stripeWebhookHandler(req: Request, res: Response) {
         const customerId = session.customer as string;
         const subscriptionId = session.subscription as string;
 
-        if (workspaceId) {
+        if (workspaceId && session.payment_status !== 'paid') {
+          console.warn(`[Stripe Webhook] checkout.session.completed unpaid (${session.payment_status}) for ${workspaceId}; granting nothing.`);
+        } else if (workspaceId) {
           // Only record a subscription status Stripe actually returned —
           // never invent 'active' when no subscription was retrieved
           // (a checkout without one must not clobber a past_due status).
@@ -760,15 +771,14 @@ export async function stripeWebhookHandler(req: Request, res: Response) {
         const invoice = event.data.object as Stripe.Invoice;
         const dealId = invoice.metadata?.dealId;
 
-        if (dealId) {
-          await db.deal.update({
-            where: { id: dealId },
-            data: { pipelineStageId: 'won' }
-          }).catch(() => {});
+        const deal = dealId ? await db.deal.findFirst({ where: { id: dealId, ...(invoice.metadata?.workspaceId ? { workspaceId: invoice.metadata.workspaceId } : {}) }, include: { pipelineStage: { include: { pipeline: { include: { stages: true } } } } } }).catch(() => null) : null;
+        if (deal) {
+          const wonStage = (deal as any).pipelineStage?.pipeline?.stages?.find((st: any) => st.isWon || /won/i.test(st.name || ''));
+          if (wonStage) await db.deal.update({ where: { id: deal.id }, data: { pipelineStageId: wonStage.id } });
 
           await db.activity.create({
             data: {
-              dealId,
+              dealId: deal.id,
               type: 'payment',
               title: 'Invoice Paid',
               notes: `Stripe invoice ${invoice.id} for $${((invoice.amount_paid || 0) / 100).toFixed(2)} was paid.`,
@@ -778,7 +788,7 @@ export async function stripeWebhookHandler(req: Request, res: Response) {
 
         const customerId = invoice.customer as string;
         const ws = customerId ? await (db as any).workspace.findFirst({ where: { stripeCustomerId: customerId } }) : null;
-        const workspaceId = invoice.metadata?.workspaceId || ws?.id;
+        const workspaceId = ws?.id;
 
         if (workspaceId) {
           await emitTrigger(workspaceId, 'payment.received', {
@@ -798,7 +808,7 @@ export async function stripeWebhookHandler(req: Request, res: Response) {
         const invoice = event.data.object as Stripe.Invoice;
         const customerId = invoice.customer as string;
         const ws = customerId ? await (db as any).workspace.findFirst({ where: { stripeCustomerId: customerId } }) : null;
-        const workspaceId = invoice.metadata?.workspaceId || ws?.id;
+        const workspaceId = ws?.id;
 
         if (workspaceId) {
           // The payment failed: the subscription is past due until Stripe
@@ -844,8 +854,10 @@ export async function stripeWebhookHandler(req: Request, res: Response) {
         break;
     }
 
+    if (event.id) await completeWebhookEvent('stripe', event.id);
     return res.json({ received: true });
   } catch (e: any) {
+    if (event.id) await releaseWebhookEvent('stripe', event.id);
     console.error('[Stripe Webhook] Processing error:', e);
     return res.status(500).send('Server Error');
   }
