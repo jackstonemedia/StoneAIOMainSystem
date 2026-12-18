@@ -5,7 +5,7 @@
  * profile-change detection, the repair loop, and the Appendix B fixture
  * conversations B1 (thin answers), B2 (audience + cold contacts) and B5
  * (detailed first answer → exactly one follow-up).
- * Live Gemini turns and live API routes are verified against the running
+ * Live Qwen turns and live API routes are verified against the running
  * build (see the M2 evidence log), not here, because the dev key is a stub.
  */
 

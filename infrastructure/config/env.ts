@@ -8,17 +8,7 @@ const envSchema = z.object({
   // Database
   DATABASE_URL: z.string().default('file:./prisma/dev.db'),
 
-  // AI
-  GOOGLE_AI_API_KEY: z.string().optional(),
-  // Gemini model ids are configurable (spec §22 default 13). The provider
-  // retires model ids without notice, so no code path may hardcode one:
-  // GEMINI_MODEL is the default, GEMINI_INTERVIEW_MODEL overrides it for
-  // interview/drafting, GEMINI_SUMMARY_MODEL for short summaries.
-  GEMINI_MODEL: z.string().optional(),
-  GEMINI_INTERVIEW_MODEL: z.string().optional(),
-  GEMINI_SUMMARY_MODEL: z.string().optional(),
-
-  // Qwen single-model launch AI (packages/ai/qwen-client.ts). All
+  // AI — Qwen single-model launch AI (packages/ai/qwen-client.ts). All
   // optional at boot: unconfigured Qwen is an honest AI-unavailable
   // state, never a server crash. QWEN_MODEL, when set, must be exactly
   // qwen4-35b-a3b — validated in the client so a wrong value fails AI

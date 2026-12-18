@@ -7,7 +7,7 @@
  * Output includes a full week-by-week email preview alongside the campaign JSON.
  */
 
-import { getAIClient, DEFAULT_MODEL } from '../../../packages/ai/client.js';
+import { generateAI } from '../../../packages/ai/generate.js';
 import { db } from '../../../infrastructure/database/client.js';
 import { EmailEventType } from '@prisma/client';
 
@@ -253,12 +253,9 @@ If A/B testing is enabled, populate \`abTest.bodyHtmlA\` and \`abTest.bodyHtmlB\
 
 `;
 
-  const contents: any[] = [];
+  const messages: { role: 'user' | 'assistant'; content: string }[] = [];
   for (const msg of chatHistory) {
-    contents.push({
-      role: msg.role === 'model' ? 'model' : 'user',
-      parts: [{ text: msg.content }],
-    });
+    messages.push({ role: msg.role === 'model' ? 'assistant' : 'user', content: msg.content });
   }
 
   const promptWithContext = [
@@ -266,20 +263,9 @@ If A/B testing is enabled, populate \`abTest.bodyHtmlA\` and \`abTest.bodyHtmlB\
     `User: ${userMessage}`,
   ].filter(Boolean).join('\n\n');
 
-  contents.push({
-    role: 'user',
-    parts: [{ text: promptWithContext }],
-  });
+  messages.push({ role: 'user', content: promptWithContext });
 
-  const ai = getAIClient();
-  const response = await ai.models.generateContent({
-    model: DEFAULT_MODEL,
-    contents,
-    config: {
-      systemInstruction,
-      temperature: 0.65,
-    },
-  });
+  const response = await generateAI({ system: systemInstruction, messages, temperature: 0.65 });
 
   const text = (response.text || '').trim();
 

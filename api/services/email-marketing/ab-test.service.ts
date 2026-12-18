@@ -682,9 +682,7 @@ export async function aiResultsSummary(
     abOutcome,
   });
   try {
-    const { tryGetAIClient, SUMMARY_MODEL } = await import('../../../packages/ai/client.js');
-    const ai = tryGetAIClient();
-    if (!ai) return { summary: template, source: 'template' };
+    const { tryGenerateAI } = await import('../../../packages/ai/generate.js');
     const metricsJson = JSON.stringify({
       delivered: m.delivered,
       bounced: m.bounced,
@@ -699,7 +697,8 @@ export async function aiResultsSummary(
       `Write a 2 to 4 sentence plain-language summary of this email campaign's results. ` +
       `Use ONLY the numbers in this data — never invent, round into, or imply any other number: ${metricsJson} ` +
       `Note when samples are small. Call opens "approximate opens".`;
-    const response = await ai.models.generateContent({ model: SUMMARY_MODEL, contents: [{ role: 'user', parts: [{ text: prompt }] }] });
+    const response = await tryGenerateAI({ prompt });
+    if (!response) return { summary: template, source: 'template' };
     const text = (response.text || '').trim().replace(/\s+/g, ' ');
     if (!text) return { summary: template, source: 'template' };
     // Validate: every number in the output must appear in the metrics.

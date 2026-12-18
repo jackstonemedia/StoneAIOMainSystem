@@ -3,16 +3,20 @@
  *
  * Lives in packages/ai (not api/services/agent/metering.ts) so the engine
  * can compute a call's usage without importing the API layer: the engine
- * is the only module that talks to Gemini, and the metering layer re-exports
+ * talks to the Qwen endpoint, and the metering layer re-exports
  * these (see metering.ts) so every existing import keeps working.
  *
- * Counts prefer the API's usageMetadata when present and fall back to a
+ * Counts prefer the API's reported usage when present and fall back to a
  * chars/4 estimate, which is always an estimate, never presented as exact.
  */
 
 export interface TokenUsage {
   input: number;
   output: number;
+  /** Subset of input served from prompt cache, when reported. */
+  cachedInput?: number;
+  /** Estimated USD cost of the call at pinned rates, when known. */
+  costUsd?: number;
 }
 
 /** Rough token estimate: ~4 chars per token. Estimates only. */
@@ -22,17 +26,22 @@ export function estimateTokens(text: string): number {
 }
 
 /**
- * Usage for one LLM call. Prefers usageMetadata when the response
- * carries it; otherwise estimates from the prompt/response text.
+ * Usage for one LLM call. Prefers the provider-reported usage
+ * (Qwen `usage` shape) when present; otherwise estimates from text.
  */
 export function extractUsage(
   res: any,
   promptText: string,
   responseText: string,
 ): TokenUsage {
-  const meta = res?.usageMetadata;
-  if (meta && typeof meta.promptTokenCount === 'number' && typeof meta.candidatesTokenCount === 'number') {
-    return { input: meta.promptTokenCount, output: meta.candidatesTokenCount };
+  const u = res?.usage;
+  if (u && typeof u.input === 'number' && typeof u.output === 'number') {
+    return {
+      input: u.input,
+      output: u.output,
+      ...(typeof u.cachedInput === 'number' ? { cachedInput: u.cachedInput } : {}),
+      ...(typeof res?.costUsd === 'number' ? { costUsd: res.costUsd } : {}),
+    };
   }
   return { input: estimateTokens(promptText), output: estimateTokens(responseText) };
 }

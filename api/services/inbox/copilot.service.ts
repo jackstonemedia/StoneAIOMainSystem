@@ -1,5 +1,6 @@
 import { db } from '../../../infrastructure/database/client.js';
-import { getAIClient, DEFAULT_MODEL, SUMMARY_MODEL } from '../../../packages/ai/client.js';
+import { DEFAULT_MODEL, SUMMARY_MODEL } from '../../../packages/ai/client.js';
+import { generateAI } from '../../../packages/ai/generate.js';
 import {
   checkBudget,
   recordUsage,
@@ -7,21 +8,16 @@ import {
   budgetExhaustedMessage,
 } from '../agent/metering.js';
 
-// Phase 0: real Gemini calls. getAIClient() throws when GOOGLE_AI_API_KEY is
-// missing — that honest failure replaces the old hardcoded mock replies. No
+// Phase 0: real Qwen calls. generateAI() throws when Qwen is
+// unconfigured — that honest failure replaces the old hardcoded mock replies. No
 // mock text is ever returned from this service.
 
 function historyText(messages: { senderType: string; content: string }[]): string {
   return messages.map((m) => `${m.senderType}: ${m.content}`).join('\n');
 }
 
-async function generate(prompt: string, systemInstruction: string, model: string): Promise<{ text: string; inputTokens: number; outputTokens: number }> {
-  const ai = getAIClient();
-  const res = await ai.models.generateContent({
-    model,
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    config: { systemInstruction, temperature: 0.7 },
-  });
+async function generate(prompt: string, systemInstruction: string, _model: string): Promise<{ text: string; inputTokens: number; outputTokens: number }> {
+  const res = await generateAI({ system: systemInstruction, prompt, temperature: 0.7 });
   const usage = extractUsage(res, prompt, res.text ?? '');
   return { text: res.text ?? '', inputTokens: usage.input, outputTokens: usage.output };
 }

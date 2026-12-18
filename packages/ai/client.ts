@@ -7,13 +7,8 @@
  * split and no provider fallback. Unconfigured Qwen means an honest
  * AI-unavailable state; the core product is unaffected.
  *
- * The legacy Gemini accessors at the bottom exist ONLY for surfaces
- * not yet migrated (blueprint slice 3: email/copilot/summary/routes).
- * They are not a fallback for Qwen paths and are deleted in slice 3.
- * Do not add new callers.
  */
 
-import { GoogleGenAI } from '@google/genai';
 import { env } from '../../infrastructure/config/env.js';
 import {
   QWEN_MODEL_ID,
@@ -73,28 +68,4 @@ export function tryGetQwenClient(): QwenClient | null {
 export function resetQwenClientCache(): void {
   _qwenInstance = null;
   _qwenFingerprint = '';
-}
-
-// ── Legacy Gemini accessors (slice-3 removal) ────────────────────────
-// Kept only so unmigrated surfaces keep compiling until blueprint
-// slice 3 moves them to Qwen. GOOGLE_AI_API_KEY is read here and
-// nowhere else in the launch AI path.
-
-let _legacyInstance: GoogleGenAI | null = null;
-
-/** @deprecated Slice 3 migrates remaining callers to getQwenClient(). */
-export function getAIClient(): GoogleGenAI {
-  if (!_legacyInstance) {
-    if (!env.GOOGLE_AI_API_KEY) {
-      throw new Error('GOOGLE_AI_API_KEY is not configured in environment variables.');
-    }
-    _legacyInstance = new GoogleGenAI({ apiKey: env.GOOGLE_AI_API_KEY });
-  }
-  return _legacyInstance;
-}
-
-/** @deprecated Slice 3 migrates remaining callers to tryGetQwenClient(). */
-export function tryGetAIClient(): GoogleGenAI | null {
-  if (!env.GOOGLE_AI_API_KEY) return null;
-  return getAIClient();
 }

@@ -1,7 +1,7 @@
-// Phase 5 token metering — the agent's Gemini choke point.
+// Phase 5 token metering — the agent's Qwen choke point.
 // Every agent LLM path checks the workspace's monthly budget before
 // calling and records usage after. Counts prefer the API's
-// usageMetadata when present and fall back to a chars/4 estimate,
+// provider-reported usage when present and fall back to a chars/4 estimate,
 // which is always an estimate, never presented as exact.
 //
 // Budgets are PROVISIONAL (Blueprint 1): Billing Core still owes the

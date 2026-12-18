@@ -131,12 +131,6 @@ const aiLlm: WorkflowNodeDefinition = {
   colorClass: 'text-amber', bgClass: 'bg-amber/10', borderClass: 'hover:border-amber/50',
   outputs: ['response'],
   configFields: [
-    { key: 'model', label: 'Model', type: 'select', default: 'gemini-2.0-flash', required: true, options: [
-      { label: 'Gemini 2.0 Flash', value: 'gemini-2.0-flash' },
-      { label: 'GPT-4o', value: 'gpt-4o' },
-      { label: 'GPT-4o Mini', value: 'gpt-4o-mini' },
-      { label: 'Claude 3.5 Sonnet', value: 'claude-3.5-sonnet' },
-    ] },
     { key: 'systemPrompt', label: 'System Prompt', type: 'textarea', default: '', placeholder: 'You are a helpful assistant that...', helpText: 'Sets the AI behavior and personality' },
     { key: 'userPrompt', label: 'User Prompt', type: 'template', default: 'Summarize: {{input}}', placeholder: 'Process this data: {{input.field}}', helpText: 'Use {{variable}} to reference upstream data' },
     { key: 'temperature', label: 'Temperature', type: 'number', default: 0.7, advanced: true, validation: { min: 0, max: 2 }, helpText: '0 = deterministic, 2 = creative' },
@@ -157,9 +151,6 @@ const aiSentiment: WorkflowNodeDefinition = {
   outputs: ['result'],
   configFields: [
     { key: 'inputField', label: 'Input', type: 'text', default: '{{input}}', placeholder: '{{input.text}}' },
-    { key: 'model', label: 'Model', type: 'select', default: 'gpt-4o-mini', options: [
-      { label: 'GPT-4o Mini', value: 'gpt-4o-mini' }, { label: 'Gemini 2.0 Flash', value: 'gemini-2.0-flash' }
-    ] },
     { key: 'outputType', label: 'Output Type', type: 'select', default: 'label', advanced: true, options: [
       { label: 'Label (positive/negative/neutral)', value: 'label' }, { label: 'Score (0-1)', value: 'score' }, { label: 'Both', value: 'both' }
     ] },
@@ -176,9 +167,6 @@ const aiExtract: WorkflowNodeDefinition = {
   configFields: [
     { key: 'inputField', label: 'Input', type: 'text', default: '{{input}}' },
     { key: 'extractionSchema', label: 'Extraction Schema', type: 'code', default: '{\n  "name": "",\n  "email": "",\n  "amount": 0\n}', language: 'json', helpText: 'JSON shape to extract from input' },
-    { key: 'model', label: 'Model', type: 'select', default: 'gemini-2.0-flash', advanced: true, options: [
-      { label: 'Gemini 2.0 Flash', value: 'gemini-2.0-flash' }, { label: 'GPT-4o', value: 'gpt-4o' }
-    ] },
     { key: 'instructions', label: 'Extra Instructions', type: 'textarea', default: '', advanced: true, placeholder: 'Also look for...' },
     { key: 'multipleResults', label: 'Multiple Results', type: 'toggle', default: false, advanced: true, helpText: 'Return an array if multiple items found' },
   ]

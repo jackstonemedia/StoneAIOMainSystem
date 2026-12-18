@@ -10,7 +10,7 @@
  *   POST   /samples                      (paste or base64 upload)
  *   PATCH  /samples/:sampleId            (title/content/summary/approve)
  *   DELETE /samples/:sampleId
- *   POST   /samples/:sampleId/style-summary (Gemini; 503 when AI unconfigured)
+ *   POST   /samples/:sampleId/style-summary (Qwen; 503 when AI unconfigured)
  *   POST   /prefill                      (website suggestions; saves NOTHING)
  */
 

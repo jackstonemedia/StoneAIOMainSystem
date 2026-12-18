@@ -183,8 +183,10 @@ export interface EmailState {
 }
 
 function isAuthError(err: unknown): boolean {
+  const code = (err as { code?: string })?.code;
+  if (code === 'qwen_auth_error' || code === 'qwen_not_configured' || code === 'qwen_config_error') return true;
   const msg = err instanceof Error ? err.message : String(err);
-  return /401|403|API key not valid|API_KEY_INVALID|UNAUTHENTICATED|PERMISSION_DENIED/i.test(msg);
+  return /401|403|not configured/i.test(msg);
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -366,32 +368,28 @@ function validateGenerated(out: unknown): { ok: boolean; errors: string[]; value
   };
 }
 
-/** One Gemini draft-generation attempt (structured output, one transient retry on network errors). */
-async function geminiGenerateOnce(
-  ai: any,
-  model: string,
+/** One Qwen draft-generation attempt (structured output, one transient retry on network errors). */
+async function qwenGenerateOnce(
   systemPrompt: string,
   userText: string,
   repair?: { badOutput: unknown; errors: string[] },
   onUsage?: (usage: TokenUsage) => Promise<void> | void,
 ): Promise<GeneratedEmail> {
-  const contents = repair
-    ? [{ role: 'user', parts: [{ text: `Your previous draft JSON failed validation:\n${repair.errors.join('\n')}\nPrevious output:\n${JSON.stringify(repair.badOutput)}\nFix ONLY those issues and return the full corrected JSON object matching the schema.` }] }]
-    : [{ role: 'user', parts: [{ text: userText }] }];
+  const prompt = repair
+    ? `Your previous draft JSON failed validation:\n${repair.errors.join('\n')}\nPrevious output:\n${JSON.stringify(repair.badOutput)}\nFix ONLY those issues and return the full corrected JSON object matching the schema.`
+    : userText;
   const call = async (): Promise<GeneratedEmail> => {
-    const response = (await withTimeout(
-      ai.models.generateContent({
-        model,
-        contents,
-        config: {
-          systemInstruction: systemPrompt,
-          temperature: repair ? 0.3 : 0.65,
-          responseMimeType: 'application/json',
-          responseSchema: draftResponseSchema(),
-        },
-      }) as Promise<{ text?: string; usageMetadata?: unknown }>,
+    const { generateAI } = await import('../../../packages/ai/generate.js');
+    const response = await withTimeout(
+      generateAI({
+        system: systemPrompt,
+        prompt,
+        temperature: repair ? 0.3 : 0.65,
+        jsonSchema: draftResponseSchema(),
+        timeoutMs: DRAFT_AI_TIMEOUT_MS,
+      }),
       DRAFT_AI_TIMEOUT_MS,
-    )) as { text?: string; usageMetadata?: unknown };
+    );
     // Spending caps (slice 2): count this call's tokens. Recording never
     // blocks the draft — a failure here is swallowed by the recorder.
     try {
@@ -420,9 +418,7 @@ async function geminiGenerateOnce(
 }
 
 /** Draft generation with shape-validation repair retries (spec §16, max 2). */
-async function geminiGenerate(
-  ai: any,
-  model: string,
+async function qwenGenerate(
   systemPrompt: string,
   userText: string,
   onUsage?: (usage: TokenUsage) => Promise<void> | void,
@@ -430,7 +426,7 @@ async function geminiGenerate(
   let repair: { badOutput: unknown; errors: string[] } | undefined;
   for (let attempt = 0; attempt <= DRAFT_MAX_REPAIRS; attempt++) {
     try {
-      return await geminiGenerateOnce(ai, model, systemPrompt, userText, repair, onUsage);
+      return await qwenGenerateOnce(systemPrompt, userText, repair, onUsage);
     } catch (err) {
       if (err instanceof ShapeError && attempt < DRAFT_MAX_REPAIRS) {
         repair = { badOutput: err.badOutput, errors: err.errors };
@@ -444,8 +440,6 @@ async function geminiGenerate(
 
 /** Silent quality check: critique against the rubric, revise, max 2 rounds. */
 async function qualityCheck(
-  ai: any,
-  model: string,
   systemPrompt: string,
   draft: GeneratedEmail,
   briefText: string,
@@ -455,20 +449,19 @@ async function qualityCheck(
   for (let round = 0; round < DRAFT_MAX_REVISE_ROUNDS; round++) {
     let critique: string;
     try {
-      const response = (await withTimeout(
-        ai.models.generateContent({
-          model,
-          contents: [{
-            role: 'user',
-            parts: [{ text: `Review this email draft against the rubric below. Reply with ONLY "OK" if it passes every item, otherwise list each failing item in one line each.\n\nRubric:\n- ${CRITIQUE_RUBRIC}\n\nBrief: ${briefText}\n\nSubjects: ${JSON.stringify(current.subjects)}\nPreview: ${current.previewText}\nBody (text):\n${current.bodyText}` }],
-          }],
-          config: { systemInstruction: systemPrompt, temperature: 0.2 },
-        }) as Promise<{ text?: string; usageMetadata?: unknown }>,
+      const { generateAI } = await import('../../../packages/ai/generate.js');
+      const response = await withTimeout(
+        generateAI({
+          system: systemPrompt,
+          prompt: `Review this email draft against the rubric below. Reply with ONLY "OK" if it passes every item, otherwise list each failing item in one line each.\n\nRubric:\n- ${CRITIQUE_RUBRIC}\n\nBrief: ${briefText}\n\nSubjects: ${JSON.stringify(current.subjects)}\nPreview: ${current.previewText}\nBody (text):\n${current.bodyText}`,
+          temperature: 0.2,
+          timeoutMs: DRAFT_AI_TIMEOUT_MS,
+        }),
         DRAFT_AI_TIMEOUT_MS,
-      )) as { text?: string; usageMetadata?: unknown };
+      );
       critique = (response.text || '').trim();
       // Spending caps (slice 2): count the critique call's tokens too —
-      // the quality check is a second flagship call per draft.
+      // the quality check is a second model call per draft.
       try {
         await onUsage?.(extractUsage(response, `${systemPrompt}\n${briefText}`, critique));
       } catch {
@@ -479,7 +472,7 @@ async function qualityCheck(
     }
     if (/^ok\b/i.test(critique)) break;
     try {
-      current = await geminiGenerate(ai, model, systemPrompt, `Revise this email draft to fix these issues, keeping every claim sourced. Return the full corrected draft JSON.\n\nIssues:\n${critique}\n\nCurrent draft:\n${JSON.stringify(current)}`, onUsage);
+      current = await qwenGenerate(systemPrompt, `Revise this email draft to fix these issues, keeping every claim sourced. Return the full corrected draft JSON.\n\nIssues:\n${critique}\n\nCurrent draft:\n${JSON.stringify(current)}`, onUsage);
     } catch {
       break;
     }
@@ -580,9 +573,9 @@ export async function generateEmail(
   // used its monthly plan budget. Nothing is written yet, so the draft
   // (and the locked Brief) stays exactly as it was.
   await assertGenerationBudget(workspaceId);
-  const { tryGetAIClient, INTERVIEW_MODEL } = await import('../../../packages/ai/client.js');
-  const ai = tryGetAIClient();
-  if (!ai) throw new DraftError('AI is not configured on this server (GOOGLE_AI_API_KEY is missing).', 503);
+  const { isAIConfigured } = await import('../../../packages/ai/generate.js');
+  const { INTERVIEW_MODEL } = await import('../../../packages/ai/client.js');
+  if (!isAIConfigured()) throw new DraftError('AI is not configured on this server.', 503);
 
   const snap = snapshotOf(draft);
   const brief = briefOf(draft) || {};
@@ -610,10 +603,10 @@ export async function generateEmail(
   ].filter(Boolean).join('\n\n');
 
   const recordUsageForWorkspace = (u: TokenUsage) => recordGenerationUsage(workspaceId, u, INTERVIEW_MODEL);
-  let generated = await geminiGenerate(ai, INTERVIEW_MODEL, draftSystemPrompt(snap), userText, recordUsageForWorkspace);
-  // Repair loop (max 2) is inside geminiGenerate's validation throw path only
+  let generated = await qwenGenerate(draftSystemPrompt(snap), userText, recordUsageForWorkspace);
+  // Repair loop (max 2) is inside qwenGenerate's validation throw path only
   // for shape errors; the quality check below handles rubric failures.
-  generated = await qualityCheck(ai, INTERVIEW_MODEL, draftSystemPrompt(snap), generated, typeof brief.text === 'string' ? brief.text : JSON.stringify(brief), recordUsageForWorkspace);
+  generated = await qualityCheck(draftSystemPrompt(snap), generated, typeof brief.text === 'string' ? brief.text : JSON.stringify(brief), recordUsageForWorkspace);
 
   const { validated, removed } = applyValidation(
     { subjects: generated.subjects, previewText: generated.previewText, bodyHtml: generated.bodyHtml, bodyText: generated.bodyText },
@@ -801,9 +794,9 @@ export async function refineEmail(
   // blocked refine leaves the email exactly as it was.
   await assertGenerationBudget(workspaceId);
   const draft = await getDraftOrThrow(workspaceId, email.draftId);
-  const { tryGetAIClient, INTERVIEW_MODEL } = await import('../../../packages/ai/client.js');
-  const ai = tryGetAIClient();
-  if (!ai) throw new DraftError('AI is not configured on this server (GOOGLE_AI_API_KEY is missing).', 503);
+  const { isAIConfigured } = await import('../../../packages/ai/generate.js');
+  const { INTERVIEW_MODEL } = await import('../../../packages/ai/client.js');
+  if (!isAIConfigured()) throw new DraftError('AI is not configured on this server.', 503);
   const snap = snapshotOf(draft);
 
   const current: GeneratedEmail = {
@@ -816,7 +809,7 @@ export async function refineEmail(
   const userText = scope === 'whole'
     ? `Revise this whole email per the user's instruction. Keep every claim sourced. Return the full corrected draft JSON.\n\nInstruction: ${instruction}\n\nCurrent draft:\n${JSON.stringify(current)}`
     : `Revise ONLY the ${scope} of this email per the user's instruction. Keep everything else identical. Keep every claim sourced. Return the full draft JSON with the revised section.\n\nInstruction: ${instruction}\n\nCurrent draft:\n${JSON.stringify(current)}`;
-  const revised = await geminiGenerate(ai, INTERVIEW_MODEL, draftSystemPrompt(snap), userText, (u) => recordGenerationUsage(workspaceId, u, INTERVIEW_MODEL));
+  const revised = await qwenGenerate(draftSystemPrompt(snap), userText, (u) => recordGenerationUsage(workspaceId, u, INTERVIEW_MODEL));
   const { validated, removed } = applyValidation(
     { subjects: revised.subjects, previewText: revised.previewText, bodyHtml: revised.bodyHtml, bodyText: revised.bodyText },
     draft,

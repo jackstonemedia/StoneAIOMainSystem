@@ -15,7 +15,7 @@ Stone AIO is a unified, multi-tenant AI CRM, workflow automation engine, and com
   - **Email**: Gmail API via OAuth (Transactional, Drip campaigns, app tracking; no third-party send provider).
   - **SMS / Voice**: Twilio (Inbound/Outbound messaging, AI Voice dispatch).
   - **Social / Ads**: Meta Leads Webhook, Ad Management & attribution.
-  - **AI Engine**: Google Gemini (AI Actions, Inbox Copilots, Autonomous SDR Agents).
+  - **AI Engine**: Qwen4-35B-A3B single model (AI Actions, Inbox Copilots, Autonomous SDR Agents).
 
 ---
 
@@ -48,7 +48,8 @@ REDIS_URL="redis://localhost:6379"
 CLERK_SECRET_KEY="sk_test_..."
 CLERK_PUBLISHABLE_KEY="pk_test_..."
 CHANNEL_ENCRYPTION_KEY="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-GEMINI_API_KEY="..."
+QWEN_API_KEY="..."
+QWEN_BASE_URL="https://<workspace-endpoint>/v1"
 STRIPE_SECRET_KEY="..."
 STRIPE_WEBHOOK_SECRET="..."
 ```

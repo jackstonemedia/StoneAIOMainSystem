@@ -34,7 +34,7 @@ vi.mock('../../services/business.service.js', () => ({
   sendConversationMessage: (...a: any[]) => sendConversationMessage(...a),
 }));
 vi.mock('../../services/trigger-emitter.service.js', () => ({ emitTrigger: vi.fn(async () => {}) }));
-vi.mock('../../../packages/ai/client.js', () => ({ getAIClient: vi.fn(), DEFAULT_MODEL: 'x' }));
+vi.mock('../../../packages/ai/generate.js', () => ({ generateAI: vi.fn(), isAIConfigured: () => false }));
 
 import businessRouter from '../business.routes.js';
 

@@ -90,7 +90,7 @@ describe('eval-gap tools in the registry', () => {
     expect(all.length).toBe(49);
   });
 
-  it('all 5 new tools appear in the Gemini function declarations', () => {
+  it('all 5 new tools appear in the tool declarations', () => {
     const decls = toolRegistry.getOpenAIToolDeclarations();
     const names = decls.map((d) => d.function.name);
     for (const name of ['update_deal', 'send_campaign', 'list_pipelines', 'get_workspace_info', 'list_inbox_conversations']) {

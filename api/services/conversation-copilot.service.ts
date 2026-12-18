@@ -1,5 +1,6 @@
 import { db } from '../../infrastructure/database/client.js';
-import { getAIClient, DEFAULT_MODEL, SUMMARY_MODEL } from '../../packages/ai/client.js';
+import { DEFAULT_MODEL, SUMMARY_MODEL } from '../../packages/ai/client.js';
+import { generateAI } from '../../packages/ai/generate.js';
 import {
   checkBudget,
   recordUsage,
@@ -9,21 +10,16 @@ import {
 
 // Conversations-module copilot (Phase 0). This is a SEPARATE domain from the
 // Inbox copilot: it reads Conversation/ConversationMessage rows, not
-// InboxConversation rows. Real Gemini calls only — getAIClient() throws when
-// GOOGLE_AI_API_KEY is missing, and that honest failure is surfaced, never
+// InboxConversation rows. Real Qwen calls only — generateAI() throws when
+// Qwen is unconfigured, and that honest failure is surfaced, never
 // replaced with canned text.
 
 function historyText(messages: { sender: string; direction: string; body: string }[]): string {
   return messages.map((m) => `${m.direction} (${m.sender}): ${m.body}`).join('\n');
 }
 
-async function generate(prompt: string, systemInstruction: string, model: string): Promise<{ text: string; inputTokens: number; outputTokens: number }> {
-  const ai = getAIClient();
-  const res = await ai.models.generateContent({
-    model,
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    config: { systemInstruction, temperature: 0.7 },
-  });
+async function generate(prompt: string, systemInstruction: string, _model: string): Promise<{ text: string; inputTokens: number; outputTokens: number }> {
+  const res = await generateAI({ system: systemInstruction, prompt, temperature: 0.7 });
   const usage = extractUsage(res, prompt, res.text ?? '');
   return { text: res.text ?? '', inputTokens: usage.input, outputTokens: usage.output };
 }

@@ -91,9 +91,8 @@ export async function generateLiveEmail(
   version: number
 ): Promise<LiveEmailDraft> {
   try {
-    const { tryGetAIClient, INTERVIEW_MODEL } = await import('../../../packages/ai/client.js');
-    const ai = tryGetAIClient();
-    if (!ai) {
+    const { tryGenerateAI, isAIConfigured } = await import('../../../packages/ai/generate.js');
+    if (!isAIConfigured()) {
       return buildFallbackEmail(brief, version);
     }
 
@@ -116,14 +115,7 @@ export async function generateLiveEmail(
     ].join('\n');
 
     const result = await Promise.race([
-      ai.models.generateContent({
-        model: INTERVIEW_MODEL,
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        config: {
-          responseMimeType: 'application/json',
-          temperature: 0.6,
-        },
-      }) as Promise<{ text?: string }>,
+      tryGenerateAI({ prompt, json: true, temperature: 0.6 }) as Promise<{ text?: string } | null>,
       new Promise<null>((resolve) => setTimeout(() => resolve(null), 30_000)),
     ]);
 

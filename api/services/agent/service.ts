@@ -5,8 +5,14 @@
 // framing; this module owns decisions. It throws on LLM/key failure and
 // the route turns that into the honest error chunk (never a crash).
 import { db } from '../../../infrastructure/database/client.js';
-import { getAIClient, DEFAULT_MODEL } from '../../../packages/ai/client.js';
-import { CRM_TOOLS, buildCleanContents } from '../../routes/ai.routes.js';
+import { generateAI, streamAI, isAIConfigured } from '../../../packages/ai/generate.js';
+import { CRM_TOOLS, buildCleanMessages } from '../../routes/ai.routes.js';
+import type { QwenTool } from '../../../packages/ai/qwen-client.js';
+
+const CRM_QWEN_TOOLS: QwenTool[] = CRM_TOOLS.map((t) => ({
+  type: 'function' as const,
+  function: { name: t.name, description: t.description, parameters: t.parameters as Record<string, unknown> },
+}));
 import { executeTool, getActionLabel } from '../../routes/ai-executor.js';
 import { decideGate, getToolDef, verifyWriteReferences, type AgentMode } from './tools.js';
 import { driveToolLoop } from './tool-loop.js';
@@ -197,7 +203,7 @@ export async function runAgentTurn(input: TurnInput, cb: TurnCallbacks): Promise
     await appendMessage(db, conv.id, 'user', message);
   }
 
-  const contents = buildCleanContents(history, message);
+  const messages = buildCleanMessages(history, message);
   // 2c. Memory injection (Phase 3): corrections first, capped. Only the
   // count is logged, never memory content.
   const memories = await listMemories(db, workspaceId);
@@ -222,7 +228,7 @@ export async function runAgentTurn(input: TurnInput, cb: TurnCallbacks): Promise
     throw new Error(budgetExhaustedMessage(budgetBefore));
   }
 
-  const ai = getAIClient();
+  if (!isAIConfigured()) throw new Error('AI is not configured on this server.');
   let fullText = '';
   const emit = (t: string) => {
     fullText += t;
@@ -234,14 +240,11 @@ export async function runAgentTurn(input: TurnInput, cb: TurnCallbacks): Promise
   // 4. Tool pass (same fallback shape as the old route).
   let firstRes: any = null;
   try {
-    firstRes = await ai.models.generateContent({
-      model: DEFAULT_MODEL,
-      contents,
-      config: {
-        systemInstruction,
-        tools: [{ functionDeclarations: CRM_TOOLS as any }],
-        temperature: 0.5,
-      },
+    firstRes = await generateAI({
+      system: systemInstruction,
+      messages,
+      tools: CRM_QWEN_TOOLS,
+      temperature: 0.5,
     });
   } catch (toolErr: any) {
     console.warn('[Agent] Tool pass failed, falling back to direct stream:', toolErr.message);
@@ -251,8 +254,8 @@ export async function runAgentTurn(input: TurnInput, cb: TurnCallbacks): Promise
   if (firstRes) {
     await recordUsage(db, workspaceId, extractUsage(
       firstRes,
-      JSON.stringify(contents),
-      firstRes.text ?? JSON.stringify(firstRes.functionCalls ?? ''),
+      JSON.stringify(messages),
+      firstRes.text ?? JSON.stringify(firstRes.toolCalls ?? ''),
     ));
   }
 
@@ -326,31 +329,30 @@ export async function runAgentTurn(input: TurnInput, cb: TurnCallbacks): Promise
       : `I couldn't produce a reply for that just now — please try again.`;
   };
 
-  const functionCalls = firstRes?.functionCalls;
+  const functionCalls = firstRes?.toolCalls;
   if (functionCalls && functionCalls.length > 0) {
     const toolResults: any[] = [];
     for (const call of functionCalls) {
-      const entry = await handleAgentCall(call);
-      if (entry) toolResults.push(entry);
+      toolResults.push(await handleAgentCall(call));
     }
 
-    const candidateContent = firstRes.candidates?.[0]?.content;
-    if (candidateContent) {
-      contents.push(candidateContent);
-    } else {
-      contents.push({
-        role: 'model',
-        parts: functionCalls.map((call: any) => ({ functionCall: call })),
-      });
-    }
-    contents.push({
-      role: 'user',
-      parts: toolResults.map((tr) => ({
-        functionResponse: {
-          name: tr.name,
-          response: { output: tr.result || tr.error },
-        },
+    messages.push({
+      role: 'assistant',
+      content: firstRes.text || null,
+      tool_calls: functionCalls.map((call: any, i: number) => ({
+        id: call.id || `call_first_${i}`,
+        type: 'function' as const,
+        function: { name: call.name, arguments: JSON.stringify(call.args ?? {}) },
       })),
+    });
+    functionCalls.forEach((call: any, i: number) => {
+      const tr = toolResults[i];
+      messages.push({
+        role: 'tool',
+        tool_call_id: call.id || `call_first_${i}`,
+        name: call.name,
+        content: JSON.stringify(tr?.result ?? { error: tr?.error ?? 'tool failed' }),
+      });
     });
 
     // Multi-round follow-up (failure class #1 fix): the old code streamed
@@ -359,57 +361,44 @@ export async function runAgentTurn(input: TurnInput, cb: TurnCallbacks): Promise
     // tools and loop until a text-only round or the cap, with usage
     // recorded per round as before.
     await driveToolLoop({
-      contents,
+      messages,
       maxRounds: MAX_FOLLOWUP_ROUNDS,
-      generate: async (roundContents, emitRound) => {
-        const stream = await ai.models.generateContentStream({
-          model: DEFAULT_MODEL,
-          contents: roundContents,
-          config: {
-            systemInstruction,
-            temperature: 0.7,
-            tools: [{ functionDeclarations: CRM_TOOLS as any }],
-          },
-        });
+      generate: async (roundMessages, emitRound) => {
         let roundText = '';
-        let lastChunk: any = null;
         const calls: any[] = [];
-        // Raw parts, verbatim: thoughtSignature lives on the part, so only
-        // the original parts keep a follow-up request valid (see tool-loop).
-        const modelParts: any[] = [];
-        for await (const chunk of stream) {
-          lastChunk = chunk;
-          const parts = (chunk as any).candidates?.[0]?.content?.parts;
-          if (parts && parts.length > 0) modelParts.push(...parts);
+        let usage: unknown;
+        for await (const chunk of streamAI({
+          system: systemInstruction,
+          messages: roundMessages,
+          temperature: 0.7,
+          tools: CRM_QWEN_TOOLS,
+        })) {
           if (chunk.text) {
             roundText += chunk.text;
             emitRound(chunk.text);
           }
-          const fc = (chunk as any).functionCalls;
-          if (fc && fc.length > 0) calls.push(...fc);
+          if (chunk.toolCalls) calls.push(...chunk.toolCalls);
+          if (chunk.usage) usage = chunk.usage;
         }
-        // Phase 5: record this round's stream call (its own prompt + output).
-        await recordUsage(db, workspaceId, extractUsage(lastChunk, JSON.stringify(roundContents), roundText));
-        return { calls, modelParts };
+        await recordUsage(db, workspaceId, extractUsage({ usage }, JSON.stringify(roundMessages), roundText));
+        return { calls, text: roundText };
       },
       handleCall: handleAgentCall,
       emit,
       onEmpty: fallbackSummary,
     });
   } else {
-    const stream = await ai.models.generateContentStream({
-      model: DEFAULT_MODEL,
-      contents,
-      config: { systemInstruction, temperature: 0.7 },
-    });
     let streamText = '';
-    let lastChunk: any = null;
-    for await (const chunk of stream) {
-      lastChunk = chunk;
+    let usage: unknown;
+    for await (const chunk of streamAI({
+      system: systemInstruction,
+      messages,
+      temperature: 0.7,
+    })) {
       if (chunk.text) { streamText += chunk.text; emit(chunk.text); }
+      if (chunk.usage) usage = chunk.usage;
     }
-    // Phase 5: record the direct stream call.
-    await recordUsage(db, workspaceId, extractUsage(lastChunk, JSON.stringify(contents), streamText));
+    await recordUsage(db, workspaceId, extractUsage({ usage }, JSON.stringify(messages), streamText));
   }
 
   // Phase 5: warn once when this turn crossed the 80% line.

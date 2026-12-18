@@ -152,14 +152,12 @@ vi.mock('../../infrastructure/database/client.js', () => ({
   },
 }));
 
-vi.mock('../../packages/ai/client.js', () => ({
-  DEFAULT_MODEL: 'gemini-3.8-flash',
-  tryGetAIClient: vi.fn().mockReturnValue({
-    models: {
-      generateContent: vi.fn().mockImplementation(async ({ contents }) => {
-        const promptText = contents?.[0]?.parts?.[0]?.text || '';
+vi.mock('../../packages/ai/generate.js', () => ({
+  isAIConfigured: () => true,
+  tryGenerateAI: vi.fn().mockImplementation(async ({ prompt }) => {
+        const promptText = prompt || '';
         const lastLine = promptText.trim().split('\n').pop() || '';
-        // D4: metadata branch — returns usageMetadata so the recording
+        // D4: usage branch — returns provider usage so the recording
         // test can assert exact counts (checked before the detail branch:
         // the test message contains both markers).
         if (lastLine.includes('METADATA-TEST')) {
@@ -169,7 +167,7 @@ vi.mock('../../packages/ai/client.js', () => ({
               value: 'Prefers detailed, comprehensive explanations with thorough depth.',
               category: 'preference',
             }),
-            usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 30 },
+            usage: { input: 120, output: 30, cachedInput: 0, total: 150 },
           };
         }
         if (lastLine.includes('Make it more detailed')) {
@@ -223,8 +221,6 @@ vi.mock('../../packages/ai/client.js', () => ({
           };
         }
         return { text: '{}' };
-      }),
-    },
   }),
 }));
 
@@ -362,7 +358,7 @@ describe('Assistant Memory Service', () => {
 
     const memories = await memoryService.listMemories(ws1, user1);
     expect(memories.find((m) => m.key === 'Detail Level')).toBeDefined();
-    // No usageMetadata from the stubbed client, so the estimate fallback
+    // No provider usage from the stubbed client, so the estimate fallback
     // runs — the call is still recorded exactly once, for this workspace.
     expect(mockAgentTokenUpsert).toHaveBeenCalledTimes(1);
     const upsertArg = mockAgentTokenUpsert.mock.calls[0][0];
@@ -374,7 +370,7 @@ describe('Assistant Memory Service', () => {
     );
   });
 
-  it('D4: records the model-reported usage when usageMetadata is present', async () => {
+  it('D4: records the model-reported usage when provider usage is present', async () => {
     await memoryService.maybeExtractMemories(ws1, user1, 'Make it more detailed. METADATA-TEST');
 
     const memories = await memoryService.listMemories(ws1, user1);

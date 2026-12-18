@@ -1,11 +1,11 @@
 /**
  * SDR Inbound Reply Intent Classifier & Smart Scheduler Service
  *
- * Ingests prospect email replies, classifies their intent via Gemini,
+ * Ingests prospect email replies, classifies their intent via Qwen,
  * and generates auto-draft responses / meeting booking proposals.
  */
 
-import { tryGetAIClient, DEFAULT_MODEL } from '../../../packages/ai/client.js';
+import { tryGenerateAI, isAIConfigured } from '../../../packages/ai/generate.js';
 import { logger } from '../../utils/logger.js';
 
 export type ReplyIntent =
@@ -34,9 +34,7 @@ export async function classifyInboundReply(params: {
 }): Promise<ClassifiedReplyResult> {
   const { prospectName, originalOutreachSubject, originalOutreachBody, replyMessageText, calendarUrl } = params;
 
-  const ai = tryGetAIClient();
-
-  if (ai) {
+  if (isAIConfigured()) {
     try {
       const prompt = `You are an AI Inbound Deal & Meeting Booking Assistant.
 Analyze this email reply from a prospective customer and determine their intent.
@@ -69,14 +67,8 @@ TASK:
   "proposedMeetingTimes": ["Thursday at 2:00 PM EDT", "Friday at 11:00 AM EDT"]
 }`;
 
-      const response = await ai.models.generateContent({
-        model: DEFAULT_MODEL,
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          temperature: 0.2,
-        },
-      });
+      const response = await tryGenerateAI({ prompt, json: true, temperature: 0.2 });
+      if (!response) throw new Error('AI is not configured');
 
       const text = response.text || '';
       const parsed = JSON.parse(text);

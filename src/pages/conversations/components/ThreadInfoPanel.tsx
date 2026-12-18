@@ -313,7 +313,7 @@ export default function ThreadInfoPanel({ conv, onClose, initialTab }: { conv: C
     toast('info', `${label} copied to clipboard`);
   };
 
-  // Phase 0: real Gemini-backed copilot — the old setTimeout canned text is gone.
+  // Phase 0: real Qwen-backed copilot — the old setTimeout canned text is gone.
   const handleCopilotAction = async (actionType: 'reply' | 'summary' | 'action_items') => {
     setIsCopilotLoading(true);
     setCopilotOutput(null);

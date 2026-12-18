@@ -4,12 +4,12 @@
  * Powers self-driving outbound prospecting:
  * 1. Discovers verified ICP leads from Web Scraping / Lead Studio / CRM.
  * 2. Scrapes & researches prospect websites for key offerings & custom hooks.
- * 3. Prompts Gemini Flash to craft bespoke, non-templated 1-to-1 cold emails.
+ * 3. Prompts Qwen to craft bespoke, non-templated 1-to-1 cold emails.
  * 4. Dispatches personalized outreach via connected channels (Gmail / Outlook / Simulated)
  *    either upon user approval in Copilot Mode or automatically in Autopilot Mode.
  */
 
-import { tryGetAIClient, DEFAULT_MODEL } from '../../../packages/ai/client.js';
+import { tryGenerateAI, isAIConfigured } from '../../../packages/ai/generate.js';
 import { db } from '../../../infrastructure/database/client.js';
 import { logger } from '../../utils/logger.js';
 import { sdrStore, type StoredSdrDossier } from './sdr-store.js';
@@ -94,9 +94,7 @@ export async function buildLeadDossier(params: {
     }
   }
 
-  const ai = tryGetAIClient();
-
-  if (ai) {
+  if (isAIConfigured()) {
     try {
       const prompt = `You are an elite AI Sales Development Representative (SDR).
 Research this prospect business and write a hyper-personalized, authentic 3-step cold email outreach sequence.
@@ -148,14 +146,8 @@ Return ONLY a valid JSON object with this exact structure:
   ]
 }`;
 
-      const response = await ai.models.generateContent({
-        model: DEFAULT_MODEL,
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          temperature: 0.7,
-        },
-      });
+      const response = await tryGenerateAI({ prompt, json: true, temperature: 0.7 });
+      if (!response) throw new Error('AI is not configured');
 
       const text = response.text || '';
       const parsed = JSON.parse(text);

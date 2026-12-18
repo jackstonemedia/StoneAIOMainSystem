@@ -123,12 +123,12 @@ describe('estimateTokens', () => {
 });
 
 describe('extractUsage', () => {
-  it('prefers usageMetadata when present', () => {
+  it('prefers provider-reported usage when present', () => {
     expect(extractUsage(
-      { usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 80 } },
+      { usage: { input: 120, output: 80, cachedInput: 0, total: 200 } },
       'prompt text here',
       'response text here',
-    )).toEqual({ input: 120, output: 80 });
+    )).toEqual({ input: 120, output: 80, cachedInput: 0 });
   });
 
   it('falls back to estimates without metadata', () => {

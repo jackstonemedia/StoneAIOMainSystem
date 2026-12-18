@@ -1,13 +1,12 @@
 import { Router } from 'express';
-import { Type } from '@google/genai';
 import { db } from '../../infrastructure/database/client.js';
-import { tryGetAIClient, DEFAULT_MODEL } from '../../packages/ai/client.js';
+import { streamAI, isAIConfigured } from '../../packages/ai/generate.js';
+import type { QwenMessage, QwenTool } from '../../packages/ai/qwen-client.js';
 import { scopedFindOrThrow } from '../middleware/tenant-guard.js';
 import { trackLegacyAi } from '../services/legacy-ai-tracker.service.js';
 
 const router = Router();
 router.use(trackLegacyAi('chat_routes'));
-const ai = tryGetAIClient();
 
 router.get('/', async (req, res, next) => {
   try {
@@ -58,8 +57,8 @@ router.post('/:id/messages', async (req, res, next) => {
     return next(err);
   }
 
-  if (!ai) {
-    return res.status(500).json({ error: 'GOOGLE_AI_API_KEY is not configured on the server.' });
+  if (!isAIConfigured()) {
+    return res.status(503).json({ error: 'AI is not configured on this server.' });
   }
 
   res.setHeader('Content-Type', 'text/event-stream');
@@ -77,55 +76,51 @@ router.post('/:id/messages', async (req, res, next) => {
       orderBy: { createdAt: 'asc' },
     });
 
-    const history: any[] = rawHistory.map((msg) => ({
-      role: msg.role === 'assistant' ? 'model' : msg.role,
-      parts: [{ text: msg.content }],
+    const history: QwenMessage[] = rawHistory.map((msg) => ({
+      role: msg.role === 'assistant' ? 'assistant' : 'user',
+      content: msg.content,
     }));
-    history.forEach((h) => {
-      if (h.role !== 'user' && h.role !== 'model') h.role = 'user';
-    });
 
-    const geminiTools: any[] = [{
-      functionDeclarations: [
-        {
+    const tools: QwenTool[] = [
+      {
+        type: 'function',
+        function: {
           name: 'get_contacts',
           description: 'Search for CRM contacts by name or return all if no query is provided.',
-          parameters: { type: Type.OBJECT, properties: { query: { type: Type.STRING, description: 'Name to search for' } } },
+          parameters: { type: 'object', properties: { query: { type: 'string', description: 'Name to search for' } } },
         },
-        {
+      },
+      {
+        type: 'function',
+        function: {
           name: 'create_deal',
           description: 'Create a new deal in the CRM pipeline.',
           parameters: {
-            type: Type.OBJECT,
+            type: 'object',
             properties: {
-              title: { type: Type.STRING, description: 'Name of the deal' },
-              amount: { type: Type.NUMBER, description: 'Deal value' },
-              companyName: { type: Type.STRING, description: 'Company name' },
+              title: { type: 'string', description: 'Name of the deal' },
+              amount: { type: 'number', description: 'Deal value' },
+              companyName: { type: 'string', description: 'Company name' },
             },
             required: ['title', 'amount'],
           },
         },
-      ],
-    }];
-
-    const stream = await ai.models.generateContentStream({
-      model: DEFAULT_MODEL,
-      contents: history,
-      config: {
-        tools: geminiTools,
-        systemInstruction: 'You are the Stone AIO Assistant. You have tools available to manage the CRM. When asked to create a deal or search contacts, you MUST use the provided tools instead of making up a response. Do not hallucinate or simulate actions. ALWAYS Call the tool.',
       },
-    });
+    ];
 
     const functionCalls: any[] = [];
     let fullResponseText = '';
 
-    for await (const chunk of stream) {
+    for await (const chunk of streamAI({
+      system: 'You are the Stone AIO Assistant. You have tools available to manage the CRM. When asked to create a deal or search contacts, you MUST use the provided tools instead of making up a response. Do not hallucinate or simulate actions. ALWAYS Call the tool.',
+      messages: history,
+      tools,
+    })) {
       if (chunk.text) {
         fullResponseText += chunk.text;
         res.write(`data: ${JSON.stringify({ text: chunk.text })}\n\n`);
       }
-      if (chunk.functionCalls) functionCalls.push(...chunk.functionCalls);
+      if (chunk.toolCalls) functionCalls.push(...chunk.toolCalls);
     }
 
     if (functionCalls.length > 0) {
