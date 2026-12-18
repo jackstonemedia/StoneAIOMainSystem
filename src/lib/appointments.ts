@@ -42,3 +42,49 @@ export async function deleteAppointment(id: string): Promise<string> {
   await apiClient.delete(`/business/appointments/${id}`);
   return id;
 }
+
+/**
+ * Merge the calendar page's local overlays with the server list.
+ *
+ * The page keeps `createdEvents` (saved this session), `editedEvents`
+ * (in-place edits), and `deletedEventIds` on top of the server list.
+ * On create, onSuccess adds the saved record to createdEvents AND
+ * invalidates the appointments query — so after the refetch the same
+ * record (same id) exists in both lists. Concatenating them rendered
+ * every newly created meeting twice until reload (Jack, 2026-12-18).
+ *
+ * Rule: the server list is authoritative. A created record shows only
+ * until the server list contains its id; edits overlay either copy;
+ * deleted ids are filtered; every id appears at most once.
+ */
+export function mergeCalendarAppointments(
+  serverAppointments: Appointment[],
+  createdEvents: Appointment[],
+  editedEvents: Record<string, Appointment>,
+  deletedEventIds: string[],
+): Appointment[] {
+  const deletedSet = new Set(deletedEventIds);
+  const serverIds = new Set(serverAppointments.map((apt) => apt.id));
+  const applyEdit = (apt: Appointment) =>
+    editedEvents[apt.id] ? { ...apt, ...editedEvents[apt.id] } : apt;
+
+  const seenCreated = new Set<string>();
+  const updatedCreated = createdEvents
+    .filter((apt) => {
+      if (deletedSet.has(apt.id) || serverIds.has(apt.id) || seenCreated.has(apt.id)) return false;
+      seenCreated.add(apt.id);
+      return true;
+    })
+    .map(applyEdit);
+
+  const seenBase = new Set<string>();
+  const updatedBase = serverAppointments
+    .filter((apt) => {
+      if (deletedSet.has(apt.id) || seenBase.has(apt.id)) return false;
+      seenBase.add(apt.id);
+      return true;
+    })
+    .map(applyEdit);
+
+  return [...updatedCreated, ...updatedBase];
+}
