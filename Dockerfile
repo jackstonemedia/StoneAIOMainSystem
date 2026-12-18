@@ -3,8 +3,20 @@
 # ── Stage 1: Build ────────────────────────────────────────────────────────────
 FROM node:20-slim AS builder
 WORKDIR /app
+# OpenSSL is required for Prisma engine platform detection
+# (debian-openssl-3.0.x) and at runtime by the query engine .so;
+# ca-certificates for the engine download during install.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
-RUN npm ci --ignore-scripts
+# Scripts MUST run here: @prisma/engines' postinstall downloads the
+# schema-engine (prisma migrate deploy) + libquery-engine binaries into
+# node_modules/@prisma/engines. With --ignore-scripts they never ship,
+# and migrate deploy tries to download the schema engine at container
+# startup into a root-owned /app as USER node -> healthcheck failure
+# (Railway deploy failure 2026-12-17). Engines are copied to the runner.
+RUN npm ci
 COPY . .
 ARG VITE_CLERK_PUBLISHABLE_KEY
 ARG VITE_FEATURE_ASSISTANT=true
@@ -21,17 +33,36 @@ ENV VITE_CLERK_PUBLISHABLE_KEY=$VITE_CLERK_PUBLISHABLE_KEY \
     VITE_API_BASE_URL=$VITE_API_BASE_URL \
     VITE_APP_VERSION=$VITE_APP_VERSION
 RUN npx prisma generate && npm run build
+# Fail the BUILD (loudly, here) if the engines migrate/runtime need are
+# missing, instead of failing the Railway healthcheck at startup.
+RUN test -x node_modules/@prisma/engines/schema-engine-debian-openssl-3.0.x \
+ && test -f node_modules/.prisma/client/libquery_engine-debian-openssl-3.0.x.so.node \
+ && node_modules/@prisma/engines/schema-engine-debian-openssl-3.0.x --version
 
 # ── Stage 2: Production runtime ───────────────────────────────────────────────
 FROM node:20-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
+# libssl3 (via openssl) is linked by the Prisma query engine .so and the
+# schema-engine binary; ca-certificates for outbound HTTPS (Qwen/Gmail/
+# Stripe/Clerk). node:20-slim ships neither.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
 # prisma + tsx are production dependencies (pinned by lockfile): the
 # runtime migrates and executes TypeScript without fetching anything.
+# --ignore-scripts is safe HERE only because the engine binaries are
+# copied from the builder below (asserted executable right after).
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder /app/node_modules/@prisma/engines ./node_modules/@prisma/engines
+RUN test -x node_modules/@prisma/engines/schema-engine-debian-openssl-3.0.x \
+ && test -f node_modules/.prisma/client/libquery_engine-debian-openssl-3.0.x.so.node
+# Point the Prisma CLI at the shipped schema engine explicitly so
+# `prisma migrate deploy` never attempts a runtime download.
+ENV PRISMA_SCHEMA_ENGINE_BINARY=/app/node_modules/@prisma/engines/schema-engine-debian-openssl-3.0.x
 COPY --from=builder /app/public ./public
 COPY server.ts tsconfig.json tsconfig.server.json ./
 COPY api ./api
