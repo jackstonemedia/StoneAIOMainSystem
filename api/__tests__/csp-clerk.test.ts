@@ -35,6 +35,18 @@ describe('productionCspDirectives', () => {
     }
   });
 
+  it('allows Clerk Protect Device Intelligence/challenge hosts exactly as Clerk documents', () => {
+    const d = productionCspDirectives(pkFor('clerk.stoneaio.com'));
+    // Missing Protect sources make Device Intelligence unverifiable;
+    // Clerk then blocks browser sign-ups as suspicious (action_blocked).
+    expect(d.scriptSrc).toContain('https://*.protect.clerk.com');
+    expect(d.frameSrc).toContain('https://*.protect.clerk.com');
+    // Port wildcard is required: Protect connect hosts use non-443 ports.
+    expect(d.connectSrc).toContain('https://*.protect.clerk.com:*');
+    expect(d.scriptSrc).toContain('https://challenges.cloudflare.com');
+    expect(d.frameSrc).toContain('https://challenges.cloudflare.com');
+  });
+
   it('contains no invalid wildcard host-sources', () => {
     const d = productionCspDirectives(pkFor('clerk.stoneaio.com'));
     const all = Object.values(d).flat();
