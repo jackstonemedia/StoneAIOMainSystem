@@ -5,7 +5,7 @@
 
 import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
-import { ClerkProvider, SignedIn, SignedOut, RedirectToSignIn } from '@clerk/clerk-react';
+import { ClerkProvider, Show, RedirectToSignIn } from '@clerk/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { AuthTokenProvider } from './lib/AuthTokenProvider';
@@ -136,8 +136,8 @@ function Protect({ children, withAuth }: { children: React.ReactNode; withAuth: 
   if (!withAuth) return <>{children}</>;
   return (
     <>
-      <SignedIn>{children}</SignedIn>
-      <SignedOut><RedirectToSignIn /></SignedOut>
+      <Show when="signed-in">{children}</Show>
+      <Show when="signed-out"><RedirectToSignIn /></Show>
     </>
   );
 }
@@ -364,8 +364,8 @@ function AppRoutes({ withAuth = false }: { withAuth?: boolean }) {
           {withAuth ? (
             <Route path="*" element={
               <>
-                <SignedOut><RedirectToSignIn /></SignedOut>
-                <SignedIn><Navigate to="/crm" replace /></SignedIn>
+                <Show when="signed-out"><RedirectToSignIn /></Show>
+                <Show when="signed-in"><Navigate to="/crm" replace /></Show>
               </>
             } />
           ) : (

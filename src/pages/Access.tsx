@@ -9,7 +9,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { useUser } from '@clerk/clerk-react';
+import { useUser } from '@clerk/react';
 import { Check, Loader2 } from 'lucide-react';
 import { IS_DEV_AUTH_BYPASS } from '../lib/clerkConfig';
 import { DISCORD_INVITE_URL } from '../lib/community';

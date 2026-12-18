@@ -20,8 +20,8 @@
     "db:status": "prisma migrate status"
   },
   "dependencies": {
-    "@clerk/clerk-react": "^5.61.4",
-    "@clerk/express": "^2.1.9",
+    "@clerk/express": "^2.1.111",
+    "@clerk/react": "^6.22.3",
     "@hello-pangea/dnd": "^18.0.1",
     "@prisma/client": "^6.4.1",
     "@radix-ui/react-dialog": "^1.1.17",

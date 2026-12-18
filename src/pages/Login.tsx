@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useAuth, useSignIn } from '@clerk/clerk-react';
+import { useAuth, useSignIn } from '@clerk/react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Loader2, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import EnterpriseAuthLayout from '../components/layout/EnterpriseAuthLayout';
@@ -18,7 +18,8 @@ function GoogleIcon() {
 }
 
 export default function Login() {
-  const { isLoaded, signIn, setActive } = useSignIn();
+  const { signIn, fetchStatus } = useSignIn();
+  const isLoaded = fetchStatus !== 'fetching';
   const { isSignedIn } = useAuth();
   const navigate = useNavigate();
 
@@ -41,48 +42,53 @@ export default function Login() {
 
   const handleForgotPassword = async () => {
     if (!email) { setError('Enter your email address first, then choose Forgot password.'); return; }
-    if (!isLoaded || !signIn) return;
+    if (!signIn) return;
     setLoading(true); setError(''); setNotice('');
     try {
-      await signIn.create({ strategy: 'reset_password_email_code', identifier: email } as any);
+      const created = await signIn.create({ identifier: email });
+      if (created.error) throw created.error;
+      const sent = await signIn.resetPasswordEmailCode.sendCode();
+      if (sent.error) throw sent.error;
       setResetMode(true); setResetSent(true);
       setNotice('We emailed you a reset code. Enter it with a new password below.');
     } catch (err: any) {
-      setError(err.errors?.[0]?.longMessage || err.errors?.[0]?.message || 'Could not send a reset code. Check the email and try again.');
+      setError(err.errors?.[0]?.longMessage || err.errors?.[0]?.message || err.longMessage || err.message || 'Could not send a reset code. Check the email and try again.');
     } finally { setLoading(false); }
   };
 
   const handleResetSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isLoaded || !signIn) return;
+    if (!signIn) return;
     setLoading(true); setError('');
     try {
-      const result: any = await signIn.attemptFirstFactor({ strategy: 'reset_password_email_code', code: resetCode, password: newPassword } as any);
-      if (result.status === 'complete') {
-        await setActive!({ session: result.createdSessionId });
+      const verified = await signIn.resetPasswordEmailCode.verifyCode({ code: resetCode });
+      if (verified.error) throw verified.error;
+      const submitted = await signIn.resetPasswordEmailCode.submitPassword({ password: newPassword });
+      if (submitted.error) throw submitted.error;
+      if (signIn.status === 'complete') {
+        const finalized = await signIn.finalize();
+        if (finalized.error) throw finalized.error;
         navigate(postAuthDestination(window.location.search));
       } else {
         setError('Password reset incomplete. Please try again.');
       }
     } catch (err: any) {
-      setError(err.errors?.[0]?.longMessage || err.errors?.[0]?.message || 'That reset code did not work. Request a new one and try again.');
+      setError(err.errors?.[0]?.longMessage || err.errors?.[0]?.message || err.longMessage || err.message || 'That reset code did not work. Request a new one and try again.');
     } finally { setLoading(false); }
   };
 
   const handleGoogleSignIn = async () => {
-    if (!isLoaded || !signIn) return;
+    if (!signIn) return;
     setOauthLoading(true);
     setError('');
     try {
-      await signIn.authenticateWithRedirect({
+      const result = await signIn.sso({
         strategy: 'oauth_google',
-        redirectUrl: `${window.location.origin}/sso-callback`,
-        redirectUrlComplete: `${window.location.origin}${postAuthDestination(window.location.search)}`,
-        // @ts-ignore
-        additionalData: {
-          prompt: 'select_account'
-        }
+        redirectUrl: `${window.location.origin}${postAuthDestination(window.location.search)}`,
+        redirectCallbackUrl: `${window.location.origin}/sso-callback`,
+        oidcPrompt: 'select_account',
       });
+      if (result.error) throw result.error;
     } catch (err: any) {
       setOauthLoading(false);
       const code = err?.errors?.[0]?.code;
@@ -100,15 +106,17 @@ export default function Login() {
     setLoading(true);
     setError('');
     try {
-      const result = await signIn!.create({ identifier: email, password });
-      if (result.status === 'complete') {
-        await setActive!({ session: result.createdSessionId });
+      const result = await signIn.password({ identifier: email, password });
+      if (result.error) throw result.error;
+      if (signIn.status === 'complete') {
+        const finalized = await signIn.finalize();
+        if (finalized.error) throw finalized.error;
         navigate(postAuthDestination(window.location.search));
       } else {
         setError('Sign in incomplete. Please try again.');
       }
     } catch (err: any) {
-      setError(err.errors?.[0]?.longMessage || err.errors?.[0]?.message || 'Incorrect email or password.');
+      setError(err.errors?.[0]?.longMessage || err.errors?.[0]?.message || err.longMessage || err.message || 'Incorrect email or password.');
     } finally {
       setLoading(false);
     }

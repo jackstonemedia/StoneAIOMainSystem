@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useUser } from '@clerk/clerk-react';
+import { useUser } from '@clerk/react';
 import {
   TrendingUp, Users, Mail, DollarSign, Calendar,
   BarChart3, Plus, MessageSquare, ChevronRight, Star, AlertTriangle

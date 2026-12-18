@@ -3,7 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import { ThemeProvider } from '../../context/ThemeContext';
 import { Menu, X } from 'lucide-react';
-import { SignedIn, SignedOut, RedirectToSignIn } from '@clerk/clerk-react';
+import { Show, RedirectToSignIn } from '@clerk/react';
 import { IS_DEV_AUTH_BYPASS } from '../../lib/clerkConfig';
 import TopBar from './TopBar';
 import BetaAccessBanner from './BetaAccessBanner';
@@ -149,8 +149,8 @@ export default function AppShell() {
 
   return (
     <>
-      <SignedIn>{content}</SignedIn>
-      <SignedOut><RedirectToSignIn /></SignedOut>
+      <Show when="signed-in">{content}</Show>
+      <Show when="signed-out"><RedirectToSignIn /></Show>
     </>
   );
 }

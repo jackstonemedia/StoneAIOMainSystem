@@ -18,7 +18,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Send, MessageSquare, Mail, MessageCircle, Globe, Plus, Archive, ArchiveRestore, Clock } from 'lucide-react';
-import { useUser } from '@clerk/clerk-react';
+import { useUser } from '@clerk/react';
 import { getSelectedWorkspaceId } from '../../../lib/workspaceSelection';
 import { loadDraft, saveDraft, clearDraft, type DraftScope } from '../../../lib/inboxDrafts';
 import NewEmailConversationModal from './NewEmailConversationModal';
