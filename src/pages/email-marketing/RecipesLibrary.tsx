@@ -189,7 +189,7 @@ export function RecipesLibrary() {
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>
             {!preflight.planOk && <>Recipes need the {preflight.requiredPlan} plan. </>}
-            {!preflight.mailboxOk && <>No sending mailbox is connected — connect Gmail or Outlook in Settings → Email Outreach so recipe emails can send from your inbox.</>}
+            {!preflight.mailboxOk && <>No sending mailbox is connected — connect Gmail in Settings → Email Outreach so recipe emails can send from your inbox.</>}
           </span>
         </div>
       )}

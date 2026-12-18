@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { db } from '../../infrastructure/database/client.js';
+import { isPlatformAdmin } from '../services/billing/access.js';
 
 const router = Router();
 
@@ -133,6 +134,39 @@ router.delete('/:id', async (req, res) => {
     res.json({ success: true, id: existing.id });
   } catch (e) {
     console.error('[Feedback delete]', e);
+    res.status(500).json({ error: String(e) });
+  }
+});
+
+// Phase 6b (legal/support audit P0): operator inbox. Feedback lands in
+// the submitter's workspace; without this the Stone AIO team cannot see
+// support/legal requests the UI and legal pages route here.
+router.get('/admin/inbox', async (req, res) => {
+  try {
+    if (!isPlatformAdmin((req as any).userId)) return res.status(403).json({ error: 'Platform admin only' });
+    const where: Record<string, unknown> = {};
+    if (typeof req.query.status === 'string' && STATUSES.includes(req.query.status)) where.status = req.query.status;
+    if (typeof req.query.kind === 'string' && KINDS.includes(req.query.kind)) where.kind = req.query.kind;
+    const limit = Math.min(Math.max(parseInt(String(req.query.limit ?? '100'), 10) || 100, 1), 500);
+    const items = await db.feedbackItem.findMany({ where, orderBy: { createdAt: 'desc' }, take: limit });
+    const openCount = await db.feedbackItem.count({ where: { status: 'open' } });
+    res.json({ items, openCount });
+  } catch (e) {
+    console.error('[Feedback admin inbox]', e);
+    res.status(500).json({ error: String(e) });
+  }
+});
+
+router.patch('/admin/inbox/:id', async (req, res) => {
+  try {
+    if (!isPlatformAdmin((req as any).userId)) return res.status(403).json({ error: 'Platform admin only' });
+    if (!STATUSES.includes(req.body?.status)) return res.status(400).json({ error: 'Invalid feedback status' });
+    const existing = await db.feedbackItem.findUnique({ where: { id: req.params.id }, select: { id: true } });
+    if (!existing) return res.status(404).json({ error: 'Feedback item not found' });
+    const item = await db.feedbackItem.update({ where: { id: existing.id }, data: { status: req.body.status } });
+    res.json(item);
+  } catch (e) {
+    console.error('[Feedback admin update]', e);
     res.status(500).json({ error: String(e) });
   }
 });

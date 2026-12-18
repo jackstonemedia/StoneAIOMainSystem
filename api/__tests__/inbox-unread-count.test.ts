@@ -30,6 +30,7 @@ vi.mock('../../infrastructure/database/client.js', () => ({
     inboxMention: { create: vi.fn(async () => ({})) },
     inboxConversation: {
       findUnique: vi.fn(async () => state.conversation),
+      findFirst: vi.fn(async ({ where }: any) => (where.workspaceId === 'ws_test' ? { id: where.id } : null)),
       update: vi.fn(async ({ where, data }: any) => {
         state.conversationUpdates.push({ where, data });
         return { id: where.id, ...data };

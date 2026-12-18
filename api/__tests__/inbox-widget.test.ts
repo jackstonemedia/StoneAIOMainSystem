@@ -57,6 +57,9 @@ vi.mock('../../infrastructure/database/client.js', () => {
       $transaction: vi.fn(async (fn: any) => fn(tx)),
       inboxChannel: {
         findUnique: vi.fn(async ({ where }: any) => stores.channels.get(where.embedToken) ?? null),
+        findFirst: vi.fn(async ({ where }: any) =>
+          [...stores.channels.values()].find((c) => c.id === where.id && c.workspaceId === where.workspaceId) ?? null,
+        ),
         findMany: vi.fn(async ({ where }: any) =>
           [...stores.channels.values()].filter((c) => c.workspaceId === where.workspaceId),
         ),
@@ -87,6 +90,10 @@ vi.mock('../../infrastructure/database/client.js', () => {
       },
       inboxConversation: {
         findUnique: vi.fn(async ({ where }: any) => stores.conversations.get(where.id) ?? null),
+        findFirst: vi.fn(async ({ where }: any) => {
+          const row = stores.conversations.get(where.id);
+          return row && row.workspaceId === where.workspaceId ? row : null;
+        }),
         update: vi.fn(async ({ where, data }: any) => {
           const row = stores.conversations.get(where.id);
           Object.assign(row, data);

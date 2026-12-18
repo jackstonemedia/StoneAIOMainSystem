@@ -12,6 +12,26 @@ const TOTP_TOLERANCE_SECONDS = 30;
 
 const router = Router();
 
+// Phase 6b (security audit H1): per-user+IP failed-code lockout for all
+// TOTP endpoints. In-memory is fine for the single-replica launch; move
+// to Redis with the shared rate-limit store before multi-instance.
+const totpFailures = new Map<string, { count: number; resetAt: number }>();
+function totpLocked(req: any, userId: string): boolean {
+  const key = `${userId}:${req.ip ?? ''}`;
+  const rec = totpFailures.get(key);
+  return !!rec && rec.resetAt > Date.now() && rec.count >= 5;
+}
+function totpRecordFailure(req: any, userId: string) {
+  const key = `${userId}:${req.ip ?? ''}`;
+  const now = Date.now();
+  const rec = totpFailures.get(key);
+  if (!rec || rec.resetAt <= now) totpFailures.set(key, { count: 1, resetAt: now + 5 * 60_000 });
+  else rec.count += 1;
+}
+function totpClearFailures(req: any, userId: string) {
+  totpFailures.delete(`${userId}:${req.ip ?? ''}`);
+}
+
 // ── Workspace ─────────────────────────────────────────────────────────────────
 router.get('/workspace', async (req, res) => {
   try {
@@ -285,6 +305,13 @@ router.get('/2fa/setup', async (req, res) => {
   try {
     const userId = (req as any).userId as string | undefined;
     if (!userId) return res.status(401).json({ error: 'Not authenticated' });
+    // H1: setup must never silently disable an enabled 2FA — a stolen
+    // session is exactly the threat 2FA exists for. Disabling requires
+    // the current code via DELETE /2fa first.
+    const existing = await db.userTwoFactor.findUnique({ where: { userId } });
+    if (existing?.enabled) {
+      return res.status(409).json({ error: '2FA is already enabled. Disable it with your current code before setting up again.' });
+    }
     const secret = generateSecret();
     const otpUri = generateURI({ issuer: 'StoneAIO', label: userId, secret });
     const qrCodeUrl = await QRCode.toDataURL(otpUri);
@@ -308,6 +335,7 @@ router.post('/2fa/verify', async (req, res) => {
   try {
     const userId = (req as any).userId as string | undefined;
     if (!userId) return res.status(401).json({ error: 'Not authenticated' });
+    if (totpLocked(req, userId)) return res.status(429).json({ error: 'Too many failed codes. Wait 5 minutes and try again.' });
     const row = await db.userTwoFactor.findUnique({ where: { userId } });
     if (!row) {
       return res.status(400).json({ error: 'Set up 2FA first — no secret is stored for this account.' });
@@ -318,8 +346,10 @@ router.post('/2fa/verify', async (req, res) => {
       epochTolerance: TOTP_TOLERANCE_SECONDS,
     }).valid;
     if (!ok) {
+      totpRecordFailure(req, userId);
       return res.status(400).json({ error: 'Invalid code. Check your authenticator app and try again.' });
     }
+    totpClearFailures(req, userId);
     await db.userTwoFactor.update({
       where: { userId },
       data: { enabled: true, enabledAt: new Date() },
@@ -354,6 +384,7 @@ router.post('/2fa/challenge', async (req, res) => {
   try {
     const userId = (req as any).userId as string | undefined;
     if (!userId) return res.status(401).json({ error: 'Not authenticated' });
+    if (totpLocked(req, userId)) return res.status(429).json({ error: 'Too many failed codes. Wait 5 minutes and try again.' });
     const row = await db.userTwoFactor.findUnique({ where: { userId } });
     if (!row?.enabled) {
       return res.status(400).json({ error: 'Two-factor authentication is not enabled for this account.' });
@@ -364,8 +395,10 @@ router.post('/2fa/challenge', async (req, res) => {
       epochTolerance: TOTP_TOLERANCE_SECONDS,
     }).valid;
     if (!ok) {
+      totpRecordFailure(req, userId);
       return res.status(400).json({ error: 'Invalid code. Check your authenticator app and try again.' });
     }
+    totpClearFailures(req, userId);
     const sessionId = getSessionId(req);
     if (!sessionId) {
       return res.status(400).json({ error: 'Could not identify this sign-in session. Sign in again.' });
@@ -387,6 +420,7 @@ router.delete('/2fa', async (req, res) => {
   try {
     const userId = (req as any).userId as string | undefined;
     if (!userId) return res.status(401).json({ error: 'Not authenticated' });
+    if (totpLocked(req, userId)) return res.status(429).json({ error: 'Too many failed codes. Wait 5 minutes and try again.' });
     const row = await db.userTwoFactor.findUnique({ where: { userId } });
     if (!row?.enabled) return res.status(400).json({ error: '2FA is not enabled for this account.' });
     if (!code || String(code).length !== 6) {
@@ -397,7 +431,8 @@ router.delete('/2fa', async (req, res) => {
       secret: decryptString(row.secretEncrypted),
       epochTolerance: TOTP_TOLERANCE_SECONDS,
     }).valid;
-    if (!ok) return res.status(400).json({ error: 'Invalid code.' });
+    if (!ok) { totpRecordFailure(req, userId); return res.status(400).json({ error: 'Invalid code.' }); }
+    totpClearFailures(req, userId);
     await db.userTwoFactor.delete({ where: { userId } });
     res.json({ success: true, message: '2FA disabled' });
   } catch (e) {

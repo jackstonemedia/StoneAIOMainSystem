@@ -36,6 +36,7 @@ import { checkDomainDns, isReservedDomain } from './sending-domain.service.js';
 import { buildAbTestConfig, buildCtaVariantBody, effectiveAbMode, type AbTestPlan } from './ab-test.service.js';
 import { validateColdFormat } from './cold-outreach.service.js';
 import { resolveRecipients, type ListHints, type RecipientSourceType } from './recipients.service.js';
+import { createUnsubscribeToken } from '../../lib/crypto-tokens.js';
 
 export class SendError extends Error {
   status: number;
@@ -293,9 +294,11 @@ export async function runSendChecks(
 }
 
 function unsubscribeUrlFor(workspaceId: string, contactId: string): string {
-  const baseUrl = (env as any).VITE_APP_URL || 'http://localhost:3000';
-  const token = Buffer.from(`${workspaceId}:${contactId}`).toString('base64url');
-  return `${baseUrl}/unsubscribe/${token}`;
+  // Phase 6b (security audit H4): must be the HMAC-signed token the
+  // unsubscribe handler accepts — the old unsigned base64url form made
+  // sequence/reaction footer unsubscribe links return 400.
+  const baseUrl = env.PUBLIC_APP_URL || process.env.PUBLIC_APP_URL || (env as any).VITE_APP_URL || 'http://localhost:4000';
+  return `${baseUrl}/unsubscribe/${createUnsubscribeToken(workspaceId, contactId)}`;
 }
 
 /** Render the final send HTML: body + locked footer, links wrapped for tracking. */
