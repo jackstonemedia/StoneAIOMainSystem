@@ -24,6 +24,10 @@ export const envSchema = z.object({
   AI_KILL_SWITCH: z.string().optional(),
   AI_DAILY_WORKSPACE_TOKEN_CAP: z.string().optional(),
   AI_DAILY_WORKSPACE_ACTION_CAP: z.string().optional(),
+  // Web search (Exa, one provider). Optional at boot: unset =
+  // web_search tool answers honest unavailable, never fake results.
+  EXA_API_KEY: z.string().optional(),
+  WEB_SEARCH_DAILY_WORKSPACE_CAP: z.string().optional(),
 
   // Messaging
   TWILIO_ACCOUNT_SID: z.string().optional(),
@@ -172,6 +176,7 @@ export function productionConfigWarnings(e: Env): string[] {
   if (!e.SENTRY_DSN) w.push('SENTRY_DSN unset — server errors are NOT reported to Sentry.');
   if (!e.PLATFORM_ADMIN_USER_IDS) w.push('PLATFORM_ADMIN_USER_IDS empty — nobody can create beta access links or extend grants.');
   if (!e.DEEPINFRA_API_KEY && !e.QWEN_API_KEY) w.push('DEEPINFRA_API_KEY unset — AI surfaces show honest unavailable states.');
+  if (!e.EXA_API_KEY) w.push('EXA_API_KEY unset — AI web search answers honest unavailable until the key is added.');
   if (!e.GMAIL_CLIENT_ID) w.push('Gmail OAuth unset — no mailbox can connect; email sending is unavailable.');
   if (!e.REDIS_URL && e.ALLOW_NO_REDIS !== 'true') w.push('REDIS_URL unset — queues/realtime run in-process (single instance only). Set REDIS_URL or ALLOW_NO_REDIS=true to acknowledge.');
   if (!e.STRIPE_SECRET_KEY) w.push('STRIPE_SECRET_KEY unset — checkout/portal answer honest 503; beta access links still work.');

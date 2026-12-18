@@ -103,7 +103,9 @@ export default function TermsOfService() {
         (authentication), Stripe (payments), our hosting provider, and
         DeepInfra (hosting the Qwen AI model that powers AI
         features; relevant workspace content is sent there to generate
-        responses). Their own terms and privacy policies apply to their
+        responses), and Exa (web search; search queries are sent there
+        when the AI agent searches the web). Their own terms and
+        privacy policies apply to their
         services. We are not responsible for third-party outages or changes.
       </P>
       <H>8. Availability and liability</H>
