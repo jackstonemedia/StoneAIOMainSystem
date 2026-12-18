@@ -13,7 +13,7 @@ function P({ children }: { children: React.ReactNode }) {
 
 export default function PrivacyPolicy() {
   return (
-    <LegalLayout title="Privacy Policy" updated="October 27, 2026">
+    <LegalLayout title="Privacy Policy" updated="December 17, 2026">
       <P>
         This policy explains what Stone AIO collects, how it is used, and the
         choices you have. Stone AI Platform (“we”, “us”) operates the Service.
@@ -25,18 +25,22 @@ export default function PrivacyPolicy() {
         create or connect. Billing data: payment is processed by Stripe; we
         store only your Stripe customer and subscription identifiers, never
         your full card number. Usage data: pages visited, features used, and
-        AI token usage for metering your plan. If you connect a mailbox
-        (Gmail, Outlook), we access messages only as needed for the features
-        you use, such as reading threads for drafts or sending on your behalf.
+        AI token usage for metering your plan. If you connect a Gmail
+        mailbox, we access messages only as needed for the features you
+        use, such as reading threads for drafts or sending on your behalf.
+        We use essential cookies/local storage for sign-in and workspace
+        selection; we do not use advertising trackers.
       </P>
       <H>2. How AI processing works</H>
       <P>
         When you use the AI agent, copilots, or AI campaign tools, the relevant
         workspace content (for example, a conversation thread or a campaign
-        brief) is sent to our AI model provider to generate a response. The
+        brief) is sent to our AI model provider — Alibaba Cloud Model
+        Studio, running the Qwen model — to generate a response. The
         provider processes it to produce the output. We are verifying the
         provider’s data-retention terms and will update this policy with
-        the confirmed terms; until then we make no zero-retention claim.
+        the confirmed terms; until then we make no zero-retention or
+        no-training claim.
         The agent’s
         memory stores only short statements you or your corrections create,
         visible and deletable from Settings, and never shared across
@@ -52,9 +56,11 @@ export default function PrivacyPolicy() {
       <H>4. Third parties</H>
       <P>
         We share data only with the processors needed to run the Service:
-        Stripe (payments), Clerk (authentication), our hosting provider, and
-        our AI model provider (generation only, as above). Connected mailbox
-        and channel providers receive only what you authorize them to receive.
+        Stripe (payments), Clerk (authentication), our hosting and database
+        providers, Alibaba Cloud Model Studio (AI generation only, as
+        above), Google (Gmail, only for a mailbox you connect), and Sentry
+        (error reporting, if enabled). If you join our Discord community,
+        Discord processes what you post there under its own policy.
         We may disclose data if required by law or to protect the Service and
         its users.
       </P>
@@ -78,7 +84,8 @@ export default function PrivacyPolicy() {
         data from the app, disconnect connected mailboxes and channels, and
         opt out of non-essential communications. Depending on your location,
         you may have additional rights under applicable privacy law; contact
-        us through the app’s support channel to exercise them.
+        us through the app’s feedback/support channel or our Discord
+        community to exercise them.
       </P>
       <H>8. Changes</H>
       <P>
