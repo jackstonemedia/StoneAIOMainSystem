@@ -18,6 +18,15 @@ const envSchema = z.object({
   GEMINI_INTERVIEW_MODEL: z.string().optional(),
   GEMINI_SUMMARY_MODEL: z.string().optional(),
 
+  // Qwen single-model launch AI (packages/ai/qwen-client.ts). All
+  // optional at boot: unconfigured Qwen is an honest AI-unavailable
+  // state, never a server crash. QWEN_MODEL, when set, must be exactly
+  // qwen4-35b-a3b — validated in the client so a wrong value fails AI
+  // calls loudly instead of taking the whole server down.
+  QWEN_API_KEY: z.string().optional(),
+  QWEN_BASE_URL: z.string().optional(),
+  QWEN_MODEL: z.string().optional(),
+
   // Voice
   RETELL_API_KEY: z.string().optional(),
 
