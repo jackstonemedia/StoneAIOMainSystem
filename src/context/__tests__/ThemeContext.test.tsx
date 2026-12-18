@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { ThemeProvider, THEMES, useTheme } from '../ThemeContext';
+import { ThemeProvider, THEMES, migrateTheme, useTheme } from '../ThemeContext';
 
 function ThemeHarness() {
   const { theme, setTheme } = useTheme();
@@ -64,6 +64,28 @@ describe('ThemeProvider', () => {
     expect(screen.getByTestId('current-theme')).toHaveTextContent('inbox-dark');
     expect(document.documentElement).toHaveClass('theme-inbox-dark');
     expect(localStorage.getItem('stone-aio-theme')).toBe('inbox-dark');
+  });
+
+  it('offers exactly the three themes Jack picked', () => {
+    expect(THEMES.map(t => t.id)).toEqual(['graphite-dark', 'graphite-light', 'inbox-dark']);
+    expect(THEMES.map(t => t.name)).toEqual(['Graphite Silver Dark', 'Graphite Silver Light', 'Inbox Dark']);
+  });
+
+  it('migrates legacy stored themes', () => {
+    expect(migrateTheme('light')).toBe('graphite-light');
+    expect(migrateTheme('default')).toBe('graphite-light');
+    expect(migrateTheme('dark')).toBe('graphite-dark');
+    expect(migrateTheme('inbox-dark')).toBe('inbox-dark');
+    expect(migrateTheme(null)).toBe('graphite-dark');
+    expect(migrateTheme('bogus')).toBe('graphite-dark');
+  });
+
+  it('defaults new users to Graphite Silver Dark and persists migration', () => {
+    localStorage.setItem('stone-aio-theme', 'dark');
+    render(<ThemeProvider><ThemeHarness /></ThemeProvider>);
+    expect(screen.getByTestId('current-theme')).toHaveTextContent('graphite-dark');
+    expect(document.documentElement).toHaveClass('theme-graphite-dark');
+    expect(localStorage.getItem('stone-aio-theme')).toBe('graphite-dark');
   });
 
   it('defines the global class name used by the Inbox Dark theme', () => {

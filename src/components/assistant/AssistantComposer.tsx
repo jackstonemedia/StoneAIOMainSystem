@@ -295,17 +295,17 @@ export function AssistantComposer({
           }}
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
-          className={`relative rounded-2xl md:rounded-[20px] bg-[#2A2A2B] border border-transparent focus-within:border-[#3E3E3E] transition-all p-3.5 md:p-4 shadow-sm flex flex-col justify-between min-h-[105px] md:min-h-[115px] ${
+          className={`relative rounded-2xl md:rounded-[20px] bg-surface-hover border border-transparent focus-within:border-border transition-all p-3.5 md:p-4 shadow-sm flex flex-col justify-between min-h-[105px] md:min-h-[115px] ${
             isDragging ? 'border-primary ring-2 ring-primary/30' : ''
           }`}
         >
           {/* Attachment Chips Header */}
           {attachments.length > 0 && (
-            <div className="flex flex-wrap gap-2 pb-2 mb-2 border-b border-[#3E3E3E]/60">
+            <div className="flex flex-wrap gap-2 pb-2 mb-2 border-b border-border/60">
               {attachments.map((att, idx) => (
                 <div
                   key={idx}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#333334] border border-[#444445] text-xs text-[#ECECEC] group"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-hover border border-border text-xs text-text-main group"
                 >
                   {att.type === 'image' ? (
                     <ImageIcon className="w-3.5 h-3.5 text-blue-400" />
@@ -313,14 +313,14 @@ export function AssistantComposer({
                     <FileText className="w-3.5 h-3.5 text-amber-400" />
                   )}
                   <span className="truncate max-w-[140px] font-medium">{att.name}</span>
-                  <span className="text-[10px] text-[#8E8E8E]">
+                  <span className="text-[10px] text-text-main">
                     ({Math.round(att.size / 1024)} KB)
                   </span>
                   <button
                     type="button"
                     onClick={() => removeAttachment(idx)}
                     aria-label="Remove attachment"
-                    className="p-0.5 rounded-full hover:bg-white/10 text-[#8E8E8E] hover:text-white transition"
+                    className="p-0.5 rounded-full hover:bg-white/10 text-text-main hover:text-text-main transition"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -333,7 +333,7 @@ export function AssistantComposer({
           <div className="relative flex-1 w-full min-h-[40px]">
             {!input && (
               <div
-                className={`absolute top-0 left-0 pointer-events-none text-[#7A7A7D] text-[15px] leading-relaxed select-none transition-opacity duration-300 ${
+                className={`absolute top-0 left-0 pointer-events-none text-text-muted text-[15px] leading-relaxed select-none transition-opacity duration-300 ${
                   fadeState === 'fading' ? 'opacity-0' : 'opacity-100'
                 }`}
               >
@@ -349,7 +349,7 @@ export function AssistantComposer({
               placeholder={placeholder || ROTATING_CAPABILITIES[capabilityIndex]}
               aria-label={placeholder || ROTATING_CAPABILITIES[capabilityIndex]}
               disabled={disabled}
-              className="w-full h-full bg-transparent text-[#ECECEC] text-[15px] leading-relaxed resize-none outline-none p-0 border-0 focus:ring-0 overflow-y-auto"
+              className="w-full h-full bg-transparent text-text-main text-[15px] leading-relaxed resize-none outline-none p-0 border-0 focus:ring-0 overflow-y-auto"
             />
           </div>
 
@@ -361,7 +361,7 @@ export function AssistantComposer({
               onClick={() => fileInputRef.current?.click()}
               aria-label="Add files"
               title="Attach images, documents or files"
-              className="p-1 text-[#8A8A8D] hover:text-white transition-colors cursor-pointer"
+              className="p-1 text-text-muted hover:text-text-main transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" />
             </button>
@@ -373,7 +373,7 @@ export function AssistantComposer({
                 onClick={toggleRecording}
                 aria-label={isRecording ? 'Stop voice recording' : 'Voice input'}
                 title={isRecording ? 'Listening... click to stop' : 'Voice input'}
-                className={`p-1 text-[#8A8A8D] hover:text-white transition-colors cursor-pointer ${
+                className={`p-1 text-text-muted hover:text-text-main transition-colors cursor-pointer ${
                   isRecording ? 'text-rose-400 animate-pulse' : ''
                 }`}
               >
@@ -412,24 +412,24 @@ export function AssistantComposer({
           }}
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
-          className={`relative rounded-2xl bg-[#2A2A2B] border border-transparent focus-within:border-[#3E3E3E] transition-all px-4 py-2 shadow-sm flex items-center gap-2 min-h-[44px] ${
+          className={`relative rounded-2xl bg-surface-hover border border-transparent focus-within:border-border transition-all px-4 py-2 shadow-sm flex items-center gap-2 min-h-[44px] ${
             isDragging ? 'border-primary ring-2 ring-primary/30' : ''
           }`}
         >
           {/* Attachment Chips Header if present */}
           {attachments.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 shrink-0 pr-1 border-r border-[#3E3E3E]/60">
+            <div className="flex flex-wrap gap-1.5 shrink-0 pr-1 border-r border-border/60">
               {attachments.map((att, idx) => (
                 <span
                   key={idx}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#333334] text-[11px] text-[#ECECEC]"
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface-hover text-[11px] text-text-main"
                 >
                   <span className="truncate max-w-[80px]">{att.name}</span>
                   <button
                     type="button"
                     onClick={() => removeAttachment(idx)}
                     aria-label="Remove attachment"
-                    className="hover:text-white"
+                    className="hover:text-text-main"
                   >
                     <X className="w-2.5 h-2.5" />
                   </button>
@@ -441,7 +441,7 @@ export function AssistantComposer({
           {/* Textarea inside slim pill */}
           <div className="relative flex-1 w-full min-h-[24px] flex items-center">
             {!input && (
-              <div className="absolute left-0 pointer-events-none text-[#7A7A7D] text-[14.5px] select-none">
+              <div className="absolute left-0 pointer-events-none text-text-muted text-[14.5px] select-none">
                 {placeholder || 'Reply'}
               </div>
             )}
@@ -455,7 +455,7 @@ export function AssistantComposer({
               placeholder={placeholder || 'Reply'}
               aria-label={placeholder || 'Reply'}
               disabled={disabled}
-              className="w-full bg-transparent text-[#ECECEC] text-[14.5px] leading-snug resize-none outline-none p-0 border-0 focus:ring-0 max-h-[120px] overflow-y-auto"
+              className="w-full bg-transparent text-text-main text-[14.5px] leading-snug resize-none outline-none p-0 border-0 focus:ring-0 max-h-[120px] overflow-y-auto"
             />
           </div>
 
@@ -478,7 +478,7 @@ export function AssistantComposer({
               className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
                 hasSendContent
                   ? 'bg-white text-black hover:bg-neutral-200 cursor-pointer'
-                  : 'text-[#555558] cursor-default'
+                  : 'text-text-muted cursor-default'
               }`}
             >
               <CornerDownLeft className="w-3.5 h-3.5 stroke-[2.2]" />
@@ -488,21 +488,21 @@ export function AssistantComposer({
       )}
 
       {/* Outer Bottom Row: Tools/Project on Bottom Left, Disclaimer in Center (Active thread), Model & Mode on Bottom Right */}
-      <div className="flex items-center justify-between text-xs text-[#8A8A8D] px-2 pt-2.5 select-none">
+      <div className="flex items-center justify-between text-xs text-text-muted px-2 pt-2.5 select-none">
         {/* Bottom Left: Project Dropdown (Empty State) or Tools Row (Active Thread) */}
         {isCenteredEmptyState ? (
           <div ref={projectMenuRef} className="relative">
             <button
               type="button"
               onClick={() => setProjectMenuOpen(!projectMenuOpen)}
-              className="flex items-center gap-1.5 text-[12px] font-medium text-[#8A8A8D] hover:text-white transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 text-[12px] font-medium text-text-muted hover:text-text-main transition-colors cursor-pointer"
             >
               <span>{selectedProject ? selectedProject.name : 'Project'}</span>
-              <ChevronDown className={`w-3 h-3 text-[#8A8A8D] transition-transform ${projectMenuOpen ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`w-3 h-3 text-text-muted transition-transform ${projectMenuOpen ? 'rotate-180' : ''}`} />
             </button>
 
             {projectMenuOpen && (
-              <div className="absolute bottom-full left-0 mb-2 w-52 rounded-xl bg-[#2A2A2B] border border-[#3E3E3E] shadow-xl p-1 z-50 text-xs animate-in fade-in zoom-in-95">
+              <div className="absolute bottom-full left-0 mb-2 w-52 rounded-xl bg-surface-hover border border-border shadow-xl p-1 z-50 text-xs animate-in fade-in zoom-in-95">
                 <button
                   type="button"
                   onClick={() => {
@@ -511,11 +511,11 @@ export function AssistantComposer({
                     setProjectMenuOpen(false);
                   }}
                   className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-colors ${
-                    !currentProjectId ? 'bg-[#3A3A3B] text-white font-medium' : 'text-[#8A8A8D] hover:text-white hover:bg-[#343435]'
+                    !currentProjectId ? 'bg-surface-hover text-text-main font-medium' : 'text-text-muted hover:text-text-main hover:bg-surface-hover'
                   }`}
                 >
                   <span>No project (General)</span>
-                  {!currentProjectId && <Check className="w-3.5 h-3.5 text-white" />}
+                  {!currentProjectId && <Check className="w-3.5 h-3.5 text-text-main" />}
                 </button>
 
                 {projects.map((proj) => (
@@ -528,22 +528,22 @@ export function AssistantComposer({
                       setProjectMenuOpen(false);
                     }}
                     className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-colors ${
-                      currentProjectId === proj.id ? 'bg-[#3A3A3B] text-white font-medium' : 'text-[#8A8A8D] hover:text-white hover:bg-[#343435]'
+                      currentProjectId === proj.id ? 'bg-surface-hover text-text-main font-medium' : 'text-text-muted hover:text-text-main hover:bg-surface-hover'
                     }`}
                   >
                     <span className="truncate">{proj.name}</span>
-                    {currentProjectId === proj.id && <Check className="w-3.5 h-3.5 text-white" />}
+                    {currentProjectId === proj.id && <Check className="w-3.5 h-3.5 text-text-main" />}
                   </button>
                 ))}
 
-                <div className="border-t border-[#3E3E3E] my-1 pt-1">
+                <div className="border-t border-border my-1 pt-1">
                   <button
                     type="button"
                     onClick={() => {
                       setProjectMenuOpen(false);
                       navigate('/assistant/projects');
                     }}
-                    className="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-left text-primary hover:bg-[#343435] transition-colors"
+                    className="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-left text-primary hover:bg-surface-hover transition-colors"
                   >
                     <Folder className="w-3.5 h-3.5" />
                     <span>Manage Projects</span>
@@ -559,7 +559,7 @@ export function AssistantComposer({
               onClick={() => fileInputRef.current?.click()}
               aria-label="Add files"
               title="Attach files"
-              className="text-[#8A8A8D] hover:text-white transition-colors cursor-pointer"
+              className="text-text-muted hover:text-text-main transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" />
             </button>
@@ -568,7 +568,7 @@ export function AssistantComposer({
               onClick={toggleRecording}
               aria-label="Voice input"
               title="Voice input"
-              className={`p-1 text-[#8A8A8D] hover:text-white transition-colors cursor-pointer ${
+              className={`p-1 text-text-muted hover:text-text-main transition-colors cursor-pointer ${
                 isRecording ? 'text-rose-400 animate-pulse' : ''
               }`}
             >
@@ -580,12 +580,12 @@ export function AssistantComposer({
         {/* Center: Disclaimer in Active Chat & Character Counter */}
         <div className="flex items-center gap-2">
           {!isCenteredEmptyState && (
-            <div className="hidden sm:block text-[11px] text-[#71717A] tracking-tight">
+            <div className="hidden sm:block text-[11px] text-text-muted tracking-tight">
               Stone AI can make mistakes. Check important info.
             </div>
           )}
           {isNearLimit && (
-            <span className={`font-mono text-[10px] ${isOverLimit ? 'text-rose-500 font-semibold' : 'text-[#8A8A8D]'}`}>
+            <span className={`font-mono text-[10px] ${isOverLimit ? 'text-rose-500 font-semibold' : 'text-text-muted'}`}>
               {charCount.toLocaleString()} / {maxChars.toLocaleString()}
             </span>
           )}
@@ -594,14 +594,14 @@ export function AssistantComposer({
         {/* Bottom Right: Agent label & thinking mode */}
         <div className="flex items-center gap-3">
           {/* Honest agent label — backend model is not user-selectable at launch */}
-          <span className="text-[12px] font-medium text-[#8A8A8D]">AI Agent</span>
+          <span className="text-[12px] font-medium text-text-muted">AI Agent</span>
 
           {/* Mode Selector: Auto / Deep Thinking / Standard */}
           <div ref={modeMenuRef} className="relative">
             <button
               type="button"
               onClick={() => setModeMenuOpen(!modeMenuOpen)}
-              className="text-[12px] font-medium text-[#8A8A8D] hover:text-white transition-colors cursor-pointer flex items-center gap-1"
+              className="text-[12px] font-medium text-text-muted hover:text-text-main transition-colors cursor-pointer flex items-center gap-1"
             >
               <span>
                 {thinkingMode === 'deep' ? 'Deep Thinking' : thinkingMode === 'standard' ? 'Standard' : 'Auto'}
@@ -609,7 +609,7 @@ export function AssistantComposer({
             </button>
 
             {modeMenuOpen && (
-              <div className="absolute bottom-full right-0 mb-2 w-48 rounded-xl bg-[#2A2A2B] border border-[#3E3E3E] shadow-xl p-1 z-50 text-xs animate-in fade-in zoom-in-95">
+              <div className="absolute bottom-full right-0 mb-2 w-48 rounded-xl bg-surface-hover border border-border shadow-xl p-1 z-50 text-xs animate-in fade-in zoom-in-95">
                 {[
                   { id: 'auto', label: 'Auto', desc: 'Balanced intelligence & speed', think: 'auto' },
                   { id: 'deep', label: 'Deep Thinking', desc: 'Extended reasoning chain', think: 'extended' },
@@ -624,14 +624,14 @@ export function AssistantComposer({
                       setModeMenuOpen(false);
                     }}
                     className={`w-full flex items-start justify-between px-2.5 py-2 rounded-lg text-left transition-colors ${
-                      thinkingMode === item.id ? 'bg-[#3A3A3B] text-white font-medium' : 'text-[#8A8A8D] hover:text-white hover:bg-[#343435]'
+                      thinkingMode === item.id ? 'bg-surface-hover text-text-main font-medium' : 'text-text-muted hover:text-text-main hover:bg-surface-hover'
                     }`}
                   >
                     <div>
-                      <div className="text-[12px] font-medium text-white">{item.label}</div>
-                      <div className="text-[10px] text-[#7A7A7D]">{item.desc}</div>
+                      <div className="text-[12px] font-medium text-text-main">{item.label}</div>
+                      <div className="text-[10px] text-text-muted">{item.desc}</div>
                     </div>
-                    {thinkingMode === item.id && <Check className="w-3.5 h-3.5 text-white mt-0.5" />}
+                    {thinkingMode === item.id && <Check className="w-3.5 h-3.5 text-text-main mt-0.5" />}
                   </button>
                 ))}
               </div>

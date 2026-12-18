@@ -72,7 +72,7 @@ export function MarkdownRenderer({ content }: MarkdownRendererProps) {
             </div>
           ),
           thead: ({ children }) => (
-            <thead className="bg-[#22252B] sticky top-0 z-10">{children}</thead>
+            <thead className="bg-surface sticky top-0 z-10">{children}</thead>
           ),
           th: ({ children }) => (
             <th className="px-3.5 py-2.5 font-semibold text-text-main border-b border-border text-[12px] tracking-wide whitespace-nowrap">
@@ -111,14 +111,14 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
   };
 
   return (
-    <div className="my-3 rounded-lg overflow-hidden border border-border bg-[#18181b] text-zinc-100 font-mono text-[13px]">
-      <div className="flex items-center justify-between px-3.5 py-1.5 bg-[#27272a] text-zinc-400 text-xs border-b border-zinc-700/50">
+    <div className="my-3 rounded-lg overflow-hidden border border-border bg-surface text-zinc-100 font-mono text-[13px]">
+      <div className="flex items-center justify-between px-3.5 py-1.5 bg-surface text-zinc-400 text-xs border-b border-zinc-700/50">
         <span className="uppercase tracking-wider font-semibold text-[11px]">{language}</span>
         <button
           type="button"
           onClick={handleCopy}
           aria-label="Copy code"
-          className="flex items-center gap-1.5 px-2 py-0.5 rounded text-xs text-zinc-300 hover:text-white hover:bg-zinc-700/60 transition-colors"
+          className="flex items-center gap-1.5 px-2 py-0.5 rounded text-xs text-zinc-300 hover:text-text-main hover:bg-zinc-700/60 transition-colors"
         >
           {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
           <span>{copied ? 'Copied' : 'Copy code'}</span>
