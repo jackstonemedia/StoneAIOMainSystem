@@ -84,6 +84,7 @@ import cron from 'node-cron';
 // ── Infrastructure ────────────────────────────────────────────────────────────
 import { db }  from './infrastructure/database/client.js';
 import { env } from './infrastructure/config/env.js';
+import { productionCspDirectives } from './infrastructure/config/csp.js';
 import { FEATURES } from './infrastructure/config/features.js';
 
 // ── Native Engine Services ──────────────────────────────────────────────────
@@ -131,19 +132,13 @@ async function startServer() {
   // ── Security + perf middleware ────────────────────────────────────────────
   // CSP: disabled in dev (Vite handles it), re-enabled in production for XSS protection
   app.use(helmet({
+    // Directives live in infrastructure/config/csp.ts: Clerk production
+    // hosts are derived from the publishable key (clerk.<domain> /
+    // accounts.<domain>). The old "https://clerk.*" sources were invalid
+    // CSP and ignored, which CSP-blocked clerk-js and blanked the
+    // public landing page in production (2026-12-18).
     contentSecurityPolicy: env.NODE_ENV === 'production' ? {
-      directives: {
-        defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", "https://*.clerk.accounts.dev", "https://clerk.com", "https://clerk.*", "https://accounts.*", "https://challenges.cloudflare.com", "https://js.stripe.com"],
-        connectSrc: ["'self'", "https://*.clerk.accounts.dev", "https://clerk.com", "https://clerk.*", "https://accounts.*", "https://api.stripe.com", "https://*.sentry.io"],
-        frameSrc: ["'self'", "https://*.clerk.accounts.dev", "https://clerk.*", "https://accounts.*", "https://challenges.cloudflare.com", "https://js.stripe.com", "https://hooks.stripe.com"],
-        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-        fontSrc: ["'self'", "data:", "https://fonts.gstatic.com"],
-        imgSrc: ["'self'", "data:", "https://img.clerk.com", "https://*.stripe.com"],
-        workerSrc: ["'self'", "blob:"],
-        objectSrc: ["'none'"],
-        upgradeInsecureRequests: [],
-      },
+      directives: productionCspDirectives(env.VITE_CLERK_PUBLISHABLE_KEY),
     } : false,
   }));
   // ── CORS configuration ───────────────────────────────────────────────────
