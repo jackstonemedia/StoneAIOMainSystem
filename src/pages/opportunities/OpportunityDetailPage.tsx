@@ -637,7 +637,7 @@ export default function OpportunityDetailPage() {
                       </span>
                     </div>
                     <div className="p-4 rounded-[8px] bg-surface/40 border border-border/40 text-[13px] text-text-main shadow-sm rounded-tr-sm">
-                      <div className="prose prose-sm prose-invert" dangerouslySetInnerHTML={{ __html: evt.content }} />
+                      <div className="prose prose-sm text-text-main [--tw-prose-body:var(--text-main)] [--tw-prose-headings:var(--text-main)] [--tw-prose-bold:var(--text-main)] [--tw-prose-code:var(--text-main)] [--tw-prose-links:var(--accent-blue)] [--tw-prose-bullets:var(--text-muted)] [--tw-prose-counters:var(--text-muted)] [--tw-prose-quotes:var(--text-muted)] [--tw-prose-hr:var(--border)]" dangerouslySetInnerHTML={{ __html: evt.content }} />
                     </div>
                   </div>
                 ))}

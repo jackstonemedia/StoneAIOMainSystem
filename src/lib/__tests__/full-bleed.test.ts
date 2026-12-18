@@ -42,3 +42,20 @@ describe('full-bleed rollout', () => {
   });
 
 });
+
+const PROSE_PAGES = [
+  'src/components/crm/ActivityTimeline.tsx',
+  'src/components/editor/NotionEditor.tsx',
+  'src/pages/crm/CompanyDetail.tsx',
+  'src/pages/crm/ContactDetail.tsx',
+  'src/pages/opportunities/OpportunityDetailPage.tsx',
+  'src/pages/assistant/AssistantArtifactsPage.tsx',
+];
+
+describe('prose theme sweep', () => {
+  it.each(PROSE_PAGES)('%s binds prose to theme tokens, no prose-invert', (page) => {
+    const src = readFileSync(join(process.cwd(), page), 'utf8');
+    expect(src).not.toMatch(/prose-invert|prose-stone/);
+    expect(src).toContain('[--tw-prose-body:var(--text-main)]');
+  });
+});
