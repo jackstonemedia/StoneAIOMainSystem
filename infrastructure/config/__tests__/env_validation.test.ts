@@ -1,104 +1,53 @@
 import { describe, it, expect } from 'vitest';
-import { z } from 'zod';
+import { envSchema, productionConfigWarnings, type Env } from '../env.js';
 
-// Mirroring the env schema superRefine logic
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-  PORT: z.coerce.number().default(4000),
-  DATABASE_URL: z.string().default('file:./prisma/dev.db'),
-  CLERK_SECRET_KEY: z.string().optional(),
-  CHANNEL_ENCRYPTION_KEY: z.string().optional(),
-  VITE_APP_URL: z.string().default('http://localhost:5173'),
-}).superRefine((data, ctx) => {
-  if (data.NODE_ENV === 'production') {
-    if (!data.DATABASE_URL || data.DATABASE_URL.startsWith('file:') || data.DATABASE_URL.includes('sqlite') || data.DATABASE_URL.includes('dev.db')) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['DATABASE_URL'],
-        message: 'Production DATABASE_URL must be a PostgreSQL connection string (postgresql:// or postgres://), not SQLite or file:.'
-      });
-    }
+// Phase 6: test the REAL schema (the old copy drifted from production).
+const prodBase = {
+  NODE_ENV: 'production',
+  DATABASE_URL: 'postgresql://u:p@host:5432/db',
+  CLERK_SECRET_KEY: 'sk_live_123',
+  VITE_CLERK_PUBLISHABLE_KEY: 'pk_live_123',
+  CHANNEL_ENCRYPTION_KEY: 'a'.repeat(64),
+  PUBLIC_APP_URL: 'https://app.example.com',
+  TRACKING_SECRET: 't'.repeat(32),
+  OAUTH_STATE_SECRET: 'o'.repeat(32),
+};
 
-    if (!data.CLERK_SECRET_KEY || data.CLERK_SECRET_KEY.trim() === '') {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['CLERK_SECRET_KEY'],
-        message: 'CLERK_SECRET_KEY is strictly required in production mode.'
-      });
-    }
-
-    if (!data.CHANNEL_ENCRYPTION_KEY || data.CHANNEL_ENCRYPTION_KEY.length !== 64 || !/^[0-9a-fA-F]{64}$/.test(data.CHANNEL_ENCRYPTION_KEY)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['CHANNEL_ENCRYPTION_KEY'],
-        message: 'CHANNEL_ENCRYPTION_KEY is required in production and must be a 64-character hex string (32 bytes AES-256).'
-      });
-    }
-  }
-});
-
-describe('Production Environment Validation Rules', () => {
-  it('allows SQLite and missing keys in development/test mode', () => {
-    const devEnv = {
-      NODE_ENV: 'development',
-      DATABASE_URL: 'file:./prisma/dev.db',
-    };
-    const result = envSchema.safeParse(devEnv);
-    expect(result.success).toBe(true);
+describe('Production Environment Validation (real schema)', () => {
+  it('allows missing keys in development', () => {
+    expect(envSchema.safeParse({ NODE_ENV: 'development' }).success).toBe(true);
   });
-
-  it('rejects SQLite in production mode', () => {
-    const prodEnv = {
-      NODE_ENV: 'production',
-      DATABASE_URL: 'file:./prisma/dev.db',
-      CLERK_SECRET_KEY: 'sk_live_123456789',
-      CHANNEL_ENCRYPTION_KEY: 'a'.repeat(64),
-    };
-    const result = envSchema.safeParse(prodEnv);
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      const dbIssue = result.error.issues.find(i => i.path.includes('DATABASE_URL'));
-      expect(dbIssue?.message).toContain('must be a PostgreSQL connection string');
-    }
+  it('accepts a complete production config', () => {
+    expect(envSchema.safeParse(prodBase).success).toBe(true);
   });
-
-  it('rejects missing CLERK_SECRET_KEY in production mode', () => {
-    const prodEnv = {
-      NODE_ENV: 'production',
-      DATABASE_URL: 'postgresql://postgres:pass@localhost:5432/stone_aio',
-      CHANNEL_ENCRYPTION_KEY: 'a'.repeat(64),
-    };
-    const result = envSchema.safeParse(prodEnv);
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      const clerkIssue = result.error.issues.find(i => i.path.includes('CLERK_SECRET_KEY'));
-      expect(clerkIssue?.message).toContain('CLERK_SECRET_KEY is strictly required');
-    }
+  it('rejects SQLite in production', () => {
+    expect(envSchema.safeParse({ ...prodBase, DATABASE_URL: 'file:./prisma/dev.db' }).success).toBe(false);
   });
-
-  it('rejects invalid or missing CHANNEL_ENCRYPTION_KEY in production mode', () => {
-    const prodEnv = {
-      NODE_ENV: 'production',
-      DATABASE_URL: 'postgresql://postgres:pass@localhost:5432/stone_aio',
-      CLERK_SECRET_KEY: 'sk_live_123456789',
-      CHANNEL_ENCRYPTION_KEY: 'too-short-key',
-    };
-    const result = envSchema.safeParse(prodEnv);
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      const keyIssue = result.error.issues.find(i => i.path.includes('CHANNEL_ENCRYPTION_KEY'));
-      expect(keyIssue?.message).toContain('64-character hex string');
-    }
+  it('rejects missing CLERK_SECRET_KEY / bad CHANNEL_ENCRYPTION_KEY in production', () => {
+    expect(envSchema.safeParse({ ...prodBase, CLERK_SECRET_KEY: '' }).success).toBe(false);
+    expect(envSchema.safeParse({ ...prodBase, CHANNEL_ENCRYPTION_KEY: 'short' }).success).toBe(false);
   });
-
-  it('accepts valid production configuration with PostgreSQL', () => {
-    const prodEnv = {
-      NODE_ENV: 'production',
-      DATABASE_URL: 'postgresql://postgres:secret@db.supabase.co:5432/postgres?pgbouncer=true',
-      CLERK_SECRET_KEY: 'sk_live_valid_clerk_key_99999',
-      CHANNEL_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
-    };
-    const result = envSchema.safeParse(prodEnv);
-    expect(result.success).toBe(true);
+  it('requires OAUTH_STATE_SECRET (min 32) in production', () => {
+    expect(envSchema.safeParse({ ...prodBase, OAUTH_STATE_SECRET: undefined }).success).toBe(false);
+    expect(envSchema.safeParse({ ...prodBase, OAUTH_STATE_SECRET: 'short' }).success).toBe(false);
+  });
+  it('rejects partial Gmail OAuth config', () => {
+    expect(envSchema.safeParse({ ...prodBase, GMAIL_CLIENT_ID: 'x' }).success).toBe(false);
+    expect(envSchema.safeParse({ ...prodBase, GMAIL_CLIENT_ID: 'x', GMAIL_CLIENT_SECRET: 'y', GMAIL_REDIRECT_URI: 'https://app.example.com/cb' }).success).toBe(true);
+  });
+  it('rejects non-https QWEN_BASE_URL and out-of-range PORT', () => {
+    expect(envSchema.safeParse({ ...prodBase, QWEN_BASE_URL: 'http://example.com/v1' }).success).toBe(false);
+    expect(envSchema.safeParse({ ...prodBase, PORT: '99999' }).success).toBe(false);
+  });
+  it('warns loudly about launch-critical optional config', () => {
+    const parsed = envSchema.parse(prodBase) as Env;
+    const w = productionConfigWarnings(parsed).join(' ');
+    expect(w).toContain('SENTRY_DSN');
+    expect(w).toContain('PLATFORM_ADMIN_USER_IDS');
+    expect(w).toContain('QWEN');
+    expect(w).toContain('Gmail');
+    expect(w).toContain('REDIS_URL');
+    const acked = envSchema.parse({ ...prodBase, ALLOW_NO_REDIS: 'true', SENTRY_DSN: 'https://x@sentry.io/1', PLATFORM_ADMIN_USER_IDS: 'user_1', QWEN_API_KEY: 'k', QWEN_BASE_URL: 'https://example.com/v1', GMAIL_CLIENT_ID: 'x', GMAIL_CLIENT_SECRET: 'y', GMAIL_REDIRECT_URI: 'https://app.example.com/cb', STRIPE_SECRET_KEY: 'sk', STRIPE_WEBHOOK_SECRET: 'whsec' }) as Env;
+    expect(productionConfigWarnings(acked)).toEqual([]);
   });
 });

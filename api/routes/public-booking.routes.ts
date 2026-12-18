@@ -11,6 +11,7 @@
  * ICS, and links carry the workspace's name only.
  */
 import { Router, Request, Response } from 'express';
+import rateLimit from 'express-rate-limit';
 import { db } from '../../infrastructure/database/client.js';
 import {
   BookingError,
@@ -21,6 +22,12 @@ import {
 import { normalizeEmail, normalizePhone, type CaptureSourceRow } from '../services/capture/capture.service.js';
 
 const router = Router();
+
+// Booking abuse limits (Phase 6): reads are cheap but enumerable;
+// writes create appointments/contacts and can trigger email.
+const bookingReadLimiter = rateLimit({ windowMs: 60_000, max: 60, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many requests, please try again in a minute.' } });
+const bookingWriteLimiter = rateLimit({ windowMs: 60_000, max: 10, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many booking attempts, please try again in a minute.' } });
+router.use((req, res, next) => (req.method === 'POST' ? bookingWriteLimiter : bookingReadLimiter)(req, res, next));
 
 interface ResolvedBooking {
   workspace: { id: string; name: string; ownerId: string };
@@ -53,13 +60,11 @@ async function resolveBooking(slug: string): Promise<ResolvedBooking | null> {
     return { workspace: byId, source: defaultSource && defaultSource.enabled ? defaultSource : null };
   }
 
-  // 3. Legacy workspace-name slug — only when exactly one workspace matches.
-  const all = await db.workspace.findMany({ select: { id: true, name: true, ownerId: true } });
-  const matches = all.filter((w: any) => {
-    const s = w.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    return s === slug.toLowerCase() || w.name.toLowerCase() === slug.toLowerCase();
-  });
-  return matches.length === 1 ? { workspace: matches[0], source: null } : null;
+  // Phase 6: legacy workspace-name slug resolution removed — it loaded
+  // every workspace per request and let anyone guess a business name to
+  // reach its booking page. Only the stable source slug or workspace id
+  // (the links the product actually shares) resolve.
+  return null;
 }
 
 function formatIcsDate(date: Date): string {

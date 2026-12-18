@@ -51,12 +51,24 @@ export const emailMarketingSendQueue = redisConnection
       },
     })
   : ({
-      // Mock queue for dev without Redis
-      add: async (_name: string, data: any, _opts?: any) => {
-        console.log(`[MockEmailSendQueue] Would enqueue job:`, data);
-        return { id: 'mock-' + Date.now() };
+      // Phase 6: in-process queue when Redis is absent (single-instance
+      // deploys). Previously this was a mock that silently dropped every
+      // campaign send. Jobs now actually run, serially, in this process;
+      // a restart mid-batch loses queued jobs (recipients stay PENDING
+      // and campaign resume re-enqueues them). Multi-instance needs Redis.
+      add: async (_name: string, data: EmailSendJobData, _opts?: any) => {
+        const id = 'inproc-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+        inProcessChain = inProcessChain.then(async () => {
+          const result = await processEmailSendJobDirectly(data);
+          if (!result.ok && !result.deferred) {
+            console.error(`[InProcessEmailQueue] send failed for recipient ${data.campaignRecipientId}: ${result.error ?? 'unknown'}`);
+          }
+        }).catch((err) => console.error('[InProcessEmailQueue]', err));
+        return { id };
       },
     } as any);
+
+let inProcessChain: Promise<void> = Promise.resolve();
 
 // ── Job payload type ──────────────────────────────────────────────────────────
 
@@ -556,7 +568,7 @@ async function markRecipientSkipped(recipientId: string, reason: string) {
  */
 export function startEmailSendWorker(): void {
   if (!redisConnection) {
-    console.warn('[EmailSendWorker] REDIS_URL not set — running in mock mode (no actual sends)');
+    console.warn('[EmailSendWorker] REDIS_URL not set — in-process send queue (single instance only; set REDIS_URL for multi-instance)');
     return;
   }
 

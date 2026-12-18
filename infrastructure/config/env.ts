@@ -1,9 +1,9 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
-const envSchema = z.object({
+export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-  PORT: z.coerce.number().default(4000),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
 
   // Database
   DATABASE_URL: z.string().default('file:./prisma/dev.db'),
@@ -23,9 +23,6 @@ const envSchema = z.object({
   AI_KILL_SWITCH: z.string().optional(),
   AI_DAILY_WORKSPACE_TOKEN_CAP: z.string().optional(),
   AI_DAILY_WORKSPACE_ACTION_CAP: z.string().optional(),
-
-  // Voice
-  RETELL_API_KEY: z.string().optional(),
 
   // Messaging
   TWILIO_ACCOUNT_SID: z.string().optional(),
@@ -93,6 +90,10 @@ const envSchema = z.object({
   ENABLE_SMS: z.string().optional(),
   ENABLE_OUTLOOK: z.string().optional(),
   ENABLE_META: z.string().optional(),
+  // Explicit single-instance acknowledgement: without REDIS_URL queues
+  // run in-process (email sends included) and realtime is per-instance.
+  ALLOW_NO_REDIS: z.string().optional(),
+  APP_VERSION: z.string().optional(),
 }).superRefine((data, ctx) => {
   if (data.NODE_ENV === 'production') {
     // P0.2 & P0.3: Database in production MUST be PostgreSQL, never SQLite
@@ -132,6 +133,16 @@ const envSchema = z.object({
     if (pk && sk && ((pk.includes('_live_') && !sk.includes('_live_')) || (pk.includes('_test_') && !sk.includes('_test_')))) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['VITE_CLERK_PUBLISHABLE_KEY'], message: 'Clerk publishable and secret keys must be from the same instance/mode.' });
     }
+    if (!data.OAUTH_STATE_SECRET || data.OAUTH_STATE_SECRET.length < 32) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['OAUTH_STATE_SECRET'], message: 'OAUTH_STATE_SECRET is required in production (min 32 chars) — Gmail/channel connect refuses to issue OAuth state without it.' });
+    }
+    const gmailParts = [data.GMAIL_CLIENT_ID, data.GMAIL_CLIENT_SECRET, data.GMAIL_REDIRECT_URI].filter(Boolean).length;
+    if (gmailParts > 0 && gmailParts < 3) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['GMAIL_CLIENT_ID'], message: 'Gmail OAuth is partially configured: set all of GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REDIRECT_URI or none.' });
+    }
+    if (data.QWEN_BASE_URL && !data.QWEN_BASE_URL.startsWith('https://')) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['QWEN_BASE_URL'], message: 'QWEN_BASE_URL must be an https URL in production.' });
+    }
     if (!data.TRACKING_SECRET) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['TRACKING_SECRET'], message: 'TRACKING_SECRET is required in production so unsubscribe/tracking tokens survive restarts.' });
     }
@@ -151,3 +162,22 @@ if (!parsed.success) {
 }
 
 export const env: Env = parsed.data;
+
+/** Loud boot warnings for launch-critical-but-optional config (Phase 6).
+ *  These degrade honestly instead of crashing, but must never be silent. */
+export function productionConfigWarnings(e: Env): string[] {
+  if (e.NODE_ENV !== 'production') return [];
+  const w: string[] = [];
+  if (!e.SENTRY_DSN) w.push('SENTRY_DSN unset — server errors are NOT reported to Sentry.');
+  if (!e.PLATFORM_ADMIN_USER_IDS) w.push('PLATFORM_ADMIN_USER_IDS empty — nobody can create beta access links or extend grants.');
+  if (!e.QWEN_API_KEY || !e.QWEN_BASE_URL) w.push('QWEN_API_KEY/QWEN_BASE_URL unset — AI surfaces show honest unavailable states.');
+  if (!e.GMAIL_CLIENT_ID) w.push('Gmail OAuth unset — no mailbox can connect; email sending is unavailable.');
+  if (!e.REDIS_URL && e.ALLOW_NO_REDIS !== 'true') w.push('REDIS_URL unset — queues/realtime run in-process (single instance only). Set REDIS_URL or ALLOW_NO_REDIS=true to acknowledge.');
+  if (!e.STRIPE_SECRET_KEY) w.push('STRIPE_SECRET_KEY unset — checkout/portal answer honest 503; beta access links still work.');
+  if (e.ENABLE_SMS === 'true' || e.ENABLE_OUTLOOK === 'true' || e.ENABLE_META === 'true') w.push('A parked channel flag (ENABLE_SMS/OUTLOOK/META) is ON — those channels are not launch-proven.');
+  return w;
+}
+
+for (const warning of productionConfigWarnings(env)) {
+  console.warn(`⚠️ [config] ${warning}`);
+}

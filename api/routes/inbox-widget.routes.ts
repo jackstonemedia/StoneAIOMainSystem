@@ -13,6 +13,7 @@
  *    real lead in the CRM, not an inbox-only ghost.
  */
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import { resolveInboxChannel } from '../middleware/resolveInboxChannel.js';
 import { resolveWidgetContact } from '../services/inbox/inbox-contact.service.js';
 import { createConversation } from '../services/inbox/inbox-conversation.service.js';
@@ -24,6 +25,10 @@ import { db } from '../../infrastructure/database/client.js';
 const router = Router();
 // Note: no Clerk authentication here. Protected by inbox token.
 router.use(resolveInboxChannel);
+// Widget abuse limits (Phase 6): embed token is public by design, so
+// bound conversation/message creation per IP.
+const widgetWriteLimiter = rateLimit({ windowMs: 60_000, max: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many requests, please try again in a minute.' } });
+router.use((req, res, next) => (req.method === 'POST' ? widgetWriteLimiter : (_r: any, _s: any, n: any) => n())(req, res, next));
 
 const MAX_NAME = 120;
 const MAX_MESSAGE = 4000;

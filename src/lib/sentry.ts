@@ -33,6 +33,8 @@ export function initSentry(
     dsn,
     environment: ((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.MODE ??
       'development'),
+    release: (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+      ?.VITE_APP_VERSION || undefined,
     ...(options?.beforeSend ? { beforeSend: options.beforeSend } : {}),
   });
   initialized = true;
