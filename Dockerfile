@@ -69,7 +69,24 @@ COPY api ./api
 COPY infrastructure ./infrastructure
 COPY prisma ./prisma
 COPY packages ./packages
+# src MUST ship: the server runs TypeScript via tsx and api/ imports
+# runtime code from src/ (email-marketing -> src/lib/
+# emailDeliverabilityUtils; workflow-engine -> src/types/automation).
+# Without it the container crashes ERR_MODULE_NOT_FOUND at startup and
+# the healthcheck never responds (Railway deploy failure 2026-12-18).
+# types/ is .d.ts-only but tsconfig.server.json includes it; ship it so
+# the runner tree matches the server tsconfig surface.
+COPY src ./src
+COPY types ./types
 COPY scripts/db-backup.sh scripts/db-restore.sh ./scripts/
+# Fail the BUILD if the runtime import surface is incomplete, instead
+# of crash-looping the healthcheck: the two src modules api/ imports at
+# runtime must load under tsx, and the static/dist trees server.ts
+# serves must exist. No DB/secrets needed for these checks.
+RUN test -f dist/index.html \
+ && test -d public/widget \
+ && test -f src/types/automation.ts \
+ && ./node_modules/.bin/tsx -e "import('./src/lib/emailDeliverabilityUtils.ts').then(m=>{if(typeof m.isWithinSendingWindow!=='function')process.exit(1)}).catch(()=>process.exit(1))"
 USER node
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
