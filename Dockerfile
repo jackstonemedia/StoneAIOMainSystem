@@ -44,4 +44,4 @@ EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||4000)+'/api/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 # exec so Node (via tsx) receives SIGTERM directly for graceful shutdown.
-CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && exec ./node_modules/.bin/tsx server.ts"]
+CMD ["sh", "-c", "if [ -z \"$DATABASE_URL\" ]; then echo 'FATAL: DATABASE_URL is not set. Set it on the Railway service (reference the Postgres service in the SAME project) and redeploy. Server not started.' >&2; exit 1; fi; ./node_modules/.bin/prisma migrate deploy && exec ./node_modules/.bin/tsx server.ts"]
