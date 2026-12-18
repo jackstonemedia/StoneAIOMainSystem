@@ -248,7 +248,6 @@ export default function TemplatesList() {
   return (
     <div className="flex flex-col h-full w-full relative overflow-hidden z-0 bg-bg text-text-main min-h-screen">
       {/* Full-tab frosted glass overlay */}
-      <div className="absolute inset-0 bg-glass-bg backdrop-blur-[24px] pointer-events-none -z-10" />
 
       {/* Header Portal for Top App Bar Controls */}
       <HeaderPortal>
@@ -275,7 +274,7 @@ export default function TemplatesList() {
 
       {/* Error state */}
       {error && (
-        <div className="mx-8 mt-6 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-center gap-3 text-[13px]">
+        <div className="mx-6 mt-6 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-center gap-3 text-[13px]">
           <AlertCircle className="w-5 h-5 shrink-0" />
           Failed to load templates. Please refresh or try again.
         </div>
@@ -283,7 +282,7 @@ export default function TemplatesList() {
 
       {/* Filter Pills & View Mode Switcher */}
       {!isLoading && !error && (
-        <div className="mx-8 mt-5 mb-1 space-y-4 relative z-10">
+        <div className="px-6 pt-5 pb-1 space-y-4 relative z-10">
           <div className="flex items-center justify-between gap-3 pt-1 flex-wrap">
             {/* Filter Pills */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
@@ -340,7 +339,7 @@ export default function TemplatesList() {
 
       {/* Content Container */}
       {!isLoading && !error && (
-        <div className="flex-1 overflow-auto mx-8 mt-3 mb-6 relative z-10">
+        <div className="flex-1 overflow-auto w-full bg-bg relative z-10">
           {viewMode === 'grid' ? (
             /* ── GRID CARD GALLERY ── */
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -427,7 +426,7 @@ export default function TemplatesList() {
             </div>
           ) : (
             /* ── TABLE VIEW ── */
-            <div className="rounded-[8px] bg-transparent border border-border/50 shadow-luxury ring-1 ring-white/5 flex flex-col">
+            <div className="bg-transparent border-t border-border/50 flex flex-col">
               <table className="w-full text-left">
                 <thead className="sticky top-0 z-10 border-b border-border/50 bg-surface/80 backdrop-blur-md shadow-sm">
                   <tr>

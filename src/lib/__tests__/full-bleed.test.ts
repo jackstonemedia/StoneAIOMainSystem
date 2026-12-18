@@ -22,6 +22,12 @@ const PAGES = [
   'src/pages/conversations/ConversationsLayout.tsx',
   'src/pages/business/calendar/CalendarSchedulePage.tsx',
   'src/pages/business/calendar/CalendarLayout.tsx',
+  'src/pages/email-marketing/CampaignsList.tsx',
+  'src/pages/email-marketing/ListsAndSegments.tsx',
+  'src/pages/email-marketing/AutomationsList.tsx',
+  'src/pages/email-marketing/TemplatesList.tsx',
+  'src/pages/email-marketing/RecipesLibrary.tsx',
+  'src/pages/email-marketing/EmailMarketingOverview.tsx',
 ];
 
 describe('full-bleed rollout', () => {

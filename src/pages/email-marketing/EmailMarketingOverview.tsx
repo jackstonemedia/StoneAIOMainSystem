@@ -89,7 +89,6 @@ export default function EmailMarketingOverview() {
 
   return (
     <div className="flex flex-col h-full w-full relative overflow-hidden z-0">
-      <div className="absolute inset-0 bg-glass-bg backdrop-blur-[24px] pointer-events-none -z-10" />
 
       <HeaderPortal>
         <button
@@ -101,7 +100,7 @@ export default function EmailMarketingOverview() {
         </button>
       </HeaderPortal>
 
-      <div className="flex-1 overflow-auto px-8 py-6 space-y-6 relative z-10">
+      <div className="flex-1 overflow-auto w-full bg-bg px-6 py-6 space-y-6 relative z-10">
         {/* Title */}
         <div>
           <h1 className="text-xl font-bold text-text-main">Email Marketing</h1>

@@ -962,7 +962,6 @@ export default function CampaignBuilder() {
     <>
       <div className="flex flex-col h-full w-full relative z-0 bg-bg text-text-main min-h-screen overflow-hidden">
         {/* Full-tab frosted glass background */}
-        <div className="absolute inset-0 bg-glass-bg backdrop-blur-[24px] pointer-events-none -z-10" />
 
         {/* ── Top Header Bar ─────────────────────────────────────────────── */}
         <div

@@ -273,7 +273,7 @@ export default function CampaignsList() {
             <div className="skeleton h-8 w-28 rounded-lg" />
           </div>
         </div>
-        <div className="flex-1 overflow-auto mx-8 mt-6 mb-6 rounded-[8px] bg-surface/30 border border-border/50 shadow-luxury">
+        <div className="flex-1 overflow-auto w-full bg-bg relative z-10">
           <table className="w-full text-left">
             <thead className="border-b border-border/50 bg-surface/80">
               <tr>
@@ -309,7 +309,6 @@ export default function CampaignsList() {
   return (
     <div className="flex flex-col h-full w-full relative overflow-hidden z-0">
       {/* Full-tab frosted glass overlay */}
-      <div className="absolute inset-0 bg-glass-bg backdrop-blur-[24px] pointer-events-none -z-10" />
 
       {/* Header Portal for Top App Bar Controls */}
       <HeaderPortal>
@@ -389,7 +388,7 @@ export default function CampaignsList() {
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className="mx-8 mt-4 px-4 py-3 bg-surface/90 backdrop-blur-md border border-primary/30 rounded-xl shadow-luxury flex items-center justify-between z-20"
+            className="mx-6 mt-4 px-4 py-3 bg-surface/90 backdrop-blur-md border border-primary/30 rounded-xl shadow-luxury flex items-center justify-between z-20"
           >
             <div className="flex items-center justify-between w-full">
               <div className="flex items-center gap-4">
@@ -417,7 +416,7 @@ export default function CampaignsList() {
 
       {/* Error state */}
       {error && (
-        <div className="mx-8 mt-6 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-center justify-between gap-3 text-[13px]">
+        <div className="mx-6 mt-6 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-center justify-between gap-3 text-[13px]">
           <div className="flex items-center gap-3">
             <AlertCircle className="w-5 h-5 shrink-0" />
             <span>{(error as any)?.message || 'Failed to load campaigns. Please refresh or try again.'}</span>
@@ -433,7 +432,7 @@ export default function CampaignsList() {
 
       {/* KPI Performance Overview & Filter Pills */}
       {!isLoading && !error && (
-        <div className="mx-8 mt-5 mb-1 space-y-4 relative z-10">
+        <div className="px-6 pt-5 pb-1 space-y-4 relative z-10">
           {/* Status Filter Pills */}
           <div className="flex items-center justify-between gap-3 pt-1 flex-wrap">
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
@@ -518,7 +517,7 @@ export default function CampaignsList() {
 
       {/* Content Container — matches Contacts section 1:1 */}
       {!isLoading && !error && (
-        <div className="flex-1 overflow-auto mx-8 mt-3 mb-6 rounded-[8px] bg-transparent border border-border/50 shadow-luxury ring-1 ring-white/5 relative z-10 flex flex-col">
+        <div className="flex-1 overflow-auto w-full bg-bg relative z-10 flex flex-col">
           <table className="w-full text-left">
             <thead className="sticky top-0 z-10 border-b border-border/50 bg-surface/80 backdrop-blur-md shadow-sm">
               <tr>

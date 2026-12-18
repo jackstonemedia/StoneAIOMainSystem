@@ -128,7 +128,6 @@ export default function CampaignAnalytics() {
   return (
     <div className="flex flex-col h-full w-full relative overflow-hidden z-0 bg-bg text-text-main min-h-screen">
       {/* Full-tab frosted glass backdrop */}
-      <div className="absolute inset-0 bg-glass-bg backdrop-blur-[24px] pointer-events-none -z-10" />
 
       {/* Top Header Portal for Controls */}
       <HeaderPortal>
@@ -657,7 +656,7 @@ export default function CampaignAnalytics() {
 
         {/* ── Recipient Activity Log with Variant Filter ── */}
         {recipientActivity.length > 0 && (
-          <div className="rounded-[8px] bg-transparent border border-border/50 shadow-luxury ring-1 ring-white/5 overflow-hidden flex flex-col">
+          <div className="bg-transparent border-t border-border/50 overflow-hidden flex flex-col">
             <div className="px-6 py-4 border-b border-border/50 bg-surface/80 backdrop-blur-md flex items-center justify-between flex-wrap gap-3">
               <span className="text-[13px] font-bold text-text-main uppercase tracking-wider">
                 Recipient Activity & Variant Tracking
@@ -749,7 +748,7 @@ export default function CampaignAnalytics() {
         )}
 
         {/* ── Sent Campaigns Overview Table Container ── */}
-        <div className="rounded-[8px] bg-transparent border border-border/50 shadow-luxury ring-1 ring-white/5 overflow-hidden flex flex-col">
+        <div className="bg-transparent border-t border-border/50 overflow-hidden flex flex-col">
           <div className="px-6 py-4 border-b border-border/50 bg-surface/80 backdrop-blur-md flex items-center justify-between">
             <span className="text-[13px] font-bold text-text-main uppercase tracking-wider">
               All Sent Campaigns

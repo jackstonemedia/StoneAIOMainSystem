@@ -205,7 +205,6 @@ export default function ListsAndSegments() {
   return (
     <div className="flex flex-col h-full w-full relative overflow-hidden z-0 bg-bg text-text-main min-h-screen">
       {/* Full-tab frosted glass backdrop */}
-      <div className="absolute inset-0 bg-glass-bg backdrop-blur-[24px] pointer-events-none -z-10" />
 
       {/* Header Portal for Top Controls */}
       <HeaderPortal>
@@ -240,7 +239,7 @@ export default function ListsAndSegments() {
       </HeaderPortal>
 
       {/* Audience Sub-Tabs & Controls */}
-      <div className="mx-8 mt-5 mb-1 space-y-4 relative z-10">
+      <div className="px-6 pt-5 pb-1 space-y-4 relative z-10">
         <div className="flex items-center justify-between gap-3 pt-1 flex-wrap">
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {[
@@ -281,7 +280,7 @@ export default function ListsAndSegments() {
       </div>
 
       {/* Content Container — matches Campaigns section 1:1 */}
-      <div className="flex-1 overflow-auto mx-8 mt-3 mb-6 rounded-[8px] bg-transparent border border-border/50 shadow-luxury ring-1 ring-white/5 relative z-10 flex flex-col">
+      <div className="flex-1 overflow-auto w-full bg-bg relative z-10 flex flex-col">
         <table className="w-full text-left">
           <thead className="sticky top-0 z-10 border-b border-border/50 bg-surface/80 backdrop-blur-md shadow-sm">
             <tr>
