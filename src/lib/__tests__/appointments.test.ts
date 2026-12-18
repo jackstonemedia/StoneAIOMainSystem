@@ -14,7 +14,7 @@ const mockApiClient = vi.hoisted(() => ({
 
 vi.mock('../apiClient', () => ({ apiClient: mockApiClient }));
 
-import { saveAppointment, deleteAppointment } from '../appointments';
+import { saveAppointment, deleteAppointment, mergeCalendarAppointments } from '../appointments';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -63,5 +63,42 @@ describe('deleteAppointment (Tranche A fix 19)', () => {
   it('a failed delete throws — the page must NOT remove the appointment or toast success', async () => {
     mockApiClient.delete.mockRejectedValueOnce(new Error('Request failed with status code 500'));
     await expect(deleteAppointment('apt_1')).rejects.toThrow('500');
+  });
+});
+
+describe('mergeCalendarAppointments (meeting double-book display, 2026-12-18)', () => {
+  const apt = (id: string, title = 'Meeting') => ({ id, title }) as any;
+
+  it('a just-created meeting present in BOTH createdEvents and the refetched server list renders once', () => {
+    const saved = apt('apt_1');
+    const merged = mergeCalendarAppointments([saved], [saved], {}, []);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].id).toBe('apt_1');
+  });
+
+  it('a created meeting not yet on the server still shows immediately', () => {
+    const merged = mergeCalendarAppointments([apt('apt_old')], [apt('apt_new')], {}, []);
+    expect(merged.map((a: any) => a.id)).toEqual(['apt_new', 'apt_old']);
+  });
+
+  it('edits overlay the server copy and deleted ids are filtered from both lists', () => {
+    const merged = mergeCalendarAppointments(
+      [apt('apt_1', 'Old title'), apt('apt_2')],
+      [apt('apt_1', 'Old title'), apt('apt_3')],
+      { apt_1: apt('apt_1', 'New title') },
+      ['apt_2', 'apt_3'],
+    );
+    expect(merged).toHaveLength(1);
+    expect(merged[0].title).toBe('New title');
+  });
+
+  it('duplicate ids inside either list collapse to one', () => {
+    const merged = mergeCalendarAppointments(
+      [apt('apt_1'), apt('apt_1')],
+      [apt('apt_2'), apt('apt_2')],
+      {},
+      [],
+    );
+    expect(merged.map((a: any) => a.id)).toEqual(['apt_2', 'apt_1']);
   });
 });

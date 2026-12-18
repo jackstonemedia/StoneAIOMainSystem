@@ -14,7 +14,7 @@ import { SlideOverPanel } from '../../../components/ui/SlideOverPanel';
 import { ConfirmDelete } from '../../../components/ui/ConfirmDelete';
 import { useToast } from '../../../components/ui/Toast';
 import { apiClient } from '../../../lib/apiClient';
-import { saveAppointment, deleteAppointment } from '../../../lib/appointments';
+import { saveAppointment, deleteAppointment, mergeCalendarAppointments } from '../../../lib/appointments';
 import type { Appointment } from '../../../types/business';
 import { AssistantLauncher } from '../../../components/assistant/AssistantLauncher';
 
@@ -413,24 +413,14 @@ export default function CalendarSchedulePage() {
     },
   });
 
-  // Combined events with accurate in-place edits and additions
-  const allEvents = useMemo(() => {
-    // No seed/fallback events: an empty workspace shows an empty calendar.
-    const baseList = serverAppointments;
-    const deletedSet = new Set(deletedEventIds);
-
-    // 1. Process base events: filter out deleted, apply in-place edits
-    const updatedBase = baseList
-      .filter(apt => !deletedSet.has(apt.id))
-      .map(apt => (editedEvents[apt.id] ? { ...apt, ...editedEvents[apt.id] } : apt));
-
-    // 2. Process newly created events: filter out deleted, apply any subsequent edits
-    const updatedCreated = createdEvents
-      .filter(apt => !deletedSet.has(apt.id))
-      .map(apt => (editedEvents[apt.id] ? { ...apt, ...editedEvents[apt.id] } : apt));
-
-    return [...updatedCreated, ...updatedBase];
-  }, [serverAppointments, editedEvents, createdEvents, deletedEventIds]);
+  // Combined events with accurate in-place edits and additions.
+  // mergeCalendarAppointments dedupes by id: a just-created meeting lives in
+  // createdEvents AND (after the invalidate refetch) in serverAppointments —
+  // concatenating both rendered it twice (Jack, 2026-12-18). Server wins.
+  const allEvents = useMemo(
+    () => mergeCalendarAppointments(serverAppointments, createdEvents, editedEvents, deletedEventIds),
+    [serverAppointments, editedEvents, createdEvents, deletedEventIds],
+  );
 
   // ── Mutations ──
   const saveMutation = useMutation({
