@@ -28,6 +28,10 @@ const PAGES = [
   'src/pages/email-marketing/TemplatesList.tsx',
   'src/pages/email-marketing/RecipesLibrary.tsx',
   'src/pages/email-marketing/EmailMarketingOverview.tsx',
+  'src/pages/Dashboard.tsx',
+  'src/pages/Billing.tsx',
+  'src/pages/Settings.tsx',
+  'src/pages/opportunities/OpportunitiesPage.tsx',
 ];
 
 describe('full-bleed rollout', () => {

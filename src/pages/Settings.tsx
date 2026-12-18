@@ -796,7 +796,7 @@ export default function SettingsPage() {
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6 sm:p-8">
+        <div className="flex-1 overflow-y-auto w-full bg-bg px-6 py-6">
           <div className={activeTab === 'billing' || activeTab === 'outreach' || activeTab === 'admin-access' || activeTab === 'feedback' ? 'w-full max-w-5xl mx-auto' : 'max-w-[680px]'}>
             <AnimatePresence mode="wait">
               <motion.div

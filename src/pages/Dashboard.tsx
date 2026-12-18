@@ -178,7 +178,6 @@ export default function Dashboard() {
   return (
     <div className="flex flex-col h-full w-full relative bg-bg text-text-main font-sans overflow-hidden">
       {/* Background glass overlay */}
-      <div className="absolute inset-0 bg-glass-bg backdrop-blur-[24px] pointer-events-none -z-10" />
 
       {/* ── Top Header Bar ── */}
       <div
@@ -263,7 +262,7 @@ export default function Dashboard() {
       </div>
 
       {/* ── Scrollable Dashboard Content ── */}
-      <div className="flex-1 overflow-y-auto px-6 py-6 space-y-7">
+      <div className="flex-1 overflow-y-auto w-full bg-bg px-6 py-6 space-y-7">
 
         {/* Today queue first (Phase 2 Slice 3): next actions before metrics. */}
         <TodayQueue />

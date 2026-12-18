@@ -197,11 +197,10 @@ export default function Billing() {
   const invoices = invoicesData ?? [];
 
   return (
-    <div className="flex-1 overflow-y-auto p-6 sm:p-8 relative bg-bg select-none">
+    <div className="flex-1 overflow-y-auto w-full px-6 py-6 relative bg-bg select-none">
       {/* Frosted overlay */}
-      <div className="absolute inset-0 bg-glass-bg backdrop-blur-[24px] pointer-events-none -z-10" />
 
-      <div className="max-w-6xl mx-auto space-y-8">
+      <div className="w-full space-y-8">
         
         {/* Header with Customer Portal button */}
         <header className="flex flex-wrap items-center justify-between gap-4 pb-2 border-b border-border/40">
