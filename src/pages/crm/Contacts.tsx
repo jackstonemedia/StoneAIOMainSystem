@@ -421,7 +421,7 @@ export default function Contacts() {
   if (isLoading) {
     return (
       <div className="flex flex-col h-full w-full relative bg-bg">
-        <div className="px-8 flex items-center justify-between border-b border-border bg-surface h-[73px]">
+        <div className="px-6 flex items-center justify-between border-b border-border bg-surface h-[73px] shrink-0">
           <div className="flex items-center gap-2">
             <div className="skeleton h-7 w-10 rounded-lg" />
             <div className="skeleton h-7 w-28 rounded-lg" />
@@ -433,9 +433,9 @@ export default function Contacts() {
             <div className="skeleton h-8 w-28 rounded-lg" />
           </div>
         </div>
-        <div className="flex-1 overflow-auto mx-8 mt-6 mb-6 rounded-[8px] bg-surface/30 border border-border/50 shadow-luxury">
-          <table className="w-full text-left">
-            <thead className="border-b border-border/50 bg-surface/80">
+        <div className="flex-1 overflow-auto w-full bg-bg">
+          <table className="w-full min-w-[960px] text-left">
+            <thead className="border-b border-border bg-surface">
               <tr>
                 {[48, 160, 120, 180, 140, 110, 90].map((w, i) => (
                   <th key={i} className="p-3"><div className="skeleton h-3 rounded" style={{ width: w }} /></th>
@@ -445,18 +445,18 @@ export default function Contacts() {
             <tbody>
               {Array.from({ length: 8 }).map((_, i) => (
                 <tr key={i} className="border-b border-border/50">
-                  <td className="p-3"><div className="skeleton w-4 h-4 rounded" /></td>
-                  <td className="p-3">
+                  <td className="px-4 py-3"><div className="skeleton w-4 h-4 rounded" /></td>
+                  <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       <div className="skeleton w-7 h-7 rounded-full" />
                       <div className="skeleton h-3 w-32 rounded" />
                     </div>
                   </td>
-                  <td className="p-3"><div className="skeleton h-3 w-24 rounded" /></td>
-                  <td className="p-3"><div className="skeleton h-3 w-36 rounded" /></td>
-                  <td className="p-3"><div className="skeleton h-3 w-28 rounded" /></td>
-                  <td className="p-3"><div className="skeleton h-3 w-20 rounded" /></td>
-                  <td className="p-3"><div className="skeleton h-5 w-14 rounded-full" /></td>
+                  <td className="px-4 py-3"><div className="skeleton h-3 w-24 rounded" /></td>
+                  <td className="px-4 py-3"><div className="skeleton h-3 w-36 rounded" /></td>
+                  <td className="px-4 py-3"><div className="skeleton h-3 w-28 rounded" /></td>
+                  <td className="px-4 py-3"><div className="skeleton h-3 w-20 rounded" /></td>
+                  <td className="px-4 py-3"><div className="skeleton h-5 w-14 rounded-full" /></td>
                 </tr>
               ))}
             </tbody>
@@ -467,12 +467,9 @@ export default function Contacts() {
   }
 
   return (
-    <div className="flex flex-col h-full w-full relative overflow-hidden z-0">
+    <div className="flex flex-col h-full w-full relative overflow-hidden z-0 bg-bg">
 
       
-      {/* Full-tab frosted glass overlay */}
-      <div className="absolute inset-0 bg-glass-bg backdrop-blur-[24px] pointer-events-none -z-10"></div>
-
       {/* Header section removed */}
 
       {/* Unified Toolbar OR Bulk Actions Context Bar */}
@@ -482,7 +479,7 @@ export default function Contacts() {
           <motion.div 
             key="bulk-toolbar"
             initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 73 }} exit={{ opacity: 0, height: 0 }}
-            className="px-8 flex items-center justify-between border-b border-border bg-surface-hover/50 relative shadow-sm w-full overflow-hidden"
+            className="px-6 flex items-center justify-between border-b border-border bg-surface relative w-full overflow-hidden shrink-0"
           >
             <div className="flex items-center justify-between w-full">
               <div className="flex items-center gap-4">
@@ -599,55 +596,63 @@ export default function Contacts() {
       </HeaderPortal>
 
       {/* Content Rendering */}
-      <div className="flex-1 overflow-auto mx-8 mt-6 mb-6 rounded-[8px] bg-transparent border border-border/50 shadow-luxury ring-1 ring-white/5 relative z-10">
-        <table className="w-full text-left">
-          <thead className="sticky top-0 z-10 border-b border-border/50 bg-surface/80 backdrop-blur-md shadow-sm">
+      <div className="flex-1 overflow-auto w-full bg-bg relative z-10">
+        <table className="w-full min-w-[960px] text-left">
+          <thead className="sticky top-0 z-10 bg-surface shadow-[0_1px_0_var(--border)]">
             <tr>
-              <th className="w-12 p-3 text-center">
+              <th className="w-12 pl-6 pr-2 py-3 text-center">
                 <button onClick={toggleAll} className="w-4 h-4 border border-border rounded flex items-center justify-center transition-colors bg-bg hover:border-primary text-primary">
                   {selected.size === apiContacts.length ? <Check className="w-3 h-3" strokeWidth={3} /> : null}
                 </button>
               </th>
               {visibleCols.has('Contact name') && (
-                <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted">
+                <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] whitespace-nowrap text-text-muted">
                   <div className="flex items-center justify-between">Contact name <ChevronDown className="w-3.5 h-3.5 opacity-40 hover:opacity-100 cursor-pointer transition-opacity" /></div>
                 </th>
               )}
               {visibleCols.has('Phone') && (
-                <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted">
+                <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] whitespace-nowrap text-text-muted">
                   <div className="flex items-center justify-between">Phone <ChevronDown className="w-3.5 h-3.5 opacity-40 hover:opacity-100 cursor-pointer transition-opacity" /></div>
                 </th>
               )}
               {visibleCols.has('Email') && (
-                <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted">
+                <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] whitespace-nowrap text-text-muted">
                   <div className="flex items-center justify-between">Email <ChevronDown className="w-3.5 h-3.5 opacity-40 hover:opacity-100 cursor-pointer transition-opacity" /></div>
                 </th>
               )}
               {visibleCols.has('Business name') && (
-                <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted">
+                <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] whitespace-nowrap text-text-muted">
                   <div className="flex items-center justify-between">Business name <ChevronDown className="w-3.5 h-3.5 opacity-40 hover:opacity-100 cursor-pointer transition-opacity" /></div>
                 </th>
               )}
               {visibleCols.has('Created (EDT)') && (
-                <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted cursor-pointer hover:text-text-main transition-colors" onClick={() => setSortConfig({ field: 'createdAt', direction: sortConfig?.field === 'createdAt' && sortConfig.direction === 'desc' ? 'asc' : 'desc' })}>
+                <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] whitespace-nowrap text-text-muted cursor-pointer hover:text-text-main transition-colors" onClick={() => setSortConfig({ field: 'createdAt', direction: sortConfig?.field === 'createdAt' && sortConfig.direction === 'desc' ? 'asc' : 'desc' })}>
                   <div className="flex items-center justify-between">Created (EDT) <ChevronDown className={`w-3.5 h-3.5 transition-opacity ${sortConfig?.field === 'createdAt' ? 'opacity-100 text-primary' : 'opacity-40 hover:opacity-100'}`} /></div>
                 </th>
               )}
               {visibleCols.has('Last activity (EDT)') && (
-                <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted cursor-pointer hover:text-text-main transition-colors" onClick={() => setSortConfig({ field: 'updatedAt', direction: sortConfig?.field === 'updatedAt' && sortConfig.direction === 'desc' ? 'asc' : 'desc' })}>
+                <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] whitespace-nowrap text-text-muted cursor-pointer hover:text-text-main transition-colors" onClick={() => setSortConfig({ field: 'updatedAt', direction: sortConfig?.field === 'updatedAt' && sortConfig.direction === 'desc' ? 'asc' : 'desc' })}>
                   <div className="flex items-center justify-between">Last activity (EDT) <ChevronDown className={`w-3.5 h-3.5 transition-opacity ${sortConfig?.field === 'updatedAt' ? 'opacity-100 text-primary' : 'opacity-40 hover:opacity-100'}`} /></div>
                 </th>
               )}
               {visibleCols.has('Tags') && (
-                <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted">Tags</th>
+                <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] whitespace-nowrap text-text-muted pr-6">Tags</th>
               )}
             </tr>
           </thead>
           <tbody>
+            {processedContacts.length === 0 && (
+              <tr>
+                <td colSpan={8} className="px-6 py-16 text-center">
+                  <p className="text-[14px] font-semibold text-text-main">{searchQuery ? 'No contacts match your search' : 'No contacts yet'}</p>
+                  <p className="mt-1 text-[13px] text-text-muted">{searchQuery ? 'Try a different search or clear your filters.' : 'Add a contact or import your list to get started.'}</p>
+                </td>
+              </tr>
+            )}
             {processedContacts.map((c) => (
               <tr 
                 key={c.id} 
-                className={`border-b border-border/50 transition-colors cursor-pointer ${selected.has(c.id) ? 'bg-primary/10' : 'bg-black/5 hover:bg-black/10'}`}
+                className={`border-b border-border/40 transition-colors cursor-pointer ${selected.has(c.id) ? 'bg-primary/10 shadow-[inset_2px_0_0_var(--primary)]' : 'hover:bg-surface-hover/50'}`}
                 onClick={(e) => {
                   const target = e.target as HTMLElement;
                   if (target.tagName !== 'INPUT' && target.tagName !== 'BUTTON' && !target.closest('button')) {
@@ -655,15 +660,15 @@ export default function Contacts() {
                   }
                 }}
               >
-                <td className="p-3 text-center">
+                <td className="pl-6 pr-2 py-3 text-center">
                   <button onClick={(e) => { e.stopPropagation(); toggleSelect(c.id); }} className="w-4 h-4 border border-border bg-bg rounded flex items-center justify-center transition-colors hover:border-primary text-primary">
                     {selected.has(c.id) ? <Check className="w-3 h-3" strokeWidth={3} /> : null}
                   </button>
                 </td>
                 {visibleCols.has('Contact name') && (
-                  <td className="p-3">
+                  <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
-                      <span className="text-[13px] font-medium transition-colors text-text-main truncate hover:underline">{c.name ?? 'Unknown'}</span>
+                      <span className="text-[13px] font-medium transition-colors text-text-main whitespace-nowrap hover:underline">{c.name ?? 'Unknown'}</span>
                       {((c as any).totalEmailsReceived || 0) > 0 && (
                         <span
                           className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary border border-primary/20 shrink-0"
@@ -676,8 +681,8 @@ export default function Contacts() {
                   </td>
                 )}
                 {visibleCols.has('Phone') && (
-                  <td className="p-3" onClick={(e) => { e.stopPropagation(); setEditingCell({ id: c.id, field: 'phone' }); }}>
-                    <div className="flex items-center gap-2 text-[13px] font-medium text-text-main">
+                  <td className="px-4 py-3" onClick={(e) => { e.stopPropagation(); setEditingCell({ id: c.id, field: 'phone' }); }}>
+                    <div className="flex items-center gap-2 text-[13px] font-medium text-text-main whitespace-nowrap">
                       <Phone className="w-3.5 h-3.5 text-text-muted shrink-0" />
                       {editingCell?.id === c.id && editingCell.field === 'phone' ? (
                         <input
@@ -703,8 +708,8 @@ export default function Contacts() {
                   </td>
                 )}
                 {visibleCols.has('Email') && (
-                  <td className="p-3" onClick={(e) => { e.stopPropagation(); setEditingCell({ id: c.id, field: 'email' }); }}>
-                    <div className="flex items-center gap-2 text-[13px] font-medium text-text-main">
+                  <td className="px-4 py-3" onClick={(e) => { e.stopPropagation(); setEditingCell({ id: c.id, field: 'email' }); }}>
+                    <div className="flex items-center gap-2 text-[13px] font-medium text-text-main whitespace-nowrap">
                       <Mail className="w-3.5 h-3.5 text-text-muted shrink-0" />
                       {editingCell?.id === c.id && editingCell.field === 'email' ? (
                         <input
@@ -730,7 +735,7 @@ export default function Contacts() {
                   </td>
                 )}
                 {visibleCols.has('Business name') && (
-                  <td className="p-3 text-[13px] font-medium text-text-main" onClick={(e) => { e.stopPropagation(); setEditingCell({ id: c.id, field: 'businessName' }); }}>
+                  <td className="px-4 py-3 text-[13px] font-medium text-text-main" onClick={(e) => { e.stopPropagation(); setEditingCell({ id: c.id, field: 'businessName' }); }}>
                     {editingCell?.id === c.id && editingCell.field === 'businessName' ? (
                       <input
                         autoFocus
@@ -754,13 +759,13 @@ export default function Contacts() {
                   </td>
                 )}
                 {visibleCols.has('Created (EDT)') && (
-                  <td className="p-3 text-[11px] font-medium whitespace-nowrap text-text-muted opacity-60">{new Date(c.createdAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</td>
+                  <td className="px-4 py-3 text-[12px] font-medium whitespace-nowrap text-text-muted">{new Date(c.createdAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</td>
                 )}
                 {visibleCols.has('Last activity (EDT)') && (
-                  <td className="p-3 text-[11px] font-medium whitespace-nowrap text-text-muted opacity-60">{new Date(c.updatedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</td>
+                  <td className="px-4 py-3 text-[12px] font-medium whitespace-nowrap text-text-muted">{new Date(c.updatedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</td>
                 )}
                 {visibleCols.has('Tags') && (
-                  <td className="p-3">
+                  <td className="px-4 py-3 pr-6">
                     <div className="flex items-center gap-1.5 flex-wrap max-w-[150px]">
                       {(c.tags || []).slice(0, 1).map((tag: string) => (
                         <span key={tag} className="px-2 py-0.5 rounded-lg text-[11px] font-semibold whitespace-nowrap shadow-sm border border-border bg-bg text-text-muted">{tag}</span>
@@ -779,7 +784,7 @@ export default function Contacts() {
 
       {/* Footer Paginator */}
       <div 
-        className="px-8 py-4 border-t flex items-center justify-between text-[13px] shrink-0 z-10 sticky bottom-0 shadow-[0_-4px_16px_rgba(0,0,0,0.1)]"
+        className="px-6 py-3 border-t flex items-center justify-between text-[13px] shrink-0 z-10 sticky bottom-0"
         style={{ 
           background: 'var(--sidebar-bg)', 
           borderColor: 'var(--sidebar-border)',
