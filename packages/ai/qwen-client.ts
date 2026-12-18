@@ -1,34 +1,37 @@
 /**
  * Qwen Client — Stone AIO (single-model launch architecture)
  *
- * ONE model only: hosted `qwen4-35b-a3b` behind an OpenAI-compatible
- * chat-completions API, pinned to the endpoint in QWEN_BASE_URL
- * (Alibaba Cloud Model Studio US Virginia workspace for launch; the
- * same code repoints to a self-hosted vLLM/Ollama endpoint by env
- * change only). No model pool, no provider fallback: if Qwen is
- * unconfigured or down, callers get an honest typed error and the core
- * product keeps working without AI.
+ * ONE model only: `Qwen/Qwen4-35B-A3B` hosted directly by DeepInfra
+ * (Jack-approved 2026-12-18) behind its OpenAI-compatible
+ * chat-completions API. No model pool, no provider fallback, no
+ * gateway: if DeepInfra is unconfigured or down, callers get an honest
+ * typed error and the core product keeps working without AI.
  *
  * Fetch-based on purpose — no new SDK dependency. Env:
- *   QWEN_API_KEY   server-side only, never exposed to the frontend
- *   QWEN_BASE_URL  pinned endpoint, e.g. the Model Studio workspace
- *                  compatible-mode base ending in /v1
- *   QWEN_MODEL     optional; when set it must be exactly
- *                  `qwen4-35b-a3b` in launch mode — any other value is
- *                  a config error, never silently honored.
+ *   DEEPINFRA_API_KEY  server-side only, never exposed to the frontend
+ *                      (QWEN_API_KEY accepted as a legacy alias)
+ *   QWEN_BASE_URL      optional; defaults to the DeepInfra endpoint
+ *                      and, when set, must equal it — the host is
+ *                      pinned, never silently repointed.
+ *   QWEN_MODEL         optional; defaults to Qwen/Qwen4-35B-A3B and,
+ *                      when set, must equal it (legacy Alibaba id
+ *                      `qwen4-35b-a3b` maps to it during migration).
  */
 
-export const QWEN_MODEL_ID = 'qwen4-35b-a3b';
+export const QWEN_MODEL_ID = 'Qwen/Qwen4-35B-A3B';
+export const DEEPINFRA_BASE_URL = 'https://api.deepinfra.com/v1/openai';
+/** Legacy Alibaba model id, accepted only as a migration alias. */
+export const LEGACY_QWEN_MODEL_ID = 'qwen4-35b-a3b';
 
 /**
- * Virginia list rates per 1M tokens (blueprint, verified 2026-12-17).
+ * DeepInfra list rates per 1M tokens (verified 2026-12-18).
  * Used only to estimate/log per-call cost; billing caps still run on
  * token allowances, not dollars.
  */
 export const QWEN_RATES_USD_PER_1M = {
-  input: 0.057,
+  input: 0.06,
   cachedInput: 0.003,
-  output: 0.339,
+  output: 0.36,
 } as const;
 
 /** AI kill switch is on (AI_KILL_SWITCH=true): AI paused, core product unaffected. */
@@ -89,38 +92,29 @@ export interface QwenConfig {
  * QwenConfigError when present-but-invalid (wrong model, bad URL).
  */
 export function resolveQwenConfig(source: Record<string, string | undefined>): QwenConfig {
-  const apiKey = source.QWEN_API_KEY?.trim();
+  const apiKey = source.DEEPINFRA_API_KEY?.trim() || source.QWEN_API_KEY?.trim();
   const baseUrlRaw = source.QWEN_BASE_URL?.trim();
   const modelRaw = source.QWEN_MODEL?.trim();
 
-  if (modelRaw && modelRaw !== QWEN_MODEL_ID) {
+  if (modelRaw && modelRaw !== QWEN_MODEL_ID && modelRaw !== LEGACY_QWEN_MODEL_ID) {
     throw new QwenConfigError(
-      `QWEN_MODEL is set to "${modelRaw}", but launch mode runs exactly one model: ${QWEN_MODEL_ID}. ` +
+      `QWEN_MODEL is set to "${modelRaw}", but launch mode runs exactly one model: ${QWEN_MODEL_ID} on DeepInfra. ` +
         `Unset QWEN_MODEL or set it to ${QWEN_MODEL_ID}.`,
     );
   }
-  if (!apiKey || !baseUrlRaw) {
-    const missing = [!apiKey && 'QWEN_API_KEY', !baseUrlRaw && 'QWEN_BASE_URL'].filter(Boolean).join(' and ');
+  if (!apiKey) {
     throw new QwenNotConfiguredError(
-      `Qwen AI is not configured on the server (${missing} not set). AI features are unavailable until it is configured.`,
+      'Qwen AI is not configured on the server (DEEPINFRA_API_KEY not set). AI features are unavailable until it is configured.',
     );
   }
-
-  let parsed: URL;
-  try {
-    parsed = new URL(baseUrlRaw);
-  } catch {
-    throw new QwenConfigError('QWEN_BASE_URL is not a valid URL. Set it to the pinned Qwen endpoint base URL (ending in /v1).');
+  const baseUrl = (baseUrlRaw || DEEPINFRA_BASE_URL).replace(/\/+$/, '');
+  if (baseUrl !== DEEPINFRA_BASE_URL) {
+    throw new QwenConfigError(
+      `QWEN_BASE_URL is set to "${baseUrlRaw}", but launch mode pins Qwen to DeepInfra (${DEEPINFRA_BASE_URL}). ` +
+        'Unset QWEN_BASE_URL or set it to the DeepInfra endpoint.',
+    );
   }
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new QwenConfigError('QWEN_BASE_URL must be an http(s) URL.');
-  }
-
-  return {
-    apiKey,
-    baseUrl: baseUrlRaw.replace(/\/+$/, ''),
-    model: QWEN_MODEL_ID,
-  };
+  return { apiKey, baseUrl, model: QWEN_MODEL_ID };
 }
 
 /** True when Qwen env is present and valid; false only when unconfigured. Wrong-model config still throws. */
@@ -209,6 +203,8 @@ export interface QwenChatParams {
   responseFormat?: 'json_object' | 'text';
   temperature?: number;
   maxTokens?: number;
+  /** DeepInfra reasoning control; reasoning tokens bill as output. Default 'low'. */
+  reasoningEffort?: 'none' | 'low' | 'high' | 'xhigh';
   signal?: AbortSignal;
   timeoutMs?: number;
   /** Must equal the launch model when provided; anything else is a config error. */
@@ -276,7 +272,7 @@ export function extractQwenUsage(raw: any): QwenUsage {
   return { input, output, cachedInput, total };
 }
 
-/** Estimated USD cost of one call at the pinned Virginia rates. Estimate only. */
+/** Estimated USD cost of one call at DeepInfra list rates. Estimate only. */
 export function estimateQwenCostUsd(usage: QwenUsage): number {
   const uncached = Math.max(usage.input - usage.cachedInput, 0);
   return (
@@ -335,7 +331,7 @@ export class QwenClient {
   }
 
   private buildBody(params: QwenChatParams, stream: boolean): Record<string, unknown> {
-    if (params.model && params.model !== QWEN_MODEL_ID) {
+    if (params.model && params.model !== QWEN_MODEL_ID && params.model !== LEGACY_QWEN_MODEL_ID) {
       throw new QwenConfigError(
         `Requested model "${params.model}" is not available: launch mode runs exactly one model, ${QWEN_MODEL_ID}.`,
       );
@@ -355,13 +351,17 @@ export class QwenClient {
     if (params.responseFormat) body.response_format = { type: params.responseFormat };
     if (typeof params.temperature === 'number') body.temperature = params.temperature;
     if (typeof params.maxTokens === 'number') body.max_tokens = params.maxTokens;
+    body.reasoning_effort = params.reasoningEffort ?? 'low';
     return body;
   }
 
   /**
-   * One HTTP attempt. Retry policy (same pinned endpoint only, once):
-   * 5xx responses and network failures. Never retries 4xx, aborts, or
-   * timeouts (a timed-out call may still be running/billing upstream).
+   * Retry policy (same pinned DeepInfra endpoint only): 429 gets
+   * bounded exponential backoff honoring Retry-After (max 3 attempts
+   * total — DeepInfra public models can 429 when busy); 5xx/network
+   * retry once. Never retries other 4xx, aborts, or timeouts (a
+   * timed-out call may still be running/billing upstream). After
+   * exhaustion the honest typed error surfaces — no fallback host.
    */
   private async request(params: QwenChatParams, stream: boolean): Promise<Response> {
     const body = this.buildBody(params, stream);
@@ -369,9 +369,10 @@ export class QwenClient {
     const timeoutMs = params.timeoutMs ?? this.timeoutMs;
 
     let lastError: QwenProviderError | null = null;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      if (attempt > 0 && this.retryDelayMs > 0) {
-        await new Promise((r) => setTimeout(r, this.retryDelayMs));
+    let nextDelayMs = this.retryDelayMs;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (attempt > 0 && nextDelayMs > 0) {
+        await new Promise((r) => setTimeout(r, nextDelayMs));
       }
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(new Error('qwen-timeout')), timeoutMs);
@@ -397,8 +398,14 @@ export class QwenClient {
           `Qwen request failed (${res.status})${detail ? `: ${detail}` : ''}`,
           { status: res.status, code: providerCodeForStatus(res.status), retryable: res.status >= 500 || res.status === 429 },
         );
+        if (res.status === 429 && attempt < 2) {
+          lastError = err;
+          nextDelayMs = retryAfterMs(res, this.retryDelayMs, attempt);
+          continue;
+        }
         if (res.status >= 500 && attempt === 0) {
           lastError = err;
+          nextDelayMs = this.retryDelayMs;
           continue;
         }
         throw err;
@@ -414,6 +421,7 @@ export class QwenClient {
         );
         if (!isTimeout && attempt === 0) {
           lastError = wrapped;
+          nextDelayMs = this.retryDelayMs;
           continue;
         }
         throw wrapped;
@@ -488,6 +496,18 @@ export class QwenClient {
   }
 }
 
+/** Backoff for a 429: Retry-After (seconds or HTTP date) when sane, else exponential from the base delay. Capped at 30s. */
+function retryAfterMs(res: Response, baseMs: number, attempt: number): number {
+  const header = res.headers.get('retry-after');
+  if (header) {
+    const secs = Number(header);
+    if (Number.isFinite(secs) && secs >= 0) return Math.min(secs * 1000, 30_000);
+    const when = Date.parse(header);
+    if (!Number.isNaN(when)) return Math.min(Math.max(when - Date.now(), 0), 30_000);
+  }
+  return Math.min(baseMs * 2 ** attempt, 30_000);
+}
+
 function providerCodeForStatus(status: number): string {
   if (status === 401 || status === 403) return 'qwen_auth_error';
   if (status === 402) return 'qwen_credits_depleted';
@@ -537,7 +557,7 @@ function parseSseLine(line: string): QwenStreamChunk | 'done' | null {
     : [];
   return {
     textDelta: typeof delta.content === 'string' ? delta.content : '',
-    reasoningDelta: typeof delta.reasoning_content === 'string' ? delta.reasoning_content : '',
+    reasoningDelta: typeof delta.reasoning_content === 'string' ? delta.reasoning_content : typeof delta.reasoning === 'string' ? delta.reasoning : '',
     toolCallDeltas,
     usage: data.usage ? extractQwenUsage(data.usage) : undefined,
     finishReason: typeof choice?.finish_reason === 'string' ? choice.finish_reason : undefined,

@@ -2,7 +2,7 @@
  * Qwen Chat Engine — Stone AIO (single-model launch architecture)
  *
  * Converts the orchestrator's internal history parts into OpenAI-style
- * messages for hosted qwen4-35b-a3b (packages/ai/qwen-client.ts) and
+ * messages for Qwen/Qwen4-35B-A3B on DeepInfra (packages/ai/qwen-client.ts) and
  * yields typed stream events. The orchestrator contract is unchanged:
  * delta / thought_summary / function_call / done / error events, with
  * approvals, modes, tool permissions, sanitizer, memory/project
@@ -44,14 +44,10 @@ export interface ChatEngineMessage {
 }
 
 export interface ChatStreamOptions {
-  /** Must be qwen4-35b-a3b when provided — launch runs one model. */
+  /** Must be Qwen/Qwen4-35B-A3B when provided — launch runs one model. */
   model?: string;
   systemPrompt?: string;
-  /**
-   * Accepted for contract compatibility. No verified thinking/effort
-   * parameter exists for the pinned endpoint yet, so nothing is sent
-   * rather than inventing a vendor parameter.
-   */
+  /** Maps to DeepInfra reasoning_effort: auto->low, extended->high, off/none->none. */
   thinking?: 'auto' | 'extended' | string;
   signal?: AbortSignal;
   tools?: QwenTool[];
@@ -220,6 +216,7 @@ export class ChatEngine {
         tools: options.tools && options.tools.length > 0 ? options.tools : undefined,
         toolChoice: options.tools && options.tools.length > 0 ? 'auto' : undefined,
         model: options.model,
+        reasoningEffort: options.thinking === 'extended' ? 'high' : options.thinking === 'off' || options.thinking === 'none' ? 'none' : 'low',
         signal: options.signal,
       });
 
@@ -372,6 +369,7 @@ export class ChatEngine {
       const response = await ai.chatCompletion({
         messages: [{ role: 'user', content: prompt }],
         maxTokens: 64,
+        reasoningEffort: 'none',
       });
       const title = response.text?.trim().replace(/^["']|["']$/g, '');
       const usage: TokenUsage =

@@ -8,11 +8,12 @@ export const envSchema = z.object({
   // Database
   DATABASE_URL: z.string().default('file:./prisma/dev.db'),
 
-  // AI — Qwen single-model launch AI (packages/ai/qwen-client.ts). All
-  // optional at boot: unconfigured Qwen is an honest AI-unavailable
-  // state, never a server crash. QWEN_MODEL, when set, must be exactly
-  // qwen4-35b-a3b — validated in the client so a wrong value fails AI
-  // calls loudly instead of taking the whole server down.
+  // AI — Qwen single-model launch AI on DeepInfra (packages/ai/qwen-client.ts).
+  // All optional at boot: unconfigured AI is an honest AI-unavailable
+  // state, never a server crash. QWEN_MODEL/QWEN_BASE_URL default to the
+  // pinned DeepInfra model/endpoint; wrong values fail AI calls loudly
+  // in the client instead of taking the whole server down.
+  DEEPINFRA_API_KEY: z.string().optional(),
   QWEN_API_KEY: z.string().optional(),
   QWEN_BASE_URL: z.string().optional(),
   QWEN_MODEL: z.string().optional(),
@@ -140,8 +141,8 @@ export const envSchema = z.object({
     if (gmailParts > 0 && gmailParts < 3) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['GMAIL_CLIENT_ID'], message: 'Gmail OAuth is partially configured: set all of GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REDIRECT_URI or none.' });
     }
-    if (data.QWEN_BASE_URL && !data.QWEN_BASE_URL.startsWith('https://')) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['QWEN_BASE_URL'], message: 'QWEN_BASE_URL must be an https URL in production.' });
+    if (data.QWEN_BASE_URL && data.QWEN_BASE_URL.replace(/\/+$/, '') !== 'https://api.deepinfra.com/v1/openai') {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['QWEN_BASE_URL'], message: 'QWEN_BASE_URL must be unset or the pinned DeepInfra endpoint https://api.deepinfra.com/v1/openai in production.' });
     }
     if (!data.TRACKING_SECRET) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['TRACKING_SECRET'], message: 'TRACKING_SECRET is required in production so unsubscribe/tracking tokens survive restarts.' });
@@ -170,7 +171,7 @@ export function productionConfigWarnings(e: Env): string[] {
   const w: string[] = [];
   if (!e.SENTRY_DSN) w.push('SENTRY_DSN unset — server errors are NOT reported to Sentry.');
   if (!e.PLATFORM_ADMIN_USER_IDS) w.push('PLATFORM_ADMIN_USER_IDS empty — nobody can create beta access links or extend grants.');
-  if (!e.QWEN_API_KEY || !e.QWEN_BASE_URL) w.push('QWEN_API_KEY/QWEN_BASE_URL unset — AI surfaces show honest unavailable states.');
+  if (!e.DEEPINFRA_API_KEY && !e.QWEN_API_KEY) w.push('DEEPINFRA_API_KEY unset — AI surfaces show honest unavailable states.');
   if (!e.GMAIL_CLIENT_ID) w.push('Gmail OAuth unset — no mailbox can connect; email sending is unavailable.');
   if (!e.REDIS_URL && e.ALLOW_NO_REDIS !== 'true') w.push('REDIS_URL unset — queues/realtime run in-process (single instance only). Set REDIS_URL or ALLOW_NO_REDIS=true to acknowledge.');
   if (!e.STRIPE_SECRET_KEY) w.push('STRIPE_SECRET_KEY unset — checkout/portal answer honest 503; beta access links still work.');

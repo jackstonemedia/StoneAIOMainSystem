@@ -16,7 +16,7 @@ const { mockChatCompletion, mockTryGetQwenClient } = vi.hoisted(() => ({
 
 vi.mock('../../packages/ai/client.js', () => ({
   tryGetQwenClient: mockTryGetQwenClient,
-  DEFAULT_MODEL: 'qwen4-35b-a3b',
+  DEFAULT_MODEL: 'Qwen/Qwen4-35B-A3B',
 }));
 
 const TITLE_PROMPT =

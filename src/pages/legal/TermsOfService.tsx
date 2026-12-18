@@ -101,7 +101,7 @@ export default function TermsOfService() {
         The Service connects to third parties you authorize (such as Gmail
         and Stripe) and uses processors to operate, including Clerk
         (authentication), Stripe (payments), our hosting provider, and
-        Alibaba Cloud Model Studio (the Qwen AI model that powers AI
+        DeepInfra (hosting the Qwen AI model that powers AI
         features; relevant workspace content is sent there to generate
         responses). Their own terms and privacy policies apply to their
         services. We are not responsible for third-party outages or changes.

@@ -25,6 +25,8 @@ export interface GenerateAIParams {
   jsonSchema?: Record<string, unknown>;
   temperature?: number;
   maxTokens?: number;
+  /** DeepInfra reasoning_effort; defaults 'none' for JSON, 'low' otherwise. */
+  reasoningEffort?: 'none' | 'low' | 'high' | 'xhigh';
   tools?: QwenTool[];
   timeoutMs?: number;
 }
@@ -73,6 +75,7 @@ export async function generateAI(params: GenerateAIParams): Promise<GenerateAIRe
     responseFormat: params.json || params.jsonSchema ? 'json_object' : undefined,
     temperature: params.temperature,
     maxTokens: params.maxTokens,
+    reasoningEffort: params.reasoningEffort ?? (params.json || params.jsonSchema ? 'none' : 'low'),
     timeoutMs: params.timeoutMs,
   });
   return { text: res.text, usage: res.usage, costUsd: res.costUsd, toolCalls: res.toolCalls, model: res.model };
@@ -134,6 +137,7 @@ export async function* streamAI(params: GenerateAIParams): AsyncGenerator<Stream
     responseFormat: params.json || params.jsonSchema ? 'json_object' : undefined,
     temperature: params.temperature,
     maxTokens: params.maxTokens,
+    reasoningEffort: params.reasoningEffort ?? (params.json || params.jsonSchema ? 'none' : 'low'),
     timeoutMs: params.timeoutMs,
   })) {
     if (chunk.usage) usage = chunk.usage;

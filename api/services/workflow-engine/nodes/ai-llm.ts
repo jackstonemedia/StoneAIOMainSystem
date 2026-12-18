@@ -4,7 +4,7 @@ import { generateAI } from '../../../../packages/ai/generate.js';
 import { QWEN_MODEL_ID } from '../../../../packages/ai/client.js';
 
 /**
- * AI LLM node — fixed single launch model (qwen4-35b-a3b).
+ * AI LLM node — fixed single launch model (Qwen/Qwen4-35B-A3B on DeepInfra).
  * There is deliberately no model select: launch runs one model only.
  * A legacy saved `model` config value is ignored, never honored.
  */

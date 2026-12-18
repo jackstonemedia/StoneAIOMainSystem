@@ -117,9 +117,12 @@ Required to boot in production (boot fails loudly without these):
   mode mismatch fails boot)
 
 Required for features (boot warns loudly if missing):
-- `QWEN_API_KEY`, `QWEN_BASE_URL` (Jack's Virginia workspace
-  `/compatible-mode/v1`), optional `QWEN_MODEL=qwen4-35b-a3b`;
-  `AI_KILL_SWITCH=true` for first deploy, then off after smoke
+- `DEEPINFRA_API_KEY` (DeepInfra direct, Qwen/Qwen4-35B-A3B);
+  `QWEN_BASE_URL` unset (defaults to https://api.deepinfra.com/v1/openai)
+  or exactly that URL; optional `QWEN_MODEL=Qwen/Qwen4-35B-A3B`;
+  `AI_KILL_SWITCH=true` until live proof/eval pass. Railway migration
+  from Alibaba vars: add DEEPINFRA_API_KEY, delete QWEN_BASE_URL,
+  update QWEN_MODEL, delete old QWEN_API_KEY.
 - Stripe: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
   price IDs per prod-env checklist (products not yet created;
   portal plan switching stays off until they exist)

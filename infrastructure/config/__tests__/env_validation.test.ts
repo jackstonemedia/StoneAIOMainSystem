@@ -35,8 +35,10 @@ describe('Production Environment Validation (real schema)', () => {
     expect(envSchema.safeParse({ ...prodBase, GMAIL_CLIENT_ID: 'x' }).success).toBe(false);
     expect(envSchema.safeParse({ ...prodBase, GMAIL_CLIENT_ID: 'x', GMAIL_CLIENT_SECRET: 'y', GMAIL_REDIRECT_URI: 'https://app.example.com/cb' }).success).toBe(true);
   });
-  it('rejects non-https QWEN_BASE_URL and out-of-range PORT', () => {
+  it('rejects non-DeepInfra QWEN_BASE_URL and out-of-range PORT', () => {
     expect(envSchema.safeParse({ ...prodBase, QWEN_BASE_URL: 'http://example.com/v1' }).success).toBe(false);
+    expect(envSchema.safeParse({ ...prodBase, QWEN_BASE_URL: 'https://example.com/v1' }).success).toBe(false);
+    expect(envSchema.safeParse({ ...prodBase, QWEN_BASE_URL: 'https://api.deepinfra.com/v1/openai' }).success).toBe(true);
     expect(envSchema.safeParse({ ...prodBase, PORT: '99999' }).success).toBe(false);
   });
   it('warns loudly about launch-critical optional config', () => {
@@ -44,10 +46,10 @@ describe('Production Environment Validation (real schema)', () => {
     const w = productionConfigWarnings(parsed).join(' ');
     expect(w).toContain('SENTRY_DSN');
     expect(w).toContain('PLATFORM_ADMIN_USER_IDS');
-    expect(w).toContain('QWEN');
+    expect(w).toContain('DEEPINFRA_API_KEY');
     expect(w).toContain('Gmail');
     expect(w).toContain('REDIS_URL');
-    const acked = envSchema.parse({ ...prodBase, ALLOW_NO_REDIS: 'true', SENTRY_DSN: 'https://x@sentry.io/1', PLATFORM_ADMIN_USER_IDS: 'user_1', QWEN_API_KEY: 'k', QWEN_BASE_URL: 'https://example.com/v1', GMAIL_CLIENT_ID: 'x', GMAIL_CLIENT_SECRET: 'y', GMAIL_REDIRECT_URI: 'https://app.example.com/cb', STRIPE_SECRET_KEY: 'sk', STRIPE_WEBHOOK_SECRET: 'whsec' }) as Env;
+    const acked = envSchema.parse({ ...prodBase, ALLOW_NO_REDIS: 'true', SENTRY_DSN: 'https://x@sentry.io/1', PLATFORM_ADMIN_USER_IDS: 'user_1', DEEPINFRA_API_KEY: 'k', GMAIL_CLIENT_ID: 'x', GMAIL_CLIENT_SECRET: 'y', GMAIL_REDIRECT_URI: 'https://app.example.com/cb', STRIPE_SECRET_KEY: 'sk', STRIPE_WEBHOOK_SECRET: 'whsec' }) as Env;
     expect(productionConfigWarnings(acked)).toEqual([]);
   });
 });

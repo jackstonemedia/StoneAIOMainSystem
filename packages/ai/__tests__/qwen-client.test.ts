@@ -20,10 +20,7 @@ import {
   trimMessagesForModel,
 } from '../qwen-client.js';
 
-const CONFIG = resolveQwenConfig({
-  QWEN_API_KEY: 'test-key-not-real',
-  QWEN_BASE_URL: 'https://qwen.example.test/compatible-mode/v1/',
-});
+const CONFIG = resolveQwenConfig({ DEEPINFRA_API_KEY: 'test-key-not-real' });
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -48,33 +45,35 @@ function makeClient(fetchFn: any) {
 }
 
 describe('resolveQwenConfig', () => {
-  it('accepts the launch model and trims the trailing slash off the base URL', () => {
-    expect(CONFIG.model).toBe(QWEN_MODEL_ID);
-    expect(CONFIG.baseUrl).toBe('https://qwen.example.test/compatible-mode/v1');
-    expect(resolveQwenConfig({ QWEN_API_KEY: 'k', QWEN_BASE_URL: 'https://x.test/v1', QWEN_MODEL: QWEN_MODEL_ID }).model).toBe(QWEN_MODEL_ID);
+  it('defaults to DeepInfra endpoint + model with only the key set', () => {
+    expect(CONFIG.model).toBe('Qwen/Qwen4-35B-A3B');
+    expect(CONFIG.baseUrl).toBe('https://api.deepinfra.com/v1/openai');
+    expect(resolveQwenConfig({ DEEPINFRA_API_KEY: 'k', QWEN_BASE_URL: 'https://api.deepinfra.com/v1/openai/', QWEN_MODEL: QWEN_MODEL_ID }).model).toBe(QWEN_MODEL_ID);
+    // Legacy Alibaba vars migrate: old key name + old model id map to DeepInfra.
+    expect(resolveQwenConfig({ QWEN_API_KEY: 'k', QWEN_MODEL: 'qwen4-35b-a3b' }).model).toBe(QWEN_MODEL_ID);
   });
 
   it('throws the honest not-configured error when key or base URL is missing', () => {
     expect(() => resolveQwenConfig({})).toThrow(QwenNotConfiguredError);
-    expect(() => resolveQwenConfig({ QWEN_API_KEY: 'k' })).toThrow(/QWEN_BASE_URL/);
-    expect(() => resolveQwenConfig({ QWEN_BASE_URL: 'https://x.test/v1' })).toThrow(/QWEN_API_KEY/);
+    expect(() => resolveQwenConfig({})).toThrow(/DEEPINFRA_API_KEY/);
     expect(isQwenConfigured({})).toBe(false);
-    expect(isQwenConfigured({ QWEN_API_KEY: 'k', QWEN_BASE_URL: 'https://x.test/v1' })).toBe(true);
+    expect(isQwenConfigured({ DEEPINFRA_API_KEY: 'k' })).toBe(true);
   });
 
   it('rejects any non-launch model with a config error (one model only)', () => {
     expect(() =>
-      resolveQwenConfig({ QWEN_API_KEY: 'k', QWEN_BASE_URL: 'https://x.test/v1', QWEN_MODEL: 'qwen3-max' }),
+      resolveQwenConfig({ DEEPINFRA_API_KEY: 'k', QWEN_MODEL: 'qwen3-max' }),
     ).toThrow(QwenConfigError);
     expect(() =>
-      resolveQwenConfig({ QWEN_API_KEY: 'k', QWEN_BASE_URL: 'https://x.test/v1', QWEN_MODEL: 'gemini-3.8-flash' }),
+      resolveQwenConfig({ DEEPINFRA_API_KEY: 'k', QWEN_MODEL: 'gemini-3.8-flash' }),
     ).toThrow(/exactly one model/);
     // Wrong-model is loud even through the boolean probe.
     expect(() => isQwenConfigured({ QWEN_MODEL: 'something-else' })).toThrow(QwenConfigError);
   });
 
-  it('rejects a malformed base URL', () => {
-    expect(() => resolveQwenConfig({ QWEN_API_KEY: 'k', QWEN_BASE_URL: 'not a url' })).toThrow(QwenConfigError);
+  it('rejects any non-DeepInfra base URL (host pinned, no pool)', () => {
+    expect(() => resolveQwenConfig({ DEEPINFRA_API_KEY: 'k', QWEN_BASE_URL: 'not a url' })).toThrow(QwenConfigError);
+    expect(() => resolveQwenConfig({ DEEPINFRA_API_KEY: 'k', QWEN_BASE_URL: 'https://dashscope-us.aliyuncs.com/compatible-mode/v1' })).toThrow(/DeepInfra/);
   });
 });
 
@@ -101,7 +100,7 @@ describe('chatCompletion request shape', () => {
     expect(result.usage).toEqual({ input: 100, output: 20, cachedInput: 0, total: 120 });
 
     const [url, init] = fetchFn.mock.calls[0] as any[];
-    expect(url).toBe('https://qwen.example.test/compatible-mode/v1/chat/completions');
+    expect(url).toBe('https://api.deepinfra.com/v1/openai/chat/completions');
     expect(init.method).toBe('POST');
     expect(init.headers.Authorization).toBe('Bearer test-key-not-real');
     const body = JSON.parse(init.body);
@@ -109,6 +108,8 @@ describe('chatCompletion request shape', () => {
     expect(body.stream).toBe(false);
     expect(body.temperature).toBe(0.2);
     expect(body.max_tokens).toBe(500);
+    expect(body.reasoning_effort).toBe('low');
+    expect(body.enable_thinking).toBeUndefined();
     expect(body.messages).toHaveLength(2);
   });
 
@@ -206,13 +207,13 @@ describe('usage + cost', () => {
     expect(extractQwenUsage(undefined)).toEqual({ input: 0, output: 0, cachedInput: 0, total: 0 });
   });
 
-  it('cost math uses Virginia rates: uncached/cached input + output', () => {
-    // 1M uncached in + 1M out = 0.057 + 0.339
-    expect(estimateQwenCostUsd({ input: 1_000_000, output: 1_000_000, cachedInput: 0, total: 2_000_000 })).toBeCloseTo(0.396, 9);
+  it('cost math uses DeepInfra rates: uncached/cached input + output', () => {
+    // 1M uncached in + 1M out = 0.06 + 0.36
+    expect(estimateQwenCostUsd({ input: 1_000_000, output: 1_000_000, cachedInput: 0, total: 2_000_000 })).toBeCloseTo(0.42, 9);
     // Fully cached 1M in + 0 out = 0.003
     expect(estimateQwenCostUsd({ input: 1_000_000, output: 0, cachedInput: 1_000_000, total: 1_000_000 })).toBeCloseTo(0.003, 9);
-    // Blueprint worst case: 9M in / 1M out uncached = $0.85
-    expect(estimateQwenCostUsd({ input: 9_000_000, output: 1_000_000, cachedInput: 0, total: 10_000_000 })).toBeCloseTo(0.852, 9);
+    // 7.5M in / 2.5M out uncached = $1.35 (10M-token heavy user)
+    expect(estimateQwenCostUsd({ input: 7_500_000, output: 2_500_000, cachedInput: 0, total: 10_000_000 })).toBeCloseTo(1.35, 9);
   });
 });
 
@@ -274,7 +275,6 @@ describe('retry + provider errors', () => {
     for (const [status, code] of [
       [401, 'qwen_auth_error'],
       [402, 'qwen_credits_depleted'],
-      [429, 'qwen_rate_limited'],
     ] as const) {
       const fetchFn = vi.fn(async () => jsonResponse({ error: { message: 'nope' } }, status));
       const err = await makeClient(fetchFn)
@@ -285,6 +285,18 @@ describe('retry + provider errors', () => {
       expect(err.status).toBe(status);
       expect(fetchFn).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it('retries 429 with bounded backoff, then succeeds / exhausts honestly', async () => {
+    const okFetch = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: { message: 'busy' } }), { status: 429, headers: { 'Retry-After': '0' } }))
+      .mockResolvedValueOnce(jsonResponse({ choices: [{ message: { content: 'ok' } }], usage: {} }));
+    expect((await makeClient(okFetch).chatCompletion({ messages: [{ role: 'user', content: 'hi' }] })).text).toBe('ok');
+    expect(okFetch).toHaveBeenCalledTimes(2);
+    const busyFetch = vi.fn(async () => new Response(JSON.stringify({ error: { message: 'busy' } }), { status: 429, headers: { 'Retry-After': '0' } }));
+    await expect(makeClient(busyFetch).chatCompletion({ messages: [{ role: 'user', content: 'hi' }] }))
+      .rejects.toMatchObject({ code: 'qwen_rate_limited', status: 429, retryable: true });
+    expect(busyFetch).toHaveBeenCalledTimes(3);
   });
 
   it('times out without retrying', async () => {

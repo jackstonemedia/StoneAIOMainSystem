@@ -233,7 +233,7 @@ async function startServer() {
   // ── Health Endpoints ──────────────────────────────────────────────────────
   // 1. General health check (returns HTTP 200 for Railway deployment checks)
   const healthPayload = async () => {
-    const aiReady = !!(process.env.QWEN_API_KEY && process.env.QWEN_BASE_URL) && process.env.AI_KILL_SWITCH !== 'true';
+    const aiReady = !!(process.env.DEEPINFRA_API_KEY || process.env.QWEN_API_KEY) && process.env.AI_KILL_SWITCH !== 'true';
     let dbOk = false;
     try {
       await Promise.race([
