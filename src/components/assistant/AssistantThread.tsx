@@ -194,7 +194,7 @@ export function AssistantThread({
                     </div>
                   ) : (
                     <>
-                      <div className="px-4 py-2.5 rounded-2xl bg-[#2D2D2E] text-[#ECECEC] text-[14.5px] leading-relaxed shadow-sm space-y-2">
+                      <div className="px-4 py-2.5 rounded-2xl bg-surface-hover text-text-main text-[14.5px] leading-relaxed shadow-sm space-y-2">
                         {Array.isArray(m.parts) &&
                           m.parts.map((p, idx) =>
                             p.type === 'image' && p.data ? (
@@ -265,7 +265,7 @@ export function AssistantThread({
                       [m.id]: !prev[m.id],
                     }))
                   }
-                  className="inline-flex items-center gap-1.5 text-[11.5px] text-[#8E8E93] hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-[11.5px] text-text-main hover:text-text-main transition-colors cursor-pointer"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-primary/70" />
                   <span className="font-serif italic">Thought for 2s</span>
@@ -277,7 +277,7 @@ export function AssistantThread({
                   <button
                     type="button"
                     onClick={() => onOpenArtifact({ title: artifactTitle, content: text, type: artifactType })}
-                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#222225] hover:bg-[#2C2C30] border border-[#343438] text-[11px] text-primary hover:text-primary/90 transition-colors cursor-pointer shadow-xs"
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-surface hover:bg-surface-hover border border-border text-[11px] text-primary hover:text-primary/90 transition-colors cursor-pointer shadow-xs"
                   >
                     <Layers className="w-3 h-3" />
                     <span>Open in Artifacts ↗</span>
@@ -287,12 +287,12 @@ export function AssistantThread({
 
               {/* Expanded Thinking Process Drawer */}
               {isThoughtExpanded && (
-                <div className="mb-2.5 p-3 rounded-xl bg-[#1D1D20] border border-[#2E2E32] text-xs font-mono text-[#A8A8B0] space-y-1.5 animate-in fade-in duration-150">
+                <div className="mb-2.5 p-3 rounded-xl bg-surface border border-border text-xs font-mono text-text-main space-y-1.5 animate-in fade-in duration-150">
                   <div className="flex items-center gap-1.5 text-primary text-[11px] font-medium uppercase tracking-wider">
                     <Sparkles className="w-3 h-3" />
                     <span>Reasoning & Analysis Steps</span>
                   </div>
-                  <p className="leading-relaxed text-[#B0B0B8]">
+                  <p className="leading-relaxed text-text-main">
                     Analyzed user directive, evaluated workspace pipeline state, verified data schema constraints, and formatted structured response.
                   </p>
                 </div>
@@ -410,7 +410,7 @@ export function AssistantThread({
               <button
                 type="button"
                 onClick={() => setIsThinkingExpanded(!isThinkingExpanded)}
-                className="inline-flex items-center gap-1.5 text-xs text-[#9B9B9F] hover:text-white transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs text-text-main hover:text-text-main transition-colors cursor-pointer"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
                 <span className="font-serif italic">
@@ -420,7 +420,7 @@ export function AssistantThread({
               </button>
 
               {isThinkingExpanded && (
-                <div className="mt-1.5 p-3 rounded-xl bg-[#1C1C1E] border border-[#2E2E32] text-xs font-mono text-[#A8A8B0] space-y-1.5 animate-in fade-in duration-150">
+                <div className="mt-1.5 p-3 rounded-xl bg-surface border border-border text-xs font-mono text-text-main space-y-1.5 animate-in fade-in duration-150">
                   <div className="flex items-center gap-1.5 text-primary text-[11px] font-medium uppercase tracking-wider">
                     <Sparkles className="w-3 h-3" />
                     <span>Real-time Thought Process</span>
@@ -483,7 +483,7 @@ export function AssistantThread({
           type="button"
           onClick={scrollToBottom}
           aria-label="Jump to latest"
-          className="fixed bottom-24 left-1/2 -translate-x-1/2 w-7 h-7 rounded-full bg-[#2A2A2B] border border-[#3E3E3E] shadow-lg flex items-center justify-center text-[#8E8E8E] hover:text-white hover:bg-[#343435] transition-all z-20 cursor-pointer"
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 w-7 h-7 rounded-full bg-surface-hover border border-border shadow-lg flex items-center justify-center text-text-main hover:text-text-main hover:bg-surface-hover transition-all z-20 cursor-pointer"
         >
           <ArrowDown className="w-4 h-4" />
         </button>

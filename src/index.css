@@ -28,59 +28,29 @@
 }
 
 /* ============================================
-   ENTERPRISE NAVY — DEFAULT THEME
-   Palette: #0F1A2B · #1C2E4A · #52677D · #BDC4D4 · #D1CFC9
+   GRAPHITE SILVER + INBOX DARK — ONLY 3 THEMES (Jack, 2026-12-18)
    ============================================ */
 
 @layer base {
 
-  /* ── Stone AIO Enterprise Inset (Navy Panels on Dusty Canvas) ── */
-  :root, .theme-dark {
-    /* Main canvas background */
-    --bg:               #1B1D22;
-    
-    /* Banners, sidebars, and tables are Navy Blue */
-    --surface:          #0F1A2B;
-    --surface-hover:    #132136; /* Subtle hover over Navy */
-    
-    --border:           #2E4568;
-    --border-subtle:    rgba(82, 103, 125, 0.25);
-    
-    --text-main:        #E8E3D8;
-    --text-muted:       #C8CEDC;
-    --primary:          #52677D;
-    --primary-hover:    #6B84A0;
-    --primary-light:    rgba(82, 103, 125, 0.18);
-
-    /* CRM accent colors */
-    --accent-green:       #10B981;
-    --accent-amber:       #F59E0B;
-    --accent-purple:      #8B5CF6;
-    --accent-light-purple:#A78BFA;
-    --accent-teal:        #14B8A6;
-    --accent-red:         #EF4444;
-    --accent-blue:        #3B82F6;
-    --accent-orange:      #F97316;
-
-    --glow-color:           rgba(82, 103, 125, 0.20);
-    --glow-color-strong:    rgba(82, 103, 125, 0.40);
-    
-    /* Sidebar remains Navy Blue */
-    --sidebar-bg:           #0F1A2B;
-    --sidebar-border:       #0F1A2B;
-    --sidebar-active:       rgba(82, 103, 125, 0.18);
-    --sidebar-active-text:  #D1CFC9;
-    --sidebar-text-main:    #FFFFFF;
-    --sidebar-text-muted:   rgba(255, 255, 255, 0.7);
-
-    --shadow-luxury:      0 1px 3px rgba(0,0,0,0.4), 0 4px 12px rgba(0,0,0,0.35), 0 16px 40px rgba(0,0,0,0.25);
-    --shadow-interactive: 0 4px 16px rgba(82,103,125,0.3), 0 2px 6px rgba(0,0,0,0.3);
-    --shadow-card:        0 1px 2px rgba(0,0,0,0.4), 0 4px 16px rgba(0,0,0,0.25);
-    --card-gradient:      linear-gradient(145deg, rgba(28,46,74,0.95) 0%, rgba(15,26,43,0.90) 100%);
-    
-    /* Frosted glass variables */
-    --glass-bg:           rgba(15, 26, 43, 0.60); /* Semi-transparent elegant Navy */
-    --glass-border:       rgba(82, 103, 125, 0.35);
+  /* Graphite Silver Dark — slate/graphite variant 2 (Jack, 2026-12-18). :root = pre-JS default. */
+  :root, .theme-graphite-dark {
+    --bg: #191B1F; --surface: #22252A; --surface-hover: #2C3037;
+    --border: #383D45; --border-subtle: rgba(180,185,194,0.16);
+    --text-main: #F4F5F7; --text-muted: #B4B9C2;
+    --primary: #E8EAED; --primary-hover: #FFFFFF; --primary-light: rgba(232,234,237,0.14);
+    --color-primary: #E8EAED; --color-primary-hover: #FFFFFF;
+    --accent-green:#22C55E; --accent-amber:#F59E0B; --accent-purple:#8B5CF6; --accent-light-purple:#A78BFA;
+    --accent-teal:#14B8A6; --accent-red:#EF4444; --accent-blue:#7FA8C9; --accent-orange:#F97316;
+    --glow-color: rgba(232,234,237,0.10); --glow-color-strong: rgba(232,234,237,0.20);
+    --sidebar-bg: #131518; --sidebar-border: #26292F; --sidebar-active: #343943;
+    --sidebar-active-text: #FFFFFF; --sidebar-text-main: #ECEEF1; --sidebar-text-muted: #9AA1AB;
+    --btn-bg: #E8EAED; --btn-hover: #FFFFFF; --btn-border: transparent; --btn-text: #191B1F;
+    --shadow-luxury: 0 1px 3px rgba(0,0,0,0.45), 0 4px 12px rgba(0,0,0,0.35), 0 16px 40px rgba(0,0,0,0.28);
+    --shadow-interactive: 0 4px 16px rgba(0,0,0,0.35), 0 2px 6px rgba(0,0,0,0.32);
+    --shadow-card: 0 1px 2px rgba(0,0,0,0.42), 0 4px 16px rgba(0,0,0,0.28);
+    --card-gradient: linear-gradient(145deg, #22252A 0%, #191B1F 100%);
+    --glass-bg: rgba(25,27,31,0.72); --glass-border: rgba(56,61,69,0.90);
   }
 
   /* ── Chatwoot-style Inbox Dark theme ── */
@@ -135,102 +105,24 @@
     --glass-border:       rgba(44, 48, 54, 0.90);
   }
 
-  /* ── Light Theme — Bright open canvas, darker warm panels for sidebar/banners ── */
-  .theme-light {
-    --bg:               #FAF8F4; /* Very light warm white — the open content area */
-    --surface:          #EDE8DF; /* Noticeably darker warm taupe — sidebar, banners, panels */
-    --surface-hover:    #E4DDD3; /* Deeper on hover */
-    --border:           #C8C0B0; /* Warm visible border */
-    --border-subtle:    rgba(120, 110, 95, 0.18);
-    
-    --text-main:        #2A2520; /* Rich warm near-black */
-    --text-muted:       #6E6459; /* Warm readable mid-tone */
-    
-    --primary:          #3D3830; /* Dark warm taupe — buttons */
-    --primary-hover:    #2A2520;
-    --primary-light:    rgba(61, 56, 48, 0.10);
-
-    /* CRM accent colors */
-    --accent-green:       #15803D;
-    --accent-amber:       #B45309;
-    --accent-purple:      #7C3AED;
-    --accent-light-purple:#8B5CF6;
-    --accent-teal:        #0D9488;
-    --accent-red:         #DC2626;
-    --accent-blue:        #1D4ED8;
-    --accent-orange:      #C2410C;
-
-    --glow-color:           rgba(61, 56, 48, 0.12);
-    --glow-color-strong:    rgba(61, 56, 48, 0.22);
-    
-    /* Sidebar — uses the darker surface tone so it stands apart from bright canvas */
-    --sidebar-bg:           #E8E2D8;
-    --sidebar-border:       #C8C0B0;
-    --sidebar-active:       rgba(61, 56, 48, 0.12);
-    --sidebar-active-text:  #2A2520;
-
-    --shadow-luxury:      0 1px 3px rgba(0,0,0,0.10), 0 4px 12px rgba(0,0,0,0.08), 0 16px 40px rgba(0,0,0,0.05);
-    --shadow-interactive: 0 4px 16px rgba(0,0,0,0.12), 0 2px 6px rgba(0,0,0,0.08);
-    --shadow-card:        0 1px 2px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.06);
-    --card-gradient:      #FAF8F4;
-    
-    --glass-bg:           rgba(250, 248, 244, 0.80);
-    --glass-border:       rgba(200, 192, 176, 0.70);
-  }
-
-  /* ── Default Theme — Premium Minimalist White ── */
-  .theme-default {
-    /* Clean, comfortable, neutral light grey canvas - no harsh blue tints, just pure reading comfort */
-    --bg:               #F3F4F6; 
-
-    /* Pure white surfaces for crisp, high-end contrast against the canvas */
-    --surface:          #FFFFFF; 
-    --surface-hover:    #F9FAFB; 
-
-    /* Soft, neutral borders */
-    --border:           #E5E7EB; 
-    --border-subtle:    rgba(229, 231, 235, 0.6);
-    
-    /* Highly legible dark gray text for everyday reading comfort */
-    --text-main:        #1F2937; 
-    --text-muted:       #6B7280; 
-    
-    /* Muted, sophisticated steel-blue for primary actions. Distinct but not overwhelmingly "blue". */
-    --primary:          #4A6583; 
-    --primary-hover:    #3B536D; 
-    --primary-light:    rgba(74, 101, 131, 0.1);
-
-    /* Clean, vibrant CRM accent colors */
-    --accent-green:       #10B981;
-    --accent-amber:       #F59E0B;
-    --accent-purple:      #8B5CF6;
-    --accent-light-purple:#A78BFA;
-    --accent-teal:        #14B8A6;
-    --accent-red:         #EF4444;
-    --accent-blue:        #3B82F6;
-    --accent-orange:      #F97316;
-
-    --glow-color:           rgba(30, 41, 59, 0.08);
-    --glow-color-strong:    rgba(30, 41, 59, 0.16);
-    
-    /* Muted, sophisticated Navy (Slate 700) for the sidebar and banner */
-    --sidebar-bg:           #0F1A2B; 
-    /* Remove the visible border by making it match the background, creating a seamless L-shape */
-    --sidebar-border:       #0F1A2B; 
-    --sidebar-active:       rgba(255, 255, 255, 0.1);
-    --sidebar-active-text:  #FFFFFF;
-    /* All text pure white to match the Stone AIO logo text perfectly */
-    --sidebar-text-main:    #FFFFFF;
-    --sidebar-text-muted:   #FFFFFF;
-
-    /* Buttery soft, premium layered shadows */
-    --shadow-luxury:      0 1px 3px rgba(0,0,0,0.02), 0 4px 12px rgba(0,0,0,0.03), 0 16px 40px rgba(0,0,0,0.04);
-    --shadow-interactive: 0 4px 16px rgba(0,0,0,0.06), 0 2px 6px rgba(0,0,0,0.04);
-    --shadow-card:        0 1px 2px rgba(0,0,0,0.03), 0 4px 16px rgba(0,0,0,0.04);
-    --card-gradient:      #FFFFFF;
-    
-    --glass-bg:           rgba(255, 255, 255, 0.85);
-    --glass-border:       rgba(226, 232, 240, 0.80);
+  /* Graphite Silver Light — slate/graphite variant 2 (Jack, 2026-12-18) */
+  .theme-graphite-light {
+    --bg: #F1F2F4; --surface: #FFFFFF; --surface-hover: #ECEEF1;
+    --border: #D8DCE1; --border-subtle: rgba(90,97,108,0.16);
+    --text-main: #22252A; --text-muted: #5A616C;
+    --primary: #2B2F36; --primary-hover: #191B1F; --primary-light: rgba(43,47,54,0.10);
+    --color-primary: #2B2F36; --color-primary-hover: #191B1F;
+    --accent-green:#15803D; --accent-amber:#B45309; --accent-purple:#7C3AED; --accent-light-purple:#8B5CF6;
+    --accent-teal:#0D9488; --accent-red:#DC2626; --accent-blue:#2F5E8C; --accent-orange:#C2410C;
+    --glow-color: rgba(43,47,54,0.08); --glow-color-strong: rgba(43,47,54,0.16);
+    --sidebar-bg: #E4E7EB; --sidebar-border: #D8DCE1; --sidebar-active: #D5D9DF;
+    --sidebar-active-text: #191B1F; --sidebar-text-main: #2B2F36; --sidebar-text-muted: #565D66;
+    --btn-bg: #2B2F36; --btn-hover: #191B1F; --btn-border: transparent; --btn-text: #FFFFFF;
+    --shadow-luxury: 0 1px 3px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.06), 0 16px 40px rgba(0,0,0,0.04);
+    --shadow-interactive: 0 4px 16px rgba(0,0,0,0.10), 0 2px 6px rgba(0,0,0,0.06);
+    --shadow-card: 0 1px 2px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.05);
+    --card-gradient: #FFFFFF;
+    --glass-bg: rgba(255,255,255,0.85); --glass-border: rgba(216,220,225,0.80);
   }
 
   * {
@@ -818,3 +710,7 @@
   .sidebar-text-muted { color: var(--sidebar-text-muted, var(--text-muted)); }
   .hover\:sidebar-text-main:hover { color: var(--sidebar-text-main, var(--text-main)); }
 }
+
+  /* Graphite Silver Dark: silver primary takes dark text (palette accentText) */
+  .theme-graphite-dark .bg-primary, .theme-graphite-dark .bg-primary * { color: #191B1F !important; }
+  .theme-graphite-dark .btn-secondary { --btn-text: #191B1F; }
