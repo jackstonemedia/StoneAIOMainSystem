@@ -165,7 +165,7 @@ export function RecipesLibrary() {
   if (isLoading) return null;
   if (error) {
     return (
-      <div className="mx-8 mt-5 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-center gap-3 text-[13px] relative z-10">
+      <div className="mx-6 mt-5 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-center gap-3 text-[13px] relative z-10">
         <AlertCircle className="w-5 h-5 shrink-0" />
         Failed to load recipes. {extractApiError(error)}
       </div>
@@ -176,7 +176,7 @@ export function RecipesLibrary() {
   const preflight = data?.preflight;
 
   return (
-    <div className="mx-8 mt-5 relative z-10">
+    <div className="px-6 pt-5 relative z-10">
       <div className="flex items-baseline justify-between gap-3 flex-wrap">
         <h2 className="text-[15px] font-semibold text-text-main">Recipes</h2>
         <p className="text-[12px] text-text-muted">

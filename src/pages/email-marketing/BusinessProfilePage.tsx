@@ -53,7 +53,6 @@ export default function BusinessProfilePage() {
 
   return (
     <div className="flex flex-col h-full w-full relative overflow-y-auto z-0 bg-bg pb-12">
-      <div className="absolute inset-0 bg-glass-bg backdrop-blur-[24px] pointer-events-none -z-10" />
       <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-6">
         <ProfileForm
           initial={profileToFormValues(data?.profile || null)}
