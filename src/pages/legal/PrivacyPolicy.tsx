@@ -43,7 +43,11 @@ export default function PrivacyPolicy() {
         required for legal, security, fraud, or abuse purposes, support
         you authorize, and optional features we elect to enable.
         DeepInfra states its hosted inference runs in US data centers.
-        The agent’s
+        When the agent uses web search, the search query (which the
+        agent is instructed to keep free of customers’ personal
+        details) is sent to Exa, our web search provider, and the
+        returned results are used to compose the answer with source
+        links. The agent’s
         memory stores only short statements you or your corrections create,
         visible and deletable from Settings, and never shared across
         workspaces.
@@ -60,7 +64,8 @@ export default function PrivacyPolicy() {
         We share data only with the processors needed to run the Service:
         Stripe (payments), Clerk (authentication), our hosting and database
         providers, DeepInfra (AI generation only, as
-        above), Google (Gmail, only for a mailbox you connect), and Sentry
+        above), Exa (web search queries only, as above), Google
+        (Gmail, only for a mailbox you connect), and Sentry
         (error reporting, if enabled). If you join our Discord community,
         Discord processes what you post there under its own policy.
         We may disclose data if required by law or to protect the Service and

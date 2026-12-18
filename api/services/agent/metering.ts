@@ -178,6 +178,9 @@ export interface DailyAiUsage {
   tokens: number;
   actions: number;
   estCostUsd: number;
+  /** Web searches (Exa) run today + their estimated cost. */
+  searches: number;
+  searchEstCostUsd: number;
   alerted80: boolean;
   alerted100: boolean;
 }
@@ -207,7 +210,7 @@ function dailyEntry(workspaceId: string): DailyAiUsage {
   const key = `${workspaceId}|${day}`;
   let entry = dailyUsage.get(key);
   if (!entry) {
-    entry = { day, tokens: 0, actions: 0, estCostUsd: 0, alerted80: false, alerted100: false };
+    entry = { day, tokens: 0, actions: 0, estCostUsd: 0, searches: 0, searchEstCostUsd: 0, alerted80: false, alerted100: false };
     dailyUsage.set(key, entry);
     // Prune stale days so the map stays bounded.
     for (const k of dailyUsage.keys()) if (!k.endsWith(`|${day}`)) dailyUsage.delete(k);
@@ -242,12 +245,61 @@ export function getAiCostState(workspaceId: string) {
     dailyTokenCap: caps.tokenCap,
     dailyActionCap: caps.actionCap,
     dailyCapExceeded: dailyCapExceeded(workspaceId),
+    dailySearches: entry.searches,
+    dailySearchEstCostUsd: Number(entry.searchEstCostUsd.toFixed(6)),
+    dailySearchCap: webSearchDailyCap(),
   };
 }
 
 /** Test hook: clear in-memory daily counters. */
 export function resetDailyAiUsage(): void {
   dailyUsage.clear();
+  searchBurst.clear();
+}
+
+// ── Web search (Exa) metering ───────────────────────────────────────
+// Same in-memory daily counters as AI usage. Daily cap per workspace
+// (env WEB_SEARCH_DAILY_WORKSPACE_CAP, default 100 ≈ $0.40/day at
+// Exa Lite $0.004/search) plus a burst limit so one conversation
+// cannot hammer the provider. Both enforced before the Exa call;
+// the search is recorded when the gate passes (a failed provider
+// call still consumed the attempt).
+
+export const WEB_SEARCH_DEFAULT_DAILY_CAP = 100;
+export const WEB_SEARCH_BURST_PER_MINUTE = 10;
+
+const searchBurst = new Map<string, number[]>();
+
+export function webSearchDailyCap(): number {
+  const raw = process.env.WEB_SEARCH_DAILY_WORKSPACE_CAP?.trim();
+  if (!raw) return WEB_SEARCH_DEFAULT_DAILY_CAP;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : WEB_SEARCH_DEFAULT_DAILY_CAP;
+}
+
+export function checkAndRecordWebSearch(
+  workspaceId: string,
+  estCostUsd: number,
+  now: number = Date.now(),
+): { allowed: boolean; reason?: 'daily_cap' | 'burst'; searchesToday: number } {
+  const entry = dailyEntry(workspaceId);
+  if (entry.searches >= webSearchDailyCap()) {
+    return { allowed: false, reason: 'daily_cap', searchesToday: entry.searches };
+  }
+  const recent = (searchBurst.get(workspaceId) ?? []).filter((t) => now - t < 60_000);
+  if (recent.length >= WEB_SEARCH_BURST_PER_MINUTE) {
+    searchBurst.set(workspaceId, recent);
+    return { allowed: false, reason: 'burst', searchesToday: entry.searches };
+  }
+  recent.push(now);
+  searchBurst.set(workspaceId, recent);
+  entry.searches += 1;
+  entry.searchEstCostUsd += estCostUsd;
+  console.info(
+    `[WEB-SEARCH-COST] workspace=${workspaceId} estUsd=${estCostUsd.toFixed(6)} ` +
+    `daySearches=${entry.searches}/${webSearchDailyCap()} daySearchEstUsd=${entry.searchEstCostUsd.toFixed(6)}`,
+  );
+  return { allowed: true, searchesToday: entry.searches };
 }
 
 function trackDaily(workspaceId: string, usage: TokenUsage): void {
