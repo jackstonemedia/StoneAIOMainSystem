@@ -4,6 +4,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Loader2, Eye, EyeOff, AlertCircle, ArrowLeft } from 'lucide-react';
 import EnterpriseAuthLayout from '../components/layout/EnterpriseAuthLayout';
 import { postAuthDestination } from '../lib/accessApi';
+import { IS_GOOGLE_SSO_ENABLED } from '../lib/clerkConfig';
 
 function GoogleIcon() {
   return (
@@ -171,27 +172,33 @@ export default function Signup() {
         */}
         <div id="clerk-captcha" data-cl-theme="dark" />
 
-        {/* Google OAuth */}
-        <button
-          id="signup-google-btn"
-          type="button"
-          onClick={handleGoogleSignUp}
-          disabled={oauthLoading || !isLoaded}
-          className="w-full flex items-center justify-center gap-2.5 h-11 px-4 mb-5 rounded-lg border border-[#2a2a2a] bg-[#141414] hover:bg-[#1e1e1e] text-[14px] font-medium text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-        >
-          {oauthLoading
-            ? <Loader2 className="w-4 h-4 animate-spin text-white/60" />
-            : <GoogleIcon />
-          }
-          <span>Continue with Google</span>
-        </button>
+        {/* Google SSO: hidden until custom Google OAuth credentials are
+            configured in Clerk production (see clerkConfig.ts). */}
+        {IS_GOOGLE_SSO_ENABLED && (
+          <>
+          {/* Google OAuth */}
+          <button
+            id="signup-google-btn"
+            type="button"
+            onClick={handleGoogleSignUp}
+            disabled={oauthLoading || !isLoaded}
+            className="w-full flex items-center justify-center gap-2.5 h-11 px-4 mb-5 rounded-lg border border-[#2a2a2a] bg-[#141414] hover:bg-[#1e1e1e] text-[14px] font-medium text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            {oauthLoading
+              ? <Loader2 className="w-4 h-4 animate-spin text-white/60" />
+              : <GoogleIcon />
+            }
+            <span>Continue with Google</span>
+          </button>
 
-        {/* Divider */}
-        <div className="flex items-center gap-3 mb-5">
-          <div className="flex-1 h-px bg-[#2a2a2a]" />
-          <span className="text-[11px] uppercase tracking-[0.12em] font-medium text-[#555]">or</span>
-          <div className="flex-1 h-px bg-[#2a2a2a]" />
-        </div>
+          {/* Divider */}
+          <div className="flex items-center gap-3 mb-5">
+            <div className="flex-1 h-px bg-[#2a2a2a]" />
+            <span className="text-[11px] uppercase tracking-[0.12em] font-medium text-[#555]">or</span>
+            <div className="flex-1 h-px bg-[#2a2a2a]" />
+          </div>
+          </>
+        )}
 
         {/* Error alert */}
         {error && (
