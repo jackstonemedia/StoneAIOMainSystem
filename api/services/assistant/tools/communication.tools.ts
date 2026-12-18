@@ -104,22 +104,25 @@ export const communicationTools: ToolDefinition[] = [
   // inboxMessage, which list_inbox_messages never read. Eval p4-inbox-01/02.)
   {
     name: 'list_inbox_conversations',
-    description: 'List inbox conversation threads from the workspace inbox (subjects, status, contact, recent messages). Use this when the person asks to list or show inbox conversations or threads, or what came into the inbox.',
+    description: 'List conversation threads from BOTH workspace stores (inbox threads and legacy email/SMS conversations) with subjects, channel, status, contact, and recent messages. Use this when the person asks to list or show conversations or threads, asks about SMS/email conversations, or asks what was said with a contact. Filter with channel (sms, email) or contactId when given.',
     risk: 'read',
     minimumRole: 'member',
     parameters: {
       type: 'object',
       properties: {
         status: { type: 'string', description: 'Filter by status: open, resolved, etc.' },
+        channel: { type: 'string', description: 'Filter legacy conversations by channel: sms, email, etc.' },
+        contactId: { type: 'string', description: 'Filter by CRM contact ID.' },
         limit: { type: 'number', description: 'Maximum threads to return (default 20).' },
       },
     },
-    execute: async (args: { status?: string; limit?: number }, ctx) => {
+    execute: async (args: { status?: string; channel?: string; contactId?: string; limit?: number }, ctx) => {
       const take = Math.min(Math.max(args.limit || 20, 1), 50);
       const threads = await db.inboxConversation.findMany({
         where: {
           workspaceId: ctx.workspaceId,
           ...(args.status ? { status: args.status } : {}),
+          ...(args.contactId ? { crmContactId: args.contactId } : {}),
         },
         include: {
           messages: {
@@ -140,23 +143,59 @@ export const communicationTools: ToolDefinition[] = [
         : [];
       const nameById = new Map(contacts.map((c: any) => [c.id, `${c.firstName} ${c.lastName}`.trim()]));
 
-      return {
-        conversations: threads.map((t: any) => ({
-          id: t.id,
-          subject: t.subject,
-          status: t.status,
-          contact: t.crmContactId ? (nameById.get(t.crmContactId) ?? null) : null,
-          lastMessage: t.messages[0]?.content || null,
-          lastMessageAt: t.lastActivityAt,
-          unreadCount: t.unreadCount,
-          messages: [...t.messages].reverse().map((m: any) => ({
-            senderType: m.senderType,
-            content: m.content,
-            createdAt: m.createdAt,
-          })),
+      const inboxThreads = threads.map((t: any) => ({
+        id: t.id,
+        subject: t.subject,
+        channel: 'inbox',
+        status: t.status,
+        contact: t.crmContactId ? (nameById.get(t.crmContactId) ?? null) : null,
+        lastMessage: t.messages[0]?.content || null,
+        lastMessageAt: t.lastActivityAt,
+        unreadCount: t.unreadCount,
+        messages: [...t.messages].reverse().map((m: any) => ({
+          senderType: m.senderType,
+          content: m.content,
+          createdAt: m.createdAt,
         })),
-        total: threads.length,
-      };
+      }));
+
+      // Legacy store: SMS/email threads live in conversation /
+      // conversationMessage and were invisible here, so "list my sms
+      // conversations" found nothing (eval p4-conv-01/02, 2026-12-18).
+      const legacy = await db.conversation.findMany({
+        where: {
+          workspaceId: ctx.workspaceId,
+          ...(args.status ? { status: args.status } : {}),
+          ...(args.channel ? { channel: args.channel } : {}),
+          ...(args.contactId ? { contactId: args.contactId } : {}),
+        },
+        include: {
+          contact: { select: { firstName: true, lastName: true } },
+          messages: { orderBy: { createdAt: 'desc' }, take: 5 },
+        },
+        orderBy: { lastMessageAt: 'desc' },
+        take,
+      });
+      const legacyThreads = legacy.map((t: any) => ({
+        id: t.id,
+        subject: t.subject,
+        channel: t.channel,
+        status: t.status,
+        contact: t.contact ? `${t.contact.firstName} ${t.contact.lastName}`.trim() : null,
+        lastMessage: t.messages[0]?.body || null,
+        lastMessageAt: t.lastMessageAt,
+        unreadCount: t.unreadCount,
+        messages: [...t.messages].reverse().map((m: any) => ({
+          senderType: m.sender,
+          content: m.body,
+          createdAt: m.createdAt,
+        })),
+      }));
+
+      const conversations = [...inboxThreads, ...legacyThreads]
+        .sort((a, b) => new Date(b.lastMessageAt ?? 0).getTime() - new Date(a.lastMessageAt ?? 0).getTime())
+        .slice(0, take);
+      return { conversations, total: conversations.length };
     },
   },
 
