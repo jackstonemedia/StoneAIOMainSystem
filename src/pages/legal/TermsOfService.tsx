@@ -31,7 +31,7 @@ function P({ children }: { children: React.ReactNode }) {
 
 export default function TermsOfService() {
   return (
-    <LegalLayout title="Terms of Service" updated="October 27, 2026">
+    <LegalLayout title="Terms of Service" updated="December 17, 2026">
       <P>
         These Terms of Service govern your use of Stone AIO (the “Service”),
         operated by Stone AI Platform (“we”, “us”). By creating an account or
@@ -39,11 +39,13 @@ export default function TermsOfService() {
       </P>
       <H>1. The Service</H>
       <P>
-        Stone AIO is a customer relationship and business platform that includes
-        contact and deal management, email marketing, automations, and an AI
-        agent that can read workspace data, draft content, and — with your
-        approval — take actions such as sending messages or updating records.
-        Features vary by subscription plan.
+        Stone AIO is a customer relationship and business platform for
+        service businesses that includes contact and deal management, a
+        unified email inbox, booking, email marketing, follow-up
+        automations, and an AI agent that can read workspace data, draft
+        content, and — with your approval — take actions such as sending
+        email or updating records. Features vary by subscription plan.
+        Text messaging (SMS) is not part of the Service at this time.
       </P>
       <H>2. Accounts</H>
       <P>
@@ -96,10 +98,13 @@ export default function TermsOfService() {
       </P>
       <H>7. Third-party services</H>
       <P>
-        The Service connects to third parties you authorize (such as Gmail,
-        Outlook, Stripe, and AI model providers). Their own terms and privacy
-        policies apply to their services. We are not responsible for third-party
-        outages or changes.
+        The Service connects to third parties you authorize (such as Gmail
+        and Stripe) and uses processors to operate, including Clerk
+        (authentication), Stripe (payments), our hosting provider, and
+        Alibaba Cloud Model Studio (the Qwen AI model that powers AI
+        features; relevant workspace content is sent there to generate
+        responses). Their own terms and privacy policies apply to their
+        services. We are not responsible for third-party outages or changes.
       </P>
       <H>8. Availability and liability</H>
       <P>
@@ -123,8 +128,8 @@ export default function TermsOfService() {
       </P>
       <H>11. Contact</H>
       <P>
-        Questions about these terms can be sent through the support channel in
-        the app.
+        Questions about these terms can be sent through the feedback/support
+        channel in the app or our Discord community, linked from the app.
       </P>
     </LegalLayout>
   );

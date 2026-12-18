@@ -30,6 +30,7 @@ export function initSentry(dsn: string | undefined = env.SENTRY_DSN, options?: I
   Sentry.init({
     dsn,
     environment: env.SENTRY_ENVIRONMENT ?? env.NODE_ENV,
+    release: env.APP_VERSION || undefined,
     tracesSampleRate: 0,
     ...(options?.beforeSend ? { beforeSend: options.beforeSend } : {}),
   });

@@ -3,7 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { getStoredToken } from '../lib/apiClient';
 import { getSelectedWorkspaceId } from '../lib/workspaceSelection';
 
-const API_BASE_URL = (import.meta as any).env.VITE_API_BASE_URL || 'http://localhost:3000';
+// Same-origin by default (prod serves API+client together; dev Vite proxies /api).
+const API_BASE_URL = (import.meta as any).env.VITE_API_BASE_URL || '';
 
 export function useNotificationsSSE({ withAuth = true }: { withAuth?: boolean } = {}) {
   const queryClient = useQueryClient();

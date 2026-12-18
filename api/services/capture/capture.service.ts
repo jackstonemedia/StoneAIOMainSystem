@@ -312,9 +312,11 @@ export interface CaptureLeadResult {
   isNewContact: boolean;
 }
 
-function identityKeyFor(sourceId: string | null, kind: string, email: string | null, phone: string | null, scope?: string | null): string {
+function identityKeyFor(workspaceId: string, sourceId: string | null, kind: string, email: string | null, phone: string | null, scope?: string | null): string {
   const identity = scope || email || phone || 'anonymous';
-  return `${sourceId || kind}:${identity}`;
+  // Phase 6: workspace-scoped — a source-less capture in one workspace
+  // must never dedupe against another workspace's identical lead.
+  return `${workspaceId}:${sourceId || kind}:${identity}`;
 }
 
 async function resolveOrCreateContact(
@@ -382,7 +384,7 @@ export async function captureLead(input: CaptureLeadInput): Promise<CaptureLeadR
   const lastName = cleanString(input.lastName, 80) || fromName.lastName;
   const sourceLabel = source?.label || defaultLabelForKind(input.kind);
   const tags = [...new Set([source?.tag, input.tag].filter((t): t is string => !!t))];
-  const identityKey = identityKeyFor(source?.id ?? null, input.kind, email, phone, input.dedupeScope);
+  const identityKey = identityKeyFor(input.workspaceId, source?.id ?? null, input.kind, email, phone, input.dedupeScope);
   const dedupeKey = `${identityKey}:${Math.floor(now.getTime() / DEDUPE_WINDOW_MS)}`;
 
   const utm = sanitizeUtm(input.utm);
@@ -530,7 +532,7 @@ export async function recordSpamCapture(input: {
       captureSourceId: input.source?.id ?? null,
       kind: input.kind,
       status: 'spam',
-      identityKey: identityKeyFor(input.source?.id ?? null, input.kind, email, null),
+      identityKey: identityKeyFor(input.workspaceId, input.source?.id ?? null, input.kind, email, null),
       referrer: cleanString(input.referrer, 500),
     },
   }).catch(() => {});

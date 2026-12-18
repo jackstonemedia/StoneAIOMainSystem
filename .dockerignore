@@ -21,3 +21,12 @@ README.md
 DESIGN.md
 PRODUCT.md
 WORKFLOWS_NATIVE_ENGINE_PLAN.md
+.env.*
+!.env.example
+docs
+*.md
+opps.txt
+old_contact_detail.txt
+check.ts
+check_runs.ts
+debug_email.ts

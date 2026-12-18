@@ -92,6 +92,11 @@ import { webhookRegistry, webhookHandler } from './api/services/workflow-engine/
 import { queueService } from './api/services/workflow-engine/queue.service.js';
 import { registerAllNodes, nodeRegistry } from './api/services/workflow-engine/nodes/index.js';
 
+// Phase 6: track cron jobs + HTTP server so shutdown can drain.
+const cronJobs: Array<{ stop: () => void }> = [];
+function trackCron<T extends { stop: () => void }>(job: T): T { cronJobs.push(job); return job; }
+let httpServerRef: import('http').Server | null = null;
+
 async function startServer() {
   console.log('>>> [server.ts] startServer() executing...');
   // B-2: init server Sentry FIRST, before route modules handle anything.
@@ -105,6 +110,23 @@ async function startServer() {
   // (Without this, Twilio/Meta signature URL reconstruction sees http://
   // and rate limiting sees one shared proxy IP.)
   app.set('trust proxy', 1);
+
+  // Request-id + structured access log (Phase 6): honor inbound
+  // x-request-id, echo it back, log one JSON line per request in prod.
+  app.use((req, res, next) => {
+    const incoming = req.headers['x-request-id'];
+    const requestId = (typeof incoming === 'string' && incoming.length <= 128 && incoming) ||
+      Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    (req as any).requestId = requestId;
+    res.setHeader('x-request-id', requestId);
+    if (env.NODE_ENV === 'production' && !req.path.startsWith('/api/health')) {
+      const start = Date.now();
+      res.on('finish', () => {
+        console.log(JSON.stringify({ ts: new Date().toISOString(), requestId, method: req.method, path: req.path, status: res.statusCode, ms: Date.now() - start }));
+      });
+    }
+    next();
+  });
 
   // ── Security + perf middleware ────────────────────────────────────────────
   // CSP: disabled in dev (Vite handles it), re-enabled in production for XSS protection
@@ -208,39 +230,49 @@ async function startServer() {
     legacyHeaders: false,
     message: { error: 'Too many submissions, please try again in a minute.' },
   });
-  app.use('/api', apiLimiter);
+  app.use('/api', (req, res, next) => {
+    if (req.path.startsWith('/health')) return next();
+    return apiLimiter(req, res, next);
+  });
 
   // ── Health Endpoints ──────────────────────────────────────────────────────
   // 1. General health check (returns HTTP 200 for Railway deployment checks)
-  app.get('/api/health', async (_req, res) => {
+  const healthPayload = async () => {
+    const aiReady = !!(process.env.QWEN_API_KEY && process.env.QWEN_BASE_URL) && process.env.AI_KILL_SWITCH !== 'true';
+    let dbOk = false;
     try {
-      await db.$queryRaw`SELECT 1`;
-      const aiReady = !!(process.env.QWEN_API_KEY && process.env.QWEN_BASE_URL) && process.env.AI_KILL_SWITCH !== 'true';
-      res.json({ status: 'ok', db: true, ai: aiReady, timestamp: new Date().toISOString() });
+      await Promise.race([
+        db.$queryRaw`SELECT 1`,
+        new Promise((_, reject) => setTimeout(() => reject(new Error('db timeout')), 2000)),
+      ]);
+      dbOk = true;
     } catch (e) {
       console.error('[HealthCheck] DB check failed:', e);
-      const aiReady = !!(process.env.QWEN_API_KEY && process.env.QWEN_BASE_URL) && process.env.AI_KILL_SWITCH !== 'true';
-      res.status(503).json({ status: 'degraded', db: false, ai: aiReady, error: String(e), timestamp: new Date().toISOString() });
     }
+    return {
+      status: dbOk ? 'ok' : 'degraded',
+      db: dbOk,
+      ai: aiReady,
+      redis: !!process.env.REDIS_URL,
+      version: process.env.APP_VERSION || 'unknown',
+      uptime: Math.round(process.uptime()),
+      timestamp: new Date().toISOString(),
+    };
+  };
+  app.get('/api/health', async (_req, res) => {
+    const payload = await healthPayload();
+    res.status(payload.db ? 200 : 503).json(payload);
   });
-
-  // 2. Readiness check for external uptime & alerting monitors (returns HTTP 503 on DB outage)
   app.get('/api/health/ready', async (_req, res) => {
-    try {
-      await db.$queryRaw`SELECT 1`;
-      const aiReady = !!(process.env.QWEN_API_KEY && process.env.QWEN_BASE_URL) && process.env.AI_KILL_SWITCH !== 'true';
-      res.status(200).json({ status: 'ready', db: true, ai: aiReady, timestamp: new Date().toISOString() });
-    } catch (e) {
-      res.status(503).json({ status: 'unready', db: false, error: String(e), timestamp: new Date().toISOString() });
+    if ((globalThis as any).__stoneaioShuttingDown) {
+      return res.status(503).json({ status: 'unready', reason: 'shutting down' });
     }
+    const payload = await healthPayload();
+    res.status(payload.db ? 200 : 503).json({ ...payload, status: payload.db ? 'ready' : 'unready' });
   });
-
-  // 3. Liveness check (process responsiveness)
   app.get('/api/health/live', (_req, res) => {
     res.status(200).json({ status: 'alive', uptime: process.uptime() });
   });
-
-
 
   // ── Dev-only Sentry test route (B-2) ───────────────────────────────────
   // Throws through the normal errorHandler so Jack can verify the Sentry
@@ -428,11 +460,11 @@ async function startServer() {
     });
   }
 
-  app.listen(env.PORT, '0.0.0.0', async () => {
+  const httpServer = httpServerRef = app.listen(env.PORT, '0.0.0.0', async () => {
     console.log(`✅ Stone AIO server running on http://localhost:${env.PORT}`);
 
     // ── Inbox Snooze Worker ──────────────────────────────────────────────────
-    cron.schedule('*/5 * * * *', async () => {
+    trackCron(cron.schedule('*/5 * * * *', async () => {
       try {
         const { publishInboxEvent } = await import('./api/services/channels/realtime.service.js');
         const now = new Date();
@@ -450,18 +482,18 @@ async function startServer() {
           }
         }
       } catch (err) { console.error('[Inbox Snooze]', err); }
-    });
+    }));
     console.log('✅ Inbox snooze poller: active (5-min interval)');
 
     // ── Access grant expiry sweep (Phase 3) — entitlement already ignores
     // lapsed grants (lazy expiry); this marks them expired + audits hourly.
-    cron.schedule('17 * * * *', async () => {
+    trackCron(cron.schedule('17 * * * *', async () => {
       try {
         const { sweepExpiredGrants } = await import('./api/services/billing/access.js');
         const swept = await sweepExpiredGrants(db as any);
         if (swept > 0) console.log(`[Access] Expired ${swept} lapsed grant(s)`);
       } catch (err) { console.error('[Access sweep]', err); }
-    });
+    }));
     console.log('✅ Access grant expiry sweep: active (hourly)');
 
     // ── Initialize Native Workflow Engine ──────────────────────────────────────
@@ -505,18 +537,18 @@ async function startServer() {
     }
 
     // ── Email Marketing: Scheduled campaign cron (every minute) ──────────
-    cron.schedule('* * * * *', async () => {
+    trackCron(cron.schedule('* * * * *', async () => {
       try {
         await triggerScheduledCampaigns();
       } catch (err) { console.error('[EmailMarketing Cron]', err); }
-    });
+    }));
     console.log('✅ Email Marketing campaign scheduler: active (1-min interval)');
 
     // ── Inbox: Snooze resumer (every minute) ─────────────────────────────
     // Tranche A fix 10: snoozing set status 'snoozed' but nothing ever
     // woke the thread. Due snoozed conversations in both inbox models
     // go back to 'open' when their wake time passes.
-    cron.schedule('* * * * *', async () => {
+    trackCron(cron.schedule('* * * * *', async () => {
       try {
         const { resumeDueSnoozedConversations } = await import('./api/services/inbox/snooze-resumer.service.js');
         const resumed = await resumeDueSnoozedConversations();
@@ -524,14 +556,14 @@ async function startServer() {
           console.log(`[SnoozeResumer] Re-opened ${resumed.legacy} legacy + ${resumed.inbox} inbox snoozed conversation(s).`);
         }
       } catch (err) { console.error('[SnoozeResumer]', err); }
-    });
+    }));
     console.log('✅ Inbox snooze resumer: active (1-min interval)');
 
     // ── Email Marketing: Automation runner (every minute + daily) ────────────
     // Complete-platform item 1: Email Automations were CRUD-only — nothing
     // ever evaluated triggers or advanced enrollments. The 1-min cron resumes
     // WAIT-parked enrollments; the daily cron evaluates DATE_BASED triggers.
-    cron.schedule('* * * * *', async () => {
+    trackCron(cron.schedule('* * * * *', async () => {
       try {
         const { resumeDueEnrollments } = await import('./api/services/email-marketing/automation-runner.service.js');
         const resumed = await resumeDueEnrollments();
@@ -539,8 +571,8 @@ async function startServer() {
           console.log(`[AutomationRunner] Resumed ${resumed} WAIT-parked enrollment(s).`);
         }
       } catch (err) { console.error('[AutomationRunner]', err); }
-    });
-    cron.schedule('5 0 * * *', async () => {
+    }));
+    trackCron(cron.schedule('5 0 * * *', async () => {
       try {
         const { evaluateDateBasedAutomations } = await import('./api/services/email-marketing/automation-runner.service.js');
         const enrolled = await evaluateDateBasedAutomations();
@@ -548,8 +580,8 @@ async function startServer() {
           console.log(`[AutomationRunner] DATE_BASED enrolled ${enrolled} contact(s).`);
         }
       } catch (err) { console.error('[AutomationRunner]', err); }
-    });
-    cron.schedule('*/5 * * * *', async () => {
+    }));
+    trackCron(cron.schedule('*/5 * * * *', async () => {
       try {
         const { scanAppointmentReminders } = await import('./api/services/email-marketing/automation-runner.service.js');
         const r = await scanAppointmentReminders();
@@ -557,27 +589,27 @@ async function startServer() {
           console.log(`[AutomationRunner] Appointment reminders: enrolled ${r.enrolled}, exited ${r.exited}.`);
         }
       } catch (err) { console.error('[AutomationRunner]', err); }
-    });
+    }));
     console.log('✅ Email Marketing automation runner: active (1-min WAIT resumer + daily DATE_BASED + 5-min appointment reminders)');
 
     // ── Lead scoring: nightly backfill (complete-platform item 7) ─────────
     // Scores decay as the 90-day windows age, so every contact is
     // recomputed daily even if no hook fired for them. The hooks keep
     // scores fresh intraday; this is the safety net.
-    cron.schedule('30 0 * * *', async () => {
+    trackCron(cron.schedule('30 0 * * *', async () => {
       try {
         const { recomputeAllLeadScores } = await import('./api/services/crm.service.js');
         const { checked, changed } = await recomputeAllLeadScores();
         if (changed > 0) console.log(`[LeadScoring] Nightly backfill: ${changed}/${checked} score(s) changed.`);
       } catch (err) { console.error('[LeadScoring]', err); }
-    });
+    }));
     console.log('✅ Lead scoring nightly backfill: active (daily 00:30)');
 
     // ── Workflow Engine: resume paused runs (every minute) ───────────────
     // Complete-platform item 1, Slice 2: logic.wait pauses a run, but the
     // old BullMQ repeat job fired once per boot on Redis-less deploys
     // (MockQueue ignores `repeat`). The server cron resumes due runs.
-    cron.schedule('* * * * *', async () => {
+    trackCron(cron.schedule('* * * * *', async () => {
       try {
         const { resumeDueWorkflowRuns } = await import('./api/jobs/resume-paused-runs.job.js');
         const resumed = await resumeDueWorkflowRuns();
@@ -585,7 +617,7 @@ async function startServer() {
           console.log(`[WorkflowEngine] Resumed ${resumed} paused workflow run(s).`);
         }
       } catch (err) { console.error('[WorkflowEngine]', err); }
-    });
+    }));
     console.log('✅ Workflow Engine pause resumer: active (1-min interval)');
 
     // ── AI Assistant: Scheduled tasks runner (every minute) ───────────────
@@ -595,22 +627,22 @@ async function startServer() {
     // one atomically, and executes it. Gated on the assistant flag, like
     // the /api/assistant routes.
     if (FEATURES.assistant) {
-      cron.schedule('* * * * *', async () => {
+      trackCron(cron.schedule('* * * * *', async () => {
         try {
           await runDueScheduledTasks();
         } catch (err) { console.error('[AssistantScheduler]', err); }
-      });
+      }));
       console.log('✅ AI Assistant scheduled-tasks runner: active (1-min interval)');
     }
 
     // ── Native Outreach: Daily Quota Reset (Midnight UTC & Startup) ─────────
-    cron.schedule('0 0 * * *', async () => {
+    trackCron(cron.schedule('0 0 * * *', async () => {
       try {
         const { resetDailyQuotas } = await import('./api/services/email-marketing/mailbox-pool.service.js');
         const { resetCount } = await resetDailyQuotas();
         console.log(`[Native Outreach] Daily quota reset: ${resetCount} mailbox(es) reset.`);
       } catch (err) { console.error('[Native Outreach Quota Reset Cron]', err); }
-    });
+    }));
     // Check and reset stale quotas on startup
     import('./api/services/email-marketing/mailbox-pool.service.js')
       .then(m => m.resetDailyQuotas())
@@ -623,38 +655,38 @@ async function startServer() {
 
     // ── Gmail polling — every 2 minutes ─────────────────────────────────────
     if (process.env.GMAIL_CLIENT_ID) {
-      cron.schedule('*/2 * * * *', async () => {
+      trackCron(cron.schedule('*/2 * * * *', async () => {
         try {
           const { pollAllGmailAccounts } = await import('./api/services/channels/gmail-poller.js');
           await pollAllGmailAccounts();
         } catch (err) { console.error('[Gmail Poller]', err); }
-      });
+      }));
       console.log('✅ Gmail poller: active (2-min interval)');
     }
 
     // ── Outlook subscription renewal — every 12 hours ────────────────────────
     if (process.env.OUTLOOK_CLIENT_ID) {
-      cron.schedule('0 */12 * * *', async () => {
+      trackCron(cron.schedule('0 */12 * * *', async () => {
         try {
           const { renewOutlookSubscriptions } = await import('./api/services/channels/outlook.service.js');
           await renewOutlookSubscriptions();
         } catch (err) { console.error('[Outlook Renewal]', err); }
-      });
+      }));
       console.log('✅ Outlook subscription renewal: active (12h interval)');
     }
 
     // ── OAuth State Cleanup — every 15 minutes ──────────────────────────────
-    cron.schedule('*/15 * * * *', async () => {
+    trackCron(cron.schedule('*/15 * * * *', async () => {
       try {
         await db.adsOAuthState.deleteMany({
           where: { expiresAt: { lt: new Date() } }
         });
       } catch (err) { console.error('[OAuth State Cleanup]', err); }
-    });
+    }));
     console.log('✅ OAuth state cleanup: active (15-min interval)');
 
     // ── Facebook Token Refresh — Daily at 8 AM ──────────────────────────────
-    cron.schedule('0 8 * * *', async () => {
+    trackCron(cron.schedule('0 8 * * *', async () => {
       try {
         const { maybeRefreshFacebookToken } = await import('./api/services/ads/ads-account.service.js');
         const activeAccounts = await db.adAccount.findMany({
@@ -665,7 +697,7 @@ async function startServer() {
           await maybeRefreshFacebookToken(acc.workspaceId);
         }
       } catch (err) { console.error('[Facebook Token Refresh]', err); }
-    });
+    }));
     console.log('✅ Facebook token refresh: active (Daily 8 AM)');
 
 
@@ -674,17 +706,30 @@ async function startServer() {
 
 startServer().catch(err => {
   console.error('>>> [server.ts] Fatal error during startServer:', err);
+  process.exit(1);
 });
 
 // ── Graceful shutdown ─────────────────────────────────────────────────────────
 // Ensures in-flight workflow runs, Redis connections, and DB pool are closed
 // cleanly on SIGTERM (deployment rollover) or SIGINT (Ctrl+C in dev).
 async function shutdown(signal: string) {
+  if ((globalThis as any).__stoneaioShuttingDown) return;
+  (globalThis as any).__stoneaioShuttingDown = true;
   console.log(`[${signal}] Graceful shutdown initiated…`);
+  const hardExit = setTimeout(() => { console.error('[shutdown] drain timeout, forcing exit'); process.exit(1); }, 25_000);
+  hardExit.unref();
+  for (const job of cronJobs) { try { job.stop(); } catch { /* ignore */ } }
+  if (httpServerRef) {
+    await new Promise<void>((resolve) => httpServerRef!.close(() => resolve()));
+  }
   try {
     const { queueService: qs } = await import('./api/services/workflow-engine/queue.service.js');
     if ((qs as any).queue) await (qs as any).queue.close();
   } catch { /* queue may not be initialized */ }
+  try {
+    const Sentry = await import('@sentry/node');
+    await Sentry.flush(2000);
+  } catch { /* sentry optional */ }
   try {
     const { db: prisma } = await import('./infrastructure/database/client.js');
     await prisma.$disconnect();

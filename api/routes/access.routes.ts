@@ -29,6 +29,7 @@ import {
   revokeGrant,
 } from '../services/billing/access.js';
 import { resolveWorkspaceEntitlement } from '../services/billing/entitlement.js';
+import { activationSummary } from '../services/analytics/activation.js';
 
 function sendAccessError(res: Response, err: unknown, logLabel: string) {
   if (err instanceof AccessError) {
@@ -149,6 +150,15 @@ accessRouter.post('/admin/links', requirePlatformAdmin, async (req: Request, res
     res.status(201).json(created);
   } catch (err) {
     sendAccessError(res, err, 'admin create link');
+  }
+});
+
+accessRouter.get('/admin/activation', requirePlatformAdmin, async (req: Request, res: Response) => {
+  try {
+    const days = Math.min(365, Math.max(1, Number(req.query.days) || 30));
+    res.json(await activationSummary(db as any, days));
+  } catch (err) {
+    sendAccessError(res, err, 'admin activation');
   }
 });
 
