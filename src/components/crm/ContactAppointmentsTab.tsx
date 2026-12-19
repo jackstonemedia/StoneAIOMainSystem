@@ -19,6 +19,7 @@ import type { Appointment } from '../../types/business';
 
 interface ContactAppointmentsTabProps {
   contactId: string;
+  compact?: boolean;
 }
 
 const TYPE_ICONS: Record<string, any> = {
@@ -29,7 +30,7 @@ const TYPE_ICONS: Record<string, any> = {
   consultation: Sparkles,
 };
 
-export default function ContactAppointmentsTab({ contactId }: ContactAppointmentsTabProps) {
+export default function ContactAppointmentsTab({ contactId, compact }: ContactAppointmentsTabProps) {
   const { toast } = useToast();
   const qc = useQueryClient();
 
@@ -156,7 +157,7 @@ export default function ContactAppointmentsTab({ contactId }: ContactAppointment
   };
 
   return (
-    <div className="flex flex-col h-full min-h-[400px] bg-transparent">
+    <div className={`flex flex-col h-full bg-transparent ${compact ? '' : 'min-h-[400px]'}`}>
       {/* Search & Tab bar */}
       <div className="space-y-3 mb-4 shrink-0">
         <div className="flex items-center gap-2">

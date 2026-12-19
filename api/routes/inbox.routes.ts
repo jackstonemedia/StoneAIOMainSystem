@@ -172,17 +172,17 @@ router.get('/unified/members', async (req, res) => {
   res.json({ members: await listUnifiedMembers((req as any).workspaceId) });
 });
 
-// Assign / snooze / archive / status over BOTH stores (Phase 2 Slice 5).
+// Assign / snooze / archive / status / contact link over BOTH stores.
 // Validation lives in the service: status allowlist, assignee must be a
 // workspace member, snooze needs a future wake time.
 router.patch('/unified/:source/:id', async (req, res) => {
   const { patchUnifiedThread, UnifiedPatchError } = await import('../services/inbox/unified-inbox.service.js');
   const source = req.params.source as 'legacy' | 'live';
   if (source !== 'legacy' && source !== 'live') return res.status(400).json({ error: 'source must be legacy or live' });
-  const { assignedUserId, status, snoozedUntil } = req.body ?? {};
+  const { assignedUserId, status, snoozedUntil, contactId } = req.body ?? {};
   try {
     const thread = await patchUnifiedThread((req as any).workspaceId, source, req.params.id, {
-      assignedUserId, status, snoozedUntil,
+      assignedUserId, status, snoozedUntil, contactId,
     });
     res.json({ thread });
   } catch (e: any) {

@@ -523,6 +523,29 @@ export default function ContactDetail() {
                   />
                 </button>
               </div>
+              {contact.dndEnabled && (
+                <p className="text-[11px] text-red-300/90 leading-snug">
+                  1:1 email to this contact is blocked while Do Not Contact is on.
+                </p>
+              )}
+              {/* Email suppression — marketing unsubscribe state for this
+                  address (Unified slice C). Visible here, not only in
+                  Email Marketing → Suppression. */}
+              <div className="flex items-start justify-between gap-2 pt-1">
+                <div>
+                  <p className={`text-[12px] font-semibold ${contact.suppression ? 'text-amber-400' : 'text-text-muted'}`}>
+                    {contact.suppression ? 'Email suppressed' : 'Email not suppressed'}
+                  </p>
+                  <p className="text-[10px] text-text-muted/70">
+                    {contact.suppression
+                      ? `${contact.suppression.email} · ${contact.suppression.reason} · campaigns and sequences will not email this address`
+                      : 'Campaigns and sequences can email this address'}
+                  </p>
+                </div>
+                <Link to="/email-marketing/suppression" className="text-[11px] font-semibold text-primary hover:underline shrink-0">
+                  Suppression list
+                </Link>
+              </div>
             </div>
 
             {/* Custom fields — workspace definitions + this contact's values */}

@@ -23,6 +23,12 @@ export type UnifiedSource = 'legacy' | 'live';
 export interface UnifiedThread {
   id: string;
   source: UnifiedSource;
+  // Linked CRM customer (Unified slice C): legacy contactId, live
+  // crmContactId / inboxContact.crmContactId. Null = unlinked thread —
+  // the panel offers create/link. contactEmail is the best known
+  // address for prefill + suppression display, linked or not.
+  contactId: string | null;
+  contactEmail: string | null;
   contactLabel: string;
   channel: string;
   channelLabel: string;
@@ -75,6 +81,8 @@ function toUnifiedLegacy(row: any): UnifiedThread {
   return {
     id: row.id,
     source: 'legacy',
+    contactId: row.contactId ?? row.contact?.id ?? null,
+    contactEmail: row.contact?.email ?? null,
     contactLabel: legacyContactLabel(row.contact),
     channel: row.channel ?? 'sms',
     channelLabel: channelLabel(row.channel ?? 'sms'),
@@ -93,6 +101,8 @@ function toUnifiedLive(row: any, latestByConversation: Map<string, any>): Unifie
   return {
     id: row.id,
     source: 'live',
+    contactId: row.crmContactId ?? row.inboxContact?.crmContactId ?? null,
+    contactEmail: row.inboxContact?.email ?? null,
     contactLabel: liveContactLabel(row.inboxContact, row.displayId),
     channel: row.inboxChannel?.channelType ?? 'live_chat',
     channelLabel: channelLabel(row.inboxChannel?.channelType ?? 'live_chat'),
@@ -323,6 +333,9 @@ export interface UnifiedThreadPatch {
   assignedUserId?: string | null;
   status?: string;
   snoozedUntil?: string | null;
+  // Link/unlink the CRM customer (Unified slice C). The contact must
+  // belong to this workspace; null unlinks.
+  contactId?: string | null;
 }
 
 export async function patchUnifiedThread(
@@ -385,8 +398,25 @@ export async function patchUnifiedThread(
     data.snoozedUntil = null;
   }
 
-  if (Object.keys(data).length === 0) {
-    throw new UnifiedPatchError(400, 'Nothing to update: send assignedUserId, status, and/or snoozedUntil');
+  let contactLink: { contactId: string | null } | null = null;
+  if (patch.contactId !== undefined) {
+    if (patch.contactId !== null) {
+      if (typeof patch.contactId !== 'string' || !patch.contactId.trim()) {
+        throw new UnifiedPatchError(400, 'contactId must be a contact id or null');
+      }
+      const contact = await db.contact.findFirst({
+        where: { id: patch.contactId, workspaceId },
+        select: { id: true },
+      });
+      if (!contact) {
+        throw new UnifiedPatchError(400, 'contactId is not a contact in this workspace');
+      }
+    }
+    contactLink = { contactId: patch.contactId };
+  }
+
+  if (Object.keys(data).length === 0 && !contactLink) {
+    throw new UnifiedPatchError(400, 'Nothing to update: send assignedUserId, status, snoozedUntil, and/or contactId');
   }
 
   if (source === 'legacy') {
@@ -397,7 +427,7 @@ export async function patchUnifiedThread(
     if (!existing) throw new UnifiedPatchError(404, 'Conversation not found');
     const row = await db.conversation.update({
       where: { id },
-      data: data as any,
+      data: { ...data, ...(contactLink ? { contactId: contactLink.contactId } : {}) } as any,
       include: {
         contact: { select: { id: true, firstName: true, lastName: true, email: true, phone: true } },
         messages: { take: 1, orderBy: { createdAt: 'desc' as const } },
@@ -412,6 +442,7 @@ export async function patchUnifiedThread(
   });
   if (!existing) throw new UnifiedPatchError(404, 'Conversation not found');
   const liveData: Record<string, unknown> = { ...data };
+  if (contactLink) liveData.crmContactId = contactLink.contactId;
   if (liveData.status === 'resolved') liveData.resolvedAt = new Date();
   if (liveData.status === 'open') liveData.resolvedAt = null;
   const row = await db.inboxConversation.update({
@@ -422,6 +453,15 @@ export async function patchUnifiedThread(
       inboxContact: true,
     },
   });
+  // Mirror the link onto the inbox contact so identity resolution
+  // elsewhere (timeline, today queue) sees the same customer.
+  if (contactLink && (row as any).inboxContactId) {
+    await db.inboxContact.update({
+      where: { id: (row as any).inboxContactId },
+      data: { crmContactId: contactLink.contactId },
+    }).catch(() => null);
+    if ((row as any).inboxContact) (row as any).inboxContact.crmContactId = contactLink.contactId;
+  }
   return toUnifiedLive(row, new Map());
 }
 

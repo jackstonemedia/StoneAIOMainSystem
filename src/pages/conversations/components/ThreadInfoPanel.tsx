@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ChevronUp, Plus, X, Check, Loader2, Send, Bot, Sparkles, FileText, CheckSquare
+  ChevronUp, Plus, X, Check, Loader2, Send, Bot, Sparkles, FileText, CheckSquare,
+  ShieldAlert, Link2, UserPlus, ExternalLink,
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { conversationsApi } from '../../../lib/api/conversations';
@@ -12,6 +13,11 @@ import { apiFetch } from '../../../lib/apiClient';
 import { useConversationsCtx } from '../context/ConversationsContext';
 import type { Conversation } from '../../../types/conversation';
 import type { UpdateContactInput } from '../../../types/crm';
+import CrmTimeline from '../../../components/crm/CrmTimeline';
+import ContactDealsTab from '../../../components/crm/ContactDealsTab';
+import ContactTasksTab from '../../../components/crm/ContactTasksTab';
+import ContactAppointmentsTab from '../../../components/crm/ContactAppointmentsTab';
+import { unifiedInboxApi } from '../../../lib/api/unified-inbox';
 
 function Accordion({
   title,
@@ -45,7 +51,33 @@ interface ChatMessage {
   timestamp: Date;
 }
 
-export default function ThreadInfoPanel({ conv, onClose, initialTab }: { conv: Conversation; onClose?: () => void; initialTab?: 'contact' | 'notes' | 'ai' }) {
+export interface ThreadInfoPanelThread {
+  source: 'legacy' | 'live';
+  id: string;
+  contactId: string | null;
+  contactEmail: string | null;
+  contactLabel: string;
+  assignedUserId: string | null;
+  subject: string | null;
+}
+
+type PanelTab = 'customer' | 'timeline' | 'deals' | 'tasks' | 'appointments' | 'notes' | 'ai';
+
+/**
+ * Customer context panel for a conversation thread (Unified slice C).
+ * Mounted in the live UnifiedInbox with a normalized `thread`, and in
+ * the legacy ThreadPane with `conv`. Timeline/deals/tasks/appointments
+ * are the existing contact-record components, mounted compact.
+ */
+export default function ThreadInfoPanel({ conv, thread, members: membersProp, onAssign, onLinkContact, onClose, initialTab }: {
+  conv?: Conversation;
+  thread?: ThreadInfoPanelThread;
+  members?: { userId: string; displayName: string }[];
+  onAssign?: (userId: string | null) => void;
+  onLinkContact?: (contactId: string | null) => Promise<void> | void;
+  onClose?: () => void;
+  initialTab?: 'contact' | 'notes' | 'ai' | PanelTab;
+}) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -55,10 +87,16 @@ export default function ThreadInfoPanel({ conv, onClose, initialTab }: { conv: C
     setIsComposerOpen,
   } = useConversationsCtx();
 
-  const [tab, setTab] = useState<'contact' | 'notes' | 'ai'>(initialTab || 'contact');
+  const normalizeTab = (t?: string): PanelTab => (t === 'contact' || !t ? 'customer' : (t as PanelTab));
+  const [tab, setTab] = useState<PanelTab>(normalizeTab(initialTab));
   useEffect(() => {
-    if (initialTab) setTab(initialTab);
+    if (initialTab) setTab(normalizeTab(initialTab));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialTab]);
+  // Contextual-action signals: remount the tab component with its
+  // create form open.
+  const [taskFormSignal, setTaskFormSignal] = useState(0);
+  const [dealFormSignal, setDealFormSignal] = useState(0);
   const [tagInput, setTagInput] = useState('');
   const [isAddingTag, setIsAddingTag] = useState(false);
   const [newInternalNote, setNewInternalNote] = useState('');
@@ -78,7 +116,22 @@ export default function ThreadInfoPanel({ conv, onClose, initialTab }: { conv: C
   const [isCopilotLoading, setIsCopilotLoading] = useState(false);
   const chatBottomRef = useRef<HTMLDivElement>(null);
 
-  const contactId = conv.contactId || conv.contact?.id;
+  const threadKey = thread ? `${thread.source}:${thread.id}` : conv?.id ?? '';
+  const [linkedOverride, setLinkedOverride] = useState<{ key: string; contactId: string | null } | null>(null);
+  const contactId = (linkedOverride && linkedOverride.key === threadKey
+    ? linkedOverride.contactId
+    : thread?.contactId ?? conv?.contactId ?? conv?.contact?.id) || undefined;
+  const threadEmail = thread?.contactEmail ?? conv?.contact?.email ?? null;
+  const assignedUserId = thread?.assignedUserId ?? conv?.assignedUserId ?? null;
+
+  // Workspace members for the Assign picker (parent may pass them).
+  const { data: fetchedMembers = [] } = useQuery({
+    queryKey: ['unified-inbox', 'members'],
+    queryFn: () => unifiedInboxApi.members(),
+    enabled: !membersProp,
+    staleTime: 60_000,
+  });
+  const members = membersProp ?? fetchedMembers;
 
   // Fetch full CRM Contact details
   const { data: crmContact } = useQuery({
@@ -103,11 +156,70 @@ export default function ThreadInfoPanel({ conv, onClose, initialTab }: { conv: C
 
   // Conversation mutation
   const patchConv = useMutation({
-    mutationFn: (data: Parameters<typeof conversationsApi.patch>[1]) => conversationsApi.patch(conv.id, data),
+    mutationFn: (data: Parameters<typeof conversationsApi.patch>[1]) => conversationsApi.patch(conv!.id, data),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.conversations.detail(conv.id) });
+      if (conv) qc.invalidateQueries({ queryKey: queryKeys.conversations.detail(conv.id) });
       qc.invalidateQueries({ queryKey: queryKeys.conversations.list() });
     },
+  });
+
+  // Link/unlink the CRM customer. Unified threads go through the
+  // parent's patch (both stores); the legacy pane patches directly.
+  const linkContact = useMutation({
+    mutationFn: async (nextContactId: string | null) => {
+      if (onLinkContact) await onLinkContact(nextContactId);
+      else if (conv) await conversationsApi.patch(conv.id, { contactId: nextContactId });
+      else throw new Error('No thread to link');
+      return nextContactId;
+    },
+    onSuccess: (nextContactId) => {
+      setLinkedOverride({ key: threadKey, contactId: nextContactId });
+      qc.invalidateQueries({ queryKey: ['unified-inbox'] });
+      qc.invalidateQueries({ queryKey: queryKeys.conversations.list() });
+      toast('success', nextContactId ? 'Customer linked' : 'Customer unlinked',
+        nextContactId ? 'This thread now shows that customer’s context.' : 'This thread is no longer linked to a customer.');
+    },
+    onError: (e: any) => toast('error', 'Link failed', e?.response?.data?.error || e?.message || 'Could not link that contact.'),
+  });
+
+  // Unlinked identity: search existing contacts, or create-and-link.
+  const [linkSearch, setLinkSearch] = useState('');
+  const [createForm, setCreateForm] = useState({ firstName: '', lastName: '', email: '' });
+  useEffect(() => {
+    if (!contactId) {
+      const label = thread?.contactLabel && !thread.contactLabel.includes('@') ? thread.contactLabel : '';
+      const [first, ...rest] = label.split(' ');
+      setCreateForm({ firstName: first || '', lastName: rest.join(' '), email: threadEmail || '' });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [threadKey, contactId]);
+  const { data: linkResults = [] } = useQuery<any[]>({
+    queryKey: ['link-contact-search', linkSearch],
+    queryFn: () => apiFetch(`/api/crm/contacts?search=${encodeURIComponent(linkSearch)}&limit=8`)
+      .then(r => (r.ok ? r.json() : { contacts: [] }))
+      .then((d: any) => d.contacts || d || []),
+    enabled: !contactId && linkSearch.trim().length >= 2,
+  });
+  const createAndLink = useMutation({
+    mutationFn: async () => {
+      const created: any = await crmApi.createContact({
+        firstName: createForm.firstName.trim() || 'Unknown',
+        lastName: createForm.lastName.trim(),
+        email: createForm.email.trim() || null,
+        source: 'Conversations',
+      } as any);
+      if (!created?.id) throw new Error('Contact was not created');
+      if (onLinkContact) await onLinkContact(created.id);
+      else if (conv) await conversationsApi.patch(conv.id, { contactId: created.id });
+      return created.id as string;
+    },
+    onSuccess: (id) => {
+      setLinkedOverride({ key: threadKey, contactId: id });
+      qc.invalidateQueries({ queryKey: ['unified-inbox'] });
+      qc.invalidateQueries({ queryKey: ['contacts'] });
+      toast('success', 'Customer created and linked');
+    },
+    onError: (e: any) => toast('error', 'Create failed', e?.response?.data?.error || e?.message || 'Could not create that contact.'),
   });
 
   // CRM Contact mutation
@@ -116,7 +228,7 @@ export default function ThreadInfoPanel({ conv, onClose, initialTab }: { conv: C
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['crm-contact', contactId] });
       qc.invalidateQueries({ queryKey: ['contacts'] });
-      qc.invalidateQueries({ queryKey: queryKeys.conversations.detail(conv.id) });
+      if (conv) qc.invalidateQueries({ queryKey: queryKeys.conversations.detail(conv.id) });
       toast('success', 'Contact updated', 'CRM record has been synchronized.');
     },
     onError: () => {
@@ -151,16 +263,16 @@ export default function ThreadInfoPanel({ conv, onClose, initialTab }: { conv: C
   });
 
   // Contact display calculations
-  const rawContact = crmContact || conv.contact;
-  const firstName = crmContact?.firstName ?? conv.contact?.firstName ?? '';
-  const lastName = crmContact?.lastName ?? conv.contact?.lastName ?? '';
+  const rawContact = crmContact || conv?.contact;
+  const firstName = crmContact?.firstName ?? conv?.contact?.firstName ?? '';
+  const lastName = crmContact?.lastName ?? conv?.contact?.lastName ?? '';
   const fullName = `${firstName} ${lastName}`.trim();
-  const displayName = fullName || rawContact?.email || conv.subject || 'Unknown Contact';
-  const email = crmContact?.email ?? conv.contact?.email ?? '';
-  const phone = crmContact?.phone ?? conv.contact?.phone ?? '';
+  const displayName = fullName || rawContact?.email || thread?.contactLabel || conv?.subject || thread?.subject || 'Unknown Contact';
+  const email = crmContact?.email ?? conv?.contact?.email ?? '';
+  const phone = crmContact?.phone ?? conv?.contact?.phone ?? '';
   const companyName = crmContact?.company?.name ?? '';
   const contactStatus = crmContact?.status ?? 'Lead';
-  const contactTags: string[] = crmContact?.tags ?? (Array.isArray(conv.tags) ? conv.tags : (conv.tagsJson ? JSON.parse(conv.tagsJson as any) : []));
+  const contactTags: string[] = crmContact?.tags ?? (Array.isArray(conv?.tags) ? conv.tags : (conv?.tagsJson ? JSON.parse(conv.tagsJson as any) : []));
 
   // Form state for editing contact details
   const [formData, setFormData] = useState({
@@ -178,12 +290,12 @@ export default function ThreadInfoPanel({ conv, onClose, initialTab }: { conv: C
   });
 
   useEffect(() => {
-    if (crmContact || conv.contact) {
+    if (crmContact || conv?.contact) {
       setFormData({
-        firstName: crmContact?.firstName ?? conv.contact?.firstName ?? '',
-        lastName: crmContact?.lastName ?? conv.contact?.lastName ?? '',
-        email: crmContact?.email ?? conv.contact?.email ?? '',
-        phone: crmContact?.phone ?? conv.contact?.phone ?? '',
+        firstName: crmContact?.firstName ?? conv?.contact?.firstName ?? '',
+        lastName: crmContact?.lastName ?? conv?.contact?.lastName ?? '',
+        email: crmContact?.email ?? conv?.contact?.email ?? '',
+        phone: crmContact?.phone ?? conv?.contact?.phone ?? '',
         dateOfBirth: (crmContact as any)?.dateOfBirth ? new Date((crmContact as any).dateOfBirth).toISOString().split('T')[0] : '',
         source: crmContact?.source ?? '',
         status: crmContact?.status ?? 'Lead',
@@ -193,14 +305,15 @@ export default function ThreadInfoPanel({ conv, onClose, initialTab }: { conv: C
         title: crmContact?.title ?? '',
       });
     }
-  }, [crmContact, conv.contact]);
+  }, [crmContact, conv?.contact]);
 
   // Set reply subject if empty on thread load
   useEffect(() => {
-    if (!composerSubject && conv.subject) {
+    if (conv && !composerSubject && conv.subject) {
       setComposerSubject(conv.subject.startsWith('Re:') ? conv.subject : `Re: ${conv.subject}`);
     }
-  }, [conv.id, conv.subject]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conv?.id, conv?.subject]);
 
   useEffect(() => {
     if (tab === 'ai') {
@@ -242,7 +355,7 @@ export default function ThreadInfoPanel({ conv, onClose, initialTab }: { conv: C
     if (contactId) {
       updateCrmContact.mutate({ tags: newTags });
     }
-    patchConv.mutate({ tags: newTags });
+    if (conv) patchConv.mutate({ tags: newTags });
     setTagInput('');
     setIsAddingTag(false);
   };
@@ -252,7 +365,7 @@ export default function ThreadInfoPanel({ conv, onClose, initialTab }: { conv: C
     if (contactId) {
       updateCrmContact.mutate({ tags: newTags });
     }
-    patchConv.mutate({ tags: newTags });
+    if (conv) patchConv.mutate({ tags: newTags });
   };
 
   // ── AI Assistant Real-Time Chat Handler ──────────────────────────────────────
@@ -272,12 +385,12 @@ export default function ThreadInfoPanel({ conv, onClose, initialTab }: { conv: C
     setIsAiGenerating(true);
 
     try {
-      const data = await conversationsApi.generateAiReply(conv.id, prompt);
+      const data = await conversationsApi.generateAiReply(conv!.id, prompt);
 
       if (data?.draft) {
         setComposerDraft(data.draft);
         setIsComposerOpen(true);
-        if (!composerSubject && conv.subject) {
+        if (!composerSubject && conv?.subject) {
           setComposerSubject(conv.subject.startsWith('Re:') ? conv.subject : `Re: ${conv.subject}`);
         }
       }
@@ -322,7 +435,7 @@ export default function ThreadInfoPanel({ conv, onClose, initialTab }: { conv: C
       const res = await apiFetch(`/api/conversations/copilot/${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ conversationId: conv.id }),
+        body: JSON.stringify({ conversationId: conv!.id }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || 'Copilot request failed');
@@ -336,35 +449,36 @@ export default function ThreadInfoPanel({ conv, onClose, initialTab }: { conv: C
     }
   };
 
+  const tabs: { id: PanelTab; label: string }[] = [
+    { id: 'customer', label: 'Customer' },
+    { id: 'timeline', label: 'Timeline' },
+    { id: 'deals', label: 'Deals' },
+    { id: 'tasks', label: 'Tasks' },
+    { id: 'appointments', label: 'Appointments' },
+    { id: 'notes', label: 'Notes' },
+    // The AI tab drafts into the legacy composer's context; the unified
+    // inbox has its own composer, so the tab only mounts there.
+    ...(conv ? [{ id: 'ai' as PanelTab, label: 'AI Assistant' }] : []),
+  ];
+  const dndEnabled = !!(crmContact as any)?.dndEnabled;
+  const suppression = (crmContact as any)?.suppression as { email: string; reason: string; createdAt: string } | null | undefined;
+
   return (
-    <div className="w-[340px] shrink-0 border-l border-border/60 bg-surface/85 flex flex-col h-full font-inter overflow-hidden backdrop-blur-md">
+    <div className="w-[360px] shrink-0 border-l border-border/60 bg-surface/85 flex flex-col h-full font-inter overflow-hidden backdrop-blur-md" data-testid="thread-info-panel">
       {/* Panel Top Header: Tabs & Fold Button */}
       <div className="flex items-center justify-between p-2 bg-surface/60 border-b border-border/50 shrink-0 gap-1">
-        <div className="flex flex-1 gap-1">
-          <button
-            onClick={() => setTab('contact')}
-            className={`flex-1 py-1.5 text-[12px] font-bold rounded-lg transition-all text-center ${
-              tab === 'contact' ? 'bg-primary text-white shadow-xs' : 'text-text-muted hover:text-text-main hover:bg-surface-hover'
-            }`}
-          >
-            Contact
-          </button>
-          <button
-            onClick={() => setTab('notes')}
-            className={`flex-1 py-1.5 text-[12px] font-bold rounded-lg transition-all text-center ${
-              tab === 'notes' ? 'bg-primary text-white shadow-xs' : 'text-text-muted hover:text-text-main hover:bg-surface-hover'
-            }`}
-          >
-            Notes
-          </button>
-          <button
-            onClick={() => setTab('ai')}
-            className={`flex-1 py-1.5 text-[12px] font-bold rounded-lg transition-all text-center ${
-              tab === 'ai' ? 'bg-primary text-white shadow-xs' : 'text-text-muted hover:text-text-main hover:bg-surface-hover'
-            }`}
-          >
-            AI Assistant
-          </button>
+        <div className="flex flex-1 gap-1 overflow-x-auto custom-scrollbar">
+          {tabs.map(t => (
+            <button
+              key={t.id}
+              onClick={() => setTab(t.id)}
+              className={`px-2.5 py-1.5 text-[12px] font-bold rounded-lg transition-all text-center whitespace-nowrap ${
+                tab === t.id ? 'bg-primary text-white shadow-xs' : 'text-text-muted hover:text-text-main hover:bg-surface-hover'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
         {onClose && (
           <button
@@ -379,47 +493,195 @@ export default function ThreadInfoPanel({ conv, onClose, initialTab }: { conv: C
 
       <div className="flex-1 overflow-y-auto custom-scrollbar flex flex-col">
         {/* ─── CONTACT TAB ────────────────────────────────────────── */}
-        {tab === 'contact' && (
+        {tab === 'customer' && (
           <div className="flex flex-col flex-1">
             {/* Contact profile header card (no photo avatar, no lead badge, moved over) */}
             <div className="p-4 border-b border-border/40 bg-surface/40">
               <div className="min-w-0">
-                <h3 className="text-[15px] font-bold text-white leading-tight truncate">{displayName}</h3>
+                <h3 className="text-[15px] font-bold text-text-main leading-tight truncate">{displayName}</h3>
                 <p className="text-[12px] text-text-muted mt-0.5 truncate">
                   {formData.title || 'No Title'} {companyName ? `at ${companyName}` : ''}
                 </p>
               </div>
 
-              {/* Quick Action Buttons (No icons) */}
-              {contactId && (
-                <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-border/30">
+              {/* Suppression / Do Not Contact — visible before anyone replies */}
+              {contactId && dndEnabled && (
+                <div className="mt-3 flex items-start gap-2 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2" role="alert">
+                  <ShieldAlert className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                  <p className="text-[12px] text-red-300 leading-snug">
+                    <span className="font-bold">Do Not Contact is on.</span> 1:1 email to this customer is blocked until it is turned off on the contact record.
+                  </p>
+                </div>
+              )}
+              {contactId && suppression && (
+                <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2" role="alert">
+                  <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <p className="text-[12px] text-amber-300 leading-snug">
+                    <span className="font-bold">Email suppressed</span> ({suppression.reason}). Campaigns and sequences will not email {suppression.email}.{' '}
+                    <button type="button" onClick={() => navigate('/email-marketing/suppression')} className="underline underline-offset-2 font-semibold">View suppression list</button>
+                  </p>
+                </div>
+              )}
+
+              {/* Contextual actions */}
+              {contactId ? (
+                <div className="mt-3 pt-3 border-t border-border/30 space-y-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      onClick={() => navigate(`/crm/contacts/${contactId}`)}
+                      className="col-span-2 py-1.5 px-3 text-[12px] font-semibold text-text-main bg-primary/20 hover:bg-primary/30 border border-primary/40 rounded-lg flex items-center justify-center gap-1.5 transition-colors shadow-xs"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" /> Open customer
+                    </button>
+                    <button
+                      onClick={() => { setTaskFormSignal(n => n + 1); setTab('tasks'); }}
+                      className="py-1.5 px-2 text-[12px] font-semibold text-text-main bg-surface-hover border border-border rounded-lg hover:border-primary/50 transition-colors"
+                    >
+                      Create task
+                    </button>
+                    <button
+                      onClick={() => { setDealFormSignal(n => n + 1); setTab('deals'); }}
+                      className="py-1.5 px-2 text-[12px] font-semibold text-text-main bg-surface-hover border border-border rounded-lg hover:border-primary/50 transition-colors"
+                    >
+                      Create opportunity
+                    </button>
+                    <button
+                      onClick={() => setTab('notes')}
+                      className="py-1.5 px-2 text-[12px] font-semibold text-text-main bg-surface-hover border border-border rounded-lg hover:border-primary/50 transition-colors"
+                    >
+                      Add note
+                    </button>
+                    <button
+                      onClick={() => setTab('appointments')}
+                      className="py-1.5 px-2 text-[12px] font-semibold text-text-main bg-surface-hover border border-border rounded-lg hover:border-primary/50 transition-colors"
+                    >
+                      Appointments
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label className="text-[12px] font-semibold text-text-muted shrink-0" htmlFor="thread-assign">Assign</label>
+                    <select
+                      id="thread-assign"
+                      value={assignedUserId ?? ''}
+                      onChange={e => {
+                        const v = e.target.value || null;
+                        if (onAssign) onAssign(v);
+                        else if (conv) patchConv.mutate({ assignedUserId: v });
+                      }}
+                      className="flex-1 min-w-0 bg-surface-hover border border-border rounded-lg px-2 py-1.5 text-[12px] text-text-main focus:outline-none focus:border-primary"
+                    >
+                      <option value="">Unassigned</option>
+                      {members.map(m => (
+                        <option key={m.userId} value={m.userId}>{m.displayName}</option>
+                      ))}
+                    </select>
+                  </div>
                   <button
-                    onClick={() => navigate(`/crm/contacts/${contactId}`)}
-                    className="col-span-2 py-1.5 px-3 text-[12px] font-semibold text-white bg-primary/20 hover:bg-primary/30 border border-primary/40 rounded-lg flex items-center justify-center transition-colors shadow-xs"
+                    type="button"
+                    onClick={() => linkContact.mutate(null)}
+                    disabled={linkContact.isPending}
+                    className="text-[11px] font-semibold text-text-muted hover:text-red-400 transition-colors disabled:opacity-50"
                   >
-                    View in CRM Contacts
+                    Unlink customer from this thread
                   </button>
-                  {email && (
-                    <a
-                      href={`mailto:${email}`}
-                      className="py-1 px-2 text-[11px] font-medium text-slate-300 hover:text-white bg-[#242833] border border-white/10 rounded-md flex items-center justify-center transition-colors"
+                </div>
+              ) : (
+                <div className="mt-3 pt-3 border-t border-border/30 space-y-3">
+                  <p className="text-[12px] text-text-muted leading-snug">
+                    No customer linked to this thread yet. Link an existing contact, or create one, to see their timeline, deals, tasks, and appointments here.
+                  </p>
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider flex items-center gap-1">
+                      <Link2 className="w-3 h-3" /> Link existing contact
+                    </label>
+                    <input
+                      value={linkSearch}
+                      onChange={e => setLinkSearch(e.target.value)}
+                      placeholder="Search contacts by name or email…"
+                      className="w-full bg-surface-hover border border-border text-text-main text-[12px] px-3 py-2 rounded-lg focus:outline-none focus:border-primary placeholder:text-text-muted"
+                    />
+                    {linkResults.length > 0 && (
+                      <ul className="border border-border rounded-lg overflow-hidden divide-y divide-border/50">
+                        {linkResults.map((c: any) => (
+                          <li key={c.id}>
+                            <button
+                              type="button"
+                              disabled={linkContact.isPending}
+                              onClick={() => linkContact.mutate(c.id)}
+                              className="w-full text-left px-3 py-2 text-[12px] text-text-main hover:bg-surface-hover transition-colors disabled:opacity-50"
+                            >
+                              <span className="font-semibold">{`${c.firstName || ''} ${c.lastName || ''}`.trim() || c.email || c.id}</span>
+                              {c.email && <span className="text-text-muted"> · {c.email}</span>}
+                              {c.dndEnabled && <span className="text-red-400 font-bold"> · Do Not Contact</span>}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {linkSearch.trim().length >= 2 && linkResults.length === 0 && (
+                      <p className="text-[11px] text-text-muted italic">No contacts match that search.</p>
+                    )}
+                  </div>
+                  <div className="space-y-1.5 pt-2 border-t border-border/30">
+                    <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider flex items-center gap-1">
+                      <UserPlus className="w-3 h-3" /> Or create a new contact
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        value={createForm.firstName}
+                        onChange={e => setCreateForm({ ...createForm, firstName: e.target.value })}
+                        placeholder="First name"
+                        className="bg-surface-hover border border-border text-text-main text-[12px] px-3 py-2 rounded-lg focus:outline-none focus:border-primary placeholder:text-text-muted"
+                      />
+                      <input
+                        value={createForm.lastName}
+                        onChange={e => setCreateForm({ ...createForm, lastName: e.target.value })}
+                        placeholder="Last name"
+                        className="bg-surface-hover border border-border text-text-main text-[12px] px-3 py-2 rounded-lg focus:outline-none focus:border-primary placeholder:text-text-muted"
+                      />
+                    </div>
+                    <input
+                      type="email"
+                      value={createForm.email}
+                      onChange={e => setCreateForm({ ...createForm, email: e.target.value })}
+                      placeholder="name@example.com"
+                      className="w-full bg-surface-hover border border-border text-text-main text-[12px] px-3 py-2 rounded-lg focus:outline-none focus:border-primary placeholder:text-text-muted"
+                    />
+                    <button
+                      type="button"
+                      disabled={createAndLink.isPending || (!createForm.firstName.trim() && !createForm.email.trim())}
+                      onClick={() => createAndLink.mutate()}
+                      className="w-full py-2 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white text-[12px] font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5"
                     >
-                      Email
-                    </a>
-                  )}
-                  {phone && (
-                    <a
-                      href={`tel:${phone}`}
-                      className="py-1 px-2 text-[11px] font-medium text-slate-300 hover:text-white bg-[#242833] border border-white/10 rounded-md flex items-center justify-center transition-colors"
+                      {createAndLink.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserPlus className="w-3.5 h-3.5" />}
+                      Create contact and link thread
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label className="text-[12px] font-semibold text-text-muted shrink-0" htmlFor="thread-assign-unlinked">Assign</label>
+                    <select
+                      id="thread-assign-unlinked"
+                      value={assignedUserId ?? ''}
+                      onChange={e => {
+                        const v = e.target.value || null;
+                        if (onAssign) onAssign(v);
+                        else if (conv) patchConv.mutate({ assignedUserId: v });
+                      }}
+                      className="flex-1 min-w-0 bg-surface-hover border border-border rounded-lg px-2 py-1.5 text-[12px] text-text-main focus:outline-none focus:border-primary"
                     >
-                      Call
-                    </a>
-                  )}
+                      <option value="">Unassigned</option>
+                      {members.map(m => (
+                        <option key={m.userId} value={m.userId}>{m.displayName}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               )}
             </div>
 
-            {/* CRM Contact Form (No icons, no hide empty fields toggle) */}
+            {/* CRM Contact Form — linked customer only; unlinked threads
+                get the create/link identity block above instead. */}
+            {contactId && (<>
             <form onSubmit={handleSaveContactForm} className="p-4 space-y-5">
               {/* Contact Details Fields */}
               <div className="space-y-3">
@@ -443,7 +705,7 @@ export default function ThreadInfoPanel({ conv, onClose, initialTab }: { conv: C
                       value={field.value}
                       placeholder={field.placeholder}
                       onChange={e => setFormData({ ...formData, [field.key]: e.target.value })}
-                      className="w-full bg-white/10 border border-white/20 text-white text-[12px] px-3 py-2 rounded-lg focus:outline-none focus:border-white focus:bg-white/15 transition-colors placeholder:text-white/40"
+                      className="w-full bg-surface-hover border border-border text-text-main text-[12px] px-3 py-2 rounded-lg focus:outline-none focus:border-primary transition-colors placeholder:text-text-muted"
                     />
                   </div>
                 ))}
@@ -468,7 +730,7 @@ export default function ThreadInfoPanel({ conv, onClose, initialTab }: { conv: C
                       value={field.value}
                       placeholder={field.placeholder}
                       onChange={e => setFormData({ ...formData, [field.key]: e.target.value })}
-                      className="w-full bg-white/10 border border-white/20 text-white text-[12px] px-3 py-2 rounded-lg focus:outline-none focus:border-white focus:bg-white/15 transition-colors placeholder:text-white/40"
+                      className="w-full bg-surface-hover border border-border text-text-main text-[12px] px-3 py-2 rounded-lg focus:outline-none focus:border-primary transition-colors placeholder:text-text-muted"
                     />
                   </div>
                 ))}
@@ -559,11 +821,28 @@ export default function ThreadInfoPanel({ conv, onClose, initialTab }: { conv: C
               )}
             </Accordion>
 
-            {/* Small subtle text at the bottom if no CRM record linked */}
-            {!contactId && (
-              <div className="px-4 py-4 mt-auto text-[11px] text-text-muted/60 text-center italic">
-                No CRM record linked
+            </>)}
+          </div>
+        )}
+
+        {/* ─── CONTEXT TABS: existing contact-record components ──── */}
+        {(tab === 'timeline' || tab === 'deals' || tab === 'tasks' || tab === 'appointments') && (
+          <div className="p-4 flex flex-col flex-1">
+            {!contactId ? (
+              <div className="p-6 text-center text-text-muted text-[12px] bg-surface/30 rounded-xl border border-border/40 space-y-2">
+                <p>No customer linked to this thread yet.</p>
+                <button type="button" onClick={() => setTab('customer')} className="text-primary font-bold hover:underline">
+                  Link or create a customer
+                </button>
               </div>
+            ) : tab === 'timeline' ? (
+              <CrmTimeline endpoint={`/api/crm/contacts/${contactId}/timeline`} queryKey={['contact', contactId]} />
+            ) : tab === 'deals' ? (
+              <ContactDealsTab key={`deals-${dealFormSignal}`} contactId={contactId} compact autoOpenCreate={dealFormSignal > 0} />
+            ) : tab === 'tasks' ? (
+              <ContactTasksTab key={`tasks-${taskFormSignal}`} contactId={contactId} compact autoOpenForm={taskFormSignal > 0} />
+            ) : (
+              <ContactAppointmentsTab contactId={contactId} compact />
             )}
           </div>
         )}
@@ -584,7 +863,7 @@ export default function ThreadInfoPanel({ conv, onClose, initialTab }: { conv: C
                 className="w-full bg-surface-hover/80 border border-border/80 rounded-lg p-3 text-[12px] text-white placeholder:text-text-muted focus:outline-none focus:border-white/40 resize-none transition-colors"
               />
               <div className="flex justify-between items-center pt-1">
-                <span className="text-[10px] text-text-muted italic">Visible to team</span>
+                <span className="text-[10px] text-text-muted italic">{contactId ? 'Visible to team' : 'Link a customer first to save notes'}</span>
                 <button
                   onClick={() => {
                     if (newInternalNote.trim()) {

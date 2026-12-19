@@ -50,7 +50,7 @@ export const conversationsApi = {
     data: Partial<
       Pick<
         Conversation,
-        'status' | 'starred' | 'assignedUserId' | 'subject' | 'snoozedUntil' | 'tags' | 'isBlocked' | 'priority'
+        'status' | 'starred' | 'assignedUserId' | 'subject' | 'snoozedUntil' | 'tags' | 'isBlocked' | 'priority' | 'contactId'
       >
     >
   ) => apiClient.patch<Conversation>(`/business/conversations/${id}`, data).then((r) => r.data),

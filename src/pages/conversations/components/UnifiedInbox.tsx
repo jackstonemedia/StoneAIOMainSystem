@@ -17,13 +17,15 @@
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Send, MessageSquare, Mail, MessageCircle, Globe, Plus, Archive, ArchiveRestore, Clock } from 'lucide-react';
+import { Send, MessageSquare, Mail, MessageCircle, Globe, Plus, Archive, ArchiveRestore, Clock, PanelRight, ShieldAlert } from 'lucide-react';
 import { useUser } from '@clerk/react';
 import { getSelectedWorkspaceId } from '../../../lib/workspaceSelection';
 import { loadDraft, saveDraft, clearDraft, type DraftScope } from '../../../lib/inboxDrafts';
 import NewEmailConversationModal from './NewEmailConversationModal';
 import { unifiedInboxApi, type UnifiedThread, type UnifiedSource } from '../../../lib/api/unified-inbox';
 import { useConversationsCtx } from '../context/ConversationsContext';
+import ThreadInfoPanel from './ThreadInfoPanel';
+import { crmApi } from '../../../lib/api/crm';
 
 function timeAgo(iso: string | null): string {
   if (!iso) return '';
@@ -50,6 +52,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   const [sendError, setSendError] = useState<string | null>(null);
   const [patchError, setPatchError] = useState<string | null>(null);
   const [showNew, setShowNew] = useState(false);
+  const [showCustomerPanel, setShowCustomerPanel] = useState(true);
 
   // Drafts are per-thread (workspace:user:source:id) — one shared
   // draft across threads was a wrong-recipient risk (Slice 5).
@@ -137,6 +140,18 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   const messages = threadData?.messages ?? [];
   const thread = threadData?.thread ?? selectedThread;
 
+  // Do Not Contact state for the linked customer, so the composer can
+  // say so and disable Send instead of failing after the fact. The
+  // server refuses the send either way (contact-guard).
+  const { data: linkedContact } = useQuery({
+    queryKey: ['crm-contact', thread?.contactId],
+    queryFn: () => crmApi.getContact(thread!.contactId!),
+    enabled: !!thread?.contactId,
+    staleTime: 30_000,
+  });
+  const dndBlocked = !!(linkedContact as any)?.dndEnabled && thread?.channel !== 'live_chat';
+  const suppression = (linkedContact as any)?.suppression as { reason: string } | null | undefined;
+
   // Opening a thread marks it read in the OWNING store, so the unread
   // badge clears — the same call the two old tabs each made on open.
   useEffect(() => {
@@ -174,7 +189,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   });
 
   const patchMutation = useMutation({
-    mutationFn: (patch: { assignedUserId?: string | null; status?: string; snoozedUntil?: string | null }) =>
+    mutationFn: (patch: { assignedUserId?: string | null; status?: string; snoozedUntil?: string | null; contactId?: string | null }) =>
       unifiedInboxApi.patchThread(selected!.source, selected!.id, patch),
     onSuccess: () => {
       setPatchError(null);
@@ -277,6 +292,15 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                 </p>
               </div>
               <span className="text-[11px] font-semibold text-text-muted shrink-0">{thread.status}</span>
+              <button
+                onClick={() => setShowCustomerPanel(v => !v)}
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[12px] font-semibold shrink-0 transition-colors ${
+                  showCustomerPanel ? 'border-primary/50 text-primary bg-primary/10' : 'border-border text-text-muted hover:text-text-main'
+                }`}
+                title="Customer context"
+              >
+                <PanelRight className="w-3.5 h-3.5" /> Customer
+              </button>
             </div>
             <div className="px-5 py-2 border-b border-border/50 flex flex-wrap items-center gap-2 shrink-0">
               <label className="text-[12px] text-text-muted">Assign</label>
@@ -358,6 +382,18 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
               <div ref={bottomRef} />
             </div>
 
+            {dndBlocked && (
+              <p className="px-5 py-2 text-[12px] text-red-300 bg-red-500/10 border-t border-red-500/30 shrink-0 flex items-center gap-1.5" role="alert">
+                <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                Do Not Contact is on for this customer — email replies are blocked. Turn it off on the contact record to reply.
+              </p>
+            )}
+            {!dndBlocked && suppression && (
+              <p className="px-5 py-2 text-[12px] text-amber-300 bg-amber-500/10 border-t border-amber-500/30 shrink-0 flex items-center gap-1.5" role="alert">
+                <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                This email is suppressed for marketing ({suppression.reason}). A direct reply here still sends.
+              </p>
+            )}
             {sendError && (
               <p className="px-5 py-2 text-[12px] text-red-400 shrink-0">{sendError}</p>
             )}
@@ -371,12 +407,13 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                     if (draft.trim() && !sendMutation.isPending) sendMutation.mutate();
                   }
                 }}
-                placeholder={`Reply via ${thread.channelLabel}…`}
+                placeholder={dndBlocked ? 'Do Not Contact is on — replies are blocked' : `Reply via ${thread.channelLabel}…`}
+                disabled={dndBlocked}
                 className="flex-1 bg-bg border border-border rounded-lg px-3 py-2 text-[13px] text-text-main placeholder:text-text-muted focus:outline-none focus:border-primary"
               />
               <button
                 onClick={() => sendMutation.mutate()}
-                disabled={!draft.trim() || sendMutation.isPending}
+                disabled={!draft.trim() || sendMutation.isPending || dndBlocked}
                 className="flex items-center gap-1.5 px-3 py-2 text-sm text-white bg-primary hover:bg-primary/90 rounded-lg disabled:opacity-50"
               >
                 <Send className="w-3.5 h-3.5" /> Send
@@ -385,6 +422,24 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
           </>
         )}
       </div>
+      {selected && thread && showCustomerPanel && (
+        <ThreadInfoPanel
+          key={`${selected.source}:${selected.id}`}
+          thread={{
+            source: selected.source,
+            id: selected.id,
+            contactId: thread.contactId ?? null,
+            contactEmail: thread.contactEmail ?? null,
+            contactLabel: thread.contactLabel,
+            assignedUserId: thread.assignedUserId ?? null,
+            subject: thread.subject ?? null,
+          }}
+          members={members}
+          onAssign={(userId) => patchMutation.mutate({ assignedUserId: userId })}
+          onLinkContact={async (contactId) => { await patchMutation.mutateAsync({ contactId }); }}
+          onClose={() => setShowCustomerPanel(false)}
+        />
+      )}
       {showNew && (
         <NewEmailConversationModal
           onClose={() => setShowNew(false)}

@@ -5,6 +5,7 @@
 
 import { db } from '../../../../infrastructure/database/client.js';
 import type { ToolDefinition } from './types.js';
+import { assertEmailRecipientNotDnd } from '../../contact-guard.service.js';
 
 export const communicationTools: ToolDefinition[] = [
   // 1. list_inbox_messages
@@ -273,6 +274,11 @@ export const communicationTools: ToolDefinition[] = [
       args: { recipientEmail: string; subject: string; body: string; contactId?: string },
       ctx
     ) => {
+      // Do Not Contact (Unified slice C): refuse before anything sends.
+      await assertEmailRecipientNotDnd(ctx.workspaceId, {
+        contactId: args.contactId ?? null,
+        email: args.recipientEmail,
+      });
       // Real delivery first: the workspace's active Gmail connection.
       // No connection = honest error, and nothing is recorded.
       const gmailConn = await db.channelConnection.findFirst({
@@ -395,13 +401,18 @@ export const communicationTools: ToolDefinition[] = [
       if (convo.contactId) {
         const contact = await db.contact.findFirst({
           where: { id: convo.contactId, workspaceId: ctx.workspaceId },
-          select: { email: true },
+          select: { email: true, dndEnabled: true, firstName: true, lastName: true },
         });
         recipientEmail = contact?.email || undefined;
       }
       if (!recipientEmail) {
         throw new Error('Cannot reply: this conversation has no contact email address.');
       }
+      // Do Not Contact (Unified slice C): refuse before anything sends.
+      await assertEmailRecipientNotDnd(ctx.workspaceId, {
+        contactId: convo.contactId ?? null,
+        email: recipientEmail,
+      });
 
       const gmailConn = await db.channelConnection.findFirst({
         where: { workspaceId: ctx.workspaceId, provider: 'gmail', isActive: true },
