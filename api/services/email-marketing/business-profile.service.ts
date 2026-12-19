@@ -177,6 +177,17 @@ export async function upsertProfile(workspaceId: string, input: ProfileInput) {
       physicalAddress: data.physicalAddress as string,
     },
   });
+  // Unified Slice F: the profile is one face of the canonical workspace
+  // config — mirror name/timezone onto the Workspace row so Settings,
+  // Today, calendar and booking read the same truth this save just set.
+  await db.workspace?.updateMany?.({
+      where: { id: workspaceId },
+      data: {
+        ...(data.businessName ? { name: data.businessName } : {}),
+        ...(data.timezone !== undefined ? { timezone: data.timezone } : {}),
+      },
+    })
+    ?.catch(() => null);
   return profile;
 }
 

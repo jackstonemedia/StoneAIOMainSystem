@@ -20,6 +20,7 @@ import { OutreachMailboxesSettings } from '../components/settings/OutreachMailbo
 import LeadCaptureKit from '../components/settings/LeadCaptureKit';
 import AdminAccessSettings from '../components/settings/AdminAccessSettings';
 import FeedbackSettings from '../components/settings/FeedbackSettings';
+import BusinessConfigSettings from '../components/settings/BusinessConfigSettings';
 import { accessFetch, type AccessStatus } from '../lib/accessApi';
 
 const TABS = [
@@ -51,12 +52,17 @@ const INTEGRATIONS = [
 ];
 
 // Only events with a real producer belong here (Tranche A fix 11).
-// The old list had eight toggles; seven promised notifications no code
-// ever sends (deal won, task overdue, campaign sent, appointment booked,
-// inbound SMS, new review, weekly summary), so they are gone. When a
-// producer is built for an event, its toggle comes back with it.
+// Unified Slice F built the missing producers, so each toggle below maps
+// to a real producer in api/services/notifications/producers.service.ts.
 const NOTIF_PREFS = [
-  { key: 'new_contact', label: 'New Contact Added', desc: 'When an ad campaign brings in a new lead' },
+  { key: 'new_contact', label: 'New Lead', desc: 'When a form, booking link, widget or ad brings in a new lead' },
+  { key: 'inbox_reply', label: 'Inbox Reply', desc: 'When a customer replies in Conversations' },
+  { key: 'task_due', label: 'Task Due / Overdue', desc: 'When a task is due today or slips past its due date' },
+  { key: 'appointment', label: 'Appointments', desc: 'When an appointment is booked or cancelled' },
+  { key: 'automation_failed', label: 'Automation Stopped', desc: 'When an automation hits an error and stops' },
+  { key: 'beta_expiry', label: 'Beta Access Ending', desc: 'When beta access is about to end or has ended' },
+  { key: 'billing', label: 'Billing Problems', desc: 'When a payment fails or a subscription needs attention' },
+  { key: 'feedback', label: 'Feedback Received', desc: 'When feedback, a bug report or a support note comes in' },
 ];
 
 export default function SettingsPage() {
@@ -67,7 +73,7 @@ export default function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState(() => { const t = searchParams.get('tab'); return t === 'api' ? 'capture' : t === 'agent' ? 'general' : t || 'general'; });
   const [wsName, setWsName] = useState('');
-  const [wsNameEdited, setWsNameEdited] = useState(false);
+  const [wsNameEdited] = useState(false);
   // Notification preferences load from the API (Tranche A fix 11) — the old
   // all-true useState init was a hardcoded default, and Save only toasted.
   // notifEdits holds unsaved changes over the loaded values.
@@ -190,11 +196,8 @@ export default function SettingsPage() {
     queryFn: () => apiFetch('/api/settings/team/invites').then(r => r.ok ? r.json() : []),
   });
 
-  const saveWorkspace = useMutation({
-    mutationFn: () => apiFetch('/api/settings/workspace', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: wsName }) }).then(async r => { if (!r.ok) throw new Error('Failed to save'); return r.json(); }),
-    onSuccess: () => { toast('success', 'Settings saved!'); qc.invalidateQueries({ queryKey: ['settings'] }); },
-    onError: () => toast('error', 'Failed to save settings'),
-  });
+  // Workspace rename lives in the Business config card now (canonical
+  // business name, Unified Slice F) — no second name editor here.
 
   // Workspace 2FA requirement (Tranche A fix 17) — admin/owner only, enforced
   // server-side by the PUT route's requireRole guard.
@@ -269,11 +272,6 @@ export default function SettingsPage() {
               </div>
             </div>
             <div>
-              <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1.5">Workspace Name</label>
-              <input value={wsName} onChange={e => setWsName(e.target.value)}
-                className="w-full px-3 py-2 bg-bg border border-border rounded-[6px] text-[13px] text-text-main focus:outline-none focus:border-primary" />
-            </div>
-            <div>
               <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1.5">Workspace ID</label>
               <div className="flex items-center gap-2">
                 <input readOnly value={wsId}
@@ -284,15 +282,9 @@ export default function SettingsPage() {
                 </button>
               </div>
             </div>
-            <div className="pt-2">
-              <button onClick={() => saveWorkspace.mutate()} disabled={saveWorkspace.isPending}
-                className="flex items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-[8px] text-[13px] font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity shadow-sm shadow-primary/20">
-                {saveWorkspace.isPending ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                Save Changes
-              </button>
-            </div>
           </div>
         </div>
+        <BusinessConfigSettings />
       </div>
     ),
 

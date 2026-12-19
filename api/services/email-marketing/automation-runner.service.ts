@@ -33,6 +33,7 @@
 import { db } from '../../../infrastructure/database/client.js';
 import { assertPlan } from '../../middleware/plan-guard.js';
 import { EMAIL_AND_AUTOMATION_PLAN } from '../billing/plans.js';
+import { notify, notifyAutomationFailed } from '../notifications/producers.service.js';
 
 export interface AutomationTriggerEvent {
   /** StoneAIOEvent string, e.g. 'contact.created', 'campaign.opened'. */
@@ -800,14 +801,11 @@ export async function advanceEnrollment(enrollmentId: string, afterWaitId?: stri
         const title = renderAutomationTemplate(String(cfg.title ?? ''), contact, companyName).trim();
         if (!title) throw new Error('INTERNAL_NOTIFICATION step has no title configured.');
         const body = renderAutomationTemplate(String(cfg.body ?? ''), contact, companyName).trim();
-        await db.notification.create({
-          data: {
-            workspaceId: enrollment.workspaceId,
-            title,
-            body: body || null,
-            type: 'automation',
-            link: `/crm/contacts/${contact.id}`,
-          },
+        await notify(enrollment.workspaceId, {
+          title,
+          body: body || null,
+          type: 'automation',
+          link: `/crm/contacts/${contact.id}`,
         });
         await db.automationEnrollment.update({ where: { id: enrollmentId }, data: { currentStepId: current.id } });
         current = next();
@@ -861,6 +859,18 @@ export async function advanceEnrollment(enrollmentId: string, afterWaitId?: stri
         resumeAt: null,
       },
     });
+    // Notification producer (Slice F): a stopped automation rings the bell
+    // instead of only showing in the enrollments modal. Deduped per
+    // enrollment + error so a retry loop cannot spam.
+    const failedAutomation = await db.automation
+      .findUnique({ where: { id: enrollment.automationId }, select: { name: true } })
+      .catch(() => null);
+    await notifyAutomationFailed(
+      enrollment.workspaceId,
+      enrollmentId,
+      failedAutomation?.name ?? null,
+      message,
+    );
   }
 }
 

@@ -17,6 +17,7 @@ import { apiClient } from '../../../lib/apiClient';
 import { saveAppointment, deleteAppointment, mergeCalendarAppointments } from '../../../lib/appointments';
 import type { Appointment } from '../../../types/business';
 import { AssistantLauncher } from '../../../components/assistant/AssistantLauncher';
+import { useWorkspaceConfig } from '../../../hooks/useWorkspaceConfig';
 
 // ─── Constants & Configurations ───────────────────────────────────────────────
 
@@ -100,8 +101,17 @@ function parseLocalDateAndTime(dateStr: string, timeStr: string = '10:00'): Date
   return new Date(y, (m || 1) - 1, d || 1, h || 0, min || 0, 0, 0);
 }
 
+// Unified Slice F: appointment times render in the workspace's configured
+// timezone when one is set (Settings → General), not the viewer's browser
+// timezone. The page component keeps this in sync from useWorkspaceConfig.
+let configuredTimeZone: string | null = null;
+
 function fmtTime(d: Date): string {
-  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return d.toLocaleTimeString([], {
+    hour: 'numeric',
+    minute: '2-digit',
+    ...(configuredTimeZone ? { timeZone: configuredTimeZone } : {}),
+  });
 }
 
 function fmtTimeRange(start: Date, end: Date): string {
@@ -318,6 +328,9 @@ const EMPTY_FORM = {
 export default function CalendarSchedulePage() {
   const { toast } = useToast();
   const qc = useQueryClient();
+  const { data: workspaceConfig } = useWorkspaceConfig();
+  const configTimeZone = workspaceConfig?.timezone ?? null;
+  if (configuredTimeZone !== configTimeZone) configuredTimeZone = configTimeZone;
 
   // ── State ──
   const [searchParams, setSearchParams] = useSearchParams();

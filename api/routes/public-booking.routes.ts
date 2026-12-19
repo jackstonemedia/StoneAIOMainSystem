@@ -15,10 +15,11 @@ import rateLimit from 'express-rate-limit';
 import { db } from '../../infrastructure/database/client.js';
 import {
   BookingError,
-  bookingConfigFromSource,
+  canonicalBookingConfig,
   getAvailableSlots,
   bookPublicAppointment,
 } from '../services/business.service.js';
+import { getWorkspaceConfig } from '../services/workspace-config.service.js';
 import { normalizeEmail, normalizePhone, type CaptureSourceRow } from '../services/capture/capture.service.js';
 
 const router = Router();
@@ -65,6 +66,12 @@ async function resolveBooking(slug: string): Promise<ResolvedBooking | null> {
   // reach its booking page. Only the stable source slug or workspace id
   // (the links the product actually shares) resolve.
   return null;
+}
+
+/** Canonical business name (Unified Slice F config) for public display. */
+async function canonicalName(workspace: { id: string; name: string }): Promise<string> {
+  const config = await getWorkspaceConfig(workspace.id).catch(() => null);
+  return config?.businessName || workspace.name;
 }
 
 function formatIcsDate(date: Date): string {
@@ -160,11 +167,12 @@ router.get('/booking-info/:slug', async (req: Request, res: Response) => {
     const resolved = await resolveBooking(req.params.slug);
     if (!resolved) return res.status(404).json({ error: 'Booking page not found' });
     const { workspace, source } = resolved;
-    const config = bookingConfigFromSource(source);
+    const config = await canonicalBookingConfig(workspace.id, source);
+    const businessName = await canonicalName(workspace);
     res.json({
-      workspaceName: workspace.name,
+      workspaceName: businessName,
       slug: source?.slug || req.params.slug,
-      bookingTitle: source?.bookingTitle || `Book a time with ${workspace.name}`,
+      bookingTitle: source?.bookingTitle || `Book a time with ${businessName}`,
       bookingDescription: source?.bookingDescription || 'Pick a date and time that works for you.',
       availableDurations: config.durations,
       defaultDuration: config.durations.includes(30) ? 30 : config.durations[0],
@@ -182,7 +190,7 @@ router.get('/slots/:slug', async (req: Request, res: Response) => {
   try {
     const resolved = await resolveBooking(req.params.slug);
     if (!resolved) return res.status(404).json({ error: 'Booking page not found' });
-    const config = bookingConfigFromSource(resolved.source);
+    const config = await canonicalBookingConfig(resolved.workspace.id, resolved.source);
     const date = (req.query.date as string) || '';
     const durationMinutes = Number(req.query.durationMinutes) || 30;
     if (!config.durations.includes(durationMinutes)) {
@@ -202,7 +210,8 @@ router.post('/book/:slug', async (req: Request, res: Response) => {
     const resolved = await resolveBooking(req.params.slug);
     if (!resolved) return res.status(404).json({ error: 'Booking page not found' });
     const { workspace, source } = resolved;
-    const config = bookingConfigFromSource(source);
+    const config = await canonicalBookingConfig(workspace.id, source);
+    const businessName = await canonicalName(workspace);
 
     const { name, email, phone, date, time, durationMinutes = 30, notes } = req.body || {};
     if (!name || typeof name !== 'string' || !name.trim() || name.trim().length > 120) {
@@ -240,7 +249,7 @@ router.post('/book/:slug', async (req: Request, res: Response) => {
     });
 
     const confirmationEmail = await sendBookingConfirmation(
-      workspace,
+      { ...workspace, name: businessName },
       cleanEmail,
       result.appointment,
       config.timezone,
@@ -257,7 +266,7 @@ router.post('/book/:slug', async (req: Request, res: Response) => {
         status: result.appointment.status,
         timezone: config.timezone,
       },
-      workspaceName: workspace.name,
+      workspaceName: businessName,
       confirmationEmail,
       icsUrl: `/api/public/calendar/appointment/${result.appointment.id}/ics`,
     });
@@ -287,7 +296,7 @@ router.get('/appointment/:id/ics', async (req: Request, res: Response) => {
       startTime: appointment.startTime,
       endTime: appointment.endTime,
       location: appointment.location || 'Online meeting',
-      workspaceName: appointment.workspace.name,
+      workspaceName: await canonicalName({ id: appointment.workspaceId, name: appointment.workspace.name }),
       status: appointment.status,
     });
 

@@ -486,6 +486,16 @@ export async function fetchGmailHistory(connectionId: string): Promise<void> {
         data: { unreadCount: { increment: 1 }, lastMessageAt: new Date(), updatedAt: new Date() },
       });
 
+      // Notification producer (Slice F): inbox reply bell, deduped per
+      // conversation so a burst is one notification. Non-fatal.
+      try {
+        const { notifyInboxReply } = await import('../notifications/producers.service.js');
+        const fromLabel = from.split('<')[0].trim().replace(/^"|"$/g, '') || senderEmail || 'a customer';
+        await notifyInboxReply(conn.workspaceId, convo.id, fromLabel, subject);
+      } catch (notifyErr) {
+        console.warn('[Gmail Poller] Inbox-reply notification failed (non-fatal):', notifyErr);
+      }
+
       // ── Stop-on-Reply Hook ────────────────────────────────────────────────
       try {
         const senderEmail = from.match(/<(.+?)>/)?.[1] ?? from.trim();

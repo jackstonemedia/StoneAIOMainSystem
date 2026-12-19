@@ -28,6 +28,11 @@ model Workspace {
   // refresh resumes; onboardingSkippedAt distinguishes an honest skip
   // (resumable, checklist stays on Today) from a completed setup.
   businessType           String?            @map("business_type")
+  // Unified Slice F: canonical workspace config home for timezone + business
+  // hours (see api/services/workspace-config.service.ts for precedence).
+  // Nullable: unset means fall back to the email profile / booking source.
+  timezone               String?
+  businessHoursJson      String?            @map("business_hours_json")
   onboardingProgressJson String?            @map("onboarding_progress_json")
   onboardingSkippedAt    DateTime?          @map("onboarding_skipped_at")
   requireTwoFactor       Boolean            @default(false) @map("require_two_factor")
@@ -1138,9 +1143,14 @@ model Notification {
   type        String    @default("info")
   read        Boolean   @default(false)
   link        String?
+  // Unified Slice F: producer dedupe key (e.g. task_due:<taskId>). The
+  // producers service suppresses a repeat of the same key inside its
+  // window; null = never deduped.
+  dedupeKey   String?   @map("dedupe_key")
   createdAt   DateTime  @default(now()) @map("created_at")
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
+  @@index([workspaceId, dedupeKey, createdAt])
   @@map("notifications")
 }
 

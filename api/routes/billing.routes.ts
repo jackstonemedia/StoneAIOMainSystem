@@ -14,6 +14,7 @@ import {
 import { getActiveGrant, resolveWorkspaceEntitlement } from '../services/billing/entitlement.js';
 import { markGrantConverted } from '../services/billing/access.js';
 import { getUsage, budgetForWorkspace, isTrialingWorkspace, monthKey } from '../services/agent/metering.js';
+import { notifyBillingProblem } from '../services/notifications/producers.service.js';
 
 const createCheckoutSchema = {
   body: z.object({
@@ -743,6 +744,15 @@ export async function stripeWebhookHandler(req: Request, res: Response) {
               ...(sub.trial_end ? { trialEndsAt: new Date(sub.trial_end * 1000) } : {}),
             },
           }).catch(() => {});
+          // Notification producer (Slice F): billing problem bell.
+          if (['past_due', 'unpaid', 'incomplete'].includes(sub.status)) {
+            await notifyBillingProblem(
+              ws.id,
+              'Billing problem: subscription ' + sub.status.replace('_', ' '),
+              'Your subscription needs attention to keep paid features running. Open Billing to update your payment method.',
+              `billing_problem:subscription:${sub.id}:${sub.status}`,
+            );
+          }
         }
         break;
       }
@@ -765,6 +775,12 @@ export async function stripeWebhookHandler(req: Request, res: Response) {
             customerId,
             subscriptionId: sub.id,
           }).catch(() => {});
+          await notifyBillingProblem(
+            ws.id,
+            'Subscription cancelled',
+            'Your subscription was cancelled and this workspace is on the Free plan. Your data is intact — resubscribe any time.',
+            `billing_problem:subscription_canceled:${sub.id}`,
+          );
         }
         break;
       }
@@ -825,6 +841,12 @@ export async function stripeWebhookHandler(req: Request, res: Response) {
             amount: (invoice.amount_due || 0) / 100,
             customerId,
           }).catch(console.error);
+          await notifyBillingProblem(
+            workspaceId,
+            'Payment failed',
+            `We could not collect $${((invoice.amount_due || 0) / 100).toFixed(2)}. Update your payment method in Billing to keep paid features running.`,
+            `billing_problem:invoice:${invoice.id}`,
+          );
         } else {
           console.warn('[Stripe Webhook] payment.failed: No workspace found for customer:', customerId);
         }

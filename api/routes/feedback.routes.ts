@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../../infrastructure/database/client.js';
 import { isPlatformAdmin } from '../services/billing/access.js';
+import { notifyFeedbackReceived } from '../services/notifications/producers.service.js';
 
 const router = Router();
 
@@ -57,6 +58,9 @@ router.post('/', async (req, res) => {
         source,
       },
     });
+    // Notification producer (Slice F): the workspace bell hears about new
+    // feedback/bugs/support notes, deep-linked to the feedback settings tab.
+    void notifyFeedbackReceived(req.workspaceId!, item.id, kind, body);
     res.status(201).json(item);
   } catch (e) {
     console.error('[Feedback create]', e);

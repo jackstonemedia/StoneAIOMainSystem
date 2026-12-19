@@ -1,59 +1,122 @@
-import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, CheckCircle2, AlertCircle, Info, BellRing } from 'lucide-react';
-import { db, StorageKey } from '../../lib/storage';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  X, CheckCircle2, AlertCircle, Info, BellRing, UserPlus, Mail,
+  CheckSquare, CalendarCheck2, Zap, CreditCard, MessageSquare, Clock,
+} from 'lucide-react';
+import { apiFetch } from '../../lib/apiClient';
 
-export default function NotificationPanel({ isOpen, onClose }: { isOpen: boolean, onClose: () => void }) {
-  const [notifications, setNotifications] = useState<any[]>([]);
+/**
+ * Notification panel (Unified Slice F). Reads the real API
+ * (GET /api/notifications) — it used to read localStorage, so every
+ * producer's row was invisible here while the TopBar badge counted the
+ * API. Mark-read persists server-side; clicking deep-links to the
+ * notification's link. SSE invalidates ['notifications'] live.
+ */
+interface NotificationRow {
+  id: string;
+  title: string;
+  body: string | null;
+  type: string;
+  read: boolean;
+  link: string | null;
+  createdAt: string;
+}
+
+const TYPE_ICONS: Record<string, { icon: any; className: string }> = {
+  new_lead: { icon: UserPlus, className: 'text-emerald-400' },
+  ad_lead: { icon: UserPlus, className: 'text-emerald-400' },
+  inbox_reply: { icon: Mail, className: 'text-sky-400' },
+  task_due: { icon: CheckSquare, className: 'text-amber-400' },
+  task_overdue: { icon: Clock, className: 'text-rose-400' },
+  appointment_booked: { icon: CalendarCheck2, className: 'text-emerald-400' },
+  appointment_cancelled: { icon: CalendarCheck2, className: 'text-rose-400' },
+  automation_failed: { icon: Zap, className: 'text-rose-400' },
+  automation: { icon: Zap, className: 'text-violet-400' },
+  beta_expiry: { icon: Clock, className: 'text-amber-400' },
+  billing_problem: { icon: CreditCard, className: 'text-rose-400' },
+  feedback_received: { icon: MessageSquare, className: 'text-sky-400' },
+  success: { icon: CheckCircle2, className: 'text-green-500' },
+  error: { icon: AlertCircle, className: 'text-red-500' },
+  warning: { icon: AlertCircle, className: 'text-yellow-500' },
+};
+
+function relativeTime(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diff / 60_000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString();
+}
+
+export default function NotificationPanel({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const navigate = useNavigate();
+  const qc = useQueryClient();
 
-  useEffect(() => {
-    if (!isOpen) return;
-    fetchNotifs();
-  }, [isOpen]);
+  const { data: notifications = [], isLoading, isError } = useQuery<NotificationRow[]>({
+    queryKey: ['notifications'],
+    enabled: isOpen,
+    queryFn: async () => {
+      const r = await apiFetch('/api/notifications');
+      if (!r.ok) throw new Error(`Request failed (${r.status})`);
+      return r.json();
+    },
+  });
 
-  const fetchNotifs = async () => {
-    const data = await db.get<any>(StorageKey.NOTIFICATIONS);
-    setNotifications(data.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['notifications'] });
+    qc.invalidateQueries({ queryKey: ['unread-notifications-count'] });
   };
 
-  const markAllRead = async () => {
-    for (const n of notifications.filter(x => !x.isRead)) {
-      await db.update(StorageKey.NOTIFICATIONS, n.id, { isRead: true } as any);
-    }
-    fetchNotifs();
-  };
+  const markRead = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/notifications/${id}/read`, { method: 'POST' }),
+    onSuccess: invalidate,
+  });
+  const markAllRead = useMutation({
+    mutationFn: () => apiFetch('/api/notifications/read-all', { method: 'POST' }),
+    onSuccess: invalidate,
+  });
 
-  const handleNotifClick = async (n: any) => {
-    if (!n.isRead) {
-      await db.update(StorageKey.NOTIFICATIONS, n.id, { isRead: true } as any);
-    }
+  const handleNotifClick = (n: NotificationRow) => {
+    if (!n.read) markRead.mutate(n.id);
     if (n.link) {
       navigate(n.link);
       onClose();
-    } else {
-      fetchNotifs();
     }
   };
 
   if (!isOpen) return null;
 
+  const unread = notifications.filter((n) => !n.read).length;
+
   return (
     <>
       <div className="fixed inset-0 z-40 bg-black/20" onClick={onClose} />
-      <div 
+      <div
         className="fixed top-0 right-0 h-full w-full sm:w-[400px] z-50 flex flex-col shadow-2xl transition-transform"
         style={{ background: 'var(--surface)', borderLeft: '1px solid var(--border)' }}
       >
         <div className="flex items-center justify-between p-4 border-b" style={{ borderColor: 'var(--border)' }}>
           <div className="flex items-center gap-2">
             <BellRing className="w-5 h-5" style={{ color: 'var(--text-main)' }} />
-            <h2 className="font-semibold" style={{ color: 'var(--text-main)' }}>Notifications</h2>
+            <h2 className="font-semibold" style={{ color: 'var(--text-main)' }}>
+              Notifications
+              {unread > 0 && (
+                <span className="ml-2 text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-primary/15 text-primary">
+                  {unread} new
+                </span>
+              )}
+            </h2>
           </div>
           <div className="flex items-center gap-2">
-            <button 
-              onClick={markAllRead}
-              className="text-xs font-medium px-2 py-1 rounded hover:bg-black/5"
+            <button
+              onClick={() => markAllRead.mutate()}
+              disabled={unread === 0 || markAllRead.isPending}
+              className="text-xs font-medium px-2 py-1 rounded hover:bg-black/5 disabled:opacity-40"
               style={{ color: 'var(--primary)' }}
             >
               Mark all read
@@ -65,36 +128,46 @@ export default function NotificationPanel({ isOpen, onClose }: { isOpen: boolean
         </div>
 
         <div className="flex-1 overflow-y-auto">
-          {notifications.length === 0 ? (
+          {isLoading ? (
+            <div className="p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+              Loading notifications…
+            </div>
+          ) : isError ? (
+            <div className="p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+              Notifications could not be loaded. Close and reopen to retry.
+            </div>
+          ) : notifications.length === 0 ? (
             <div className="p-8 text-center" style={{ color: 'var(--text-muted)' }}>
-              No new notifications.
+              No notifications yet. New leads, replies, bookings and billing
+              alerts will land here.
             </div>
           ) : (
             <div className="flex flex-col">
-              {notifications.map(n => (
-                <button
-                  key={n.id}
-                  onClick={() => handleNotifClick(n)}
-                  className={`text-left p-4 border-b transition-colors ${!n.isRead ? 'bg-primary/5 border-l-2 border-l-primary' : 'hover:bg-black/5'}`}
-                  style={{ borderColor: 'var(--border)' }}
-                >
-                  <div className="flex gap-3">
-                    <div className="shrink-0 mt-0.5">
-                      {n.type === 'success' ? <CheckCircle2 className="w-5 h-5 text-green-500" /> :
-                       n.type === 'error' ? <AlertCircle className="w-5 h-5 text-red-500" /> :
-                       n.type === 'warning' ? <AlertCircle className="w-5 h-5 text-yellow-500" /> :
-                       <Info className="w-5 h-5 text-blue-500" />}
-                    </div>
-                    <div>
-                      <div className="text-sm font-medium mb-1" style={{ color: 'var(--text-main)' }}>{n.title}</div>
-                      {n.body && <div className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>{n.body}</div>}
-                      <div className="text-[10px]" style={{ color: 'var(--text-muted)', opacity: 0.7 }}>
-                        {new Date(n.createdAt).toLocaleString()}
+              {notifications.map((n) => {
+                const { icon: Icon, className } = TYPE_ICONS[n.type] ?? { icon: Info, className: 'text-blue-500' };
+                return (
+                  <button
+                    key={n.id}
+                    onClick={() => handleNotifClick(n)}
+                    className={`text-left p-4 border-b transition-colors ${!n.read ? 'bg-primary/5 border-l-2 border-l-primary' : 'hover:bg-black/5'}`}
+                    style={{ borderColor: 'var(--border)' }}
+                  >
+                    <div className="flex gap-3">
+                      <div className="shrink-0 mt-0.5">
+                        <Icon className={`w-5 h-5 ${className}`} />
                       </div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium mb-1" style={{ color: 'var(--text-main)' }}>{n.title}</div>
+                        {n.body && <div className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>{n.body}</div>}
+                        <div className="text-[10px]" style={{ color: 'var(--text-muted)', opacity: 0.7 }}>
+                          {relativeTime(n.createdAt)}
+                        </div>
+                      </div>
+                      {!n.read && <span className="ml-auto shrink-0 w-2 h-2 rounded-full bg-primary mt-1.5" />}
                     </div>
-                  </div>
-                </button>
-              ))}
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

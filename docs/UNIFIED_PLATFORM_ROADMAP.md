@@ -77,10 +77,17 @@ task/reply, create-task/assign/notify/list) with enrollment retry;
 SMS node/templates hidden from surfacing. Remainder: event outbox
 (probe §2) is still open — dispatch remains fire-and-forget.
 
-**B-2. Notification producers.** Enumerate intended producers (new lead,
-inbox reply, task due/overdue, beta expiry approaching, billing
-problem, feedback received), implement missing ones on the spine,
-document in Software Map. *Depends: B-1 (events to hang off).*
+**B-2. Notification producers — DONE 2026-12-19 (Slice F, branch
+`agent/unified-slice-f`, Software Map §12.67).** All intended producers
+(new lead/capture, inbox reply, task due/overdue, appointment
+booked/cancelled, automation failed, beta expiry, billing problem,
+feedback) implemented through one `notify()` write path (preference →
+dedupe → workspace-scoped SSE → deep link); panel rewired from
+localStorage to the API. Slice F also delivered the workspace-config
+single source (canonical name/type/timezone/hours/currency/sender with
+documented precedence; Today/calendar/booking/email consumers migrated)
+— the Phase 1/2 config debt behind audit P1/P2. Remainder: email/push
+notification delivery (in-app only today).
 
 **B-3. Assistant dogfood tools.** Capture tools (create/list sources,
 analytics), feedback read/triage tool, access-link admin tools
