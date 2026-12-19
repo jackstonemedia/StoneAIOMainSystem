@@ -262,8 +262,14 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
           {!isLoading && threads.length === 0 && (
             <div className="px-4 py-10 text-center">
               <MessageSquare className="w-8 h-8 mx-auto text-text-muted mb-2" />
-              <p className="text-[13px] text-text-muted">No conversations yet.</p>
-              <p className="text-[12px] text-text-muted mt-1">Messages from email and live chat will appear here.</p>
+              <p className="text-[13px] font-semibold text-text-main">No conversations yet.</p>
+              <p className="text-[12px] text-text-muted mt-1">Customer email and live-chat messages land here in one inbox. Connect Gmail in channel settings to receive mail, or start a new email now.</p>
+              <button
+                onClick={() => setShowNew(true)}
+                className="mt-4 inline-flex items-center gap-1 px-3 py-1.5 rounded-[6px] bg-primary text-white text-[12px] font-semibold hover:bg-primary/90"
+              >
+                <Plus className="w-3.5 h-3.5" /> New email
+              </button>
             </div>
           )}
           {threads.map((t) => (

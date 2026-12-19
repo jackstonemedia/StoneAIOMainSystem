@@ -64,6 +64,7 @@ import { runDueScheduledTasks } from './api/services/assistant/scheduled-task-ru
 import { errorHandler }      from './api/middleware/error.js';
 import { resolveWorkspace }  from './api/middleware/workspace.js';
 import { requireTwoFactorVerified } from './api/middleware/requireTwoFactor.js';
+import { parkedGate } from './api/middleware/parked-gate.js';
 
 // ── Inbox ─────────────────────────────────────────────────────────────────────
 import inboxRouter from './api/routes/inbox.routes.js';
@@ -353,11 +354,13 @@ async function startServer() {
   // ── Public calendar booking & ICS downloads (no JWT) ──────────────────────────
   app.use('/api/public/calendar', publicBookingRouter);
 
-  // ── Public landing pages (no JWT) ─────────────────────────────────────────
-  app.use('/api/public/pages', publicLandingRouter);
-
-  // ── Public funnel steps (no JWT) ────────────────────────────────────────
-  app.use('/api/public/funnels', publicFunnelsRouter);
+  // ── Public landing pages / funnel steps (no JWT) — PARKED for launch ────
+  // Customer landing pages + funnels are parked (Lead Capture Kit instead);
+  // while FEATURE_LANDING_FUNNELS is off these answer 410 like the SMS/Meta
+  // channel gates above. Data + routers stay for a one-flag un-park. The
+  // Lead Capture Kit form (/f/:publicKey, one segment) is NOT gated.
+  app.use('/api/public/pages', parkedGate(FEATURES.landingFunnels, 'Landing pages'), publicLandingRouter);
+  app.use('/api/public/funnels', parkedGate(FEATURES.landingFunnels, 'Funnels'), publicFunnelsRouter);
 
   // ── Public invite lookup (no JWT — the invitee may not have an account yet) ──
   app.use('/api/invites', publicInvitesRouter);
@@ -395,8 +398,8 @@ async function startServer() {
   app.use('/api/opportunities',  opportunitiesRouter);
   app.use('/api/crm',            crmRouter);
   app.use('/api/business',       businessRouter);
-  app.use('/api/landing-pages',  landingPagesRouter);
-  app.use('/api/funnels',       funnelsRouter);
+  app.use('/api/landing-pages',  parkedGate(FEATURES.landingFunnels, 'Landing pages'), landingPagesRouter);
+  app.use('/api/funnels',       parkedGate(FEATURES.landingFunnels, 'Funnels'), funnelsRouter);
   app.use('/api/settings',       settingsRouter);
   app.use('/api/capture',        captureRouter);
   app.use('/api/gdpr',           gdprRouter);

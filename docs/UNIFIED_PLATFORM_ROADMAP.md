@@ -42,10 +42,15 @@ opens the prefilled appointment modal) and replaced the dead localStorage
 Cmd-K with workspace-scoped `GET /api/search` (contacts/companies/
 opportunities/tasks/conversations/appointments/documents).
 
-**A2. Parked-surface gating.** Gate landing-page/funnel builders +
-public `/p/*`, `/f/:slug/:step` behind the same 410/redirect pattern as
-SMS/Meta (keep data, hide reachability), **or** record Jack's explicit
-acceptance of URL-reachability. *Depends: Jack call (one question). Small.*
+**A2. Parked-surface gating — DONE (Unified Slice G,
+`agent/unified-slice-g`, Software Map §12.67).** Landing-page/funnel
+builders + public `/p/*`, `/f/:slug/:step` redirect in the UI and their
+APIs (`/api/landing-pages`, `/api/funnels`, `/api/public/pages`,
+`/api/public/funnels`) answer 410 while `FEATURE_LANDING_FUNNELS` /
+`VITE_FEATURE_LANDING_FUNNELS` are off (launch default), same pattern as
+SMS/Meta. Data, routers, and tests preserved — un-parking is one flag
+flip and remains Jack's Wave D call. Lead Capture Kit (`/f/:publicKey`,
+`/api/capture`) untouched.
 
 **A3. Live proofs pack.** Gmail send + inbound arrival; Stripe checkout
 → webhook → entitlement → portal; beta access link create → redeem →
@@ -64,8 +69,7 @@ branch `agent/unified-slice-d`).** Task→appointment, appointment→deal/
 company, document→contact/company/deal nullable FKs (idempotent
 migration, SetNull), workspace-validated writes, real ContactDocumentsTab
 mounted, timeline document kind. Remaining: binary file storage for
-documents (text-only until then); delete/rebuild unmounted fake
-ContactFilesTab.
+documents (text-only until then); fake ContactFilesTab deleted in Slice G.
 
 **B-1. Trigger spine honesty.** ✅ Done in Unified Slice B
 (`agent/unified-slice-b`, Software Map §12.64): voice-era + never-emitted
@@ -110,12 +114,16 @@ Gmail sends honestly on every path; task views unified
 Tasks page and dashboard widget. Blueprint:
 `docs/blueprints/unified-slice-c-conversations-context-tasks-blueprint.md`.
 
-**B-5. Dead-code removal.** Delete `agent.routes.ts` + legacy Agent*
-surfaces (keep metering), `_archived/` inbox, dead node catalog +
-NodeInspector, zero-call-site models (`InboxCampaign`,
-`ContactSegment`) after prod-data check. Refresh Software Map header
-(§1–§9) to current stack. *Depends: security helper's tenant sweep
-landing first if it touches these files — coordinate, don't collide.*
+**B-5. Dead-code removal — PARTIAL (Unified Slice G).** Deleted,
+grep-verified unmounted: `agent.routes.ts` (live `services/agent/*`
+metering/assistant kept), `_archived/` inbox (27 files), dead node
+catalog (`workflowNodes.ts`, Slack/Stripe/Shopify/Twitter) +
+NodeInspector, fake `ContactFilesTab` — 31 files, ~6.1k lines.
+Remaining: legacy Agent* surfaces + zero-call-site models
+(`InboxCampaign`, `ContactSegment`) after prod-data check; also
+unmounted `AIBuilderChat`/`AgentConfigPanel`/`ExecutionLogsPanel`
+(noted in Slice G Blueprint). Refresh Software Map header (§1–§9)
+still owed.
 
 ### Wave C — consolidation (post-beta-proof, pre-scale)
 

@@ -166,8 +166,12 @@ function AppRoutes({ withAuth = false }: { withAuth?: boolean }) {
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/book/:slug" element={<PublicBookingPage />} />
           <Route path="/book"       element={<PublicBookingPage />} />
-          <Route path="/p/:slug"    element={<PublicLandingPage />} />
-          <Route path="/f/:slug/:step" element={<PublicFunnelStep />} />
+          {/* Customer landing pages + funnels are PARKED for launch (Lead
+              Capture Kit instead): redirect home unless explicitly
+              un-parked. /f/:publicKey capture forms are server routes and
+              unaffected. */}
+          <Route path="/p/:slug"    element={FEATURES.landingFunnels ? <PublicLandingPage /> : <Navigate to="/" replace />} />
+          <Route path="/f/:slug/:step" element={FEATURES.landingFunnels ? <PublicFunnelStep /> : <Navigate to="/" replace />} />
           <Route path="/terms"      element={<TermsOfService />} />
           <Route path="/privacy"    element={<PrivacyPolicy />} />
           <Route path="/invite/:token" element={<InviteAcceptPage />} />
@@ -309,10 +313,12 @@ function AppRoutes({ withAuth = false }: { withAuth?: boolean }) {
               <Route path="automations/:automationId" element={<ErrorBoundary><AutomationCanvas /></ErrorBoundary>} />
               <Route path="audience" element={<ErrorBoundary><ListsAndSegments /></ErrorBoundary>} />
               <Route path="templates" element={<ErrorBoundary><TemplatesList /></ErrorBoundary>} />
-              <Route path="landing-pages" element={<ErrorBoundary><LandingPagesList /></ErrorBoundary>} />
-              <Route path="landing-pages/:id" element={<ErrorBoundary><LandingPageBuilder /></ErrorBoundary>} />
-              <Route path="funnels" element={<ErrorBoundary><FunnelsList /></ErrorBoundary>} />
-              <Route path="funnels/:id" element={<ErrorBoundary><FunnelBuilder /></ErrorBoundary>} />
+              {/* Parked builders (see /p/:slug above): redirect to the
+                  Email Marketing overview while parked. */}
+              <Route path="landing-pages" element={FEATURES.landingFunnels ? <ErrorBoundary><LandingPagesList /></ErrorBoundary> : <Navigate to="/email-marketing" replace />} />
+              <Route path="landing-pages/:id" element={FEATURES.landingFunnels ? <ErrorBoundary><LandingPageBuilder /></ErrorBoundary> : <Navigate to="/email-marketing" replace />} />
+              <Route path="funnels" element={FEATURES.landingFunnels ? <ErrorBoundary><FunnelsList /></ErrorBoundary> : <Navigate to="/email-marketing" replace />} />
+              <Route path="funnels/:id" element={FEATURES.landingFunnels ? <ErrorBoundary><FunnelBuilder /></ErrorBoundary> : <Navigate to="/email-marketing" replace />} />
               <Route path="suppression" element={<ErrorBoundary><ListsAndSegments /></ErrorBoundary>} />
               <Route path="analytics" element={<ErrorBoundary><CampaignAnalytics /></ErrorBoundary>} />
               <Route path="profile" element={<ErrorBoundary><BusinessProfilePage /></ErrorBoundary>} />

@@ -13,6 +13,8 @@ export interface FeatureFlags {
   reputation: boolean;
   inboxHelpCenter: boolean;
   legacyAi: boolean;
+  /** Customer landing pages + funnels — parked for launch (Lead Capture Kit instead). */
+  landingFunnels: boolean;
 }
 
 const env = ((import.meta as any).env || {}) as Record<string, string | undefined>;
@@ -27,4 +29,5 @@ export const FEATURES: FeatureFlags = {
   reputation: env.VITE_FEATURE_REPUTATION === 'true',
   inboxHelpCenter: env.VITE_FEATURE_HELP_CENTER === 'true',
   legacyAi: env.VITE_FEATURE_LEGACY_AI === 'true',
+  landingFunnels: env.VITE_FEATURE_LANDING_FUNNELS === 'true',
 };

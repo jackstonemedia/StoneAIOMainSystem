@@ -71,6 +71,8 @@ reaches inbox/campaigns only via automation/recipe or manual enrolment —
 no automatic conversation thread. AI ◐ finders surface unwelcomed leads;
 Assistant has no capture-source tools. EXT ✓ public form/webhook/QR on
 the business's own surfaces (by design, no Stone AIO-branded page).
+Parked landing/funnel builders + public pages redirect/410 while
+`FEATURE_LANDING_FUNNELS` off (Slice G); capture unaffected.
 
 **CONV →** CRM ✓ thread↔contact linking, notes/tasks from thread.
 AI ◐¹ copilot mounted (Slice A, above); Assistant tools from the other

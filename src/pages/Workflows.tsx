@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
-  Plus, Search, Filter, MoreHorizontal, ArrowUpRight, 
+  Plus, Search, MoreHorizontal, ArrowUpRight, 
   Play, Pause, Trash2, Clock, CheckCircle2, AlertCircle, Zap
 } from 'lucide-react';
 import { useWorkflows, useDeleteWorkflow, useCreateWorkflow } from '../hooks/useWorkflows';
@@ -47,7 +47,7 @@ export default function Workflows() {
       <div className="h-20 border-b border-border bg-surface shrink-0 flex items-center justify-between px-6 lg:px-8">
         <div>
           <h1 className="text-xl font-bold text-text-main">Workflows & Automations</h1>
-          <p className="text-sm text-text-muted mt-1">Build event-driven sequences and autonomous agents to run your business.</p>
+          <p className="text-sm text-text-muted mt-1">Build event-driven sequences that run follow-up automatically when something happens in your CRM.</p>
         </div>
         <button
           onClick={async () => {
@@ -97,12 +97,7 @@ export default function Workflows() {
                 className="w-full pl-9 pr-4 py-2 bg-bg border border-border rounded-lg text-sm text-text-main placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
               />
             </div>
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <button className="px-3 py-2 bg-bg border border-border rounded-lg text-sm font-medium text-text-muted hover:text-text-main transition-colors flex items-center gap-2">
-                <Filter className="w-4 h-4" />
-                Filter
-              </button>
-            </div>
+
           </div>
 
           {/* Table */}
@@ -131,8 +126,26 @@ export default function Workflows() {
                       <div className="w-12 h-12 bg-surface border border-border rounded-xl flex items-center justify-center mx-auto mb-4 shadow-sm">
                         <Zap className="w-6 h-6 text-text-muted" />
                       </div>
-                      <h3 className="text-sm font-medium text-text-main mb-1">No workflows found</h3>
-                      <p className="text-xs text-text-muted">Create your first workflow to automate your operations.</p>
+                      <h3 className="text-sm font-medium text-text-main mb-1">{search ? 'No workflows match your search' : 'No workflows yet'}</h3>
+                      <p className="text-xs text-text-muted max-w-sm mx-auto">{search ? 'Try a different search.' : 'Workflows run multi-step actions automatically when something happens in your CRM — a new lead, a booked appointment, a won deal. Create your first one to automate follow-up.'}</p>
+                      {search ? (
+                        <button onClick={() => setSearch('')} className="mt-4 px-3 py-1.5 bg-surface-hover hover:bg-surface border border-border rounded-lg text-xs font-semibold text-text-main transition-all">Clear search</button>
+                      ) : (
+                        <button
+                          onClick={async () => {
+                            try {
+                              const wf: any = await createWorkflow.mutateAsync({ name: 'Untitled Workflow' });
+                              if (wf?.id) navigate(`/automations/${wf.id}`);
+                              else toast('error', 'Failed to create workflow');
+                            } catch (e: any) {
+                              toast('error', e?.message || 'Failed to create workflow');
+                            }
+                          }}
+                          className="mt-4 bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors inline-flex items-center gap-2 shadow-sm"
+                        >
+                          <Plus className="w-4 h-4" /> Create Workflow
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ) : (
