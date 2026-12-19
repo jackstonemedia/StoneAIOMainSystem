@@ -31,6 +31,7 @@ const state = vi.hoisted(() => ({
   inboxConversations: [] as any[],
   inboxMessages: [] as any[],
   appointments: [] as any[],
+  documents: [] as any[],
   tasks: [] as any[],
   enrollments: [] as any[],
   emailEvents: [] as any[],
@@ -155,6 +156,7 @@ vi.mock('../../infrastructure/database/client.js', () => ({
     inboxConversation: table(() => state.inboxConversations),
     inboxMessage: table(() => state.inboxMessages),
     appointment: table(() => state.appointments),
+    crmDocument: table(() => state.documents),
     task: table(() => state.tasks),
     automationEnrollment: table(() => state.enrollments),
     emailEvent: table(() => state.emailEvents),
@@ -305,6 +307,7 @@ function seed() {
   state.appointments = [
     { id: 'ap1', workspaceId: WS, contactId: 'c1', title: 'Site visit', description: null, location: 'Austin', startTime: T(20), endTime: T(21), status: 'scheduled', createdAt: T(3) },
   ];
+  state.documents = [];
   state.tasks = [
     { id: 't1', workspaceId: WS, contactId: 'c1', companyId: null, dealId: 'd1', title: 'Follow up', description: null, status: 'pending', priority: 'medium', dueDate: T(30), createdAt: T(9), updatedAt: T(9) },
   ];

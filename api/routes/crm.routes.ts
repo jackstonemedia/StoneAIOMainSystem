@@ -24,6 +24,12 @@ const router = Router();
 const dbErr = (res: any, e: unknown) => {
   console.error('[CRM]', e);
   if (e instanceof ZodError) return res.status(400).json({ error: 'Validation error', details: e.flatten() });
+  // AppError carries its HTTP status (e.g. 400 foreign-workspace FK) —
+  // honor it instead of masking client errors as 500s.
+  const statusCode = (e as any)?.statusCode;
+  if (typeof statusCode === 'number' && statusCode >= 400 && statusCode < 500) {
+    return res.status(statusCode).json({ error: e instanceof Error ? e.message : String(e) });
+  }
   res.status(500).json({ error: 'Database error', details: e instanceof Error ? e.stack || e.message : String(e) });
 };
 
