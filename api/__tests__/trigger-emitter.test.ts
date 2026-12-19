@@ -126,10 +126,41 @@ describe('trigger emitter → automations (complete-platform item 1, Slice 1c)',
   });
 
   it('ignores events with no automation mapping', async () => {
-    await emitTrigger('ws1', 'contact.deleted', { contactId: 'ct1' });
-    await emitTrigger('ws1', 'appointment.booked', { contactId: 'ct1' });
+    await emitTrigger('ws1', 'contact.deleted', { contactId: 'ct-del' });
     await flush();
     expect(runnerCtl.evaluate).not.toHaveBeenCalled();
+  });
+
+  it('maps booked/won/task/reply events (Unified Slice B)', async () => {
+    await emitTrigger('ws1', 'appointment.booked', { contactId: 'ct-b', appointmentId: 'ap1' });
+    await emitTrigger('ws1', 'deal.won', { id: 'dl9', contactId: 'ct-w' });
+    await emitTrigger('ws1', 'task.completed', { id: 'tk1', contactId: 'ct-t' });
+    await emitTrigger('ws1', 'conversation.message_received', {
+      contactId: 'ct-r', conversationId: 'cv1', messageId: 'ms1',
+    });
+    await flush();
+    expect(runnerCtl.evaluate).toHaveBeenCalledTimes(4);
+    const types = runnerCtl.evaluate.mock.calls.map((c: any[]) => c[1].type);
+    expect(types).toEqual([
+      'appointment.booked', 'deal.won', 'task.completed', 'conversation.message_received',
+    ]);
+    // Raw-row payloads are normalized to dealId/taskId for dedupe context.
+    expect(runnerCtl.evaluate.mock.calls[1][1].payload.dealId).toBe('dl9');
+    expect(runnerCtl.evaluate.mock.calls[2][1].payload.taskId).toBe('tk1');
+  });
+
+  it('suppresses a duplicate emit of the same logical event (Unified Slice B)', async () => {
+    await emitTrigger('ws1', 'deal.created', { dealId: 'dl-dup', contactId: 'ct-d' });
+    await emitTrigger('ws1', 'deal.created', { dealId: 'dl-dup', contactId: 'ct-d' });
+    await flush();
+    // deal.created has no automation mapping, so use a mapped event too:
+    await emitTrigger('ws1', 'appointment.booked', { contactId: 'ct-d2', appointmentId: 'ap-dup' });
+    await emitTrigger('ws1', 'appointment.booked', { contactId: 'ct-d2', appointmentId: 'ap-dup' });
+    await flush();
+    const booked = runnerCtl.evaluate.mock.calls.filter(
+      (c: any[]) => c[1].type === 'appointment.booked' && c[1].contactId === 'ct-d2',
+    );
+    expect(booked).toHaveLength(1);
   });
 
   it('never throws when the runner throws', async () => {

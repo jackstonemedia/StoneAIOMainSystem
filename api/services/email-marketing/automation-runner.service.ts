@@ -9,8 +9,13 @@
  *   enrollment for the contact (reentry rules honored).
  * - `advanceEnrollment` — walks the canvas from the entry node, executing
  *   steps in order (SEND_EMAIL, WAIT, CONDITION_BRANCH, ADD_TAG, REMOVE_TAG,
- *   UPDATE_FIELD, WEBHOOK_CALL, GOAL_CHECK, EXIT_AUTOMATION). A WAIT parks
- *   the enrollment with `resumeAt`; the 1-min cron resumes it.
+ *   UPDATE_FIELD, ADD_TO_LIST, REMOVE_FROM_LIST, CREATE_TASK, ASSIGN_OWNER,
+ *   INTERNAL_NOTIFICATION, WEBHOOK_CALL, GOAL_CHECK, EXIT_AUTOMATION).
+ *   A WAIT parks the enrollment with `resumeAt`; the 1-min cron resumes it.
+ * - `retryEnrollment` — owner-triggered resume of an enrollment parked on a
+ *   step error (`lastError` set). Re-runs the failing step, never a step
+ *   that already succeeded (the failure path records the failing node as
+ *   `currentStepId`).
  * - `resumeDueEnrollments` — the 1-min cron entry point (WAIT resumption).
  * - `evaluateDateBasedAutomations` — the daily cron entry point (DATE_BASED
  *   triggers: birthday / contact-created anniversary, month+day match).
@@ -68,6 +73,16 @@ const EVENT_TO_TRIGGER: Record<string, string> = {
   'campaign.opened': 'EMAIL_OPENED',
   'campaign.clicked': 'EMAIL_LINK_CLICKED',
   'appointment.no_show': 'APPOINTMENT_NO_SHOW',
+  // Unified Slice B: these events already emit with a contactId — they just
+  // were not mapped, so a booked appointment / won deal / task / reply
+  // could never start an email automation.
+  'appointment.booked': 'APPOINTMENT_BOOKED',
+  'appointment.cancelled': 'APPOINTMENT_CANCELLED',
+  'deal.won': 'DEAL_WON',
+  'deal.lost': 'DEAL_LOST',
+  'task.created': 'TASK_CREATED',
+  'task.completed': 'TASK_COMPLETED',
+  'conversation.message_received': 'CONVERSATION_REPLY',
 };
 
 function parseCanvas(canvasJson: unknown): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
@@ -171,17 +186,29 @@ async function maybeEnroll(
   contactId: string,
   context?: Record<string, unknown>,
 ): Promise<{ id: string } | null> {
-  // Appointment-reminder dedupe: one enrollment per appointment, ever —
+  // Event dedupe: one enrollment per logical event occurrence, ever —
   // except one that exited because the appointment moved/cancelled
   // (APPOINTMENT_CHANGED), which may re-enroll when the new time is due.
+  // `dedupeKey` is set by evaluateAutomationTrigger from the event type +
+  // entity id (appointment/deal/task/message), so a duplicate emit site
+  // firing the same logical event cannot double-enroll even when the
+  // first enrollment already completed and re-entry is allowed. The
+  // appointment-reminder scanner predates dedupeKey and keys on
+  // appointmentId alone; both are honored.
   const appointmentId = typeof context?.appointmentId === 'string' ? context.appointmentId : null;
-  if (appointmentId) {
-    const priorForAppt = await db.automationEnrollment.findMany({
+  const dedupeKey = typeof context?.dedupeKey === 'string' ? context.dedupeKey : null;
+  if (appointmentId || dedupeKey) {
+    const priorForEvent = await db.automationEnrollment.findMany({
       where: { automationId: automation.id, contactId },
     });
-    const dupe = (priorForAppt as any[]).some(
-      (e) => (e.contextJson as any)?.appointmentId === appointmentId && e.exitReason !== 'APPOINTMENT_CHANGED',
-    );
+    const dupe = (priorForEvent as any[]).some((e) => {
+      if (e.exitReason === 'APPOINTMENT_CHANGED') return false;
+      const ctx = e.contextJson as any;
+      if (dedupeKey && ctx?.dedupeKey === dedupeKey) return true;
+      // Reminder-scanner enrollments carry only appointmentId (no dedupeKey).
+      if (!dedupeKey && appointmentId && ctx?.appointmentId === appointmentId) return true;
+      return false;
+    });
     if (dupe) return null;
   }
   const prior = await db.automationEnrollment.findMany({
@@ -285,10 +312,28 @@ export async function evaluateAutomationTrigger(
   const automations = await db.automation.findMany({
     where: { workspaceId, status: 'ACTIVE', triggerType: triggerType as never },
   });
+  // Enrollment context: which record triggered this run (shown nowhere yet,
+  // but it is the dedupe + audit trail) and a dedupeKey for events that
+  // identify one logical occurrence. Events without an entity id
+  // (contact.created, tag changes) rely on the active/re-entry guards.
+  const p = (event.payload ?? {}) as Record<string, unknown>;
+  const entityId =
+    (typeof p.appointmentId === 'string' && p.appointmentId) ||
+    (typeof p.dealId === 'string' && p.dealId) ||
+    (typeof p.taskId === 'string' && p.taskId) ||
+    (typeof p.messageId === 'string' && p.messageId) ||
+    null;
+  const context: Record<string, unknown> = { triggerEvent: event.type };
+  if (typeof p.appointmentId === 'string') context.appointmentId = p.appointmentId;
+  if (typeof p.dealId === 'string') context.dealId = p.dealId;
+  if (typeof p.taskId === 'string') context.taskId = p.taskId;
+  if (typeof p.conversationId === 'string') context.conversationId = p.conversationId;
+  if (entityId) context.dedupeKey = `${event.type}:${entityId}`;
+
   for (const automation of automations as any[]) {
     const triggerConfig = (automation.triggerConfig ?? {}) as Record<string, unknown>;
     if (!matchesTriggerConfig(triggerType, triggerConfig, event)) continue;
-    await maybeEnroll(automation, contactId).catch((err: unknown) => {
+    await maybeEnroll(automation, contactId, context).catch((err: unknown) => {
       console.error(`[AutomationRunner] enroll failed (${automation.id} / ${contactId}):`, err);
     });
   }
@@ -518,6 +563,22 @@ async function writeAutomationEmailEvents(
 
 const UPDATE_FIELD_ALLOWLIST = ['firstName', 'lastName', 'phone', 'location', 'title', 'status', 'source', 'about'];
 
+/** The configured user must belong to this workspace (member row or the
+ *  workspace owner) — an automation must never assign work to an outsider
+ *  id pasted into a canvas. */
+async function assertWorkspaceMember(workspaceId: string, userId: string, what: string): Promise<void> {
+  const member = await (db as any).workspaceMember?.findFirst?.({
+    where: { workspaceId, userId },
+  }).catch(() => null);
+  if (member) return;
+  const workspace = await db.workspace.findUnique({
+    where: { id: workspaceId },
+    select: { ownerId: true },
+  }).catch(() => null);
+  if ((workspace as any)?.ownerId === userId) return;
+  throw new Error(`${what} is not a member of this workspace.`);
+}
+
 /**
  * Advance one enrollment through its canvas. Starts at the enrollment's
  * currentStepId (resume) or the first entry node. Stops at a WAIT (parks
@@ -665,6 +726,94 @@ export async function advanceEnrollment(enrollmentId: string, afterWaitId?: stri
         continue;
       }
 
+      if (stepType === 'ADD_TO_LIST' || stepType === 'REMOVE_FROM_LIST') {
+        // EmailList + ContactListMembership are real (audience.service);
+        // the canvas hid these steps claiming no List model existed.
+        // Consent source AUTOMATION records how the membership happened.
+        // List joins do NOT re-emit (same no-cascade rule as tags), so
+        // LIST_JOINED stays unoffered as a trigger.
+        const listId = typeof cfg.listId === 'string' ? cfg.listId.trim() : '';
+        if (!listId) throw new Error(`${stepType} step has no list configured.`);
+        const { addContactToList, removeContactFromList } = await import('./audience.service.js');
+        if (stepType === 'ADD_TO_LIST') {
+          await addContactToList(enrollment.workspaceId, contact.id, listId, 'AUTOMATION' as never);
+        } else {
+          const list = await db.emailList.findFirst({
+            where: { id: listId, workspaceId: enrollment.workspaceId },
+            select: { id: true },
+          });
+          if (!list) throw new Error('REMOVE_FROM_LIST step list not found in this workspace.');
+          await removeContactFromList(enrollment.workspaceId, contact.id, listId);
+        }
+        await db.automationEnrollment.update({ where: { id: enrollmentId }, data: { currentStepId: current.id } });
+        current = next();
+        continue;
+      }
+
+      if (stepType === 'CREATE_TASK') {
+        const title = renderAutomationTemplate(String(cfg.title ?? ''), contact, companyName).trim();
+        if (!title) throw new Error('CREATE_TASK step has no title configured.');
+        const description = renderAutomationTemplate(String(cfg.description ?? ''), contact, companyName).trim();
+        const dueInDays = typeof cfg.dueInDays === 'number' && Number.isFinite(cfg.dueInDays)
+          ? Math.min(365, Math.max(0, cfg.dueInDays))
+          : 1;
+        const priority = ['low', 'medium', 'high'].includes(String(cfg.priority)) ? String(cfg.priority) : 'medium';
+        const assigneeId = typeof cfg.assigneeId === 'string' && cfg.assigneeId.trim() ? cfg.assigneeId.trim() : null;
+        if (assigneeId) await assertWorkspaceMember(enrollment.workspaceId, assigneeId, 'CREATE_TASK assignee');
+        await db.task.create({
+          data: {
+            workspaceId: enrollment.workspaceId,
+            contactId: contact.id,
+            companyId: contact.companyId ?? null,
+            title,
+            description: description || null,
+            type: 'follow_up',
+            priority,
+            status: 'pending',
+            assigneeId,
+            dueDate: new Date(Date.now() + dueInDays * 86_400_000),
+          },
+        });
+        await db.automationEnrollment.update({ where: { id: enrollmentId }, data: { currentStepId: current.id } });
+        current = next();
+        continue;
+      }
+
+      if (stepType === 'ASSIGN_OWNER') {
+        const ownerId = typeof cfg.ownerId === 'string' ? cfg.ownerId.trim() : '';
+        if (!ownerId) throw new Error('ASSIGN_OWNER step has no owner configured.');
+        await assertWorkspaceMember(enrollment.workspaceId, ownerId, 'ASSIGN_OWNER owner');
+        // ownerId and assignedUserId are the two assignment columns on
+        // Contact; keep them in sync so every surface agrees.
+        await db.contact.update({
+          where: { id: contact.id },
+          data: { ownerId, assignedUserId: ownerId },
+        });
+        contact.ownerId = ownerId;
+        contact.assignedUserId = ownerId;
+        await db.automationEnrollment.update({ where: { id: enrollmentId }, data: { currentStepId: current.id } });
+        current = next();
+        continue;
+      }
+
+      if (stepType === 'INTERNAL_NOTIFICATION') {
+        const title = renderAutomationTemplate(String(cfg.title ?? ''), contact, companyName).trim();
+        if (!title) throw new Error('INTERNAL_NOTIFICATION step has no title configured.');
+        const body = renderAutomationTemplate(String(cfg.body ?? ''), contact, companyName).trim();
+        await db.notification.create({
+          data: {
+            workspaceId: enrollment.workspaceId,
+            title,
+            body: body || null,
+            type: 'automation',
+            link: `/crm/contacts/${contact.id}`,
+          },
+        });
+        await db.automationEnrollment.update({ where: { id: enrollmentId }, data: { currentStepId: current.id } });
+        current = next();
+        continue;
+      }
+
       if (stepType === 'WEBHOOK_CALL') {
         const url = typeof cfg.url === 'string' ? cfg.url.trim() : '';
         if (!url) throw new Error('WEBHOOK_CALL step has no URL configured.');
@@ -702,9 +851,76 @@ export async function advanceEnrollment(enrollmentId: string, afterWaitId?: stri
     console.error(`[AutomationRunner] enrollment ${enrollmentId} stopped:`, message);
     await db.automationEnrollment.update({
       where: { id: enrollmentId },
-      data: { lastError: message.slice(0, 500), attempts: (enrollment.attempts ?? 0) + 1 },
+      data: {
+        lastError: message.slice(0, 500),
+        attempts: (enrollment.attempts ?? 0) + 1,
+        // Record the FAILING node so retry re-runs exactly that step.
+        // (Before Slice B, currentStepId stayed on the last *successful*
+        // step, so any resume would have re-run it — e.g. a second email.)
+        ...(current ? { currentStepId: current.id } : {}),
+        resumeAt: null,
+      },
     });
   }
+}
+
+/**
+ * Owner-triggered retry of an enrollment parked on a step error
+ * (Unified Slice B). Only a failed, not-exited enrollment of an ACTIVE
+ * automation in the caller's workspace can retry; anything else is a
+ * plain-words error, never a silent no-op. The failing step re-runs
+ * (advanceEnrollment starts at currentStepId, which the failure path
+ * records as the failing node); steps that already succeeded do not.
+ * Returns the enrollment's state after the retry attempt — which may
+ * legitimately be "failed again" with a fresh lastError.
+ */
+export async function retryEnrollment(
+  workspaceId: string,
+  automationId: string,
+  enrollmentId: string,
+): Promise<{
+  id: string; status: string; lastError: string | null;
+  exitReason: string | null; currentStepId: string | null; attempts: number;
+}> {
+  if (!(await isAutomationAllowed(workspaceId))) {
+    throw new Error(`Automations require the ${EMAIL_AND_AUTOMATION_PLAN[0].toUpperCase()}${EMAIL_AND_AUTOMATION_PLAN.slice(1)} plan.`);
+  }
+  const enrollment = (await db.automationEnrollment.findFirst({
+    where: { id: enrollmentId, workspaceId, automationId },
+  })) as any;
+  if (!enrollment) throw new Error('Enrollment not found.');
+  if (enrollment.exitedAt) {
+    throw new Error('This contact already exited the automation — there is nothing to retry.');
+  }
+  if (!enrollment.lastError) {
+    throw new Error(
+      enrollment.resumeAt
+        ? 'This contact is waiting for their next step, not stopped on an error.'
+        : 'This contact is not stopped on an error — nothing to retry.',
+    );
+  }
+  const automation = await db.automation.findFirst({
+    where: { id: automationId, workspaceId },
+    select: { status: true },
+  });
+  if (!automation) throw new Error('Automation not found.');
+  if (automation.status !== 'ACTIVE') {
+    throw new Error(`Automation is ${automation.status} — activate it before retrying.`);
+  }
+  await db.automationEnrollment.update({
+    where: { id: enrollmentId },
+    data: { lastError: null, resumeAt: null },
+  });
+  await advanceEnrollment(enrollmentId);
+  const after = (await db.automationEnrollment.findUnique({ where: { id: enrollmentId } })) as any;
+  return {
+    id: after.id,
+    status: after.exitedAt ? 'exited' : after.lastError ? 'error' : after.resumeAt ? 'waiting' : 'active',
+    lastError: after.lastError ?? null,
+    exitReason: after.exitReason ?? null,
+    currentStepId: after.currentStepId ?? null,
+    attempts: after.attempts ?? 0,
+  };
 }
 
 /** 1-min cron: resume enrollments whose WAIT finished. Returns the count resumed. */

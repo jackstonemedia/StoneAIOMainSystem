@@ -49,6 +49,9 @@ export class QueueService {
     triggerData: unknown;
     mode: 'production' | 'test' | 'manual';
     userId?: string;
+    /** Deterministic Bull job id (Unified Slice B): re-enqueueing the same
+     *  dispatch returns the existing job instead of a second run. */
+    jobId?: string;
   }): Promise<{ runId: string; status?: string }> {
     // In test mode, execute directly so caller receives immediate result & logs
     if (params.mode === 'test' || !this.queue) {
@@ -64,6 +67,7 @@ export class QueueService {
     // Production queueing with retries and exponential backoff
     console.log(`[QueueService] Enqueueing workflow ${params.workflowId} for async execution...`);
     const job = await this.queue.add(params, {
+      ...(params.jobId ? { jobId: params.jobId } : {}),
       attempts: 3,
       backoff: {
         type: 'exponential',

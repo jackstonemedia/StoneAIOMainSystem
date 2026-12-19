@@ -116,8 +116,10 @@ router.put('/contacts/:id', async (req, res) => {
 
 router.delete('/contacts/:id', async (req, res) => {
   try { 
-    await crm.deleteContact(req.params.id, req.workspaceId); 
-    emitTrigger(req.workspaceId, 'contact.deleted', { id: req.params.id }).catch(console.error);
+    await crm.deleteContact(req.params.id, req.workspaceId);
+    // Unified Slice B: NO route-level contact.deleted emit — crm.deleteContact
+    // already emits it (with contactId + name). The old second emit here
+    // fired every workflow twice per delete.
     res.json({ success: true }); 
   }
   catch (e) { dbErr(res, e); }
@@ -379,7 +381,9 @@ router.post('/deals', validate({ body: DealSchema }), async (req, res, next) => 
       } catch (err) { console.error('Failed to log deal creation event', err); }
     }
 
-    emitTrigger(req.workspaceId, 'deal.created', deal as Record<string, unknown>).catch(console.error);
+    // Unified Slice B: NO route-level deal.created emit — crm.createDeal
+    // already emits it (dealId/title/value/contactId/stage). The old second
+    // emit here fired every workflow twice per deal.
     res.json(deal);
   } catch (e) { next(e); }
 });

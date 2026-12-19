@@ -45,6 +45,10 @@ const TRIGGER_LABELS: Record<string, string> = {
   EMAIL_OPENED: 'Email Opened', EMAIL_LINK_CLICKED: 'Link Clicked',
   MANUAL_ENROLLMENT: 'Manual Enrollment', API_EVENT: 'API Event',
   APPOINTMENT_REMINDER: 'Appointment Reminder', APPOINTMENT_NO_SHOW: 'Appointment No-Show',
+  APPOINTMENT_BOOKED: 'Appointment Booked', APPOINTMENT_CANCELLED: 'Appointment Cancelled',
+  DEAL_WON: 'Deal Won', DEAL_LOST: 'Deal Lost',
+  TASK_CREATED: 'Task Created', TASK_COMPLETED: 'Task Completed',
+  CONVERSATION_REPLY: 'Conversation Reply',
 };
 
 export default function AutomationsList() {

@@ -33,9 +33,9 @@ const templates = [
   {
     id: 'tpl_deal_won_notification',
     name: 'Deal Won Notification',
-    description: 'Send an internal notification and SMS when a deal is marked as won.',
+    description: 'Send an internal notification when a deal is marked as won.',
     category: 'CRM',
-    tags: JSON.stringify(['deals', 'notification', 'sms']),
+    tags: JSON.stringify(['deals', 'notification']),
     isSystem: true,
     workspaceId: null,
     definitionJson: JSON.stringify({
@@ -52,25 +52,18 @@ const templates = [
           data: { config: { title: '🎉 Deal Won!', body: 'Deal {{$trigger.data.title}} has been won.', type: 'success' } },
           position: { x: 100, y: 220 }
         },
-        {
-          id: 'sms_1',
-          type: 'communication.send_sms',
-          data: { config: { to: '{{$trigger.data.ownerPhone}}', body: 'Deal won: {{$trigger.data.title}} for ${{$trigger.data.amount}}' } },
-          position: { x: 400, y: 220 }
-        }
       ],
       edges: [
-        { id: 'e1', source: 'trigger_1', target: 'notif_1', animated: true },
-        { id: 'e2', source: 'trigger_1', target: 'sms_1', animated: true }
+        { id: 'e1', source: 'trigger_1', target: 'notif_1', animated: true }
       ]
     })
   },
   {
     id: 'tpl_appointment_reminder',
-    name: 'Appointment Reminder SMS',
-    description: 'Send an SMS reminder after an appointment is booked.',
+    name: 'Appointment Booked Notification',
+    description: 'Notify the team in-app when an appointment is booked. (Customer email reminders live in Email Automations recipes.)',
     category: 'Appointments',
-    tags: JSON.stringify(['appointments', 'sms', 'reminder']),
+    tags: JSON.stringify(['appointments', 'notification', 'reminder']),
     isSystem: true,
     workspaceId: null,
     definitionJson: JSON.stringify({
@@ -82,14 +75,14 @@ const templates = [
           position: { x: 250, y: 50 }
         },
         {
-          id: 'sms_1',
-          type: 'communication.send_sms',
-          data: { config: { to: '{{$trigger.data.contactPhone}}', body: 'Your appointment is confirmed for {{$trigger.data.scheduledAt}}. Reply STOP to cancel.' } },
+          id: 'notif_1',
+          type: 'notification.send_internal',
+          data: { config: { title: 'Appointment booked', body: '{{$trigger.data.title}} at {{$trigger.data.startTime}}', type: 'info' } },
           position: { x: 250, y: 220 }
         }
       ],
       edges: [
-        { id: 'e1', source: 'trigger_1', target: 'sms_1', animated: true }
+        { id: 'e1', source: 'trigger_1', target: 'notif_1', animated: true }
       ]
     })
   },
@@ -125,34 +118,6 @@ const templates = [
       edges: [
         { id: 'e1', source: 'trigger_1', target: 'contact_1', animated: true },
         { id: 'e2', source: 'contact_1', target: 'email_1', animated: true }
-      ]
-    })
-  },
-  {
-    id: 'tpl_review_alert',
-    name: 'New Review Alert',
-    description: 'Get an internal notification whenever a new review is received.',
-    category: 'Reputation',
-    tags: JSON.stringify(['reviews', 'notification']),
-    isSystem: true,
-    workspaceId: null,
-    definitionJson: JSON.stringify({
-      nodes: [
-        {
-          id: 'trigger_1',
-          type: 'trigger.crm_event',
-          data: { config: { event: 'review.received' } },
-          position: { x: 250, y: 50 }
-        },
-        {
-          id: 'notif_1',
-          type: 'notification.send_internal',
-          data: { config: { title: '⭐ New Review ({{$trigger.data.rating}}/5)', body: '{{$trigger.data.reviewerName}}: {{$trigger.data.body}}', type: 'info' } },
-          position: { x: 250, y: 220 }
-        }
-      ],
-      edges: [
-        { id: 'e1', source: 'trigger_1', target: 'notif_1', animated: true }
       ]
     })
   },
@@ -213,11 +178,11 @@ const templates = [
     })
   },
   {
-    id: 'tpl_webhook_to_sms',
-    name: 'Inbound Webhook to SMS',
-    description: 'Send an SMS to a phone number from an external webhook POST.',
+    id: 'tpl_webhook_alert',
+    name: 'Inbound Webhook Alert',
+    description: 'Create an in-app notification from an external webhook POST.',
     category: 'Integration',
-    tags: JSON.stringify(['webhook', 'sms', 'integration']),
+    tags: JSON.stringify(['webhook', 'notification', 'integration']),
     isSystem: true,
     workspaceId: null,
     definitionJson: JSON.stringify({
@@ -229,14 +194,14 @@ const templates = [
           position: { x: 250, y: 50 }
         },
         {
-          id: 'sms_1',
-          type: 'communication.send_sms',
-          data: { config: { to: '{{$trigger.body.phone}}', body: '{{$trigger.body.message}}' } },
+          id: 'notif_1',
+          type: 'notification.send_internal',
+          data: { config: { title: 'Webhook received', body: '{{$trigger.body.message}}', type: 'info' } },
           position: { x: 250, y: 220 }
         }
       ],
       edges: [
-        { id: 'e1', source: 'trigger_1', target: 'sms_1', animated: true }
+        { id: 'e1', source: 'trigger_1', target: 'notif_1', animated: true }
       ]
     })
   },

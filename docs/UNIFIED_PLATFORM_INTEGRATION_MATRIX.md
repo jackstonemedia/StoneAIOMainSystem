@@ -67,9 +67,9 @@ the business's own surfaces (by design, no Stone AIO-branded page).
 
 **CONV →** CRM ✓ thread↔contact linking, notes/tasks from thread.
 AI ✗¹ copilot broken (above); ◐ via Assistant tools from the other
-direction. EMA ◐ reply can stop sequences (stop-on-reply) and
-`conversation.message_received/sent` emit, but email automations don't
-consume conversation events as triggers. WF ◐ same events reach workflow
+direction. EMA ✓ reply can stop sequences (stop-on-reply) and, since
+Unified Slice B, `conversation.message_received` is a CONVERSATION_REPLY
+automation trigger. WF ◐ same events reach workflow
 subscriptions; no inbox action nodes (assign, reply, close). EML ◐
 shared Gmail mailbox; campaign replies land in inbox (poll), but no
 campaign↔thread deep link verified. EXT ◐² Gmail live; widget built
@@ -79,13 +79,16 @@ unverified; SMS/Meta/Outlook 410.
 EMA ✓ campaign open/click events emit + automation send-email step uses
 same sending path. AI ✓ Create-with-AI + campaign tools + email copilot
 (mounted under email-marketing). BILL/ACC ✓ Plus gate via entitlement.
-WF ◐ `campaign.opened/clicked` reach workflows; `campaign.sent` emit
-coverage unverified. CONV ◐ replies via Gmail poll into inbox.
+WF ◐ `campaign.opened/clicked` reach workflows; `campaign.sent` was a
+never-emitted declaration, deleted in Unified Slice B. CONV ◐ replies via Gmail poll into inbox.
 EXT ◐² Gmail-only sending; tracking/unsubscribe public endpoints ✓.
 
-**EMA →** CRM ✓ tag/field/list steps mutate contacts and re-emit.
-EML ✓ sends via campaign machinery. CAL ✓ appointment reminder/no-show
-triggers + 5m scan cron. CAP ◐ form-submitted trigger consumes capture;
+**EMA →** CRM ✓ tag/field/list/task/assign/notify steps mutate contacts
+(Slice B; tag/list steps deliberately do not re-emit — no cascade).
+EML ✓ sends via campaign machinery. CAL ✓ appointment booked/cancelled/
+reminder/no-show triggers + 5m scan cron; deal won/lost + task
+created/completed + conversation-reply triggers (Slice B). Parked
+enrollments have an owner Retry (Slice B). CAP ◐ form-submitted trigger consumes capture;
 automations don't create capture sources. WF ◐ both consume spine;
 no cross-engine enrolment (recipe installs into EMA only). AI ◐
 Assistant can list/create campaigns; no automation-builder tool
