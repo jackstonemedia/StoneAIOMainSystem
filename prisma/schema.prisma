@@ -655,6 +655,7 @@ model Contact {
   deals                 Deal[]
   tasks                 Task[]
   appointments          Appointment[]
+  documents             CrmDocument[]
   conversations         Conversation[]
   events                ContactEvent[]
   captureEvents         CaptureEvent[]
@@ -704,6 +705,8 @@ model Company {
   contacts         Contact[]
   deals            Deal[]
   tasks            Task[]
+  appointments     Appointment[]
+  documents        CrmDocument[]
   activities       Activity[]
   events           CompanyEvent[]
   feedbackItems   FeedbackItem[]
@@ -744,6 +747,8 @@ model Deal {
   pipelineStage       PipelineStage?           @relation(fields: [pipelineStageId], references: [id], onDelete: SetNull)
   activities          Activity[]
   tasks               Task[]
+  appointments        Appointment[]
+  documents           CrmDocument[]
   lineItems           OpportunityLineItem[]
   opportunityLogs     OpportunityActivityLog[]
 
@@ -760,6 +765,7 @@ model Task {
   contactId   String?   @map("contact_id")
   companyId   String?   @map("company_id")
   dealId      String?   @map("deal_id")
+  appointmentId String? @map("appointment_id")
   title       String
   description String?
   type        String    @default("follow_up")
@@ -773,11 +779,13 @@ model Task {
   contact     Contact?  @relation(fields: [contactId], references: [id], onDelete: Cascade)
   company     Company?  @relation(fields: [companyId], references: [id], onDelete: Cascade)
   deal        Deal?     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  appointment Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
   captureEvents CaptureEvent[]
 
   @@index([workspaceId, contactId])
   @@index([workspaceId, companyId])
   @@index([workspaceId, dealId])
+  @@index([workspaceId, appointmentId])
   @@map("tasks")
 }
 
@@ -890,6 +898,8 @@ model Appointment {
   type        String    @default("meeting")
   location    String?
   contactId   String?   @map("contact_id")
+  dealId      String?   @map("deal_id")
+  companyId   String?   @map("company_id")
   captureSourceId String? @map("capture_source_id")
   captureEventId  String? @unique @map("capture_event_id")
   startTime   DateTime  @map("start_time")
@@ -899,11 +909,16 @@ model Appointment {
   updatedAt   DateTime  @updatedAt @map("updated_at")
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   contact     Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  deal        Deal?     @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  company     Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  tasks       Task[]
   captureSource CaptureSource? @relation(fields: [captureSourceId], references: [id], onDelete: SetNull)
   captureEvent  CaptureEvent?  @relation(fields: [captureEventId], references: [id], onDelete: SetNull)
 
   @@index([workspaceId, startTime])
   @@index([contactId, startTime])
+  @@index([workspaceId, dealId])
+  @@index([workspaceId, companyId])
   @@map("appointments")
 }
 
@@ -980,14 +995,23 @@ model CompanyEvent {
 model CrmDocument {
   id          String   @id @default(uuid())
   workspaceId String   @map("workspace_id")
+  contactId   String?  @map("contact_id")
+  companyId   String?  @map("company_id")
+  dealId      String?  @map("deal_id")
   title       String   @default("Untitled Document")
   content     String?  @default("") @db.Text
   createdBy   String?  @map("created_by")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contact     Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  company     Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  deal        Deal?     @relation(fields: [dealId], references: [id], onDelete: SetNull)
 
   @@index([workspaceId])
+  @@index([workspaceId, contactId])
+  @@index([workspaceId, companyId])
+  @@index([workspaceId, dealId])
   @@map("crm_documents")
 }
 

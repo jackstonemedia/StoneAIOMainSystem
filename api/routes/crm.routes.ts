@@ -24,6 +24,12 @@ const router = Router();
 const dbErr = (res: any, e: unknown) => {
   console.error('[CRM]', e);
   if (e instanceof ZodError) return res.status(400).json({ error: 'Validation error', details: e.flatten() });
+  // AppError carries its HTTP status (e.g. 400 foreign-workspace FK) —
+  // honor it instead of masking client errors as 500s.
+  const statusCode = (e as any)?.statusCode;
+  if (typeof statusCode === 'number' && statusCode >= 400 && statusCode < 500) {
+    return res.status(statusCode).json({ error: e instanceof Error ? e.message : String(e) });
+  }
   res.status(500).json({ error: 'Database error', details: e instanceof Error ? e.stack || e.message : String(e) });
 };
 
@@ -281,13 +287,33 @@ router.delete('/companies/:id', async (req, res) => {
 // a document in another workspace reads as 404, never as data. The list
 // omits content (the page fetches it per document); the single-doc fetch
 // returns it. No file upload exists on this page — documents are text only.
+// Canonical relations (Slice D): a document may link to a contact,
+// company, and/or deal — all nullable, all workspace-validated on write.
+async function validateDocumentLinks(db: any, workspaceId: string, body: any): Promise<string | null> {
+  for (const [model, key] of [['contact', 'contactId'], ['company', 'companyId'], ['deal', 'dealId']] as const) {
+    const v = body?.[key];
+    if (v !== undefined && v !== null && v !== '') {
+      if (typeof v !== 'string') return `${key} must be a string`;
+      const row = await db[model].findFirst({ where: { id: v, workspaceId }, select: { id: true } });
+      if (!row) return `${model} not found in this workspace`;
+    }
+  }
+  return null;
+}
+
 router.get('/documents', async (req, res) => {
   try {
     const { db } = await import('../../infrastructure/database/client.js');
+    const where: any = { workspaceId: req.workspaceId };
+    // Filter by linked record; workspace scope stays on, so a foreign id
+    // simply matches nothing.
+    for (const key of ['contactId', 'companyId', 'dealId'] as const) {
+      if (typeof req.query[key] === 'string' && req.query[key]) where[key] = req.query[key];
+    }
     const docs = await db.crmDocument.findMany({
-      where: { workspaceId: req.workspaceId },
+      where,
       orderBy: { updatedAt: 'desc' },
-      select: { id: true, title: true, createdAt: true, updatedAt: true },
+      select: { id: true, title: true, contactId: true, companyId: true, dealId: true, createdAt: true, updatedAt: true },
     });
     res.json(docs.map((d) => ({ ...d, type: 'document' })));
   } catch (e) { dbErr(res, e); }
@@ -311,11 +337,16 @@ router.post('/documents', async (req, res) => {
     if (req.body?.content !== undefined && typeof req.body.content !== 'string') {
       return res.status(400).json({ error: 'content must be a string' });
     }
+    const linkError = await validateDocumentLinks(db, req.workspaceId!, req.body);
+    if (linkError) return res.status(400).json({ error: linkError });
     const doc = await db.crmDocument.create({
       data: {
         workspaceId: req.workspaceId!,
         title: req.body?.title?.trim() ? req.body.title.trim() : 'Untitled Document',
         content: req.body?.content ?? '',
+        contactId: req.body?.contactId || null,
+        companyId: req.body?.companyId || null,
+        dealId: req.body?.dealId || null,
         createdBy: req.userId ?? null,
       },
     });
@@ -332,14 +363,19 @@ router.put('/documents/:id', async (req, res) => {
     if (req.body?.content !== undefined && typeof req.body.content !== 'string') {
       return res.status(400).json({ error: 'content must be a string' });
     }
-    if (req.body?.title === undefined && req.body?.content === undefined) {
-      return res.status(400).json({ error: 'title or content is required' });
+    if (['title', 'content', 'contactId', 'companyId', 'dealId'].every((k) => req.body?.[k] === undefined)) {
+      return res.status(400).json({ error: 'title, content, or a link (contactId/companyId/dealId) is required' });
     }
+    const linkError = await validateDocumentLinks(db, req.workspaceId!, req.body);
+    if (linkError) return res.status(400).json({ error: linkError });
     const existing = await db.crmDocument.findFirst({ where: { id: req.params.id, workspaceId: req.workspaceId } });
     if (!existing) return res.status(404).json({ error: 'Not found' });
-    const data: { title?: string; content?: string } = {};
+    const data: { title?: string; content?: string; contactId?: string | null; companyId?: string | null; dealId?: string | null } = {};
     if (req.body.title !== undefined) data.title = req.body.title;
     if (req.body.content !== undefined) data.content = req.body.content;
+    for (const key of ['contactId', 'companyId', 'dealId'] as const) {
+      if (req.body[key] !== undefined) data[key] = req.body[key] || null;
+    }
     const doc = await db.crmDocument.update({ where: { id: req.params.id }, data });
     res.json({ ...doc, type: 'document' });
   } catch (e) { dbErr(res, e); }

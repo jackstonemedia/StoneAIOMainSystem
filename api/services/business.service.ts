@@ -620,6 +620,8 @@ export interface ListAppointmentsFilters {
   startDate?: string;
   endDate?: string;
   contactId?: string;
+  dealId?: string;
+  companyId?: string;
   status?: string;
   type?: string;
   search?: string;
@@ -628,6 +630,8 @@ export interface ListAppointmentsFilters {
 export async function listAppointments(workspaceId: string, filters: ListAppointmentsFilters = {}) {
   const where: any = { workspaceId };
   if (filters.contactId) where.contactId = filters.contactId;
+  if (filters.dealId) where.dealId = filters.dealId;
+  if (filters.companyId) where.companyId = filters.companyId;
   if (filters.status && filters.status !== 'all') where.status = filters.status;
   if (filters.type && filters.type !== 'all') where.type = filters.type;
   if (filters.startDate || filters.endDate) {
@@ -661,20 +665,26 @@ export async function listAppointments(workspaceId: string, filters: ListAppoint
           title: true,
         },
       },
+      deal: { select: { id: true, title: true } },
+      company: { select: { id: true, name: true } },
     },
     orderBy: { startTime: 'asc' },
   });
 }
 
 export async function getAppointment(id: string, workspaceId: string) {
-  return db.appointment.findFirst({ where: { id, workspaceId }, include: { contact: true } });
+  return db.appointment.findFirst({ where: { id, workspaceId }, include: { contact: true, deal: { select: { id: true, title: true } }, company: { select: { id: true, name: true } } } });
 }
 
 export async function createAppointment(workspaceId: string, data: any) {
-  const { title, description, type, location, contactId, startTime, endTime, status } = data;
-  if (contactId) {
-    const contact = await db.contact.findFirst({ where: { id: contactId, workspaceId }, select: { id: true } });
-    if (!contact) throw new Error('Contact not found in this workspace');
+  const { title, description, type, location, contactId, dealId, companyId, startTime, endTime, status } = data;
+  // Canonical relations (Slice D): every linked record must belong to
+  // this workspace — a foreign id is rejected, never attached.
+  for (const [model, fk, label] of [['contact', contactId, 'Contact'], ['deal', dealId, 'Deal'], ['company', companyId, 'Company']] as const) {
+    if (fk) {
+      const row = await (db as any)[model].findFirst({ where: { id: fk, workspaceId }, select: { id: true } });
+      if (!row) throw new Error(`${label} not found in this workspace`);
+    }
   }
   const appointment = await db.appointment.create({
     data: {
@@ -683,17 +693,21 @@ export async function createAppointment(workspaceId: string, data: any) {
       description: description ?? null,
       type: type ?? 'meeting',
       location: location ?? null,
-      contactId: contactId ?? null,
+      contactId: contactId || null,
+      dealId: dealId || null,
+      companyId: companyId || null,
       startTime: new Date(startTime),
       endTime: new Date(endTime),
       status: status ?? 'scheduled',
     },
-    include: { contact: true },
+    include: { contact: true, deal: { select: { id: true, title: true } }, company: { select: { id: true, name: true } } },
   });
 
   emitTrigger(workspaceId, 'appointment.booked', {
     appointmentId: appointment.id,
     contactId: appointment.contactId,
+    dealId: appointment.dealId,
+    companyId: appointment.companyId,
     title: appointment.title,
     startTime: appointment.startTime,
     endTime: appointment.endTime,
@@ -706,21 +720,24 @@ export async function createAppointment(workspaceId: string, data: any) {
 export async function updateAppointment(id: string, workspaceId: string, raw: any) {
   // Writable-field whitelist: workspaceId/id/timestamps/capture links in
   // the body must never move or re-parent the appointment.
-  const WRITABLE = ['title', 'description', 'type', 'location', 'contactId', 'startTime', 'endTime', 'status'] as const;
+  const WRITABLE = ['title', 'description', 'type', 'location', 'contactId', 'dealId', 'companyId', 'startTime', 'endTime', 'status'] as const;
   const data: Record<string, any> = {};
   for (const key of WRITABLE) {
     if (raw?.[key] !== undefined) data[key] = raw[key];
   }
   if (data.startTime) data.startTime = new Date(data.startTime);
   if (data.endTime) data.endTime = new Date(data.endTime);
-  if (data.contactId) {
-    const contact = await db.contact.findFirst({ where: { id: data.contactId, workspaceId }, select: { id: true } });
-    if (!contact) throw new Error('Contact not found in this workspace');
+  for (const [model, fk, label] of [['contact', data.contactId, 'Contact'], ['deal', data.dealId, 'Deal'], ['company', data.companyId, 'Company']] as const) {
+    if (fk) {
+      const row = await (db as any)[model].findFirst({ where: { id: fk, workspaceId }, select: { id: true } });
+      if (!row) throw new Error(`${label} not found in this workspace`);
+    }
   }
+  for (const k of ['contactId', 'dealId', 'companyId'] as const) if (data[k] === '') data[k] = null;
 
   const prev = await db.appointment.findFirst({ where: { id, workspaceId } });
   if (!prev) throw new Error('Appointment not found');
-  const appointment = await db.appointment.update({ where: { id: prev.id }, data, include: { contact: true } });
+  const appointment = await db.appointment.update({ where: { id: prev.id }, data, include: { contact: true, deal: { select: { id: true, title: true } }, company: { select: { id: true, name: true } } } });
 
   if (prev && prev.status !== appointment.status) {
     if (appointment.status === 'cancelled') {

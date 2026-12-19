@@ -17,11 +17,16 @@ export default function ContactTasksTab({ contactId }: Props) {
   const { toast } = useToast();
   const [showForm, setShowForm] = useState(false);
   const [filter, setFilter] = useState<'all' | 'pending' | 'completed'>('all');
-  const [form, setForm] = useState({ title: '', description: '', dueDate: '', priority: 'medium', type: 'follow_up' });
+  const [form, setForm] = useState({ title: '', description: '', dueDate: '', priority: 'medium', type: 'follow_up', appointmentId: '' });
 
   const { data: tasks = [], isLoading } = useQuery<any[]>({
     queryKey: ['tasks', contactId],
     queryFn: () => apiFetch(`/api/crm/tasks?contactId=${contactId}`).then(r => r.ok ? r.json() : []),
+  });
+
+  const { data: appointments = [] } = useQuery<any[]>({
+    queryKey: ['appointments', 'contact', contactId],
+    queryFn: () => apiFetch(`/api/business/appointments?contactId=${contactId}`).then(r => r.ok ? r.json() : []),
   });
 
   const createTask = useMutation({
@@ -29,7 +34,7 @@ export default function ContactTasksTab({ contactId }: Props) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...data, contactId }),
     }).then(r => r.json()),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['tasks', contactId] }); setShowForm(false); setForm({ title: '', description: '', dueDate: '', priority: 'medium', type: 'follow_up' }); toast('success', 'Task created'); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['tasks', contactId] }); setShowForm(false); setForm({ title: '', description: '', dueDate: '', priority: 'medium', type: 'follow_up', appointmentId: '' }); toast('success', 'Task created'); },
   });
 
   const updateTask = useMutation({
@@ -95,13 +100,23 @@ export default function ContactTasksTab({ contactId }: Props) {
               </select>
             </div>
           </div>
+          <div>
+            <label className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-1 block">Linked appointment (optional)</label>
+            <select value={form.appointmentId} onChange={e => setForm({ ...form, appointmentId: e.target.value })}
+              className="w-full bg-surface border border-border rounded-[6px] px-3 py-1.5 text-[12px] text-text-main focus:outline-none focus:border-primary">
+              <option value="">No appointment</option>
+              {appointments.map((a: any) => (
+                <option key={a.id} value={a.id}>{a.title} — {new Date(a.startTime).toLocaleDateString()}</option>
+              ))}
+            </select>
+          </div>
           <textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Description (optional)"
             className="w-full bg-surface border border-border rounded-[6px] px-3 py-2 text-[12px] text-text-main focus:outline-none focus:border-primary resize-none min-h-[60px]" />
           <div className="flex gap-2 justify-end">
             <button onClick={() => setShowForm(false)} className="px-3 py-1.5 text-[12px] font-semibold text-text-muted hover:text-text-main transition-colors">Cancel</button>
             <button 
               onClick={() => {
-                const submitData = { ...form, dueDate: form.dueDate ? new Date(form.dueDate).toISOString() : null };
+                const submitData = { ...form, dueDate: form.dueDate ? new Date(form.dueDate).toISOString() : null, appointmentId: form.appointmentId || null };
                 createTask.mutate(submitData);
               }} 
               disabled={!form.title || createTask.isPending}
@@ -147,6 +162,9 @@ export default function ContactTasksTab({ contactId }: Props) {
                   {overdue(task) && <span className="flex items-center gap-1 text-[10px] font-bold text-red-400"><AlertTriangle className="w-3 h-3" /> Overdue</span>}
                 </div>
                 {task.description && <p className="text-[12px] text-text-muted mt-0.5 truncate">{task.description}</p>}
+                {task.appointment?.title && (
+                  <div className="text-[11px] text-text-muted mt-1">Appointment: {task.appointment.title}</div>
+                )}
                 {task.dueDate && (
                   <div className="flex items-center gap-1 mt-1">
                     <Clock className="w-3 h-3 text-text-muted" />

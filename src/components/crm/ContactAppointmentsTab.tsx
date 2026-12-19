@@ -46,6 +46,8 @@ export default function ContactAppointmentsTab({ contactId }: ContactAppointment
   const [location, setLocation] = useState('https://meet.google.com/new');
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState('scheduled');
+  const [dealId, setDealId] = useState('');
+  const [companyId, setCompanyId] = useState('');
 
   // Query Appointments for this contact
   const { data: appointments = [], isLoading } = useQuery<Appointment[]>({
@@ -63,6 +65,16 @@ export default function ContactAppointmentsTab({ contactId }: ContactAppointment
       const { data } = await apiClient.get(`/crm/contacts/${contactId}`);
       return data?.contact || data;
     },
+  });
+
+  // Optional canonical links (Slice D): this contact's opportunities + workspace companies
+  const { data: deals = [] } = useQuery<any[]>({
+    queryKey: ['crm', 'deals', 'contact', contactId],
+    queryFn: async () => (await apiClient.get(`/crm/deals?contactId=${contactId}`)).data || [],
+  });
+  const { data: companies = [] } = useQuery<any[]>({
+    queryKey: ['crm', 'companies'],
+    queryFn: async () => (await apiClient.get('/crm/companies')).data || [],
   });
 
   // Create Appointment Mutation
@@ -152,6 +164,8 @@ export default function ContactAppointmentsTab({ contactId }: ContactAppointment
       location,
       description,
       status,
+      dealId: dealId || null,
+      companyId: companyId || null,
     });
   };
 
@@ -271,6 +285,11 @@ export default function ContactAppointmentsTab({ contactId }: ContactAppointment
 
                     {apt.description && (
                       <p className="text-[11px] text-text-muted pt-1 line-clamp-2">{apt.description}</p>
+                    )}
+                    {(apt.deal?.title || apt.company?.name) && (
+                      <p className="text-[11px] text-text-muted pt-0.5">
+                        {apt.deal?.title ? `Opportunity: ${apt.deal.title}` : ''}{apt.deal?.title && apt.company?.name ? ' · ' : ''}{apt.company?.name ? `Company: ${apt.company.name}` : ''}
+                      </p>
                     )}
                   </div>
                 </div>
@@ -395,6 +414,25 @@ export default function ContactAppointmentsTab({ contactId }: ContactAppointment
                     placeholder="https://meet.google.com/xyz or Phone number"
                     className="w-full px-3.5 py-2 bg-surface-hover/50 border border-border/60 rounded-xl text-xs text-text-main"
                   />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-text-muted uppercase">Opportunity (optional)</label>
+                    <select value={dealId} onChange={(e) => setDealId(e.target.value)}
+                      className="w-full px-3 py-2 bg-surface-hover/50 border border-border/60 rounded-xl text-xs text-text-main font-semibold cursor-pointer">
+                      <option value="">No opportunity</option>
+                      {deals.map((d: any) => <option key={d.id} value={d.id}>{d.title}</option>)}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-text-muted uppercase">Company (optional)</label>
+                    <select value={companyId} onChange={(e) => setCompanyId(e.target.value)}
+                      className="w-full px-3 py-2 bg-surface-hover/50 border border-border/60 rounded-xl text-xs text-text-main font-semibold cursor-pointer">
+                      <option value="">No company</option>
+                      {companies.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  </div>
                 </div>
 
                 <div className="space-y-1">
