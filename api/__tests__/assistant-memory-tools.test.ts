@@ -77,12 +77,12 @@ describe('Tier 2 fix 17 — memory tools in the registry', () => {
     Object.keys(mockMemories).forEach((k) => delete mockMemories[k]);
   });
 
-  it('registry holds 49 tools including both memory tools', () => {
+  it('registry holds 54 tools including both memory tools (49 + 6 insight reads − send_sms while gated)', () => {
     const all = toolRegistry.getAllTools();
     const names = all.map((t) => t.name);
     expect(names).toContain('save_memory_preference');
     expect(names).toContain('list_user_memories');
-    expect(all.length).toBe(49);
+    expect(all.length).toBe(process.env.ENABLE_SMS === 'true' ? 55 : 54);
   });
 
   it('both memory tools appear in the tool declarations', () => {
@@ -90,7 +90,7 @@ describe('Tier 2 fix 17 — memory tools in the registry', () => {
     const names = decls.map((d) => d.function.name);
     expect(names).toContain('save_memory_preference');
     expect(names).toContain('list_user_memories');
-    expect(decls.length).toBe(49);
+    expect(decls.length).toBe(process.env.ENABLE_SMS === 'true' ? 55 : 54);
   });
 
   it('save_memory_preference persists a preference a later turn can list', async () => {

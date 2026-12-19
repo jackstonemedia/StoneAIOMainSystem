@@ -61,12 +61,7 @@ export function AssistantComposer({
   onSelectProject,
   placeholder,
 }: AssistantComposerProps) {
-  let navigate: any = null;
-  try {
-    navigate = useNavigate();
-  } catch {
-    navigate = null;
-  }
+  const navigate = useNavigate();
 
   // Attachments and recording
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);

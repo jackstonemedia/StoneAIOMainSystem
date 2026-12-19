@@ -246,7 +246,7 @@ export function compileBlockJsonToHtml(
   mergeTagContext: MergeTagContext
 ): CompileResult {
   // If blockJson is a direct HTML string or object with { html: string }
-  let directHtml = typeof blockJson === 'string' ? blockJson : (blockJson as any)?.html || (blockJson as any)?.body;
+  const directHtml = typeof blockJson === 'string' ? blockJson : (blockJson as any)?.html || (blockJson as any)?.body;
 
   if (directHtml) {
     const resolvedBody = resolveMergeTags(directHtml, mergeTagContext);

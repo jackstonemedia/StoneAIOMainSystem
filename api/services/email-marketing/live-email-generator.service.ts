@@ -22,7 +22,7 @@ function sanitizeBriefField(text?: string): string {
   if (!text) return '';
   return text
     .replace(/\s*\([^)]*\)/g, '')
-    .replace(/[\[\]]/g, '')
+    .replace(/[[\]]/g, '')
     .trim();
 }
 

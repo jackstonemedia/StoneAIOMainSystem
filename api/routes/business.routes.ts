@@ -221,7 +221,7 @@ export async function dispatchOutboundMessage({
   if (activeChannel === 'email' || activeChannel === 'gmail' || activeChannel === 'outlook') {
     let conn = (channelConnectionId || convo?.channelConnectionId)
       ? await db.channelConnection.findFirst({
-          where: { id: channelConnectionId || convo?.channelConnectionId!, workspaceId, isActive: true },
+          where: { id: channelConnectionId || convo?.channelConnectionId as string, workspaceId, isActive: true },
         })
       : null;
 
@@ -247,7 +247,7 @@ export async function dispatchOutboundMessage({
             const meta = typeof lastInbound.attachments === 'string' ? JSON.parse(lastInbound.attachments) : lastInbound.attachments;
             const fromStr = meta.fromEmail || meta.from || '';
             recipientEmail = fromStr.match(/<([^>]+)>/)?.[1] || (fromStr.includes('@') ? fromStr.trim() : '');
-          } catch {}
+          } catch { /* ignore — best-effort */ }
         }
         if (!recipientEmail && lastInbound.sender) {
           recipientEmail = lastInbound.sender.match(/<([^>]+)>/)?.[1] || (lastInbound.sender.includes('@') ? lastInbound.sender.trim() : '');

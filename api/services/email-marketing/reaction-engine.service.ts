@@ -241,7 +241,7 @@ export function assembleReactionsFromChecklist(
   if (jobsFact && statusOf('reaction_jobs') === 'complete') {
     const parts = jobsFact.split(/\n|;\s*(?=\d+\.)/).map((p) => p.trim()).filter(Boolean);
     for (const p of parts) {
-      const purpose = p.replace(/^\d+[\.\)]\s*/, '').trim();
+      const purpose = p.replace(/^\d+[.)]\s*/, '').trim();
       if (purpose) plannedEmails.push({ purpose, facts: [purpose] });
     }
     if (plannedEmails.length === 0 && jobsFact.trim()) plannedEmails.push({ purpose: jobsFact.trim(), facts: [jobsFact.trim()] });
@@ -833,7 +833,7 @@ export interface ReactionSenderArgs {
 export type ReactionSender = (args: ReactionSenderArgs) => Promise<{ messageId: string | null }>;
 
 async function gmailReactionSender(args: ReactionSenderArgs): Promise<{ messageId: string | null }> {
-  let gmailConn = await db.channelConnection.findFirst({
+  const gmailConn = await db.channelConnection.findFirst({
     where: { workspaceId: args.workspaceId, provider: 'gmail', isActive: true },
   }).catch(() => null);
   if (!gmailConn) throw new Error('No active Gmail connection found for this workspace. A connected Gmail account is required to send.');
@@ -857,7 +857,7 @@ async function notifyOwner(
     const snap = (draft?.profileSnapshot || {}) as Record<string, unknown>;
     const ownerEmail = String(snap.replyToEmail || '');
     if (!ownerEmail) return;
-    let gmailConn = await db.channelConnection.findFirst({ where: { workspaceId, provider: 'gmail', isActive: true } }).catch(() => null);
+    const gmailConn = await db.channelConnection.findFirst({ where: { workspaceId, provider: 'gmail', isActive: true } }).catch(() => null);
     if (!gmailConn) return;
     const { sendGmailMessage } = await import('../channels/gmail.service.js');
     await sendGmailMessage(gmailConn.id, ownerEmail, 'Email campaign reaction', message, undefined, `<p>${message}</p>`, senderName);

@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import { db } from '../../infrastructure/database/client.js';
 import { isPlatformAdmin } from '../services/billing/access.js';
+import { validate } from '../middleware/validate.js';
+import { captureServerError } from '../utils/sentry.js';
+import { FeedbackCreateSchema, FeedbackPatchSchema } from '../schemas/write-endpoints.schema.js';
 
 const router = Router();
 
@@ -14,7 +17,7 @@ const KINDS = ['feedback', 'bug', 'support'];
 const SOURCES = ['in_app', 'discord'];
 const STATUSES = ['open', 'triaged', 'done'];
 
-router.post('/', async (req, res) => {
+router.post('/', validate({ body: FeedbackCreateSchema }), async (req, res) => {
   try {
     const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
     if (!body) return res.status(400).json({ error: 'Feedback text is required' });
@@ -60,7 +63,7 @@ router.post('/', async (req, res) => {
     res.status(201).json(item);
   } catch (e) {
     console.error('[Feedback create]', e);
-    res.status(500).json({ error: String(e) });
+    captureServerError(e); res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -84,13 +87,13 @@ router.get('/', async (req, res) => {
     res.json({ items });
   } catch (e) {
     console.error('[Feedback list]', e);
-    res.status(500).json({ error: String(e) });
+    captureServerError(e); res.status(500).json({ error: 'Internal server error' });
   }
 });
 
 // Triage (Phase 2 gap fix): status/kind can be updated in-product.
 // Workspace-scoped: another workspace's item is a 404, never a leak.
-router.patch('/:id', async (req, res) => {
+router.patch('/:id', validate({ body: FeedbackPatchSchema }), async (req, res) => {
   try {
     const data: Record<string, string> = {};
     if (req.body?.status !== undefined) {
@@ -113,7 +116,7 @@ router.patch('/:id', async (req, res) => {
     res.json(item);
   } catch (e) {
     console.error('[Feedback update]', e);
-    res.status(500).json({ error: String(e) });
+    captureServerError(e); res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -134,7 +137,7 @@ router.delete('/:id', async (req, res) => {
     res.json({ success: true, id: existing.id });
   } catch (e) {
     console.error('[Feedback delete]', e);
-    res.status(500).json({ error: String(e) });
+    captureServerError(e); res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -153,7 +156,7 @@ router.get('/admin/inbox', async (req, res) => {
     res.json({ items, openCount });
   } catch (e) {
     console.error('[Feedback admin inbox]', e);
-    res.status(500).json({ error: String(e) });
+    captureServerError(e); res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -167,7 +170,7 @@ router.patch('/admin/inbox/:id', async (req, res) => {
     res.json(item);
   } catch (e) {
     console.error('[Feedback admin update]', e);
-    res.status(500).json({ error: String(e) });
+    captureServerError(e); res.status(500).json({ error: 'Internal server error' });
   }
 });
 

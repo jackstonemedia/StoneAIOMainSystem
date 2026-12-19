@@ -88,7 +88,7 @@ export default function SmartLists() {
   const toggleSelect = (id: string) => {
     setSelected(prev => {
       const s = new Set(prev);
-      s.has(id) ? s.delete(id) : s.add(id);
+      if (s.has(id)) { s.delete(id); } else { s.add(id); }
       return s;
     });
   };
@@ -274,7 +274,7 @@ export default function SmartLists() {
                             try {
                               const cols = typeof l.columnsJson === 'string' ? JSON.parse(l.columnsJson || '[]') : (l.columnsJson || []);
                               if (cols.length > 0) setNewColumns(new Set(cols));
-                            } catch {}
+                            } catch { /* ignore — best-effort */ }
                             setPanelOpen(true);
                           }} 
                           className="p-1 text-text-muted hover:text-primary transition-colors"
@@ -464,7 +464,7 @@ export default function SmartLists() {
                         key={col}
                         onClick={() => setNewColumns(prev => {
                           const s = new Set(prev);
-                          s.has(col) ? s.delete(col) : s.add(col);
+                          if (s.has(col)) { s.delete(col); } else { s.add(col); }
                           return s;
                         })}
                         className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-surface-hover transition-colors group border border-transparent hover:border-border cursor-pointer outline-none"

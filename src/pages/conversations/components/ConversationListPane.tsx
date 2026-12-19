@@ -554,7 +554,7 @@ function ConversationRow({
 
       {/* Hover quick actions — positioned in bottom right corner */}
       <div className="absolute right-2.5 bottom-2 hidden group-hover:flex items-center gap-0.5 bg-surface/95 backdrop-blur-md border border-border shadow-luxury rounded-lg p-0.5 z-20">
-        <button onClick={e => { e.stopPropagation(); isUnread ? onMarkRead() : onMarkUnread(); }} title={isUnread ? 'Mark read' : 'Mark unread'} className="p-1.5 rounded-md text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors">
+        <button onClick={e => { e.stopPropagation(); if (isUnread) { onMarkRead(); } else { onMarkUnread(); } }} title={isUnread ? 'Mark read' : 'Mark unread'} className="p-1.5 rounded-md text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors">
           <Circle className={`w-3.5 h-3.5 ${isUnread ? 'fill-primary text-primary' : ''}`} />
         </button>
         <div className="relative">

@@ -89,7 +89,7 @@ export default function OpportunityDetailPage() {
       try {
         const res = await apiFetch(`/api/opportunities/${id}/logs`);
         if (res.ok) return res.json();
-      } catch {}
+      } catch { /* ignore — best-effort */ }
       return opp?.opportunityLogs || [];
     },
     enabled: Boolean(id),

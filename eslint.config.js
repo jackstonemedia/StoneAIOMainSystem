@@ -28,4 +28,21 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },
+  {
+    // Server scope (Unified Slice H): Node globals, no React rules.
+    // Errors fail CI; warnings are ratcheted by --max-warnings ceilings
+    // in the lint / lint:server scripts (measured baseline, only lowers).
+    files: ['api/**/*.ts', 'server.ts', 'infrastructure/**/*.ts', 'packages/**/*.ts', 'types/**/*.ts'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+        ...globals.es2022,
+      },
+    },
+    rules: {
+      'react-hooks/rules-of-hooks': 'off',
+      'react-hooks/exhaustive-deps': 'off',
+      'react-refresh/only-export-components': 'off',
+    },
+  },
 );

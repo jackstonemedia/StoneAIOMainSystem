@@ -11,7 +11,7 @@ export function useSyncExternalStoreWithSelector<S, T>(
   isEqual?: IsEqual<T>,
 ): T {
   const instRef = useRef<{ hasValue: boolean; value: T } | null>(null);
-  let inst = instRef.current;
+  const inst = instRef.current;
 
   let hasMemo = false;
   let memoizedSnapshot: S;

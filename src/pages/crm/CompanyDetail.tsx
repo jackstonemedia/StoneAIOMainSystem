@@ -150,7 +150,7 @@ export default function CompanyDetail() {
       try {
         const res = await apiFetch(`/api/crm/companies/${id}/events`);
         if (res.ok) return res.json();
-      } catch {}
+      } catch { /* ignore — best-effort */ }
       return [];
     },
     enabled: Boolean(id),
@@ -204,7 +204,7 @@ export default function CompanyDetail() {
       qc.invalidateQueries({ queryKey: ['contacts'] });
       qc.invalidateQueries({ queryKey: ['company', id] });
       toast('success', 'Contact unlinked');
-    } catch {}
+    } catch { /* ignore — best-effort */ }
   };
 
   const createDealMutation = useMutation({
@@ -624,7 +624,7 @@ export default function CompanyDetail() {
                 {events.map((evt: any) => {
                   let meta: any = {};
                   if (typeof evt.metadataJson === 'string') {
-                    try { meta = JSON.parse(evt.metadataJson); } catch {}
+                    try { meta = JSON.parse(evt.metadataJson); } catch { /* ignore — best-effort */ }
                   } else if (evt.metadata && typeof evt.metadata === 'object') {
                     meta = evt.metadata;
                   }

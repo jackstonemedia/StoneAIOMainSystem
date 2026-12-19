@@ -24,7 +24,7 @@ vi.mock('../../infrastructure/database/client.js', () => ({
             return Promise.resolve(proj);
           }),
           findMany: vi.fn().mockImplementation(({ where }) => {
-            let list = Object.values(mockProjects).filter((p) => {
+            const list = Object.values(mockProjects).filter((p) => {
               if (where.workspaceId && p.workspaceId !== where.workspaceId) return false;
               if (where.archivedAt?.not === null && p.archivedAt === null) return false;
               if (where.archivedAt === null && p.archivedAt !== null) return false;

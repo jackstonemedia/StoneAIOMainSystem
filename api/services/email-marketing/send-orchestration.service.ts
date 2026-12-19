@@ -366,7 +366,7 @@ export async function testSendEmail(
   // the campaign worker uses (sendGmailMessage via the workspace Gmail
   // OAuth connection). No provider key, no Resend. Without a Gmail
   // connection the test send fails honestly with a 503 — never faked.
-  let gmailConn = await db.channelConnection.findFirst({
+  const gmailConn = await db.channelConnection.findFirst({
     where: { workspaceId, provider: 'gmail', isActive: true },
   }).catch(() => null);
   if (!gmailConn) {

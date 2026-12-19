@@ -51,7 +51,7 @@ export interface SequenceStepSendArgs {
 export type SequenceStepSender = (args: SequenceStepSendArgs) => Promise<{ messageId: string | null }>;
 
 async function gmailStepSender(args: SequenceStepSendArgs): Promise<{ messageId: string | null }> {
-  let gmailConn = await db.channelConnection.findFirst({
+  const gmailConn = await db.channelConnection.findFirst({
     where: { workspaceId: args.workspaceId, provider: 'gmail', isActive: true },
   }).catch(() => null);
   if (!gmailConn) throw new Error('No active Gmail connection found for this workspace. A connected Gmail account is required to send.');

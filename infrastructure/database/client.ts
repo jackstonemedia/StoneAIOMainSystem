@@ -2,7 +2,6 @@ import { PrismaClient } from '@prisma/client';
 
 // Prevent multiple Prisma Client instances in development (hot-reload safe)
 declare global {
-  // eslint-disable-next-line no-var
   var __prisma: PrismaClient | undefined;
 }
 

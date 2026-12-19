@@ -65,7 +65,7 @@ export function FilterSlideOver({
                 key={col}
                 onClick={() => setVisibleCols(prev => {
                   const s = new Set(prev);
-                  s.has(col) ? s.delete(col) : s.add(col);
+                  if (s.has(col)) { s.delete(col); } else { s.add(col); }
                   return s;
                 })}
                 className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-surface-hover transition-colors group border border-transparent hover:border-border"

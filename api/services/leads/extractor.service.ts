@@ -111,7 +111,7 @@ function extractEmail(html: string, $: cheerio.CheerioAPI): string | undefined {
   });
   // Also try regex on raw HTML for obfuscated emails
   if (!email) {
-    const match = html.match(/([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})/);
+    const match = html.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
     if (match && !match[1].includes('example') && !match[1].includes('sentry')) {
       email = match[1].toLowerCase();
     }

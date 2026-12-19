@@ -12,6 +12,7 @@ import { webSearchTools } from './web-search.tools.js';
 import { findersTools } from './finders.tools.js';
 import { platformTools } from './platform.tools.js';
 import { memoryTools } from './memory.tools.js';
+import { insightsTools } from './insights.tools.js';
 import { sanitizeSecrets } from './sanitizer.js';
 import type { ToolContext, ToolDefinition, ToolExecutionResult } from './types.js';
 
@@ -28,6 +29,15 @@ export class ToolRegistry {
     this.registerAll(findersTools);
     this.registerAll(platformTools);
     this.registerAll(memoryTools);
+    this.registerAll(insightsTools);
+    // Unified Slice H: SMS is gated off at launch (ENABLE_SMS). Do not
+    // offer send_sms to the model while gated — it could only pick it
+    // and fail. The tool definition stays in communication.tools.ts so
+    // enabling SMS re-offers it with no code change; direct execute()
+    // of an unregistered name returns the honest not-registered error.
+    if (process.env.ENABLE_SMS !== 'true') {
+      this.tools.delete('send_sms');
+    }
   }
 
   register(tool: ToolDefinition): void {

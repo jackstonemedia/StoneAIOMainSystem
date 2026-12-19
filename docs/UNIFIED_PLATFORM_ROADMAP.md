@@ -124,6 +124,23 @@ Remaining: legacy Agent* surfaces + zero-call-site models
 unmounted `AIBuilderChat`/`AgentConfigPanel`/`ExecutionLogsPanel`
 (noted in Slice G Blueprint). Refresh Software Map header (§1–§9)
 still owed.
+**Slice H (done 2026-12-19, branch `agent/unified-slice-h`, Map §12.67).**
+Phase 4 reliability/CI + AI tool gaps: CI now lints src+server and
+typechecks the server program (errors fixed, warnings ratcheted);
+highest-risk writes Zod-validated (remaining audit list in Map);
+`GET /api/jobs/status` + workflow-run/campaign-recipient retry;
+Assistant read tools timeline/documents/suppression/slot/automations/
+run-status; `send_sms` not offered while gated; dead NodeInspector +
+workflowNodes deleted; legacy second tool registry flagged (mounted
+behind `FEATURE_LEGACY_AI`, deletion is B-5/Jack call); Sentry local-
+catch bypass spot-fixed (DSN/alerts still B8).
+
+**B-5. Dead-code removal.** Delete `agent.routes.ts` + legacy Agent*
+surfaces (keep metering), `_archived/` inbox, dead node catalog +
+NodeInspector, zero-call-site models (`InboxCampaign`,
+`ContactSegment`) after prod-data check. Refresh Software Map header
+(§1–§9) to current stack. *Depends: security helper's tenant sweep
+landing first if it touches these files — coordinate, don't collide.*
 
 ### Wave C — consolidation (post-beta-proof, pre-scale)
 

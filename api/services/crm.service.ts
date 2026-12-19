@@ -1791,9 +1791,9 @@ export async function listSmartLists(workspaceId: string) {
         ]
       }
     });
-  } catch (e) {}
+  } catch { /* ignore — best-effort */ }
 
-  let lists = await db.smartList.findMany({
+  const lists = await db.smartList.findMany({
     where: { 
       workspaceId,
       NOT: {
@@ -1831,7 +1831,7 @@ export async function listSmartLists(workspaceId: string) {
   const formattedContacts = allContacts.map(formatContact);
 
   return lists.map(list => {
-    let { rules, matchMode } = extractRulesAndMatchMode(list.filtersJson);
+    const { rules, matchMode } = extractRulesAndMatchMode(list.filtersJson);
     const validRules = rules.filter((r: any) => r && (
       (r.value !== undefined && r.value !== null && String(r.value).trim() !== '') ||
       r.operator === 'not_empty' ||
@@ -1908,7 +1908,7 @@ export async function createSmartList(workspaceId: string, data: any) {
             targetTagName = found;
             break;
           }
-        } catch {}
+        } catch { /* ignore — best-effort */ }
       }
     }
 
@@ -1967,7 +1967,9 @@ export async function getSmartListContacts(id: string, workspaceId: string, page
   const list = await db.smartList.findUnique({ where: { id, workspaceId } });
   if (!list) return null;
 
-  let { rules, matchMode } = extractRulesAndMatchMode(list.filtersJson);
+  const extracted = extractRulesAndMatchMode(list.filtersJson);
+  let rules = extracted.rules;
+  const matchMode = extracted.matchMode;
 
   const hasValidRules = rules.some((r: any) => r && (
     (r.value !== undefined && r.value !== null && String(r.value).trim() !== '') ||
@@ -2086,7 +2088,7 @@ export async function syncContactTagsToWorkspace(workspaceId: string, tagsInput:
             data: { workspaceId, name: cleanName, color: '#cbd5e1' },
           });
         }
-      } catch {}
+      } catch { /* ignore — best-effort */ }
     }
   }
 }
@@ -2124,7 +2126,7 @@ export async function getWorkspaceTags(workspaceId: string): Promise<Array<{ id:
           }
         }
       }
-    } catch {}
+    } catch { /* ignore — best-effort */ }
   }
 
   return Array.from(tagMap.values());

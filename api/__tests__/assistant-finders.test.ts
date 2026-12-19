@@ -19,7 +19,7 @@ vi.mock('../../infrastructure/database/client.js', () => ({
   db: {
     contact: {
       findMany: vi.fn().mockImplementation(({ where, take }) => {
-        let list = Object.values(mockContacts).filter((c) => {
+        const list = Object.values(mockContacts).filter((c) => {
           if (where.workspaceId && c.workspaceId !== where.workspaceId) return false;
           if (where.dndEnabled !== undefined && c.dndEnabled !== where.dndEnabled) return false;
           if (where.email?.not === null && !c.email) return false;

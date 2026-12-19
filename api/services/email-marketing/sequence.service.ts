@@ -305,7 +305,7 @@ export function validateSequence(input: SequenceInput, now: Date = new Date()): 
   }
 
   const notes: string[] = [];
-  let plannedStart = snapToWindow(start, window);
+  const plannedStart = snapToWindow(start, window);
   if (plannedStart.getTime() !== start.getTime()) {
     notes.push('Start was outside the send window, so it queues to the next window opening.');
   }

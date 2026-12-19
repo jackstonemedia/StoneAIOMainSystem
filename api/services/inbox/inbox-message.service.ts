@@ -108,7 +108,7 @@ export async function createMessage(workspaceId: string, conversationId: string,
             if (gmailConn) {
               const { sendGmailMessage } = await import('../channels/gmail.service.js');
               let attrs: any = {};
-              try { attrs = JSON.parse(convo.additionalAttributes || '{}'); } catch(e) {}
+              try { attrs = JSON.parse(convo.additionalAttributes || '{}'); } catch { /* ignore — best-effort */ }
 
               const sent = await sendGmailMessage(
                 gmailConn.id, recipientEmail, subject, body, attrs.threadId, htmlBody

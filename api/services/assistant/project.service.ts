@@ -75,7 +75,7 @@ export class AssistantProjectService {
     const q = options.search?.trim().toLowerCase() || '';
 
     return await withTenant(workspaceId, async (tx) => {
-      let whereClause: any = { workspaceId };
+      const whereClause: any = { workspaceId };
 
       if (filter === 'archived') {
         whereClause.archivedAt = { not: null };

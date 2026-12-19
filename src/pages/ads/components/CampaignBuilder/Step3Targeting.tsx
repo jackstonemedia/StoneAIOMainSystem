@@ -39,7 +39,7 @@ export function Step3Targeting({
               value={(targeting.keywords || []).map((k: any) => typeof k === 'string' ? k : k.text).join('\n')}
               onChange={e => {
                 const kws = e.target.value.split('\n').filter(Boolean).map(t => ({
-                  text: t.trim().replace(/^["\[\]]+|["\[\]]+$/g, ''),
+                  text: t.trim().replace(/^["[\]]+|["[\]]+$/g, ''),
                   matchType: t.startsWith('[') ? 'EXACT' : t.startsWith('"') ? 'PHRASE' : 'BROAD' as any,
                 }));
                 update({ keywords: kws });
@@ -60,7 +60,7 @@ export function Step3Targeting({
               onAddKeywords={(newKws) => {
                 const existing = targeting.keywords || [];
                 const formatted = newKws.map(text => ({
-                  text: text.trim().replace(/^["\[\]]+|["\[\]]+$/g, ''),
+                  text: text.trim().replace(/^["[\]]+|["[\]]+$/g, ''),
                   matchType: 'BROAD' as const,
                 }));
                 update({ keywords: [...existing, ...formatted] });

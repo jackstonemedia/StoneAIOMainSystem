@@ -4,6 +4,9 @@ import QRCode from 'qrcode';
 import { db } from '../../infrastructure/database/client.js';
 import { decryptString, encryptString } from '../services/channels/encryption.js';
 import { requireRole } from '../middleware/requireRole.js';
+import { validate } from '../middleware/validate.js';
+import { captureServerError } from '../utils/sentry.js';
+import { TeamInviteSchema, TwoFactorCodeSchema } from '../schemas/write-endpoints.schema.js';
 import { getSessionId, isSessionTwoFactorVerified } from '../middleware/requireTwoFactor.js';
 import { isBusinessType } from '../services/onboarding.service.js';
 
@@ -43,7 +46,7 @@ router.get('/workspace', async (req, res) => {
     res.json(ws);
   } catch (e) {
     console.error('[Workspace GET Error]', e);
-    res.status(500).json({ error: String(e) });
+    captureServerError(e); res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -119,7 +122,7 @@ router.put('/workspace', requireRole('admin', 'owner'), async (req, res) => {
     res.json(ws);
   } catch (e) {
     console.error('[Workspace PUT Error]', e);
-    res.status(500).json({ error: String(e) });
+    captureServerError(e); res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -162,10 +165,10 @@ router.get('/team', async (req, res) => {
     // list instead of showing them as people.
     const visible = members.filter((m: any) => !m.userId.startsWith('pending_'));
     res.json(await withMemberDisplayNames(visible));
-  } catch (e) { res.status(500).json({ error: String(e) }); }
+  } catch (e) { captureServerError(e); res.status(500).json({ error: 'Internal server error' }); }
 });
 
-router.post('/team/invite', requireRole('admin'), async (req, res) => {
+router.post('/team/invite', requireRole('admin'), validate({ body: TeamInviteSchema }), async (req, res) => {
   try {
     const { email, role = 'member' } = (req.body || {}) as { email?: string; role?: string };
     const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
@@ -220,7 +223,7 @@ router.post('/team/invite', requireRole('admin'), async (req, res) => {
     }
 
     res.json({ success: true, invite: { id: invite.id, email: invite.email, role: invite.role, expiresAt: invite.expiresAt } });
-  } catch (e) { res.status(500).json({ error: String(e) }); }
+  } catch (e) { captureServerError(e); res.status(500).json({ error: 'Internal server error' }); }
 });
 
 // Pending invites for the workspace (admins only; tokens never leave the server).
@@ -231,7 +234,7 @@ router.get('/team/invites', requireRole('admin'), async (req, res) => {
       orderBy: { createdAt: 'desc' },
     });
     res.json(invites.map(({ token, ...rest }: any) => rest));
-  } catch (e) { res.status(500).json({ error: String(e) }); }
+  } catch (e) { captureServerError(e); res.status(500).json({ error: 'Internal server error' }); }
 });
 
 router.delete('/team/invites/:id', requireRole('admin'), async (req, res) => {
@@ -240,7 +243,7 @@ router.delete('/team/invites/:id', requireRole('admin'), async (req, res) => {
     if (!invite) return res.status(404).json({ error: 'Invite not found' });
     await db.workspaceInvite.delete({ where: { id: invite.id } });
     res.json({ success: true });
-  } catch (e) { res.status(500).json({ error: String(e) }); }
+  } catch (e) { captureServerError(e); res.status(500).json({ error: 'Internal server error' }); }
 });
 
 router.delete('/team/:userId', requireRole('admin'), async (req, res) => {
@@ -249,7 +252,7 @@ router.delete('/team/:userId', requireRole('admin'), async (req, res) => {
       where: { workspaceId_userId: { workspaceId: req.workspaceId, userId: req.params.userId } },
     });
     res.json({ success: true });
-  } catch (e) { res.status(500).json({ error: String(e) }); }
+  } catch (e) { captureServerError(e); res.status(500).json({ error: 'Internal server error' }); }
 });
 
 // ── Security — Password ───────────────────────────────────────────────────────
@@ -327,7 +330,7 @@ router.get('/2fa/setup', async (req, res) => {
   }
 });
 
-router.post('/2fa/verify', async (req, res) => {
+router.post('/2fa/verify', validate({ body: TwoFactorCodeSchema }), async (req, res) => {
   const { code } = req.body;
   if (!code || String(code).length !== 6) {
     return res.status(400).json({ error: 'A 6-digit verification code is required' });
@@ -376,7 +379,7 @@ router.post('/2fa/verify', async (req, res) => {
 // TwoFactorGate after sign-in when 2FA is enabled and this session hasn't
 // passed the challenge yet. Success records the session as verified;
 // the requireTwoFactor middleware then lets API calls through.
-router.post('/2fa/challenge', async (req, res) => {
+router.post('/2fa/challenge', validate({ body: TwoFactorCodeSchema }), async (req, res) => {
   const { code } = req.body;
   if (!code || String(code).length !== 6) {
     return res.status(400).json({ error: 'A 6-digit verification code is required' });

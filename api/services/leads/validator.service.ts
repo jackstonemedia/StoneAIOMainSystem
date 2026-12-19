@@ -11,7 +11,7 @@
 import { RawLeadData } from './extractor.service.js';
 
 // US phone regex: (123) 456-7890 | 123-456-7890 | +11234567890
-const US_PHONE_REGEX = /^[\+]?1?[-.\s]?\(?([2-9]\d{2})\)?[-.\s]?(\d{3})[-.\s]?(\d{4})$/;
+const US_PHONE_REGEX = /^[+]?1?[-.\s]?\(?([2-9]\d{2})\)?[-.\s]?(\d{3})[-.\s]?(\d{4})$/;
 // Remove non-numeric for normalization
 const normalize = (p: string) => p.replace(/\D/g, '');
 
