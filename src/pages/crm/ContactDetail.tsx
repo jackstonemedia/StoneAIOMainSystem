@@ -3,13 +3,14 @@ import {
   ChevronLeft, Plus, Phone, 
   Clock, CheckCircle2, Edit2, Mail, 
   ChevronDown, Lock, Smile, FileText, Sparkles,
-  RefreshCw, Send, CheckSquare, Briefcase, X, Calendar, Search, Tag
+  RefreshCw, Send, CheckSquare, Briefcase, X, Calendar, Search, Tag, FolderOpen
 } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import ContactAppointmentsTab from '../../components/crm/ContactAppointmentsTab';
 import ContactDealsTab from '../../components/crm/ContactDealsTab';
 import ContactTasksTab from '../../components/crm/ContactTasksTab';
+import ContactDocumentsTab from '../../components/crm/ContactDocumentsTab';
 import CrmTimeline from '../../components/crm/CrmTimeline';
 import CustomFieldValues from '../../components/crm/CustomFieldValues';
 import { useToast } from '../../components/ui/Toast';
@@ -31,7 +32,7 @@ export default function ContactDetail() {
   
   const [hideEmptyFields, setHideEmptyFields] = useState(false);
   const [leftTab, setLeftTab] = useState<'contact' | 'company'>('contact');
-  const [rightTab, setRightTab] = useState<'activity' | 'notes' | 'appointments' | 'deals' | 'tasks'>('activity');
+  const [rightTab, setRightTab] = useState<'activity' | 'notes' | 'appointments' | 'deals' | 'tasks' | 'documents'>('activity');
   const [isRightPanelOpen, setIsRightPanelOpen] = useState(true);
   const [newNote, setNewNote] = useState('');
   const [isCreatingNote, setIsCreatingNote] = useState(false);
@@ -830,6 +831,12 @@ export default function ContactDetail() {
                     <ContactAppointmentsTab contactId={id} />
                   </div>
                 )}
+
+                {rightTab === 'documents' && id && (
+                  <div className="h-full">
+                    <ContactDocumentsTab contactId={id} />
+                  </div>
+                )}
                 </div>
               </div>
             </div>
@@ -843,6 +850,7 @@ export default function ContactDetail() {
               { id: 'deals', icon: Briefcase, label: 'Opportunities' },
               { id: 'tasks', icon: CheckSquare, label: 'Tasks' },
               { id: 'appointments', icon: Calendar, label: 'Appointments' },
+              { id: 'documents', icon: FolderOpen, label: 'Documents' },
             ].map((tab) => (
               <button 
                 key={tab.id} 

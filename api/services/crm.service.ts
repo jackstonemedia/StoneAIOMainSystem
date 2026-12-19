@@ -11,7 +11,7 @@ import { AppError } from '../middleware/error.js';
 // other workspace's row through relation includes and pollutes its
 // timelines/scores.
 async function assertOwnFk(
-  model: 'contact' | 'company' | 'deal' | 'pipeline',
+  model: 'contact' | 'company' | 'deal' | 'pipeline' | 'appointment',
   id: unknown,
   workspaceId: string,
 ): Promise<void> {
@@ -132,6 +132,7 @@ export interface TaskCreateInput {
   contactId?: string | null;
   companyId?: string | null;
   dealId?: string | null;
+  appointmentId?: string | null;
   status?: 'pending' | 'completed' | null;
   priority?: 'low' | 'medium' | 'high' | null;
   type?: string | null;
@@ -1699,15 +1700,17 @@ export async function listTasks(workspaceId: string, filters: Record<string, str
   if (filters.contactId) where.contactId = filters.contactId;
   if (filters.companyId) where.companyId = filters.companyId;
   if (filters.dealId) where.dealId = filters.dealId;
+  if (filters.appointmentId) where.appointmentId = filters.appointmentId;
   if (filters.status) where.status = filters.status;
   if (filters.priority) where.priority = filters.priority;
-  return db.task.findMany({ where, include: { contact: true }, orderBy: { dueDate: 'asc' } });
+  return db.task.findMany({ where, include: { contact: true, appointment: { select: { id: true, title: true, startTime: true, status: true } } }, orderBy: { dueDate: 'asc' } });
 }
 
 export async function createTask(workspaceId: string, data: TaskCreateInput) {
   await assertOwnFk('contact', data.contactId, workspaceId);
   await assertOwnFk('company', data.companyId, workspaceId);
   await assertOwnFk('deal', data.dealId, workspaceId);
+  await assertOwnFk('appointment', data.appointmentId, workspaceId);
   return db.task.create({
     data: {
       workspaceId,
@@ -1719,16 +1722,17 @@ export async function createTask(workspaceId: string, data: TaskCreateInput) {
       contactId: data.contactId ?? null,
       companyId: data.companyId ?? null,
       dealId: data.dealId ?? null,
+      appointmentId: data.appointmentId || null,
       description: data.description ?? null,
       assigneeId: data.assigneeId ?? null,
     },
-    include: { contact: true },
+    include: { contact: true, appointment: { select: { id: true, title: true, startTime: true, status: true } } },
   });
 }
 
 export async function updateTask(id: string, workspaceId: string, raw: any) {
   const TASK_WRITABLE = [
-    'contactId', 'companyId', 'dealId', 'title', 'description', 'type',
+    'contactId', 'companyId', 'dealId', 'appointmentId', 'title', 'description', 'type',
     'dueDate', 'priority', 'status', 'assigneeId',
   ] as const;
   const data: Record<string, any> = {};
@@ -1739,7 +1743,9 @@ export async function updateTask(id: string, workspaceId: string, raw: any) {
   await assertOwnFk('contact', data.contactId, workspaceId);
   await assertOwnFk('company', data.companyId, workspaceId);
   await assertOwnFk('deal', data.dealId, workspaceId);
-  return db.task.update({ where: { id, workspaceId }, data, include: { contact: true } });
+  await assertOwnFk('appointment', data.appointmentId, workspaceId);
+  if (data.appointmentId === '') data.appointmentId = null;
+  return db.task.update({ where: { id, workspaceId }, data, include: { contact: true, appointment: { select: { id: true, title: true, startTime: true, status: true } } } });
 }
 
 export async function deleteTask(id: string, workspaceId: string) {

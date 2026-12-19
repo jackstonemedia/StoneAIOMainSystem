@@ -17,6 +17,14 @@ const err500 = (res: any, e: unknown) => {
   res.status(500).json({ error: String(e) });
 };
 
+// Workspace-validation failures (foreign FK ids) are client errors.
+const errAppointment = (res: any, e: unknown) => {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (msg.includes('not found in this workspace')) return res.status(400).json({ error: msg });
+  if (msg === 'Appointment not found') return res.status(404).json({ error: msg });
+  err500(res, e);
+};
+
 // ── Metrics ───────────────────────────────────────────────────────────────────
 router.get('/metrics', async (req, res) => {
   try {
@@ -45,6 +53,8 @@ router.get('/appointments', async (req, res) => {
       startDate: req.query.startDate as string,
       endDate: req.query.endDate as string,
       contactId: req.query.contactId as string,
+      dealId: req.query.dealId as string,
+      companyId: req.query.companyId as string,
       status: req.query.status as string,
       type: req.query.type as string,
       search: req.query.search as string,
@@ -70,7 +80,7 @@ router.post('/appointments', async (req, res) => {
     const appt = await biz.createAppointment(req.workspaceId, req.body);
     res.json(appt);
   } catch (e) {
-    err500(res, e);
+    errAppointment(res, e);
   }
 });
 
@@ -79,7 +89,7 @@ router.put('/appointments/:id', async (req, res) => {
     const appt = await biz.updateAppointment(req.params.id, req.workspaceId, req.body);
     res.json(appt);
   } catch (e) {
-    err500(res, e);
+    errAppointment(res, e);
   }
 });
 

@@ -66,6 +66,7 @@ export const TaskSchema = z.object({
   contactId: z.string().optional().nullable(),
   companyId: z.string().optional().nullable(),
   dealId: z.string().optional().nullable(),
+  appointmentId: z.string().optional().nullable(),
   status: z.string().default('pending'),
   priority: z.string().default('medium'),
   type: z.string().optional().nullable(),

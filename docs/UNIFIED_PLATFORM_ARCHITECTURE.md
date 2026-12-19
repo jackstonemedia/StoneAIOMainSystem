@@ -241,3 +241,14 @@ scoping · in-process cron single-instance assumption · parked surfaces
 reachable by URL · stale Software Map header. None block a concierge
 beta; the first three compound with every new feature and are the
 unification program's real work.
+
+## 10. Canonical relations (Slice D, 2026-12-19)
+
+Core CRM records link by nullable FK, never by JSON: Task→contact/company/
+deal/**appointment**; Appointment→contact/**deal**/**company**;
+CrmDocument→**contact/company/deal** (was workspace-only). Every write
+validates the linked row belongs to the caller's workspace (400 on a
+foreign id); deletes SetNull. Timelines query appointments/documents by
+whichever canonical relation the page is about. Documents are text rows —
+binary file storage does not exist yet, so document "upload" accepts
+text-like files only and rejects binaries honestly in the UI.

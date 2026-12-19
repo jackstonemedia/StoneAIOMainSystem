@@ -289,23 +289,45 @@ async function inboxItems(contactIds: string[], workspaceId: string): Promise<Ra
   });
 }
 
-async function appointmentItems(contactIds: string[], workspaceId: string): Promise<RawItem[]> {
-  if (!contactIds.length) return [];
+// Slice D: appointments link to contact, deal, and/or company, so the
+// timeline queries by whichever canonical relation the page is about.
+async function appointmentItems(where: any): Promise<RawItem[]> {
   const rows = await db.appointment.findMany({
-    where: { workspaceId, contactId: { in: contactIds } },
+    where,
     orderBy: { startTime: 'desc' },
     take: SOURCE_CAP,
+    include: { deal: { select: { id: true, title: true } }, company: { select: { id: true, name: true } } },
   });
   return rows.map((a: any) => ({
     id: `appointment:${a.id}`,
     kind: 'appointment',
     occurredAt: iso(a.startTime),
     title: `Appointment: ${a.title} (${a.status})`,
-    body: a.description || a.location || null,
+    body: [a.description || a.location || null, a.deal?.title ? `Opportunity: ${a.deal.title}` : null, a.company?.name ? `Company: ${a.company.name}` : null].filter(Boolean).join(' · ') || null,
     actor: null,
     source: 'appointment',
     href: '/business/calendar',
     _meta: { _contactId: a.contactId },
+  }));
+}
+
+async function documentItems(where: any): Promise<RawItem[]> {
+  const rows = await db.crmDocument.findMany({
+    where,
+    orderBy: { createdAt: 'desc' },
+    take: SOURCE_CAP,
+    select: { id: true, title: true, contactId: true, companyId: true, dealId: true, createdAt: true, updatedAt: true },
+  });
+  return rows.map((d: any) => ({
+    id: `document:${d.id}`,
+    kind: 'document',
+    occurredAt: iso(d.createdAt),
+    title: `Document: ${d.title}`,
+    body: null,
+    actor: null,
+    source: 'document',
+    href: '/crm/documents',
+    _refId: d.id,
   }));
 }
 
@@ -569,7 +591,8 @@ export async function getContactTimeline(contactId: string, workspaceId: string,
     activityItems({ workspaceId, OR: [{ contactId }, ...(dealIds.length ? [{ dealId: { in: dealIds } }] : [])] }),
     conversationItems([contactId], workspaceId),
     inboxItems([contactId], workspaceId),
-    appointmentItems([contactId], workspaceId),
+    appointmentItems({ workspaceId, OR: [{ contactId }, ...(dealIds.length ? [{ dealId: { in: dealIds } }] : [])] }),
+    documentItems({ workspaceId, OR: [{ contactId }, ...(dealIds.length ? [{ dealId: { in: dealIds } }] : [])] }),
     dealItems(deals),
     taskItems({ workspaceId, OR: [{ contactId }, ...(dealIds.length ? [{ dealId: { in: dealIds } }] : [])] }),
     enrollmentItems([contactId], workspaceId),
@@ -609,7 +632,22 @@ export async function getCompanyTimeline(companyId: string, workspaceId: string,
     }),
     conversationItems(contactIds, workspaceId),
     inboxItems(contactIds, workspaceId),
-    appointmentItems(contactIds, workspaceId),
+    appointmentItems({
+      workspaceId,
+      OR: [
+        { companyId },
+        ...(contactIds.length ? [{ contactId: { in: contactIds } }] : []),
+        ...(dealIds.length ? [{ dealId: { in: dealIds } }] : []),
+      ],
+    }),
+    documentItems({
+      workspaceId,
+      OR: [
+        { companyId },
+        ...(contactIds.length ? [{ contactId: { in: contactIds } }] : []),
+        ...(dealIds.length ? [{ dealId: { in: dealIds } }] : []),
+      ],
+    }),
     dealItems(deals),
     taskItems({
       workspaceId,
@@ -644,7 +682,8 @@ export async function getOpportunityTimeline(dealId: string, workspaceId: string
     contactEventItems(contactIds),
     conversationItems(contactIds, workspaceId),
     inboxItems(contactIds, workspaceId),
-    appointmentItems(contactIds, workspaceId),
+    appointmentItems({ workspaceId, OR: [{ dealId }, ...(contactIds.length ? [{ contactId: { in: contactIds } }] : [])] }),
+    documentItems({ workspaceId, dealId }),
     enrollmentItems(contactIds, workspaceId),
     emailEventItems(contactIds, workspaceId),
     campaignRecipientItems(contactIds),

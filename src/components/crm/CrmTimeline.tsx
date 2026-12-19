@@ -35,6 +35,7 @@ const KIND_ICONS: Record<string, any> = {
   appointment: CalendarDays,
   opportunity: CircleDollarSign,
   task: CheckSquare,
+  document: FileText,
   automation: Zap,
   campaign: Megaphone,
   feedback: Inbox,
@@ -49,6 +50,7 @@ const KIND_FILTERS: Array<{ id: string; label: string }> = [
   { id: 'appointment', label: 'Appointments' },
   { id: 'opportunity', label: 'Opportunities' },
   { id: 'task', label: 'Tasks' },
+  { id: 'document', label: 'Documents' },
   { id: 'automation,campaign', label: 'Marketing' },
   { id: 'feedback,capture', label: 'Feedback & capture' },
 ];

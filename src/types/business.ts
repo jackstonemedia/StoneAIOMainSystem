@@ -50,6 +50,10 @@ export interface Appointment {
   type: string; // 'meeting' | 'call' | 'video' | 'demo' | 'consultation' | 'in_person'
   location: string | null;
   contactId: string | null;
+  dealId?: string | null;
+  companyId?: string | null;
+  deal?: { id: string; title: string } | null;
+  company?: { id: string; name: string } | null;
   startTime: string;
   endTime: string;
   status: 'scheduled' | 'confirmed' | 'cancelled' | 'completed' | 'no_show';

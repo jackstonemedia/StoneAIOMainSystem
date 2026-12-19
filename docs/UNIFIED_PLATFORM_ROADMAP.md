@@ -55,6 +55,14 @@ login/signup path from www. *Depends: B2.*
 
 ### Wave B — coherence debts (during concierge beta, before broad launch)
 
+**B-0. Canonical relations + real documents — DONE 2026-12-19 (Slice D,
+branch `agent/unified-slice-d`).** Task→appointment, appointment→deal/
+company, document→contact/company/deal nullable FKs (idempotent
+migration, SetNull), workspace-validated writes, real ContactDocumentsTab
+mounted, timeline document kind. Remaining: binary file storage for
+documents (text-only until then); delete/rebuild unmounted fake
+ContactFilesTab.
+
 **B-1. Trigger spine honesty.** Delete voice-era events; emit or delete
 `contact.health_score_changed`, `review.received`, `sequence.enrolled/
 completed`; verify `campaign.sent`. Add a test asserting every declared

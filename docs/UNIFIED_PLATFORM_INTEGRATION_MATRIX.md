@@ -101,7 +101,7 @@ tools; workflows don't). BILL ✗ billing events emit
 + Assistant workflow tools (list/create/trigger). EXT ◐ HTTP request
 node is the generic escape hatch; webhook trigger ✓.
 
-**CAL →** CRM ✓ booking creates/links contact + appointment.
+**CAL →** CRM ✓ booking creates/links contact + appointment. Slice D (2026-12-19): appointments also link deal + company (workspace-validated, optional pickers in booking form); tasks link appointments; documents link contact/company/deal and appear on timelines. Binary document storage still absent — text documents only, honest UI error for PDF/images.
 EMA ✓ booked/cancelled/no-show/completed events + reminder automation.
 WF ◐ events trigger workflows; no calendar nodes back. AI ✓ 4 calendar
 tools. CAP ✓ booking is a capture source. CONV ◐ reminders are email;
