@@ -32,6 +32,9 @@ export interface Contact {
   /** Lead-score breakdown (item 7) — attached by GET /contacts/:id only */
   scoreBreakdown?: { recency: number; engagement: number; pipeline: number; completeness: number };
   scoreBand?: 'Hot' | 'Warm' | 'Cool' | 'Cold';
+  /** Email suppression (marketing unsubscribe) — attached by GET /contacts/:id */
+  suppression?: { email: string; reason: string; createdAt: string } | null;
+  isSuppressed?: boolean;
 }
 
 export interface Company {
@@ -88,9 +91,13 @@ export interface Task {
   priority: 'high' | 'medium' | 'low';
   status: 'pending' | 'in_progress' | 'completed' | 'cancelled';
   assigneeId: string | null;
+  companyId?: string | null;
+  dealId?: string | null;
   createdAt: string;
   updatedAt: string;
   contact?: Pick<Contact, 'id' | 'firstName' | 'lastName'> | null;
+  company?: { id: string; name: string } | null;
+  deal?: { id: string; title: string; status?: string } | null;
 }
 
 export interface Activity {

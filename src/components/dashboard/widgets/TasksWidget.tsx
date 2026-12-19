@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import type { Task } from '../../../types/crm';
 import { WidgetShell } from '../WidgetShell';
 import { apiFetch } from '../../../lib/apiClient';
+import { matchesTaskView, isOverdueTask, isDueTodayTask } from '../../../lib/taskFilters';
 
 interface TasksWidgetProps {
   isEditing?: boolean;
@@ -13,24 +14,12 @@ interface TasksWidgetProps {
 
 type Tab = 'all' | 'today' | 'overdue';
 
-function isToday(dateStr: string | null): boolean {
-  if (!dateStr) return false;
-  const d = new Date(dateStr);
-  const now = new Date();
-  return d.toDateString() === now.toDateString();
-}
-
-function isOverdue(dateStr: string | null): boolean {
-  if (!dateStr) return false;
-  const d = new Date(dateStr);
-  const now = new Date();
-  return d < now && !isToday(dateStr);
-}
-
+// Shared definitions (lib/taskFilters) — same as the Tasks page.
+// Today includes overdue; completed tasks are never overdue.
 function formatDueBadge(t: Task): { label: string; cls: string } {
   if (!t.dueDate) return { label: 'No due date', cls: 'bg-surface text-text-muted border-border' };
-  if (isToday(t.dueDate)) return { label: 'Today', cls: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' };
-  if (isOverdue(t.dueDate)) return { label: 'Overdue', cls: 'bg-red-500/10 text-red-400 border-red-500/30' };
+  if (isOverdueTask(t)) return { label: 'Overdue', cls: 'bg-red-500/10 text-red-400 border-red-500/30' };
+  if (isDueTodayTask(t)) return { label: 'Today', cls: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' };
   return { label: 'Upcoming', cls: 'bg-amber-500/10 text-amber-400 border-amber-500/30' };
 }
 
@@ -89,12 +78,11 @@ export function TasksWidget({ isEditing, onRemove }: TasksWidgetProps) {
     },
   });
 
-  const filtered = tasks.filter((t) => {
-    if (tab === 'all') return true;
-    if (tab === 'today') return isToday(t.dueDate) || t.status === 'pending';
-    if (tab === 'overdue') return isOverdue(t.dueDate ?? null);
-    return true;
-  });
+  const filtered = tasks
+    .filter((t) => matchesTaskView(t, tab))
+    .sort((a, b) =>
+      (a.dueDate ? new Date(a.dueDate).getTime() : Infinity) -
+      (b.dueDate ? new Date(b.dueDate).getTime() : Infinity));
 
   const handleToggle = (t: Task) => {
     updateTask.mutate({ id: t.id, data: { status: t.status === 'completed' ? 'pending' : 'completed' } });

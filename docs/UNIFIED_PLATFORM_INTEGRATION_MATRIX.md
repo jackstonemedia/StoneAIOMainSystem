@@ -46,7 +46,10 @@ posting is manual/external.
 
 ## Reading the matrix — evidence per row
 
-**CRM →** EMA/WF ✓ via trigger spine (`contact.created/tag_added/
+**CRM →** tasks share one view definition everywhere (page + widget:
+overdue visible in Due Today/Upcoming, my/team, assignee filter,
+deal picker); contact record shows suppression + DND state.
+EMA/WF ✓ via trigger spine (`contact.created/tag_added/
 tag_removed/updated/deleted`, `deal.*`, `task.*` emitted from
 `crm.service.ts`, `opportunities.service.ts`, `crm.routes.ts`).
 EML ✓ audience from contacts/lists/segments. CAL ✓ contact appointments
@@ -74,6 +77,14 @@ AI ◐¹ copilot mounted (Slice A, above); Assistant tools from the other
 direction. EMA ✓ reply can stop sequences (stop-on-reply) and, since
 Unified Slice B, `conversation.message_received` is a CONVERSATION_REPLY
 automation trigger. WF ◐ same events reach workflow
+**CONV →** CRM ✓ thread↔contact linking (incl. create/link from an
+unlinked thread, both stores), customer context panel in the live
+inbox (timeline/deals/tasks/appointments/notes + contextual actions
++ assign), suppression/DND visible, DND blocks 1:1 Gmail sends.
+AI ✗¹ copilot broken (above); ◐ via Assistant tools from the other
+direction. EMA ◐ reply can stop sequences (stop-on-reply) and
+`conversation.message_received/sent` emit, but email automations don't
+consume conversation events as triggers. WF ◐ same events reach workflow
 subscriptions; no inbox action nodes (assign, reply, close). EML ◐
 shared Gmail mailbox; campaign replies land in inbox (poll), but no
 campaign↔thread deep link verified. EXT ◐² Gmail live; widget built

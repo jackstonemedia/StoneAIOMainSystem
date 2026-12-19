@@ -5,6 +5,8 @@ export type UnifiedSource = 'legacy' | 'live';
 export interface UnifiedThread {
   id: string;
   source: UnifiedSource;
+  contactId: string | null;
+  contactEmail: string | null;
   contactLabel: string;
   channel: string;
   channelLabel: string;
@@ -60,7 +62,7 @@ export const unifiedInboxApi = {
   patchThread: (
     source: UnifiedSource,
     id: string,
-    patch: { assignedUserId?: string | null; status?: string; snoozedUntil?: string | null },
+    patch: { assignedUserId?: string | null; status?: string; snoozedUntil?: string | null; contactId?: string | null },
   ) =>
     apiClient
       .patch<{ thread: UnifiedThread }>(`/inbox/unified/${source}/${id}`, patch)

@@ -2,6 +2,7 @@ import express from 'express';
 import twilio from 'twilio';
 import { db } from '../../infrastructure/database/client.js';
 import { recomputeLeadScore } from '../services/crm.service.js';
+import { assertEmailRecipientNotDnd, ContactDndError } from '../services/contact-guard.service.js';
 
 const router = express.Router();
 
@@ -60,6 +61,15 @@ router.post('/email', async (req, res) => {
     const contact = await db.contact.findFirst({ where: { id: contactId, workspaceId: req.workspaceId } });
     if (!contact || !contact.email) {
       return res.status(400).json({ error: 'Contact not found or missing email address' });
+    }
+
+    // Do Not Contact (Unified slice C): refuse before Gmail is touched;
+    // nothing is sent and no event is recorded.
+    try {
+      await assertEmailRecipientNotDnd(req.workspaceId!, { contact, contactId, email: contact.email });
+    } catch (dndErr: any) {
+      if (dndErr instanceof ContactDndError) return res.status(400).json({ error: dndErr.message, code: dndErr.code });
+      throw dndErr;
     }
 
     const gmailConn = await db.channelConnection.findFirst({

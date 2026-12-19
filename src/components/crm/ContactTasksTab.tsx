@@ -3,8 +3,9 @@ import { Plus, CheckCircle2, Circle, Clock, AlertTriangle, RefreshCw, Trash2 } f
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../ui/Toast';
 import { apiFetch } from '../../lib/apiClient';
+import { isOverdueTask } from '../../lib/taskFilters';
 
-interface Props { contactId: string; }
+interface Props { contactId: string; compact?: boolean; autoOpenForm?: boolean; }
 
 const PRIORITY_STYLES: Record<string, string> = {
   high: 'text-red-400 bg-red-400/10 border-red-400/20',
@@ -12,10 +13,10 @@ const PRIORITY_STYLES: Record<string, string> = {
   low: 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20',
 };
 
-export default function ContactTasksTab({ contactId }: Props) {
+export default function ContactTasksTab({ contactId, compact, autoOpenForm }: Props) {
   const qc = useQueryClient();
   const { toast } = useToast();
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setShowForm] = useState(!!autoOpenForm);
   const [filter, setFilter] = useState<'all' | 'pending' | 'completed'>('all');
   const [form, setForm] = useState({ title: '', description: '', dueDate: '', priority: 'medium', type: 'follow_up', appointmentId: '' });
 
@@ -50,7 +51,7 @@ export default function ContactTasksTab({ contactId }: Props) {
   });
 
   const filtered = tasks.filter(t => filter === 'all' ? true : t.status === filter);
-  const overdue = (t: any) => t.dueDate && new Date(t.dueDate) < new Date() && t.status !== 'completed';
+  const overdue = (t: any) => isOverdueTask(t);
 
   return (
     <div className="space-y-4">
@@ -73,7 +74,7 @@ export default function ContactTasksTab({ contactId }: Props) {
         <div className="bg-bg border border-border rounded-[10px] p-4 space-y-3">
           <input value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="Task title *"
             className="w-full bg-surface border border-border rounded-[6px] px-3 py-2 text-[13px] text-text-main focus:outline-none focus:border-primary" />
-          <div className="grid grid-cols-3 gap-3">
+          <div className={`grid gap-3 ${compact ? 'grid-cols-1' : 'grid-cols-3'}`}>
             <div>
               <label className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-1 block">Due Date</label>
               <input type="date" value={form.dueDate} onChange={e => setForm({ ...form, dueDate: e.target.value })}

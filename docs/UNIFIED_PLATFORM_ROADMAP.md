@@ -93,6 +93,16 @@ nodes, enrol-in-email-automation node, conversation reply/assign nodes.
 (SMS node hidden from catalog when SMS off — done in Unified Slice B.)
 *Depends: nothing; catalog is registry-served so UI follows automatically.*
 
+**Slice C (done 2026-12-19, branch `agent/unified-slice-c`).**
+Conversations context + tasks everywhere: customer context panel
+(timeline/deals/tasks/appointments/notes, contextual actions,
+assign, create/link identity) mounted in the live UnifiedInbox;
+suppression/DND visible in panel + contact record; DND blocks 1:1
+Gmail sends honestly on every path; task views unified
+(overdue/today/upcoming/my/team/assignee/deal picker) across the
+Tasks page and dashboard widget. Blueprint:
+`docs/blueprints/unified-slice-c-conversations-context-tasks-blueprint.md`.
+
 **B-5. Dead-code removal.** Delete `agent.routes.ts` + legacy Agent*
 surfaces (keep metering), `_archived/` inbox, dead node catalog +
 NodeInspector, zero-call-site models (`InboxCampaign`,

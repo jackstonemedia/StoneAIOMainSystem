@@ -502,7 +502,18 @@ export async function getContact(id: string, workspaceId: string) {
     },
   });
   if (!contact || contact.workspaceId !== workspaceId) return null;
-  return formatContact(contact);
+  // Email suppression (Unified slice C): the marketing unsubscribe
+  // state for this contact's address, shown on the record and in
+  // conversations. Case-insensitive — suppression rows keep the case
+  // they were added with.
+  let suppression: { email: string; reason: string; createdAt: Date } | null = null;
+  if (contact.email) {
+    suppression = (await db.suppressionEntry?.findFirst({
+      where: { workspaceId, email: { equals: contact.email, mode: 'insensitive' } },
+      select: { email: true, reason: true, createdAt: true },
+    })) ?? null;
+  }
+  return { ...formatContact(contact), suppression, isSuppressed: !!suppression };
 }
 
 // ── Lead scoring (complete-platform item 7) ──────────────────────────────────
@@ -1703,7 +1714,20 @@ export async function listTasks(workspaceId: string, filters: Record<string, str
   if (filters.appointmentId) where.appointmentId = filters.appointmentId;
   if (filters.status) where.status = filters.status;
   if (filters.priority) where.priority = filters.priority;
-  return db.task.findMany({ where, include: { contact: true, appointment: { select: { id: true, title: true, startTime: true, status: true } } }, orderBy: { dueDate: 'asc' } });
+  // Assignee filter (Unified slice C): a member user id, or
+  // 'unassigned' for tasks with nobody on them.
+  if (filters.assigneeId === 'unassigned') where.assigneeId = null;
+  else if (filters.assigneeId) where.assigneeId = filters.assigneeId;
+  return db.task.findMany({
+    where,
+    include: {
+      contact: true,
+      company: { select: { id: true, name: true } },
+      deal: { select: { id: true, title: true, status: true } },
+      appointment: { select: { id: true, title: true, startTime: true, status: true } },
+    },
+    orderBy: { dueDate: 'asc' },
+  });
 }
 
 export async function createTask(workspaceId: string, data: TaskCreateInput) {
@@ -1726,7 +1750,7 @@ export async function createTask(workspaceId: string, data: TaskCreateInput) {
       description: data.description ?? null,
       assigneeId: data.assigneeId ?? null,
     },
-    include: { contact: true, appointment: { select: { id: true, title: true, startTime: true, status: true } } },
+    include: { contact: true, company: { select: { id: true, name: true } }, deal: { select: { id: true, title: true, status: true } }, appointment: { select: { id: true, title: true, startTime: true, status: true } } },
   });
 }
 
@@ -1745,7 +1769,7 @@ export async function updateTask(id: string, workspaceId: string, raw: any) {
   await assertOwnFk('deal', data.dealId, workspaceId);
   await assertOwnFk('appointment', data.appointmentId, workspaceId);
   if (data.appointmentId === '') data.appointmentId = null;
-  return db.task.update({ where: { id, workspaceId }, data, include: { contact: true, appointment: { select: { id: true, title: true, startTime: true, status: true } } } });
+  return db.task.update({ where: { id, workspaceId }, data, include: { contact: true, company: { select: { id: true, name: true } }, deal: { select: { id: true, title: true, status: true } }, appointment: { select: { id: true, title: true, startTime: true, status: true } } } });
 }
 
 export async function deleteTask(id: string, workspaceId: string) {

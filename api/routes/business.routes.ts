@@ -9,6 +9,7 @@ import { emitTrigger } from '../services/trigger-emitter.service.js';
 import { db } from '../../infrastructure/database/client.js';
 import { generateAI } from '../../packages/ai/generate.js';
 import { stripQuotedReply } from '../utils/email-cleaner.js';
+import { assertEmailRecipientNotDnd } from '../services/contact-guard.service.js';
 
 const router = Router();
 
@@ -252,6 +253,24 @@ export async function dispatchOutboundMessage({
           recipientEmail = lastInbound.sender.match(/<([^>]+)>/)?.[1] || (lastInbound.sender.includes('@') ? lastInbound.sender.trim() : '');
         }
       }
+    }
+
+    // Do Not Contact (Unified slice C): a 1:1 Gmail send to a DND
+    // contact is refused honestly — message marked failed with the
+    // reason, nothing sent. Checked against the linked contact and
+    // against any contact matching the recipient address.
+    try {
+      await assertEmailRecipientNotDnd(workspaceId, {
+        contact: convo?.contact ?? null,
+        contactId: convo?.contactId ?? null,
+        email: recipientEmail ?? null,
+      });
+    } catch (dndErr: any) {
+      await db.conversationMessage.update({
+        where: { id: messageId },
+        data: { status: 'failed', errorMsg: dndErr.message },
+      }).catch(() => null);
+      throw dndErr;
     }
 
     if (recipientEmail && !convo?.contactId) {
@@ -667,11 +686,22 @@ router.patch('/conversations/:id', async (req, res) => {
       return res.status(404).json({ error: 'Conversation not found' });
     }
 
-    const { status, starred, assignedUserId, subject, snoozedUntil } = req.body;
+    const { status, starred, assignedUserId, subject, snoozedUntil, contactId } = req.body;
     const data: Record<string, unknown> = {};
     if (status !== undefined) data.status = status;
     if (starred !== undefined) data.starred = starred;
     if (assignedUserId !== undefined) data.assignedUserId = assignedUserId;
+    // Link/unlink the CRM customer (Unified slice C) — workspace-checked.
+    if (contactId !== undefined) {
+      if (contactId !== null) {
+        const contact = await db.contact.findFirst({
+          where: { id: contactId, workspaceId: req.workspaceId },
+          select: { id: true },
+        });
+        if (!contact) return res.status(400).json({ error: 'contactId is not a contact in this workspace' });
+      }
+      data.contactId = contactId;
+    }
     if (subject !== undefined) data.subject = subject;
     // The snooze control sends snoozedUntil with status 'snoozed'; the
     // route used to drop it, so a snoozed thread had no wake time stored

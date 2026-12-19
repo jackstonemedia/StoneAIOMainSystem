@@ -22,6 +22,7 @@ interface ContactAppointmentsTabProps {
   /** Increment to open the create modal (e.g. ContactDetail header Schedule). */
   createRequestKey?: number;
   contactName?: string;
+  compact?: boolean;
 }
 
 const TYPE_ICONS: Record<string, any> = {
@@ -32,7 +33,7 @@ const TYPE_ICONS: Record<string, any> = {
   consultation: Sparkles,
 };
 
-export default function ContactAppointmentsTab({ contactId, createRequestKey = 0, contactName }: ContactAppointmentsTabProps) {
+export default function ContactAppointmentsTab({ contactId, createRequestKey = 0, contactName, compact }: ContactAppointmentsTabProps) {
   const { toast } = useToast();
   const qc = useQueryClient();
 
@@ -181,7 +182,7 @@ export default function ContactAppointmentsTab({ contactId, createRequestKey = 0
   };
 
   return (
-    <div className="flex flex-col h-full min-h-[400px] bg-transparent">
+    <div className={`flex flex-col h-full bg-transparent ${compact ? '' : 'min-h-[400px]'}`}>
       {/* Search & Tab bar */}
       <div className="space-y-3 mb-4 shrink-0">
         <div className="flex items-center gap-2">

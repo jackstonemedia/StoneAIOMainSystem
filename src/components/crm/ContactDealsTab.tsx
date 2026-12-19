@@ -9,11 +9,15 @@ import type { Opportunity } from '../../types/opportunities';
 interface Props {
   contactId: string;
   workspaceId?: string;
+  /** Narrow layout for the conversations context panel. */
+  compact?: boolean;
+  /** Open the create modal on mount (contextual action). */
+  autoOpenCreate?: boolean;
 }
 
-export default function ContactDealsTab({ contactId }: Props) {
+export default function ContactDealsTab({ contactId, compact, autoOpenCreate }: Props) {
   const qc = useQueryClient();
-  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(!!autoOpenCreate);
 
   const { data: oppsResponse, isLoading } = useQuery({
     queryKey: ['opportunities', { contactId }],
@@ -30,7 +34,7 @@ export default function ContactDealsTab({ contactId }: Props) {
     <div className="space-y-4">
       {/* Stats Row */}
       {deals.length > 0 && (
-        <div className="grid grid-cols-3 gap-3">
+        <div className={`grid gap-3 ${compact ? 'grid-cols-1' : 'grid-cols-3'}`}>
           {[
             { label: 'Total Pipeline', value: `$${totalValue.toLocaleString()}`, icon: DollarSign, color: 'text-primary' },
             { label: 'Open Opportunities', value: openDeals.length, icon: TrendingUp, color: 'text-blue-400' },
@@ -73,7 +77,7 @@ export default function ContactDealsTab({ contactId }: Props) {
           ))}
         </div>
       ) : deals.length === 0 ? (
-        <div className="p-8 text-center border border-dashed border-border rounded-xl space-y-2">
+        <div className={`${compact ? 'p-4' : 'p-8'} text-center border border-dashed border-border rounded-xl space-y-2`}>
           <p className="text-xs text-text-muted">No opportunities linked to this contact yet.</p>
           <button
             onClick={() => setShowCreateModal(true)}

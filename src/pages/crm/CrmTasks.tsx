@@ -11,6 +11,11 @@ import { HeaderPortal } from '../../components/layout/HeaderPortal';
 import { SlideOverPanel } from '../../components/ui/SlideOverPanel';
 import { ConfirmDelete } from '../../components/ui/ConfirmDelete';
 import { useToast } from '../../components/ui/Toast';
+import { useUser } from '@clerk/react';
+import {
+  matchesTaskView, taskViewCounts, matchesTaskScope, matchesAssigneeFilter,
+  isOverdueTask, type TaskView, type TaskScope,
+} from '../../lib/taskFilters';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -19,6 +24,9 @@ interface Task {
   title: string;
   description?: string;
   assignee?: { id?: string; name: string; color?: string };
+  assigneeId?: string | null;
+  dealId?: string | null;
+  deal?: { id: string; title: string; status?: string } | null;
   contactId?: string;
   contact?: { id: string; firstName?: string; lastName?: string; name?: string };
   companyId?: string;
@@ -33,7 +41,7 @@ interface Task {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const ALL_COLUMNS = ['Status', 'Task Title', 'Contact', 'Company', 'Due Date', 'Priority', 'Type'] as const;
+const ALL_COLUMNS = ['Status', 'Task Title', 'Contact', 'Company', 'Deal', 'Assignee', 'Due Date', 'Priority', 'Type'] as const;
 type ColumnName = (typeof ALL_COLUMNS)[number];
 
 const TASK_TYPES = [
@@ -54,6 +62,8 @@ const EMPTY_FORM = {
   type: 'follow_up',
   contactId: '',
   companyId: '',
+  dealId: '',
+  assigneeId: '',
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -69,7 +79,15 @@ export default function CrmTasks() {
   const { toast } = useToast();
 
   // ── Tabs & filters ────────────────────────────────────────────────────────
-  const [activeTab, setActiveTab] = useState<'all' | 'today' | 'upcoming' | 'completed'>('all');
+  const [activeTab, setActiveTab] = useState<TaskView>('all');
+  const [scope, setScope] = useState<TaskScope>('team');
+  const [assigneeFilter, setAssigneeFilter] = useState('');
+  // Current user for the My tasks scope (dev bypass mounts no Clerk).
+  let currentUserId: string | null = null;
+  try {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    currentUserId = useUser().user?.id ?? null;
+  } catch { /* dev auth bypass */ }
   const [panelOpen, setPanelOpen] = useState<'new_task' | 'edit_task' | 'filter' | 'manage' | null>(null);
   const [searchQuery, setSearchQuery] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '');
   const [sortDropdownOpen, setSortDropdownOpen] = useState(false);
@@ -83,7 +101,7 @@ export default function CrmTasks() {
 
   // ── Column visibility ─────────────────────────────────────────────────────
   const [visibleCols, setVisibleCols] = useState<Set<ColumnName>>(
-    new Set(['Status', 'Task Title', 'Contact', 'Due Date', 'Priority'])
+    new Set(['Status', 'Task Title', 'Contact', 'Deal', 'Assignee', 'Due Date', 'Priority'])
   );
 
   // ── Row selection ─────────────────────────────────────────────────────────
@@ -131,6 +149,23 @@ export default function CrmTasks() {
   const { data: companies = [] } = useQuery<any[]>({
     queryKey: ['companies'],
     queryFn: () => apiFetch('/api/crm/companies').then(r => (r.ok ? r.json() : [])),
+  });
+
+  // Real workspace members for the assignee picker/filter.
+  const { data: members = [] } = useQuery<any[]>({
+    queryKey: ['settings', 'team'],
+    queryFn: () => apiFetch('/api/settings/team').then(r => (r.ok ? r.json() : [])),
+  });
+  const memberName = (userId?: string | null) =>
+    members.find((m: any) => m.userId === userId)?.displayName || userId || 'Unassigned';
+
+  // Deals for the deal picker (Task.dealId existed; the form never offered it).
+  const { data: deals = [] } = useQuery<any[]>({
+    queryKey: ['task-deal-options'],
+    queryFn: () =>
+      apiFetch('/api/opportunities?limit=100').then(r =>
+        r.ok ? r.json().then((d: any) => d.opportunities || d || []) : []
+      ),
   });
 
   // ── Mutations ─────────────────────────────────────────────────────────────
@@ -250,6 +285,8 @@ export default function CrmTasks() {
       type: task.type || 'follow_up',
       contactId: task.contactId || '',
       companyId: task.companyId || '',
+      dealId: task.dealId || '',
+      assigneeId: task.assigneeId || '',
     });
     setPanelOpen('edit_task');
   };
@@ -273,6 +310,8 @@ export default function CrmTasks() {
       type: form.type,
       contactId: form.contactId || undefined,
       companyId: form.companyId || undefined,
+      dealId: form.dealId || null,
+      assigneeId: form.assigneeId || null,
     };
     if (editingTask) {
       updateTask.mutate({ id: editingTask.id, data: payload });
@@ -282,18 +321,16 @@ export default function CrmTasks() {
   };
 
   // ── Filtered & processed tasks ────────────────────────────────────────────
-  const processedTasks = useMemo(() => {
-    let result = [...rawTasks];
-    const now = new Date();
-    const todayStr = now.toISOString().slice(0, 10);
+  // One shared definition (lib/taskFilters): overdue tasks stay visible
+  // in Due Today and Upcoming instead of vanishing, and counts are
+  // computed over the same scoped set the list shows.
+  const scopedTasks = useMemo(
+    () => rawTasks.filter(t => matchesTaskScope(t, scope, currentUserId) && matchesAssigneeFilter(t, assigneeFilter)),
+    [rawTasks, scope, currentUserId, assigneeFilter],
+  );
 
-    if (activeTab === 'today') {
-      result = result.filter(t => t.dueDate && t.dueDate.slice(0, 10) === todayStr && t.status !== 'completed');
-    } else if (activeTab === 'upcoming') {
-      result = result.filter(t => t.dueDate && t.dueDate.slice(0, 10) > todayStr && t.status !== 'completed');
-    } else if (activeTab === 'completed') {
-      result = result.filter(t => t.status === 'completed');
-    }
+  const processedTasks = useMemo(() => {
+    let result = scopedTasks.filter(t => matchesTaskView(t, activeTab));
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
@@ -301,7 +338,8 @@ export default function CrmTasks() {
         const title = (t.title || '').toLowerCase();
         const desc = (t.description || '').toLowerCase();
         const contact = `${t.contact?.firstName || ''} ${t.contact?.lastName || ''} ${t.contact?.name || ''}`.toLowerCase();
-        return title.includes(q) || desc.includes(q) || contact.includes(q);
+        const deal = (t.deal?.title || '').toLowerCase();
+        return title.includes(q) || desc.includes(q) || contact.includes(q) || deal.includes(q);
       });
     }
 
@@ -318,7 +356,7 @@ export default function CrmTasks() {
     }
 
     if (sortConfig) {
-      result.sort((a, b) => {
+      result = [...result].sort((a, b) => {
         if (sortConfig.field === 'dueDate') {
           const tA = a.dueDate ? new Date(a.dueDate).getTime() : 0;
           const tB = b.dueDate ? new Date(b.dueDate).getTime() : 0;
@@ -328,22 +366,18 @@ export default function CrmTasks() {
         const strB = String((b as any)[sortConfig.field] || '').toLowerCase();
         return sortConfig.dir === 'asc' ? strA.localeCompare(strB) : strB.localeCompare(strA);
       });
+    } else if (activeTab === 'overdue' || activeTab === 'today' || activeTab === 'upcoming') {
+      // Work queues read earliest-due first, so overdue leads.
+      result = [...result].sort((a, b) =>
+        (a.dueDate ? new Date(a.dueDate).getTime() : Infinity) -
+        (b.dueDate ? new Date(b.dueDate).getTime() : Infinity));
     }
 
     return result;
-  }, [rawTasks, activeTab, searchQuery, filters, sortConfig]);
+  }, [scopedTasks, activeTab, searchQuery, filters, sortConfig]);
 
-  // Tab counts
-  const tabCounts = useMemo(() => {
-    const now = new Date();
-    const todayStr = now.toISOString().slice(0, 10);
-    return {
-      all: rawTasks.length,
-      today: rawTasks.filter(t => t.dueDate && t.dueDate.slice(0, 10) === todayStr && t.status !== 'completed').length,
-      upcoming: rawTasks.filter(t => t.dueDate && t.dueDate.slice(0, 10) > todayStr && t.status !== 'completed').length,
-      completed: rawTasks.filter(t => t.status === 'completed').length,
-    };
-  }, [rawTasks]);
+  // Tab counts — same scoped set, same definitions as the list.
+  const tabCounts = useMemo(() => taskViewCounts(scopedTasks), [scopedTasks]);
 
   const totalPages = Math.max(1, Math.ceil(processedTasks.length / pageSize));
   const paginatedTasks = useMemo(() => {
@@ -522,6 +556,36 @@ export default function CrmTasks() {
           <option value="">— No Company —</option>
           {companies.map((c: any) => (
             <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+        </select>
+      </div>
+
+      {/* Associated Deal — Task.dealId existed; the form never offered it */}
+      <div className="space-y-1.5">
+        <label className="text-[12px] font-bold text-text-main">Associated Deal</label>
+        <select
+          value={form.dealId}
+          onChange={e => setForm({ ...form, dealId: e.target.value })}
+          className="w-full px-3 py-2 bg-surface-hover border border-border rounded-lg text-[13px] text-text-main focus:outline-none focus:border-primary font-medium"
+        >
+          <option value="">— No Deal —</option>
+          {deals.map((d: any) => (
+            <option key={d.id} value={d.id}>{d.title}{d.status && d.status !== 'open' ? ` (${d.status})` : ''}</option>
+          ))}
+        </select>
+      </div>
+
+      {/* Assignee — real workspace members */}
+      <div className="space-y-1.5">
+        <label className="text-[12px] font-bold text-text-main">Assignee</label>
+        <select
+          value={form.assigneeId}
+          onChange={e => setForm({ ...form, assigneeId: e.target.value })}
+          className="w-full px-3 py-2 bg-surface-hover border border-border rounded-lg text-[13px] text-text-main focus:outline-none focus:border-primary font-medium"
+        >
+          <option value="">— Unassigned —</option>
+          {members.map((m: any) => (
+            <option key={m.userId} value={m.userId}>{m.displayName || m.userId}</option>
           ))}
         </select>
       </div>
@@ -710,6 +774,12 @@ export default function CrmTasks() {
                 {visibleCols.has('Company') && (
                   <th className="p-3 text-[13px] font-bold text-text-muted">Company</th>
                 )}
+                {visibleCols.has('Deal') && (
+                  <th className="p-3 text-[13px] font-bold text-text-muted">Deal</th>
+                )}
+                {visibleCols.has('Assignee') && (
+                  <th className="p-3 text-[13px] font-bold text-text-muted">Assignee</th>
+                )}
                 {visibleCols.has('Due Date') && (
                   <th className="p-3 text-[13px] font-bold text-text-muted">Due Date</th>
                 )}
@@ -835,14 +905,39 @@ export default function CrmTasks() {
                         </td>
                       )}
 
+                      {/* Deal */}
+                      {visibleCols.has('Deal') && (
+                        <td className="p-3">
+                          {t.deal ? (
+                            <span className="text-[12px] font-medium text-text-main truncate max-w-[160px] block">{t.deal.title}</span>
+                          ) : (
+                            <span className="text-[12px] text-text-muted opacity-40">—</span>
+                          )}
+                        </td>
+                      )}
+
+                      {/* Assignee */}
+                      {visibleCols.has('Assignee') && (
+                        <td className="p-3">
+                          {t.assigneeId ? (
+                            <span className="text-[12px] font-medium text-text-main truncate max-w-[140px] block">{memberName(t.assigneeId)}</span>
+                          ) : (
+                            <span className="text-[12px] text-text-muted opacity-40">Unassigned</span>
+                          )}
+                        </td>
+                      )}
+
                       {/* Due Date */}
                       {visibleCols.has('Due Date') && (
                         <td className="p-3">
                           {t.dueDate ? (
                             <div className="flex items-center gap-1.5 text-[12px] font-medium text-text-muted">
                               <Clock className="w-3.5 h-3.5 text-primary" />
-                              <span>{new Date(t.dueDate).toLocaleDateString()}</span>
+                              <span className={isOverdueTask(t) ? 'text-red-400 font-bold' : ''}>{new Date(t.dueDate).toLocaleDateString()}</span>
                               {t.dueTime && <span className="text-[11px] text-text-muted/70">({t.dueTime})</span>}
+                              {isOverdueTask(t) && (
+                                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-500/10 text-red-400 border border-red-500/30">Overdue</span>
+                              )}
                             </div>
                           ) : (
                             <span className="text-[12px] text-text-muted opacity-40">—</span>
@@ -930,11 +1025,45 @@ export default function CrmTasks() {
           '--btn-border': 'transparent',
         } as React.CSSProperties}
       >
-        {/* Left: Tabs (All Tasks, Due Today, Upcoming, Completed) */}
-        <div className="flex items-center gap-1">
-          {(['all', 'today', 'upcoming', 'completed'] as const).map(tab => (
+        {/* Left: scope + assignee filter + view tabs. Overdue tasks stay
+            visible in Due Today and Upcoming (lib/taskFilters). */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1" role="group" aria-label="Task scope">
+            {([['mine', 'My tasks'], ['team', 'Team']] as [TaskScope, string][]).map(([value, label]) => (
+              <button
+                key={value}
+                onClick={() => { setScope(value); setPage(1); }}
+                className={`px-2.5 py-1.5 rounded-lg text-[12px] font-semibold transition-colors ${
+                  scope === value ? 'bg-surface text-text-main shadow-sm' : 'text-text-muted hover:text-text-main hover:bg-surface-hover'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <select
+            value={assigneeFilter}
+            onChange={e => { setAssigneeFilter(e.target.value); setPage(1); }}
+            aria-label="Filter by assignee"
+            className="border border-border rounded-lg px-2 py-1.5 bg-bg text-text-main text-[12px] font-semibold focus:outline-none focus:border-primary"
+          >
+            <option value="">All assignees</option>
+            <option value="unassigned">Unassigned</option>
+            {members.map((m: any) => (
+              <option key={m.userId} value={m.userId}>{m.displayName || m.userId}</option>
+            ))}
+          </select>
+          <div className="w-[1px] h-5 bg-border mx-1" />
+          {([
+            ['all', 'All Tasks', 'Every task in scope'],
+            ['overdue', 'Overdue', 'Open and due before today'],
+            ['today', 'Due Today', 'Open and due today or earlier — overdue included'],
+            ['upcoming', 'Upcoming', 'All open scheduled tasks, overdue first'],
+            ['completed', 'Completed', 'Finished tasks'],
+          ] as [TaskView, string, string][]).map(([tab, label, title]) => (
             <button
               key={tab}
+              title={title}
               onClick={() => { setActiveTab(tab); setPage(1); }}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors ${
                 activeTab === tab
@@ -942,12 +1071,9 @@ export default function CrmTasks() {
                   : 'text-text-muted hover:text-text-main hover:bg-surface-hover'
               }`}
             >
-              {tab === 'all' && 'All Tasks'}
-              {tab === 'today' && 'Due Today'}
-              {tab === 'upcoming' && 'Upcoming'}
-              {tab === 'completed' && 'Completed'}
+              {label}
               <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                activeTab === tab ? 'bg-white/20 text-white' : 'bg-surface text-text-muted'
+                activeTab === tab ? 'bg-white/20 text-white' : tab === 'overdue' && tabCounts.overdue > 0 ? 'bg-red-500/20 text-red-300' : 'bg-surface text-text-muted'
               }`}>
                 {tabCounts[tab]}
               </span>
