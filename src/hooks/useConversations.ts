@@ -40,7 +40,7 @@ export function useConversations() {
               qc.invalidateQueries({ queryKey: queryKeys.conversations.messages(payload.conversationId) });
             }
           }
-        } catch {}
+        } catch { /* ignore — best-effort */ }
       };
     };
 

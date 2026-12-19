@@ -90,7 +90,7 @@ export default function Companies() {
       if (!r.ok) {
         const text = await r.text();
         let msg = 'Failed to create company';
-        try { msg = JSON.parse(text).error || msg; } catch {}
+        try { msg = JSON.parse(text).error || msg; } catch { /* ignore — best-effort */ }
         throw new Error(msg);
       }
       return r.json();
@@ -177,7 +177,7 @@ export default function Companies() {
   const toggleSelect = (id: string) => {
     setSelected(prev => {
       const s = new Set(prev);
-      s.has(id) ? s.delete(id) : s.add(id);
+      if (s.has(id)) { s.delete(id); } else { s.add(id); }
       return s;
     });
   };
@@ -859,7 +859,7 @@ export default function Companies() {
                           onClick={() => {
                             setVisibleCols(prev => {
                               const s = new Set(prev);
-                              s.has(col) ? s.delete(col) : s.add(col);
+                              if (s.has(col)) { s.delete(col); } else { s.add(col); }
                               return s;
                             });
                           }}

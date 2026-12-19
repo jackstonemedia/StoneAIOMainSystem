@@ -167,7 +167,7 @@ export function DataTable<T extends Record<string, any>>({
                         checked={isSelected}
                         onChange={() => setSelected(prev => {
                           const next = new Set(prev);
-                          next.has(key) ? next.delete(key) : next.add(key);
+                          if (next.has(key)) { next.delete(key); } else { next.add(key); }
                           return next;
                         })}
                         className="w-3.5 h-3.5 rounded border-border text-primary focus:ring-primary/30 cursor-pointer"

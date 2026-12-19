@@ -173,3 +173,10 @@ live proof owed.
 5. CONV dual-store — every CONV cell above is ◐ partly for this reason.
 6. Gmail/Stripe/Exa live proofs — three ◐ columns become ✓ with config
    + proof, no code.
+
+**Slice H update (2026-12-19, Map §12.67):** AI→CRM timeline/documents,
+AI→EMA suppression-check + automation list/run-status, AI→CAL slot
+availability now ✓ (read-only, workspace-isolated tests). `send_sms`
+no longer offered while SMS gated. Background-job failures visible via
+`GET /api/jobs/status` with workflow/recipient retry (enrollment retry
+pre-existing). CI gates lint (src+server) + server typecheck.

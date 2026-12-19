@@ -80,14 +80,14 @@ function baseCase(over: Partial<EvalCase> = {}): EvalCase {
 }
 
 describe('eval-gap tools in the registry', () => {
-  it('registry holds 49 tools: the 5 new ones in, create_campaign_draft out', () => {
+  it('registry holds 54 tools (49 + 6 insight reads − send_sms while gated): the 5 new ones in, create_campaign_draft out', () => {
     const all = toolRegistry.getAllTools();
     const names = all.map((t) => t.name);
     for (const name of ['update_deal', 'send_campaign', 'list_pipelines', 'get_workspace_info', 'list_inbox_conversations']) {
       expect(names).toContain(name);
     }
     expect(names).not.toContain('create_campaign_draft');
-    expect(all.length).toBe(49);
+    expect(all.length).toBe(process.env.ENABLE_SMS === 'true' ? 55 : 54);
   });
 
   it('all 5 new tools appear in the tool declarations', () => {
@@ -96,7 +96,7 @@ describe('eval-gap tools in the registry', () => {
     for (const name of ['update_deal', 'send_campaign', 'list_pipelines', 'get_workspace_info', 'list_inbox_conversations']) {
       expect(names).toContain(name);
     }
-    expect(decls.length).toBe(49);
+    expect(decls.length).toBe(process.env.ENABLE_SMS === 'true' ? 55 : 54);
   });
 
   it('risk labels: update_deal write, send_campaign send, the three lists read', () => {

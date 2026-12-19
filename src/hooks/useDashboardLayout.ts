@@ -64,7 +64,7 @@ function loadLayout(storageKey: string): DashboardLayout {
         return parsed;
       }
     }
-  } catch {}
+  } catch { /* ignore — best-effort */ }
   return DEFAULT_LAYOUT;
 }
 
@@ -72,8 +72,7 @@ function persistLayout(storageKey: string, layout: DashboardLayout) {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(storageKey, JSON.stringify(layout));
-  } catch {
-  }
+  } catch { /* ignore — best-effort */ }
 }
 
 function createId(type: WidgetType) {

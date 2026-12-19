@@ -9,6 +9,8 @@
 import { Router } from 'express';
 import { db } from '../../infrastructure/database/client.js';
 import { requireRole } from '../middleware/requireRole.js';
+import { validate } from '../middleware/validate.js';
+import { CaptureSourceCreateSchema, CaptureSourcePatchSchema } from '../schemas/write-endpoints.schema.js';
 import {
   CAPTURE_KINDS,
   captureAnalytics,
@@ -40,7 +42,7 @@ router.get('/sources', async (req, res) => {
   }
 });
 
-router.post('/sources', requireRole('admin', 'owner'), async (req, res) => {
+router.post('/sources', requireRole('admin', 'owner'), validate({ body: CaptureSourceCreateSchema }), async (req, res) => {
   try {
     const { kind, label, tag, timezone } = req.body || {};
     if (kind && !(CAPTURE_KINDS as readonly string[]).includes(kind)) {
@@ -54,7 +56,7 @@ router.post('/sources', requireRole('admin', 'owner'), async (req, res) => {
   }
 });
 
-router.patch('/sources/:id', requireRole('admin', 'owner'), async (req, res) => {
+router.patch('/sources/:id', requireRole('admin', 'owner'), validate({ body: CaptureSourcePatchSchema }), async (req, res) => {
   try {
     const existing = await db.captureSource.findFirst({
       where: { id: req.params.id, workspaceId: req.workspaceId },

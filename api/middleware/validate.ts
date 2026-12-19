@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { ZodTypeAny, ZodError } from 'zod';
-import { AppError } from './error';
+import { AppError } from './error.js';
 
 /**
  * Validates the request body, query, and params against Zod schemas.

@@ -111,6 +111,14 @@ import {
 } from '../lib/crypto-tokens.js';
 import { env } from '../../infrastructure/config/env.js';
 import { requirePlan, assertPlan } from '../middleware/plan-guard.js';
+import { validate } from '../middleware/validate.js';
+import { captureServerError } from '../utils/sentry.js';
+import {
+  AutomationCreateSchema, AutomationEnrollBulkSchema, AutomationEnrollSchema,
+  CampaignCreateSchema, CampaignScheduleSchema, CampaignSelectWinnerSchema,
+  CampaignSendTestSchema, ListCreateSchema, ListImportSchema, SegmentCreateSchema,
+  SuppressionAddSchema, TemplateCreateSchema,
+} from '../schemas/write-endpoints.schema.js';
 import { EMAIL_AND_AUTOMATION_PLAN } from '../services/billing/plans.js';
 import { recomputeLeadScore } from '../services/crm.service.js';
 
@@ -134,6 +142,8 @@ function asyncHandler(fn: (req: Request, res: Response) => Promise<void>) {
   return (req: Request, res: Response) => {
     fn(req, res).catch((err: Error) => {
       console.error('[EmailMarketing] Route error:', err.message);
+      // Unified Slice H: local catch used to bypass Sentry entirely.
+      captureServerError(err, { method: req.method, path: req.path });
       res.status(500).json({ error: err.message || 'Internal server error' });
     });
   };
@@ -146,7 +156,7 @@ router.get('/lists', asyncHandler(async (req, res) => {
   res.json(lists);
 }));
 
-router.post('/lists', asyncHandler(async (req, res) => {
+router.post('/lists', validate({ body: ListCreateSchema }), asyncHandler(async (req, res) => {
   const { name, doubleOptIn } = req.body;
   if (!name) { res.status(400).json({ error: 'name is required' }); return; }
   const list = await createEmailList(getWid(req), name, doubleOptIn ?? false);
@@ -194,7 +204,7 @@ router.delete('/lists/:listId/members/:contactId', asyncHandler(async (req, res)
 
 // ── CSV import/export ─────────────────────────────────────────────────────────
 
-router.post('/lists/:listId/import', asyncHandler(async (req, res) => {
+router.post('/lists/:listId/import', validate({ body: ListImportSchema }), asyncHandler(async (req, res) => {
   const { rows } = req.body;
   if (!Array.isArray(rows)) { res.status(400).json({ error: 'rows must be an array' }); return; }
   const result = await importContactsCsv(getWid(req), req.params.listId, rows);
@@ -214,7 +224,7 @@ router.get('/segments', asyncHandler(async (req, res) => {
   res.json(await getSegments(getWid(req)));
 }));
 
-router.post('/segments', asyncHandler(async (req, res) => {
+router.post('/segments', validate({ body: SegmentCreateSchema }), asyncHandler(async (req, res) => {
   const { name, filterDefinition } = req.body;
   if (!name || !filterDefinition) { res.status(400).json({ error: 'name and filterDefinition are required' }); return; }
   res.status(201).json(await createSegment(getWid(req), name, filterDefinition));
@@ -245,7 +255,7 @@ router.get('/suppression', asyncHandler(async (req, res) => {
   res.json(await getSuppressionList(getWid(req), page, pageSize));
 }));
 
-router.post('/suppression', asyncHandler(async (req, res) => {
+router.post('/suppression', validate({ body: SuppressionAddSchema }), asyncHandler(async (req, res) => {
   const { email, reason } = req.body;
   if (!email) { res.status(400).json({ error: 'email is required' }); return; }
   const entry = await addToSuppressionList(getWid(req), email, reason || 'manual');
@@ -263,7 +273,7 @@ router.get('/templates', asyncHandler(async (req, res) => {
   res.json(await getTemplates(getWid(req)));
 }));
 
-router.post('/templates', asyncHandler(async (req, res) => {
+router.post('/templates', validate({ body: TemplateCreateSchema }), asyncHandler(async (req, res) => {
   const { name, blockJson } = req.body;
   if (!name || !blockJson) { res.status(400).json({ error: 'name and blockJson are required' }); return; }
   res.status(201).json(await createTemplate(getWid(req), name, blockJson));
@@ -292,7 +302,7 @@ router.get('/campaigns', asyncHandler(async (req, res) => {
   res.json(await getCampaigns(getWid(req)));
 }));
 
-router.post('/campaigns', asyncHandler(async (req, res) => {
+router.post('/campaigns', validate({ body: CampaignCreateSchema }), asyncHandler(async (req, res) => {
   const { name, subject, blockJson, listId, segmentId, smartListId, scheduledAtUtc, abTestConfig } = req.body;
   if (!name || !subject || !blockJson) {
     res.status(400).json({ error: 'name, subject, and blockJson are required' }); return;
@@ -377,7 +387,7 @@ router.post('/campaigns/:campaignId/send', asyncHandler(async (req, res) => {
   res.json(result);
 }));
 
-router.post('/campaigns/:campaignId/schedule', asyncHandler(async (req, res) => {
+router.post('/campaigns/:campaignId/schedule', validate({ body: CampaignScheduleSchema }), asyncHandler(async (req, res) => {
   const { scheduledAtUtc } = req.body;
   if (!scheduledAtUtc) { res.status(400).json({ error: 'scheduledAtUtc is required' }); return; }
   await scheduleCampaign(getWid(req), req.params.campaignId, new Date(scheduledAtUtc));
@@ -396,7 +406,7 @@ router.get('/campaigns/:campaignId/preview', asyncHandler(async (req, res) => {
   res.send(html);
 }));
 
-router.post('/campaigns/:campaignId/select-winner', asyncHandler(async (req, res) => {
+router.post('/campaigns/:campaignId/select-winner', validate({ body: CampaignSelectWinnerSchema }), asyncHandler(async (req, res) => {
   const { winnerVariant } = req.body;
   if (!winnerVariant || (winnerVariant !== 'A' && winnerVariant !== 'B')) {
     res.status(400).json({ error: 'winnerVariant must be "A" or "B"' });
@@ -406,7 +416,7 @@ router.post('/campaigns/:campaignId/select-winner', asyncHandler(async (req, res
   res.json(result);
 }));
 
-router.post('/campaigns/:campaignId/send-test', asyncHandler(async (req, res) => {
+router.post('/campaigns/:campaignId/send-test', validate({ body: CampaignSendTestSchema }), asyncHandler(async (req, res) => {
   const { email, subject, html, fromName } = req.body;
   if (!email) { res.status(400).json({ error: 'Recipient email is required' }); return; }
   const workspaceId = getWid(req);
@@ -500,7 +510,7 @@ router.post('/recipes/:recipeKey/activate', asyncHandler(async (req, res) => {
   }
 }));
 
-router.post('/automations', requirePlan(EMAIL_AND_AUTOMATION_PLAN), asyncHandler(async (req, res) => {
+router.post('/automations', requirePlan(EMAIL_AND_AUTOMATION_PLAN), validate({ body: AutomationCreateSchema }), asyncHandler(async (req, res) => {
   const { name, triggerType, triggerConfig, canvasJson, reentryAllowed, reentryCooldownDays, status } = req.body;
   if (!name || !triggerType) { res.status(400).json({ error: 'name and triggerType are required' }); return; }
   // Trigger honesty (Unified Slice B): only triggers with a real firing
@@ -582,7 +592,7 @@ router.delete('/automations/:automationId', asyncHandler(async (req, res) => {
 // Slice 1c: manual enrollment — the "Enroll" button in AutomationsList.
 // Only MANUAL_ENROLLMENT automations accept it; the service throws a
 // plain-words error otherwise (surfaced as 400 here).
-router.post('/automations/:automationId/enroll', requirePlan(EMAIL_AND_AUTOMATION_PLAN), asyncHandler(async (req, res) => {
+router.post('/automations/:automationId/enroll', requirePlan(EMAIL_AND_AUTOMATION_PLAN), validate({ body: AutomationEnrollSchema }), asyncHandler(async (req, res) => {
   const { contactId } = req.body as { contactId?: unknown };
   if (typeof contactId !== 'string' || !contactId.trim()) {
     res.status(400).json({ error: 'contactId is required.' });
@@ -606,7 +616,7 @@ router.post('/automations/:automationId/enroll', requirePlan(EMAIL_AND_AUTOMATIO
 }));
 
 // Phase 2 Slice 2: bulk enroll (by contactIds or tag, capped, per-contact results).
-router.post('/automations/:automationId/enroll-bulk', requirePlan(EMAIL_AND_AUTOMATION_PLAN), asyncHandler(async (req, res) => {
+router.post('/automations/:automationId/enroll-bulk', requirePlan(EMAIL_AND_AUTOMATION_PLAN), validate({ body: AutomationEnrollBulkSchema }), asyncHandler(async (req, res) => {
   const { bulkEnroll } = await import('../services/email-marketing/recipes.js');
   try {
     res.json(await bulkEnroll(getWid(req), req.params.automationId, {

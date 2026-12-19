@@ -91,7 +91,6 @@ export default function ThreadInfoPanel({ conv, thread, members: membersProp, on
   const [tab, setTab] = useState<PanelTab>(normalizeTab(initialTab));
   useEffect(() => {
     if (initialTab) setTab(normalizeTab(initialTab));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialTab]);
   // Contextual-action signals: remount the tab component with its
   // create form open.

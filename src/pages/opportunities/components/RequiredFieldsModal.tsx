@@ -20,16 +20,17 @@ export function RequiredFieldsModal({
   onClose,
   onConfirm,
 }: RequiredFieldsModalProps) {
+  const [formValues, setFormValues] = useState<Record<string, any>>({
+    amount: opportunity?.amount || '',
+    closeDate: opportunity?.closeDate ? opportunity.closeDate.split('T')[0] : '',
+    source: opportunity?.source || '',
+    ...opportunity?.customFields,
+  });
+  const [error, setError] = useState<string | null>(null);
+
   if (!isOpen || !opportunity || !targetStage) return null;
 
   const requiredFields = parseJsonSafe<string[]>(targetStage.requiredFieldsJson, []);
-  const [formValues, setFormValues] = useState<Record<string, any>>({
-    amount: opportunity.amount || '',
-    closeDate: opportunity.closeDate ? opportunity.closeDate.split('T')[0] : '',
-    source: opportunity.source || '',
-    ...opportunity.customFields,
-  });
-  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

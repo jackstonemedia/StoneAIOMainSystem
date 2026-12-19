@@ -357,7 +357,7 @@ export default function Contacts() {
 
   // Computations (sorting is client-side for now, DB handles filtering)
   const processedContacts = React.useMemo(() => {
-    let result = [...baseContacts];
+    const result = [...baseContacts];
 
     if (sortConfig) {
       result.sort((a, b) => {
@@ -1064,7 +1064,7 @@ export default function Contacts() {
                             key={col}
                             onClick={() => setVisibleCols(prev => {
                               const s = new Set(prev);
-                              s.has(col) ? s.delete(col) : s.add(col);
+                              if (s.has(col)) { s.delete(col); } else { s.add(col); }
                               return s;
                             })}
                             className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-surface-hover transition-colors group border border-transparent hover:border-border"

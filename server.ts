@@ -71,6 +71,7 @@ import inboxWidgetRouter from './api/routes/inbox-widget.routes.js';
 import inboxCopilotRouter from './api/routes/inbox-copilot.routes.js';
 import conversationCopilotRouter from './api/routes/conversation-copilot.routes.js';
 import searchRouter from './api/routes/search.routes.js';
+import jobsRouter from './api/routes/jobs.routes.js';
 
 // ── Channel routes + webhook handlers + realtime ─────────────────────────────
 import channelsRouter from './api/routes/channels.routes.js';
@@ -383,6 +384,8 @@ async function startServer() {
   app.use('/api/conversations/copilot', aiLimiter, conversationCopilotRouter);
   // Global search (Cmd-K): workspace-scoped, see search.service.ts.
   app.use('/api/search', searchRouter);
+  // Background-job visibility + retry (Unified Slice H).
+  app.use('/api/jobs', jobsRouter);
   if (FEATURES.legacyAi) app.use('/api/conversations',  aiLimiter, chatRouter);
   app.use('/api/crm/actions',    crmActionsRouter);
   if (FEATURES.assistant) app.use('/api/assistant', aiLimiter, assistantRouter);

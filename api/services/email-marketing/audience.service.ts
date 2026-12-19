@@ -56,7 +56,7 @@ export async function getEmailLists(workspaceId: string) {
       try {
         const res = await getSmartListContacts(sl.id, workspaceId, 1, 10000);
         subscriberCount = res?.contacts?.length || 0;
-      } catch {}
+      } catch { /* ignore — best-effort */ }
 
       return {
         id: sl.id,

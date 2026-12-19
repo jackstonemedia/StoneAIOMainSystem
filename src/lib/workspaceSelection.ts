@@ -32,5 +32,5 @@ export function setSelectedWorkspaceId(id: string): void {
 export function clearSelectedWorkspaceId(): void {
   try {
     localStorage.removeItem(WORKSPACE_SELECTION_KEY);
-  } catch {}
+  } catch { /* ignore — best-effort */ }
 }

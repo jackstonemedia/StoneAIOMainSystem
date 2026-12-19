@@ -1,4 +1,5 @@
 // Direct React 19 ESM bridge guaranteeing all named and default exports are statically available
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment -- CJS bridge has no types; @ts-expect-error would itself error when types resolve
 // @ts-ignore
 import ReactDev from '../../node_modules/react/cjs/react.development.js';
 

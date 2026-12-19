@@ -84,6 +84,7 @@ export function buildGmailMime(opts: {
   listUnsubscribeUrl?: string;
 }): string {
   const { fromEmail, fromName, to, subject, body, htmlBody, textOnly, inReplyTo, references, listUnsubscribeUrl } = opts;
+  // eslint-disable-next-line no-control-regex -- intentional: strip control chars from email headers
   const cleanHeader = (v: string) => v.replace(/[\r\n]+/g, ' ').replace(/[\u0000-\u001f\u007f]/g, '').trim();
   const encodeHeader = (v: string) => {
     const clean = cleanHeader(v);

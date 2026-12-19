@@ -1417,7 +1417,7 @@ export default function OpportunitiesPage() {
           try {
             const parsedFilters = JSON.parse(view.filtersJson);
             setFilters(parsedFilters);
-          } catch {}
+          } catch { /* ignore — best-effort */ }
           setViewMode(view.viewType === 'list' ? 'list' : 'board');
           toast('success', `Applied view: ${view.name}`);
         }}

@@ -55,10 +55,10 @@ export const integrationHttpRequest: NodeImplementation = {
 
   async execute(config: Record<string, unknown>, items: WorkflowItem[], context: ExecutionContext): Promise<NodeExecuteResult> {
     const method = (config.method as string) ?? 'GET';
-    let url = (config.url as string) ?? '';
+    const url = (config.url as string) ?? '';
     const headers = (config.headers as Array<{ name: string; value: string }>) ?? [];
     const bodyType = (config.bodyType as string) ?? 'json';
-    let body = config.body as string | undefined;
+    const body = config.body as string | undefined;
     const timeout = Number(config.timeout) || 10000;
 
     if (!url) throw new Error('URL is required for HTTP request.');

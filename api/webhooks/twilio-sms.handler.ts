@@ -54,7 +54,7 @@ export async function twilioSmsHandler(req: Request, res: Response): Promise<voi
       const { decryptJson } = await import('../services/channels/encryption.js');
       const creds = decryptJson<{ authToken: string }>(connection.credentialsJson);
       authToken = creds.authToken;
-    } catch {}
+    } catch { /* ignore — best-effort */ }
   }
 
   // Validate Twilio signature in production.

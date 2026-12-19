@@ -151,9 +151,13 @@ describe('Stage S3 Mode Gate Enforcement on New Tools', () => {
     expect(toolNames).toContain('complete_task');
     expect(toolNames).toContain('reschedule_appointment');
 
-    // Wave B: reply_to_conversation, send_sms
+    // Wave B: reply_to_conversation. send_sms is NOT offered while SMS
+    // is gated off (Unified Slice H) — the model cannot pick a tool
+    // that only fails.
     expect(toolNames).toContain('reply_to_conversation');
-    expect(toolNames).toContain('send_sms');
+    if (process.env.ENABLE_SMS !== 'true') {
+      expect(toolNames).not.toContain('send_sms');
+    }
 
     // Wave C: create_campaign (the create_campaign_draft alias was deleted
     // in the eval-gap pass 2026-11-14 — the two were functionally identical)
@@ -163,11 +167,15 @@ describe('Stage S3 Mode Gate Enforcement on New Tools', () => {
     expect(toolNames).toContain('explain_platform');
   });
 
-  it('send_sms is risk "send" and requires capability "send_sms"', () => {
-    const smsTool = toolRegistry.getTool('send_sms')!;
+  it('send_sms definition stays risk "send"/capability-gated but is unregistered while SMS is off', async () => {
+    const { communicationTools } = await import('../services/assistant/tools/communication.tools.js');
+    const smsTool = communicationTools.find((t) => t.name === 'send_sms')!;
     expect(smsTool).toBeDefined();
     expect(smsTool.risk).toBe('send');
     expect(smsTool.capability).toBe('send_sms');
+    if (process.env.ENABLE_SMS !== 'true') {
+      expect(toolRegistry.getTool('send_sms')).toBeUndefined();
+    }
   });
 
   it('explain_platform executes and provides guidance on topics', async () => {

@@ -140,7 +140,7 @@ export async function processLeadJob(job: Job) {
     // Search phase
     await updateJob(jobId, { progressPct: 10, message: `Searching DuckDuckGo for "${niche} ${area}"...` });
 
-    let { urls, engine, query } = await discoverUrls(niche, area);
+    const { urls, engine, query } = await discoverUrls(niche, area);
     await updateJob(jobId, {
       progressPct: 25,
       searchQuery: query,

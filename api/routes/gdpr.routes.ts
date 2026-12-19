@@ -10,6 +10,8 @@
  */
 import { Router } from 'express';
 import { requireRole } from '../middleware/requireRole.js';
+import { validate } from '../middleware/validate.js';
+import { GdprWorkspaceDeleteSchema, GdprAccountDeleteSchema } from '../schemas/write-endpoints.schema.js';
 import { buildWorkspaceExport } from '../services/gdpr/export.service.js';
 import { deleteWorkspaceWithCounts, deleteAccount } from '../services/gdpr/delete.service.js';
 
@@ -32,7 +34,7 @@ router.get('/export', requireRole('admin', 'owner'), async (req, res) => {
 });
 
 // ── Workspace delete — owner only, type the name exactly ────────────────────
-router.post('/workspace/delete', async (req, res) => {
+router.post('/workspace/delete', validate({ body: GdprWorkspaceDeleteSchema }), async (req, res) => {
   try {
     const result = await deleteWorkspaceWithCounts(
       req.workspaceId!,
@@ -46,7 +48,7 @@ router.post('/workspace/delete', async (req, res) => {
 });
 
 // ── Account delete — the caller themself, type DELETE ───────────────────────
-router.post('/account/delete', async (req, res) => {
+router.post('/account/delete', validate({ body: GdprAccountDeleteSchema }), async (req, res) => {
   try {
     if (req.body?.confirm !== 'DELETE') {
       return res.status(400).json({ error: 'Type DELETE exactly to confirm account deletion' });

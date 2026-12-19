@@ -50,14 +50,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const setTheme = (newTheme: ThemeName) => {
     setThemeState(newTheme);
-    try { localStorage.setItem(THEME_KEY, newTheme); } catch {}
+    try { localStorage.setItem(THEME_KEY, newTheme); } catch { /* ignore — best-effort */ }
   };
 
   // Persist migrations so stored value always names a current theme.
   useEffect(() => {
     try {
       if (localStorage.getItem(THEME_KEY) !== theme) localStorage.setItem(THEME_KEY, theme);
-    } catch {}
+    } catch { /* ignore — best-effort */ }
   }, [theme]);
 
   useEffect(() => {

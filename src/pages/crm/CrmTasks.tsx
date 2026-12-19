@@ -179,7 +179,7 @@ export default function CrmTasks() {
       if (!r.ok) {
         const text = await r.text();
         let msg = 'Failed to create task';
-        try { msg = JSON.parse(text).error || msg; } catch {}
+        try { msg = JSON.parse(text).error || msg; } catch { /* ignore — best-effort */ }
         throw new Error(msg);
       }
       return r.json();

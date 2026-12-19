@@ -72,12 +72,12 @@ export function subscribeToWidget(conversationId: string, onMessage: (payload: o
 function _subscribe(channel: string, onMessage: (payload: object) => void): () => void {
   const handler = (ch: string, msg: string) => {
     if (ch === channel) {
-      try { onMessage(JSON.parse(msg)); } catch {}
+      try { onMessage(JSON.parse(msg)); } catch { /* ignore — best-effort */ }
     }
   };
 
   const localHandler = (msg: string) => {
-    try { onMessage(JSON.parse(msg)); } catch {}
+    try { onMessage(JSON.parse(msg)); } catch { /* ignore — best-effort */ }
   };
 
   if (!subscriber) {

@@ -146,7 +146,7 @@ function buildInitialNodes(automation: any): Node[] {
   try {
     const canvas = automation.canvasJson as { nodes?: any[] };
     if (canvas?.nodes?.length) return canvas.nodes;
-  } catch {}
+  } catch { /* ignore — best-effort */ }
   return [{
     id: 'trigger',
     type: 'automationNode',
@@ -163,7 +163,7 @@ function buildInitialEdges(automation: any): Edge[] {
   try {
     const canvas = automation.canvasJson as { edges?: Edge[] };
     if (canvas?.edges?.length) return canvas.edges;
-  } catch {}
+  } catch { /* ignore — best-effort */ }
   return [];
 }
 

@@ -142,7 +142,7 @@ export async function coldDraftForCampaign(
   const campaign = await db.campaign.findFirst({ where: { id: campaignId, workspaceId } });
   if (!campaign) return null;
   const bj = (campaign.blockJson as Record<string, unknown> | null) || {};
-  let emailId = typeof bj.campaignEmailId === 'string' ? bj.campaignEmailId : null;
+  const emailId = typeof bj.campaignEmailId === 'string' ? bj.campaignEmailId : null;
   if (!emailId) {
     const email = await db.campaignEmail.findFirst({
       where: { campaignId, kind: 'scheduled' },

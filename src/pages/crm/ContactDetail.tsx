@@ -649,7 +649,7 @@ export default function ContactDetail() {
                     const isOutbound = true;
                     let meta: any = {};
                     if (typeof msg.metadataJson === 'string') {
-                      try { meta = JSON.parse(msg.metadataJson); } catch {}
+                      try { meta = JSON.parse(msg.metadataJson); } catch { /* ignore — best-effort */ }
                     } else if (msg.metadata && typeof msg.metadata === 'object') {
                       meta = msg.metadata;
                     }

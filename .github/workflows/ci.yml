@@ -14,11 +14,13 @@ jobs:
   test-and-build:
     name: Lint, Typecheck, Test & Build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     env:
       NODE_ENV: test
       VITE_DEV_AUTH_BYPASS: "false"
+      # tsc over this repo OOMs at the default heap (Unified Slice H).
+      NODE_OPTIONS: "--max-old-space-size=8192"
 
     steps:
       - name: Checkout repository
@@ -36,8 +38,17 @@ jobs:
       - name: Generate Prisma Client
         run: npx prisma generate
 
+      - name: Lint (frontend)
+        run: npm run lint
+
+      - name: Lint (server)
+        run: npm run lint:server
+
       - name: TypeScript Typecheck
         run: npm run typecheck
+
+      - name: TypeScript Typecheck (server program)
+        run: npm run typecheck:server
 
       - name: Run Test Suite
         run: npm test
