@@ -357,6 +357,7 @@ export function resultsSummaryText(m: {
 /* ── DB-bound: winner tick, results, health auto-pause ─────────────────────── */
 
 import { db } from '../../../infrastructure/database/client.js';
+import { notify } from '../notifications/producers.service.js';
 import { Prisma } from '@prisma/client';
 
 /** Unique-click counts per variant for one campaign (bots excluded). */
@@ -436,16 +437,15 @@ export async function evaluateCampaignWinner(
       data: { abTestConfig: { ...freshAb, winnerRule: rule.winner, winnerCounts: counts } },
     });
   }
-  await db.notification.create({
-    data: {
-      workspaceId,
-      type: 'EMAIL',
-      title: 'A/B test decided',
-      body: rule.winner === 'no_clear_winner'
-        ? `No clear winner (${counts.clicksA + counts.clicksB} total clicks) — version A goes to the rest of the list.`
-        : `Version ${rule.winner} won (${counts.clicksA} vs ${counts.clicksB} unique clicks) and goes to the rest of the list.`,
-    },
-  }).catch(() => null);
+  await notify(workspaceId, {
+    type: 'ab_test_decided',
+    title: 'A/B test decided',
+    body: rule.winner === 'no_clear_winner'
+      ? `No clear winner (${counts.clicksA + counts.clicksB} total clicks) — version A goes to the rest of the list.`
+      : `Version ${rule.winner} won (${counts.clicksA} vs ${counts.clicksB} unique clicks) and goes to the rest of the list.`,
+    link: '/email-marketing/campaigns',
+    dedupeKey: `ab_test_decided:${camp.id}`,
+  });
   return { winner: rule.winner, counts, rolledOut, failed, mode };
 }
 
@@ -631,14 +631,14 @@ export async function processHealthAutoPause(now: Date = new Date()): Promise<{ 
       const res = await getCreateWithAiResults(camp.workspaceId, camp.id);
       if (res.health.autoPause) {
         await db.campaign.updateMany({ where: { id: camp.id }, data: { status: 'PAUSED' } });
-        await db.notification.create({
-          data: {
-            workspaceId: camp.workspaceId,
-            type: 'EMAIL',
-            title: 'Campaign auto-paused',
-            body: `Campaign "${camp.name}" was auto-paused: ${res.health.warnings.join(' ')}`,
-          },
-        }).catch(() => null);
+        await notify(camp.workspaceId, {
+          type: 'campaign_auto_paused',
+          title: 'Campaign auto-paused',
+          body: `Campaign "${camp.name}" was auto-paused: ${res.health.warnings.join(' ')}`,
+          link: '/email-marketing/campaigns',
+          dedupeKey: `campaign_auto_paused:${camp.id}`,
+          dedupeWindowMs: 24 * 60 * 60_000,
+        });
         out.paused += 1;
       } else if (res.health.warnings.length > 0) {
         out.warned += 1;

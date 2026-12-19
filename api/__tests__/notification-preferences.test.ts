@@ -6,9 +6,9 @@
  * NotificationPreference (one row per toggle key; a missing row means the
  * default, enabled) behind GET/PUT /api/notifications/preferences, and the
  * one real producer — ad leads syncing into contacts — honours the
- * new_contact toggle. The other seven toggles (deal won, task overdue,
- * campaign sent, appointment booked, inbound SMS, new review, weekly
- * summary) have no producer, so they have no toggle.
+ * new_contact toggle. Unified Slice F built the remaining producers
+ * (inbox reply, task due, appointment, automation failed, beta expiry,
+ * billing, feedback), so those keys now exist with enabled defaults.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import express from 'express';
@@ -73,7 +73,10 @@ describe('notification preferences (Fix 11)', () => {
   it('GET returns the enabled default when nothing is stored', async () => {
     const res = await request(makeApp()).get('/notifications/preferences');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ preferences: { new_contact: true } });
+    expect(res.body).toEqual({ preferences: {
+        new_contact: true, inbox_reply: true, task_due: true, appointment: true,
+        automation_failed: true, beta_expiry: true, billing: true, feedback: true,
+      } });
   });
 
   it('PUT persists a toggle and GET returns the saved value', async () => {
@@ -81,9 +84,9 @@ describe('notification preferences (Fix 11)', () => {
       .put('/notifications/preferences')
       .send({ preferences: { new_contact: false } });
     expect(put.status).toBe(200);
-    expect(put.body).toEqual({ preferences: { new_contact: false } });
+    expect(put.body.preferences.new_contact).toBe(false);
     const get = await request(makeApp()).get('/notifications/preferences');
-    expect(get.body).toEqual({ preferences: { new_contact: false } });
+    expect(get.body.preferences.new_contact).toBe(false);
     expect(state.upserts).toHaveLength(1);
     expect(state.upserts[0].create).toMatchObject({ workspaceId: 'ws_test', key: 'new_contact', enabled: false });
   });
@@ -93,7 +96,8 @@ describe('notification preferences (Fix 11)', () => {
       .put('/notifications/preferences')
       .send({ preferences: { deal_won: false, new_contact: true } });
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ preferences: { new_contact: true } });
+    expect(res.body.preferences.new_contact).toBe(true);
+    expect(res.body.preferences).not.toHaveProperty('deal_won');
     expect(state.upserts).toHaveLength(1);
     expect(state.upserts[0].create.key).toBe('new_contact');
   });

@@ -60,8 +60,7 @@ thread lives in depends on channel. ContactDetail Email tab now sends for
 real via Gmail conversation dispatch (Slice A; honest error, no fake
 'Emailed/Texted' log, no SMS option); Cmd-K global search is
 workspace-scoped across CRM/CONV/CAL/documents (Slice A). BILL ◐ payment-intent/invoice per
-contact exists; no subscription state on contact. NTF ◐ producers
-unverified. EXT ◐ Gmail send to contact; SMS/Meta gated.
+contact exists; no subscription state on contact. NTF ✓ producers enumerable in producers.service.ts (Slice F). EXT ◐ Gmail send to contact; SMS/Meta gated.
 
 **CAP →** CRM ✓ creates/dedupes contacts. EMA/WF ✓ emits
 `contact.created` + `form.submitted`. CAL ✓ booking entry point.
@@ -141,18 +140,19 @@ actions (correctly approval-bound). EXT ◐³ DeepInfra ✓, Exa pending key.
 **BILL →** EML/EMA/WF ✓ Plus gate. AI ✓ token budgets + trial caps.
 ACC ✓ grant outranks billing-blocked paid plan; conversion path
 grant→paid exists. CRM ◐ contact invoices. EXT ◐⁴ Stripe.
-NTF ◐ trial-ending email via Gmail; in-app notification unverified.
+NTF ✓ billing-problem in-app notifications (payment_failed, past_due/unpaid/cancelled) + trial-ending email via Gmail (Slice F).
 
 **ACC →** EML/EMA/WF/AI ✓ Complete features + 2.5M AI cap during grant.
 DSH ✓ beta banner/countdown. SET ✓ admin access settings (platform
-admin only). BILL ✓ expiry → Free, conversion offers. NTF ◐ expiry
-sweep audits; user-facing expiry notification unverified.
+admin only). BILL ✓ expiry → Free, conversion offers. NTF ✓ expiry
+sweep audits + beta-expiry in-app notifications ≤9 days/ended (Slice F).
 
-**NTF →** Read side ✓ (list/unread/SSE/preferences, TopBar). Producer
-coverage ◐ across the board: WF internal-notification node ✓ is the one
-verified producer class; lead/reply/task/beta/billing producers not
-enumerable from one place — audit gap #12. EXT ✗ no email/push delivery
-of notifications (in-app only).
+**NTF →** Read side ✓ (list/unread/SSE/preferences, TopBar, panel on the
+API). Producer coverage ✓ (Slice F): new lead/capture, inbox reply, task
+due/overdue, appointment booked/cancelled, automation failed, beta
+expiry, billing problem, feedback — one `notify()` path with preference
+gates, dedupe, workspace-scoped SSE and deep links. EXT ✗ no email/push
+delivery of notifications (in-app only).
 
 **FBK →** SET ✓ admin inbox. DSH ◐ entry points. AI ✗ no triage tool.
 EXT ◐⁵ Discord external/manual. CRM/EMA ✗ feedback doesn't create
@@ -172,8 +172,8 @@ live proof owed.
    feedback, or beta admin; dogfooding has manual seams.
 3. WF→CAL/BILL action nodes missing; EMA↔WF no cross-enrolment —
    automation story is two half-engines.
-4. NTF producers unverified — notifications may be a read-only shell
-   for most events.
+4. ~~NTF producers unverified~~ — fixed Unified Slice F (§12.67);
+   email/push delivery remains in-app-only.
 5. CONV dual-store — every CONV cell above is ◐ partly for this reason.
 6. Gmail/Stripe/Exa live proofs — three ◐ columns become ✓ with config
    + proof, no code.

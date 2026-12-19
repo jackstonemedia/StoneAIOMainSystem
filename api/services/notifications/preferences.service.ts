@@ -1,24 +1,39 @@
 /**
- * In-app notification preferences — Tier 3 Tranche A, Fix 11.
+ * In-app notification preferences — Tier 3 Tranche A, Fix 11; producers
+ * completed in Unified Slice F.
  *
  * The Settings toggles were local useState that only ever showed a toast:
  * nothing was persisted and no producer read them. Preferences live in
  * NotificationPreference (one row per toggle key; a missing row means the
  * default, enabled). Only keys with a real producer belong in
  * NOTIFICATION_KEYS — a toggle that promises a notification no code ever
- * sends is a lie, not a setting. Today that is only 'new_contact' (ad
- * leads syncing into contacts); deal_won, task_overdue, campaign_sent,
- * apt_created, inbound_sms, review_received and weekly_summary have no
- * producer, so they have no toggle. When a producer is built, add its key
- * here and to NOTIF_PREFS in Settings.tsx.
+ * sends is a lie, not a setting. Every key below has a producer in
+ * producers.service.ts (or an existing call site routed through it);
+ * keep NOTIF_PREFS in Settings.tsx in sync when adding one.
  */
 import { db } from '../../../infrastructure/database/client.js';
 
-export const NOTIFICATION_KEYS = ['new_contact'] as const;
+export const NOTIFICATION_KEYS = [
+  'new_contact',
+  'inbox_reply',
+  'task_due',
+  'appointment',
+  'automation_failed',
+  'beta_expiry',
+  'billing',
+  'feedback',
+] as const;
 export type NotificationKey = (typeof NOTIFICATION_KEYS)[number];
 
 export const NOTIFICATION_DEFAULTS: Record<NotificationKey, boolean> = {
   new_contact: true,
+  inbox_reply: true,
+  task_due: true,
+  appointment: true,
+  automation_failed: true,
+  beta_expiry: true,
+  billing: true,
+  feedback: true,
 };
 
 export async function getNotificationPreferences(

@@ -54,6 +54,7 @@
  */
 
 import { db } from '../../../infrastructure/database/client.js';
+import { notify } from '../notifications/producers.service.js';
 import { emitTrigger } from '../trigger-emitter.service.js';
 import {
   detectExitSignals,
@@ -849,7 +850,14 @@ async function notifyOwner(
   message: string,
   senderName: string,
 ): Promise<void> {
-  await db.notification.create({ data: { workspaceId, title: 'Email campaign reaction', body: message, type: 'campaign_reaction', link: undefined } }).catch(() => null);
+  await notify(workspaceId, {
+    type: 'campaign_reaction',
+    title: 'Email campaign reaction',
+    body: message,
+    link: '/email-marketing/campaigns',
+    dedupeKey: `campaign_reaction:${draftId}:${contactEmail}`,
+    dedupeWindowMs: 60 * 60_000,
+  });
   // Email via the Gmail channel (M5, Gmail-only): best-effort — a missing
   // connection must not break the reaction tick; the in-app alert stands.
   try {

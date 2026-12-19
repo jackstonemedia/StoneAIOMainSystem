@@ -18,6 +18,11 @@ import {
 } from './capture/booking-time.js';
 import { captureLead, type CaptureSourceRow } from './capture/capture.service.js';
 import { FEATURES } from '../../infrastructure/config/features.js';
+import {
+  getWorkspaceConfig,
+  resolveWorkspaceTimezone,
+} from './workspace-config.service.js';
+import { notifyAppointment } from './notifications/producers.service.js';
 
 /**
  * Complete-platform item 10 — one day definition.
@@ -116,10 +121,12 @@ export async function getBusinessMetrics(workspaceId: string, from?: string, to?
   // Fourteen days ago for stale deals
   const fourteenDaysAgo = new Date(now.getTime() - 14 * 86_400_000);
 
-  // Today & This Week boundaries for Calendar — in the viewer's timezone
-  // when one is supplied (?tz=), server-local otherwise. A day is not
-  // always 24h (DST), so end-of-day is next midnight minus 1ms.
-  const tzBounds = tz ? dayBoundsInTimezone(tz, now) : null;
+  // Today & This Week boundaries for Calendar — in the workspace's
+  // configured timezone (Unified Slice F config); the viewer's ?tz= is
+  // only the fallback for unconfigured workspaces, server-local last.
+  // A day is not always 24h (DST), so end-of-day is next midnight −1ms.
+  const resolvedTz = await resolveWorkspaceTimezone(workspaceId, tz);
+  const tzBounds = resolvedTz.timezone ? dayBoundsInTimezone(resolvedTz.timezone, now) : null;
   const startOfToday = tzBounds?.startOfToday ?? new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
   const endOfToday = tzBounds?.endOfToday ?? new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
   const startOfWeek = tzBounds?.startOfWeek ?? (() => {
@@ -556,6 +563,10 @@ export async function getBusinessMetrics(workspaceId: string, from?: string, to?
       },
     },
     calendar: {
+      // Which timezone "today/this week" were computed in (Slice F config
+      // wins over the viewer's browser timezone).
+      timezone: resolvedTz.timezone,
+      timezoneSource: resolvedTz.source,
       todayAppointmentsCount,
       thisWeekAppointmentsCount,
       statusBreakdown: calendarStatusBreakdown,
@@ -714,6 +725,12 @@ export async function createAppointment(workspaceId: string, data: any) {
     type: appointment.type,
   }).catch(console.error);
 
+  // Notification producer (Slice F): booked bell, deduped per appointment.
+  const contactName = appointment.contact
+    ? [appointment.contact.firstName, appointment.contact.lastName].filter(Boolean).join(' ')
+    : null;
+  void notifyAppointment(workspaceId, 'booked', appointment, contactName);
+
   return appointment;
 }
 
@@ -746,6 +763,10 @@ export async function updateAppointment(id: string, workspaceId: string, raw: an
         contactId: appointment.contactId,
         reason: (appointment as any).cancellationReason,
       }).catch(console.error);
+      const contactName = appointment.contact
+        ? [appointment.contact.firstName, appointment.contact.lastName].filter(Boolean).join(' ')
+        : null;
+      void notifyAppointment(appointment.workspaceId, 'cancelled', appointment, contactName);
     } else if (appointment.status === 'no_show') {
       emitTrigger(appointment.workspaceId, 'appointment.no_show', {
         appointmentId: appointment.id,
@@ -797,6 +818,26 @@ export function bookingConfigFromSource(source?: CaptureSourceRow | null): Booki
   };
 }
 
+/**
+ * Slot config when no booking source is in play: the canonical workspace
+ * config (Unified Slice F) — configured timezone/hours instead of the
+ * hardcoded America/Los_Angeles 9–5. A source's own config remains a
+ * legitimate per-link override and still wins when present.
+ */
+export async function canonicalBookingConfig(
+  workspaceId: string,
+  source?: CaptureSourceRow | null,
+): Promise<BookingConfig> {
+  if (source) return bookingConfigFromSource(source);
+  const config = await getWorkspaceConfig(workspaceId).catch(() => null);
+  if (!config) return bookingConfigFromSource(null);
+  return {
+    timezone: config.timezone ?? DEFAULT_BOOKING_TIMEZONE,
+    hours: config.hours,
+    durations: [...DEFAULT_BOOKING_DURATIONS],
+  };
+}
+
 export class BookingError extends Error {
   code: 'invalid' | 'past' | 'closed' | 'duration' | 'conflict';
   constructor(message: string, code: BookingError['code']) {
@@ -809,7 +850,7 @@ export async function getAvailableSlots(
   workspaceId: string,
   options: { date: string; durationMinutes?: number; config?: BookingConfig; now?: Date },
 ) {
-  const config = options.config ?? bookingConfigFromSource(null);
+  const config = options.config ?? (await canonicalBookingConfig(workspaceId));
   const duration = options.durationMinutes || 30;
   const targetDateStr = (options.date || '').split('T')[0];
 
@@ -868,7 +909,7 @@ export async function bookPublicAppointment(workspaceId: string, data: {
   referrer?: string | null;
   now?: Date;
 }) {
-  const config = data.config ?? bookingConfigFromSource(data.source ?? null);
+  const config = data.config ?? (await canonicalBookingConfig(workspaceId, data.source ?? null));
   const duration = data.durationMinutes || 30;
   const dateStr = (data.date || '').split('T')[0];
 
@@ -946,6 +987,8 @@ export async function bookPublicAppointment(workspaceId: string, data: {
     endTime: appointment.endTime,
     type: appointment.type,
   }).catch(console.error);
+
+  void notifyAppointment(workspaceId, 'booked', appointment, data.name.trim());
 
   return { contact, appointment, capture };
 }
@@ -1520,7 +1563,10 @@ async function todayRecipeHealth(workspaceId: string, now: Date) {
 }
 
 export async function getTodayQueue(workspaceId: string, tz?: string, now: Date = new Date()) {
-  const bounds = tz ? dayBoundsInTimezone(tz, now) : null;
+  // Unified Slice F: the workspace's configured timezone defines "today";
+  // the viewer's browser timezone (?tz=) is only the unconfigured fallback.
+  const resolvedTz = await resolveWorkspaceTimezone(workspaceId, tz);
+  const bounds = resolvedTz.timezone ? dayBoundsInTimezone(resolvedTz.timezone, now) : null;
   const startOfToday = bounds?.startOfToday
     ?? new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
   const endOfToday = bounds?.endOfToday
@@ -1548,7 +1594,8 @@ export async function getTodayQueue(workspaceId: string, tz?: string, now: Date 
 
   return {
     date: startOfToday.toISOString(),
-    timezone: bounds && tz ? tz : null,
+    timezone: bounds ? resolvedTz.timezone : null,
+    timezoneSource: bounds ? resolvedTz.source : null,
     generatedAt: now.toISOString(),
     sections: out,
   };

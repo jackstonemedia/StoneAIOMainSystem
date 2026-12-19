@@ -85,6 +85,14 @@ export async function outlookWebhookHandler(req: Request, res: Response): Promis
         data: { unreadCount: { increment: 1 }, lastMessageAt: new Date(), updatedAt: new Date() },
       });
 
+      // Notification producer (Slice F): inbox reply bell (deduped).
+      try {
+        const { notifyInboxReply } = await import('../services/notifications/producers.service.js');
+        await notifyInboxReply(conn.workspaceId, convo.id, from, subject);
+      } catch (notifyErr) {
+        console.warn('[Outlook Webhook] Inbox-reply notification failed (non-fatal):', notifyErr);
+      }
+
       const { publishConversationEvent } = await import('../services/channels/realtime.service.js');
       await publishConversationEvent(conn.workspaceId, { type: 'new_message', conversationId: convo.id });
 

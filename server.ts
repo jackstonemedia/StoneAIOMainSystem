@@ -507,6 +507,21 @@ async function startServer() {
     }));
     console.log('✅ Access grant expiry sweep: active (hourly)');
 
+    // ── Notification producers sweep (Unified Slice F) — task due/overdue
+    // and beta-expiry bells. Hourly; producer dedupe makes repeats safe.
+    trackCron(cron.schedule('23 * * * *', async () => {
+      try {
+        const { sweepTaskDueNotifications, sweepBetaExpiryNotifications } =
+          await import('./api/services/notifications/producers.service.js');
+        const tasks = await sweepTaskDueNotifications();
+        const beta = await sweepBetaExpiryNotifications();
+        if (tasks > 0 || beta > 0) {
+          console.log(`[Notifications] Swept ${tasks} task-due + ${beta} beta-expiry notification(s)`);
+        }
+      } catch (err) { console.error('[Notifications sweep]', err); }
+    }));
+    console.log('✅ Notification producers sweep: active (hourly)');
+
     // ── Initialize Native Workflow Engine ──────────────────────────────────────
     try {
       registerAllNodes();

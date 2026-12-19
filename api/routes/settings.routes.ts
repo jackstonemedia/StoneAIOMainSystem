@@ -9,6 +9,11 @@ import { captureServerError } from '../utils/sentry.js';
 import { TeamInviteSchema, TwoFactorCodeSchema } from '../schemas/write-endpoints.schema.js';
 import { getSessionId, isSessionTwoFactorVerified } from '../middleware/requireTwoFactor.js';
 import { isBusinessType } from '../services/onboarding.service.js';
+import {
+  getWorkspaceConfig,
+  updateWorkspaceConfig,
+  WorkspaceConfigError,
+} from '../services/workspace-config.service.js';
 
 // TOTP clock-skew tolerance: ±30s (one step) when verifying codes.
 const TOTP_TOLERANCE_SECONDS = 30;
@@ -82,6 +87,13 @@ router.put('/workspace', requireRole('admin', 'owner'), async (req, res) => {
       });
     }
 
+    // Unified Slice F: a workspace rename is a business-name change —
+    // mirror it onto the email profile so the two never disagree.
+    if (name) {
+      await db.businessProfile?.updateMany?.({ where: { workspaceId: req.workspaceId }, data: { businessName: name } })
+        ?.catch(() => null);
+    }
+
     // Seed default pipeline if workspace has no pipelines yet
     const existingPipeline = await db.pipeline.findFirst({ where: { workspaceId: req.workspaceId } });
     if (!existingPipeline) {
@@ -123,6 +135,43 @@ router.put('/workspace', requireRole('admin', 'owner'), async (req, res) => {
   } catch (e) {
     console.error('[Workspace PUT Error]', e);
     captureServerError(e); res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ── Workspace config (Unified Slice F) ───────────────────────────────────────
+// One canonical read model over Workspace + BusinessProfile + CrmSettings +
+// default booking source (precedence in workspace-config.service.ts).
+// GET is member-readable (Today/calendar/booking display need it); PUT is
+// admin/owner, same guard as the workspace rename above.
+router.get('/config', async (req, res) => {
+  try {
+    const config = await getWorkspaceConfig(req.workspaceId!);
+    if (!config) return res.status(404).json({ error: 'Workspace not found' });
+    res.json(config);
+  } catch (e) {
+    console.error('[Workspace Config GET Error]', e);
+    res.status(500).json({ error: 'Failed to load workspace config' });
+  }
+});
+
+router.put('/config', requireRole('admin', 'owner'), async (req, res) => {
+  try {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const allowed = [
+      'businessName', 'businessType', 'timezone', 'hours', 'currency',
+      'senderName', 'replyToEmail', 'websiteUrl', 'phone',
+    ] as const;
+    const patch: Record<string, unknown> = {};
+    for (const field of allowed) {
+      if (body[field] !== undefined) patch[field] = body[field];
+    }
+    res.json(await updateWorkspaceConfig(req.workspaceId!, patch as any));
+  } catch (e) {
+    if (e instanceof WorkspaceConfigError) {
+      return res.status(e.status).json({ error: e.message });
+    }
+    console.error('[Workspace Config PUT Error]', e);
+    res.status(500).json({ error: 'Failed to save workspace config' });
   }
 });
 

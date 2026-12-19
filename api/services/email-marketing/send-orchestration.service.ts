@@ -37,6 +37,21 @@ import { buildAbTestConfig, buildCtaVariantBody, effectiveAbMode, type AbTestPla
 import { validateColdFormat } from './cold-outreach.service.js';
 import { resolveRecipients, type ListHints, type RecipientSourceType } from './recipients.service.js';
 import { createUnsubscribeToken } from '../../lib/crypto-tokens.js';
+import { getWorkspaceConfig } from '../workspace-config.service.js';
+
+/**
+ * Send-window timezone (Unified Slice F): the draft's profile snapshot is
+ * authoritative for in-flight drafts (spec §4); when the snapshot has no
+ * timezone, the canonical workspace config supplies it instead of UTC.
+ */
+async function resolveSendTimezone(
+  workspaceId: string,
+  snap: Record<string, unknown>,
+): Promise<string> {
+  if (typeof snap.timezone === 'string' && snap.timezone) return snap.timezone;
+  const config = await getWorkspaceConfig(workspaceId).catch(() => null);
+  return config?.timezone ?? 'UTC';
+}
 
 export class SendError extends Error {
   status: number;
@@ -394,7 +409,7 @@ export async function recommendedStartFor(workspaceId: string, draftId: string):
   const draft = await db.campaignDraft.findFirst({ where: { id: draftId, workspaceId } });
   if (!draft) throw new SendError('Campaign draft not found', 404);
   const snap = (draft.profileSnapshot || {}) as Record<string, unknown>;
-  const timeZone = typeof snap.timezone === 'string' && snap.timezone ? snap.timezone : 'UTC';
+  const timeZone = await resolveSendTimezone(workspaceId, snap);
   const { atUtc, reason } = recommendedStart(new Date(), timeZone);
   return { atUtc: atUtc.toISOString(), reason, timeZone };
 }
@@ -476,7 +491,7 @@ export async function confirmSend(
   const draft = await db.campaignDraft.findFirst({ where: { id: email.draftId, workspaceId } });
   if (!draft) throw new SendError('Campaign draft not found', 404);
   const snap = (draft.profileSnapshot || {}) as Record<string, unknown>;
-  const timeZone = typeof snap.timezone === 'string' && snap.timezone ? snap.timezone : 'UTC';
+  const timeZone = await resolveSendTimezone(workspaceId, snap);
   const receives = (email.receivesRule || {}) as Record<string, any>;
 
   // Resolve the audience fresh at confirm time (spec §18: re-check before send).

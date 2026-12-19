@@ -5,7 +5,7 @@
 
 import { db } from '../../../infrastructure/database/client.js';
 import { emitTrigger } from '../trigger-emitter.service.js';
-import { isNotificationEnabled } from '../notifications/preferences.service.js';
+import { notify } from '../notifications/producers.service.js';
 import type { FacebookLeadSubmission } from './facebook-ads.service.js';
 import type { GoogleLeadFormSubmission } from './google-ads.service.js';
 
@@ -231,23 +231,16 @@ export async function listLeads(
 // ─── Notifications ────────────────────────────────────────────────────────────
 
 export async function notifyNewLead(workspaceId: string, contactId: string, campaignName: string, campaignId: string) {
-  // Honour the workspace's new-contact preference (Tranche A fix 11):
-  // a workspace that turned the toggle off gets no notification.
-  if (!(await isNotificationEnabled(workspaceId, 'new_contact'))) return;
-  try {
-    await db.notification.create({
-      data: {
-        workspaceId,
-        title: `New lead from ${campaignName}`,
-        body: 'A new contact was added from your ad campaign.',
-        type: 'ad_lead',
-        link: `/ads/campaigns/${campaignId}?tab=leads`,
-        read: false,
-      },
-    });
-  } catch (e) {
-    console.error('[AdLeadService] Failed to create notification:', e);
-  }
+  // Through the producers service (Slice F): honours the new-contact
+  // preference, dedupes per contact, broadcasts SSE.
+  await notify(workspaceId, {
+    key: 'new_contact',
+    type: 'ad_lead',
+    title: `New lead from ${campaignName}`,
+    body: 'A new contact was added from your ad campaign.',
+    link: `/ads/campaigns/${campaignId}?tab=leads`,
+    dedupeKey: `ad_lead:${contactId}`,
+  });
 }
 
 // ─── Workflow Engine Event ────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 'use strict';
 import type { NodeImplementation, NodeExecuteResult } from '../node-runner.js';
 import type { NodeConfigField, WorkflowItem, ExecutionContext } from '../../../../src/types/automation.js';
-import { db } from '../../../../infrastructure/database/client.js';
+import { notify } from '../../notifications/producers.service.js';
 
 export const notificationSendInternal: NodeImplementation = {
   type: 'notification.send_internal',
@@ -27,15 +27,13 @@ export const notificationSendInternal: NodeImplementation = {
     const title = config.title as string;
     if (!title) throw new Error('Notification title is required.');
 
-    const notification = await db.notification.create({
-      data: {
-        workspaceId: context.workspaceId,
-        title,
-        body: (config.body as string) || null,
-        type: (config.type as string) || 'info',
-        link: (config.link as string) || null,
-      },
+    const notification = await notify(context.workspaceId, {
+      title,
+      body: (config.body as string) || null,
+      type: (config.type as string) || 'info',
+      link: (config.link as string) || null,
     });
+    if (!notification) throw new Error('Notification could not be created.');
 
     return { output: [{ json: { notificationId: notification.id, title } }] };
   },

@@ -18,7 +18,7 @@
 import crypto from 'node:crypto';
 import { db } from '../../../infrastructure/database/client.js';
 import { emitTrigger } from '../trigger-emitter.service.js';
-import { isNotificationEnabled } from '../notifications/preferences.service.js';
+import { notify } from '../notifications/producers.service.js';
 import {
   DEFAULT_BOOKING_DURATIONS,
   DEFAULT_BOOKING_HOURS,
@@ -476,24 +476,16 @@ export async function captureLead(input: CaptureLeadInput): Promise<CaptureLeadR
     event = { ...event, taskId: task.id };
   }
 
-  // Owner notification through the existing in-app mechanism, honoring the
-  // new-contact preference toggle.
-  try {
-    if (await isNotificationEnabled(input.workspaceId, 'new_contact')) {
-      await db.notification.create({
-        data: {
-          workspaceId: input.workspaceId,
-          title: `New lead from ${sourceLabel}`,
-          body: `${[contact.firstName, contact.lastName].filter(Boolean).join(' ') || email || phone || 'A new contact'} was captured via ${sourceLabel}.`,
-          type: 'new_lead',
-          link: `/crm/contacts/${contact.id}`,
-          read: false,
-        },
-      });
-    }
-  } catch (err) {
-    console.error('[Capture] Owner notification failed:', err);
-  }
+  // Owner notification through the producers service (Slice F): honours
+  // the new-contact preference, dedupes per capture event, broadcasts SSE.
+  await notify(input.workspaceId, {
+    key: 'new_contact',
+    type: 'new_lead',
+    title: `New lead from ${sourceLabel}`,
+    body: `${[contact.firstName, contact.lastName].filter(Boolean).join(' ') || email || phone || 'A new contact'} was captured via ${sourceLabel}.`,
+    link: `/crm/contacts/${contact.id}`,
+    dedupeKey: `new_lead:${event.id}`,
+  });
 
   // Triggers only for an accepted, non-duplicate capture. contact.created
   // only when the contact is actually new; form.submitted only for forms.

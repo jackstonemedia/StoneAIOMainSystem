@@ -23,6 +23,8 @@ interface Section {
 }
 interface TodayPayload {
   sections: Record<string, Section>;
+  timezone?: string | null;
+  timezoneSource?: 'config' | 'viewer' | null;
 }
 interface OnboardingStatus {
   completed: boolean;
@@ -151,7 +153,15 @@ export function TodayQueue() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-[15px] font-semibold tracking-tight text-text-main">Today</h2>
+          <h2 className="text-[15px] font-semibold tracking-tight text-text-main">
+            Today
+            {today.data?.timezone && (
+              <span className="ml-2 text-[11px] font-normal text-text-muted">
+                {today.data.timezone.replace(/_/g, ' ')}
+                {today.data.timezoneSource === 'viewer' ? ' (your browser — set your business time zone in Settings)' : ''}
+              </span>
+            )}
+          </h2>
           <p className="text-[11px] text-text-muted mt-0.5">
             {today.isLoading
               ? 'Loading your next actions…'
