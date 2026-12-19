@@ -1,5 +1,18 @@
 import { db } from '../../../infrastructure/database/client.js';
 
+function pickWritable(data: any) {
+  const out: Record<string, any> = {};
+  for (const k of ['crmContactId', 'name', 'email', 'phone', 'avatarUrl', 'externalId', 'additionalAttributes'] as const) if (data?.[k] !== undefined) out[k] = data[k];
+  return out;
+}
+
+async function assertOwnCrmContact(workspaceId: string, crmContactId: unknown) {
+  if (!crmContactId) return;
+  const row = await db.contact.findFirst({ where: { id: String(crmContactId), workspaceId }, select: { id: true } });
+  if (!row) throw new Error('Contact not found in this workspace');
+}
+
+
 export async function listContacts(workspaceId: string, q?: string) {
   const where: any = { workspaceId };
   if (q) {
@@ -25,15 +38,19 @@ export async function getContact(workspaceId: string, id: string) {
 }
 
 export async function createContact(workspaceId: string, data: any) {
+  const clean = pickWritable(data);
+  await assertOwnCrmContact(workspaceId, clean.crmContactId);
   return db.inboxContact.create({
-    data: { workspaceId, ...data }
+    data: { ...clean, workspaceId }
   });
 }
 
 export async function updateContact(workspaceId: string, id: string, data: any) {
+  const clean = pickWritable(data);
+  await assertOwnCrmContact(workspaceId, clean.crmContactId);
   return db.inboxContact.update({
     where: { id, workspaceId },
-    data
+    data: clean
   });
 }
 
@@ -45,15 +62,15 @@ export async function resolveWidgetContact(workspaceId: string, externalId: stri
   if (existing) {
     return db.inboxContact.update({
       where: { id: existing.id },
-      data: { ...data, lastActivityAt: new Date() }
+      data: { ...pickWritable(data), lastActivityAt: new Date() }
     });
   }
   
   return db.inboxContact.create({
     data: {
+      ...pickWritable(data),
       workspaceId,
       externalId,
-      ...data,
       lastActivityAt: new Date()
     }
   });

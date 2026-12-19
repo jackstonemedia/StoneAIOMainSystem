@@ -88,7 +88,9 @@ export const crmCreateTask: NodeImplementation = {
     }
 
     try {
-      const workspaceId = (config.workspaceId as string) ?? context.workspaceId;
+      // Workspace isolation: node config must never override the
+      // executing workflow's workspace.
+      const workspaceId = context.workspaceId;
 
       const taskData = {
         title: config.title,

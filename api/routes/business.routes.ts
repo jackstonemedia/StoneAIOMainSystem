@@ -76,7 +76,7 @@ router.post('/appointments', async (req, res) => {
 
 router.put('/appointments/:id', async (req, res) => {
   try {
-    const appt = await biz.updateAppointment(req.params.id, req.body);
+    const appt = await biz.updateAppointment(req.params.id, req.workspaceId, req.body);
     res.json(appt);
   } catch (e) {
     err500(res, e);
@@ -85,7 +85,7 @@ router.put('/appointments/:id', async (req, res) => {
 
 router.delete('/appointments/:id', async (req, res) => {
   try {
-    await biz.deleteAppointment(req.params.id);
+    await biz.deleteAppointment(req.params.id, req.workspaceId);
     res.json({ success: true });
   } catch (e) {
     err500(res, e);
@@ -200,6 +200,11 @@ export async function dispatchOutboundMessage({
     where: { id: conversationId },
     include: { contact: true },
   });
+  // Workspace isolation: never dispatch (or mutate) through a
+  // conversation that belongs to another workspace.
+  if (convo?.workspaceId && convo.workspaceId !== workspaceId) {
+    throw new Error('Conversation not found');
+  }
   const activeChannel = channel ?? convo?.channel;
 
   if (activeChannel === 'email' || activeChannel === 'gmail' || activeChannel === 'outlook') {
@@ -543,7 +548,7 @@ router.post('/conversations', async (req, res) => {
     });
 
     if (body?.trim()) {
-      const msg = await biz.sendConversationMessage(convo.id, body.trim(), req.userId ?? 'agent', 'outbound');
+      const msg = await biz.sendConversationMessage(convo.id, body.trim(), req.userId ?? 'agent', 'outbound', req.workspaceId);
       try {
         await dispatchOutboundMessage({
           workspaceId: req.workspaceId,
@@ -570,7 +575,7 @@ router.post('/conversations', async (req, res) => {
 });
 
 router.get('/conversations/:id/messages', async (req, res) => {
-  try { res.json(await biz.getConversationMessages(req.params.id)); }
+  try { res.json(await biz.getConversationMessages(req.params.id, req.workspaceId)); }
   catch (e) { res.json([]); }
 });
 
@@ -583,7 +588,7 @@ router.post('/conversations/:id/messages', async (req, res) => {
     } = req.body;
     if (!msgBody?.trim()) return res.status(400).json({ error: 'body is required' });
 
-    const msg = await biz.sendConversationMessage(req.params.id, msgBody, sender ?? 'agent', direction);
+    const msg = await biz.sendConversationMessage(req.params.id, msgBody, sender ?? 'agent', direction, req.workspaceId);
 
     if (direction === 'outbound') {
       try {
@@ -633,7 +638,9 @@ router.patch('/conversations/bulk', async (req, res) => {
     } else if (action === 'assign') {
       await db.conversation.updateMany({ where, data: { assignedUserId: payload?.assignedUserId ?? null } });
     } else if (action === 'delete') {
-      await db.conversationMessage.deleteMany({ where: { conversationId: { in: conversationIds } } });
+      const own = await db.conversation.findMany({ where, select: { id: true } });
+      const ownIds = own.map((c) => c.id);
+      await db.conversationMessage.deleteMany({ where: { conversationId: { in: ownIds } } });
       await db.conversation.deleteMany({ where });
     }
 
@@ -676,8 +683,11 @@ router.patch('/conversations/:id', async (req, res) => {
 
 router.delete('/conversations/:id', async (req, res) => {
   try {
-    await db.conversationMessage.deleteMany({ where: { conversationId: req.params.id } });
-    await db.conversation.deleteMany({ where: { id: req.params.id, workspaceId: req.workspaceId } });
+    const own = await db.conversation.findFirst({ where: { id: req.params.id, workspaceId: req.workspaceId }, select: { id: true } });
+    if (own) {
+      await db.conversationMessage.deleteMany({ where: { conversationId: own.id } });
+      await db.conversation.deleteMany({ where: { id: own.id, workspaceId: req.workspaceId } });
+    }
     res.json({ success: true });
   } catch (e) { err500(res, e); }
 });
@@ -756,6 +766,13 @@ router.post('/conversations/:id/merge', async (req, res) => {
     const { targetConversationId } = req.body;
     if (!targetConversationId) return res.status(400).json({ error: 'targetConversationId is required' });
 
+    // Both sides must belong to the caller's workspace before anything moves.
+    const [source, target] = await Promise.all([
+      db.conversation.findFirst({ where: { id: req.params.id, workspaceId: req.workspaceId }, select: { id: true } }),
+      db.conversation.findFirst({ where: { id: targetConversationId, workspaceId: req.workspaceId }, select: { id: true } }),
+    ]);
+    if (!source || !target) return res.status(404).json({ error: 'Conversation not found' });
+
     // Move all messages from current conversation to target conversation
     await db.conversationMessage.updateMany({
       where: { conversationId: req.params.id },
@@ -767,8 +784,8 @@ router.post('/conversations/:id/merge', async (req, res) => {
       where: { id: req.params.id, workspaceId: req.workspaceId },
     });
 
-    const targetConvo = await db.conversation.findUnique({
-      where: { id: targetConversationId },
+    const targetConvo = await db.conversation.findFirst({
+      where: { id: targetConversationId, workspaceId: req.workspaceId },
       include: {
         contact: true,
         messages: { orderBy: { createdAt: 'asc' } },

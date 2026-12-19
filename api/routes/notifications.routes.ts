@@ -39,7 +39,7 @@ router.get('/unread-count', async (req, res) => {
   catch (e) { res.json({ count: 0 }); }
 });
 router.post('/:id/read', async (req, res) => {
-  try { await db.notification.update({ where: { id: req.params.id }, data: { read: true } }); res.json({ success: true }); }
+  try { await db.notification.updateMany({ where: { id: req.params.id, workspaceId: req.workspaceId }, data: { read: true } }); res.json({ success: true }); }
   catch (e) { res.json({ success: true }); }
 });
 router.post('/read-all', async (req, res) => {
@@ -47,7 +47,7 @@ router.post('/read-all', async (req, res) => {
   catch (e) { res.json({ success: true }); }
 });
 router.delete('/:id', async (req, res) => {
-  try { await db.notification.delete({ where: { id: req.params.id } }); res.json({ success: true }); }
+  try { await db.notification.deleteMany({ where: { id: req.params.id, workspaceId: req.workspaceId } }); res.json({ success: true }); }
   catch (e) { res.json({ success: true }); }
 });
 
@@ -58,7 +58,7 @@ router.get('/sse', (req, res) => {
   res.setHeader('Connection', 'keep-alive');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.flushHeaders();
-  const client = { res, id: Date.now() };
+  const client = { res, id: Date.now(), workspaceId: req.workspaceId };
   sseClients.add(client);
   const ping = setInterval(() => {
     try { res.write(`event: ping\ndata: {}\n\n`); } catch { clearInterval(ping); sseClients.delete(client); }
@@ -69,6 +69,9 @@ router.get('/sse', (req, res) => {
 export function broadcastSSE(event: string, data: any) {
   const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const client of sseClients) {
+    // Workspace isolation: a payload carrying a workspaceId only reaches
+    // that workspace's clients; unscoped payloads are not broadcast.
+    if (!data?.workspaceId || client.workspaceId !== data.workspaceId) continue;
     try { client.res.write(payload); } catch { sseClients.delete(client); }
   }
 }

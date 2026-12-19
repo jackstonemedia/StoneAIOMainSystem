@@ -75,7 +75,9 @@ export const crmCreateDeal: NodeImplementation = {
     }
 
     try {
-      const workspaceId = (config.workspaceId as string) ?? context.workspaceId;
+      // Workspace isolation: node config must never override the
+      // executing workflow's workspace.
+      const workspaceId = context.workspaceId;
       const userId = (context.userId as string) ?? 'system';
 
       const dealData = {

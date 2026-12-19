@@ -1,5 +1,12 @@
 import { db } from '../../../infrastructure/database/client.js';
 
+function pickWritable(data: any) {
+  const out: Record<string, any> = {};
+  for (const k of ['name', 'content', 'type', 'folder'] as const) if (data?.[k] !== undefined) out[k] = data[k];
+  return out;
+}
+
+
 export async function listCannedResponses(workspaceId: string, q?: string) {
   const where: any = { workspaceId };
   if (q) {
@@ -13,14 +20,14 @@ export async function listCannedResponses(workspaceId: string, q?: string) {
 
 export async function createCannedResponse(workspaceId: string, data: any) {
   return db.cannedResponse.create({
-    data: { workspaceId, ...data },
+    data: { ...pickWritable(data), workspaceId } as any,
   });
 }
 
 export async function updateCannedResponse(workspaceId: string, id: string, data: any) {
   return db.cannedResponse.update({
     where: { id, workspaceId },
-    data,
+    data: pickWritable(data),
   });
 }
 

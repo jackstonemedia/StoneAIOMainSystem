@@ -28,6 +28,13 @@ export const crmCreateNote: NodeImplementation = {
     const contactId = config.contactId as string | undefined;
     const type = (config.type as string) || 'note';
 
+    if (contactId) {
+      const contact = await db.contact.findFirst({
+        where: { id: contactId, workspaceId: context.workspaceId },
+        select: { id: true },
+      });
+      if (!contact) throw new Error('Contact not found in this workspace.');
+    }
     const event = await db.contactEvent.create({
       data: {
         contactId: contactId || undefined,

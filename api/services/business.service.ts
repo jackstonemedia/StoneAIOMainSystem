@@ -672,6 +672,10 @@ export async function getAppointment(id: string, workspaceId: string) {
 
 export async function createAppointment(workspaceId: string, data: any) {
   const { title, description, type, location, contactId, startTime, endTime, status } = data;
+  if (contactId) {
+    const contact = await db.contact.findFirst({ where: { id: contactId, workspaceId }, select: { id: true } });
+    if (!contact) throw new Error('Contact not found in this workspace');
+  }
   const appointment = await db.appointment.create({
     data: {
       workspaceId,
@@ -699,13 +703,24 @@ export async function createAppointment(workspaceId: string, data: any) {
   return appointment;
 }
 
-export async function updateAppointment(id: string, raw: any) {
-  const { contact, ...data } = raw;
+export async function updateAppointment(id: string, workspaceId: string, raw: any) {
+  // Writable-field whitelist: workspaceId/id/timestamps/capture links in
+  // the body must never move or re-parent the appointment.
+  const WRITABLE = ['title', 'description', 'type', 'location', 'contactId', 'startTime', 'endTime', 'status'] as const;
+  const data: Record<string, any> = {};
+  for (const key of WRITABLE) {
+    if (raw?.[key] !== undefined) data[key] = raw[key];
+  }
   if (data.startTime) data.startTime = new Date(data.startTime);
   if (data.endTime) data.endTime = new Date(data.endTime);
+  if (data.contactId) {
+    const contact = await db.contact.findFirst({ where: { id: data.contactId, workspaceId }, select: { id: true } });
+    if (!contact) throw new Error('Contact not found in this workspace');
+  }
 
-  const prev = await db.appointment.findUnique({ where: { id } });
-  const appointment = await db.appointment.update({ where: { id }, data, include: { contact: true } });
+  const prev = await db.appointment.findFirst({ where: { id, workspaceId } });
+  if (!prev) throw new Error('Appointment not found');
+  const appointment = await db.appointment.update({ where: { id: prev.id }, data, include: { contact: true } });
 
   if (prev && prev.status !== appointment.status) {
     if (appointment.status === 'cancelled') {
@@ -731,8 +746,8 @@ export async function updateAppointment(id: string, raw: any) {
   return appointment;
 }
 
-export async function deleteAppointment(id: string) {
-  await db.appointment.delete({ where: { id } });
+export async function deleteAppointment(id: string, workspaceId: string) {
+  await db.appointment.deleteMany({ where: { id, workspaceId } });
 }
 
 // ── Calendar Slot Engine & Booking ──────────────────────────────────────────
@@ -1064,9 +1079,14 @@ export async function listConversations(workspaceId: string, filters: Record<str
   }
 }
 
-export async function getConversationMessages(conversationId: string) {
+export async function getConversationMessages(conversationId: string, workspaceId: string) {
+  const conversation = await db.conversation.findFirst({
+    where: { id: conversationId, workspaceId },
+    select: { id: true },
+  });
+  if (!conversation) return [];
   return db.conversationMessage.findMany({
-    where: { conversationId },
+    where: { conversationId: conversation.id },
     orderBy: { createdAt: 'asc' },
   });
 }
@@ -1076,7 +1096,13 @@ export async function sendConversationMessage(
   body: string,
   sender: string,
   direction: string,
+  workspaceId: string,
 ) {
+  const owned = await db.conversation.findUnique({
+    where: { id: conversationId },
+    select: { id: true, workspaceId: true },
+  });
+  if (!owned || owned.workspaceId !== workspaceId) throw new Error('Conversation not found');
   const msg = await db.conversationMessage.create({
     data: { conversationId, sender: sender ?? 'user', body, direction: direction ?? 'outbound' },
   });

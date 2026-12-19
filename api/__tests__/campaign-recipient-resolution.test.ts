@@ -91,6 +91,11 @@ vi.mock('../../infrastructure/database/client.js', () => ({
         state.segments.find((s: any) => s.id === where.id && s.workspaceId === where.workspaceId) ?? null,
       ),
     },
+    smartList: {
+      findFirst: vi.fn(async ({ where }: any) =>
+        where.id === 'sl_1' && where.workspaceId === state.workspace.id ? { id: 'sl_1' } : null,
+      ),
+    },
   },
 }));
 

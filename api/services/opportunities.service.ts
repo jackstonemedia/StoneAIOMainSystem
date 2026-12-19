@@ -124,6 +124,29 @@ function parseTags(tagsField: any): string[] {
 
 // ── Opportunities CRUD ─────────────────────────────────────────────────────────
 
+
+// Workspace isolation helpers: caller-supplied FK ids must belong to the
+// caller's workspace before they are attached or acted on.
+async function assertOwnContactCompany(workspaceId: string, contactId: unknown, companyId: unknown): Promise<void> {
+  if (contactId) {
+    const row = await db.contact.findFirst({ where: { id: String(contactId), workspaceId }, select: { id: true } });
+    if (!row) throw new Error('Contact not found in this workspace');
+  }
+  if (companyId) {
+    const row = await db.company.findFirst({ where: { id: String(companyId), workspaceId }, select: { id: true } });
+    if (!row) throw new Error('Company not found in this workspace');
+  }
+}
+async function assertOwnPipelineId(workspaceId: string, pipelineId: unknown): Promise<void> {
+  if (!pipelineId) return;
+  const row = await db.pipeline.findFirst({ where: { id: String(pipelineId), workspaceId }, select: { id: true } });
+  if (!row) throw new Error('Pipeline not found in this workspace');
+}
+async function assertOwnDeal(dealId: string, workspaceId: string): Promise<void> {
+  const row = await db.deal.findFirst({ where: { id: dealId, workspaceId }, select: { id: true } });
+  if (!row) throw new Error('Opportunity not found');
+}
+
 export async function listOpportunities(workspaceId: string, params: ListOpportunitiesParams) {
   // Ensure default pipeline exists
   await ensureDefaultPipeline(workspaceId);
@@ -342,6 +365,7 @@ export async function createOpportunity(workspaceId: string, userId: string, dat
   if (!stage || stage.pipeline.workspaceId !== workspaceId) {
     throw new Error('Invalid pipeline stage');
   }
+  await assertOwnContactCompany(workspaceId, data.contactId, data.companyId);
 
   // Validate required fields for this stage
   const requiredFields = parseJsonSafe<string[]>(stage.requiredFieldsJson, []);
@@ -570,6 +594,7 @@ export async function updateOpportunity(id: string, workspaceId: string, userId:
   if (raw.source !== undefined) updateData.source = raw.source;
   if (raw.contactId !== undefined) updateData.contactId = raw.contactId || null;
   if (raw.companyId !== undefined) updateData.companyId = raw.companyId || null;
+  await assertOwnContactCompany(workspaceId, updateData.contactId, updateData.companyId);
   if (raw.description !== undefined) updateData.description = raw.description;
   if (raw.wonLostReason !== undefined) updateData.wonLostReason = raw.wonLostReason;
   if (raw.wonLostNotes !== undefined) updateData.wonLostNotes = raw.wonLostNotes;
@@ -740,7 +765,9 @@ export async function moveOpportunityPipeline(id: string, workspaceId: string, u
 }
 
 export async function deleteOpportunity(id: string, workspaceId: string) {
-  await db.opportunityActivityLog.deleteMany({ where: { dealId: id } });
+  // Verify ownership BEFORE touching child rows.
+  await assertOwnDeal(id, workspaceId);
+  await db.opportunityActivityLog.deleteMany({ where: { dealId: id, workspaceId } });
   await db.opportunityLineItem.deleteMany({ where: { dealId: id } });
   await db.deal.delete({ where: { id, workspaceId } });
 }
@@ -765,8 +792,9 @@ export async function bulkOpportunities(workspaceId: string, userId: string, act
   });
 
   if (action === 'delete') {
-    await db.opportunityActivityLog.deleteMany({ where: { dealId: { in: uniqueIds } } });
-    await db.opportunityLineItem.deleteMany({ where: { dealId: { in: uniqueIds } } });
+    const ownIds = [...existingIds];
+    await db.opportunityActivityLog.deleteMany({ where: { dealId: { in: ownIds }, workspaceId } });
+    await db.opportunityLineItem.deleteMany({ where: { dealId: { in: ownIds } } });
     const res = await db.deal.deleteMany({ where: { id: { in: uniqueIds }, workspaceId } });
     return result(res.count, missingIds);
   }
@@ -1013,7 +1041,8 @@ export async function exportOpportunities(workspaceId: string, filters: any = {}
 
 // ── Line Items ─────────────────────────────────────────────────────────────────
 
-export async function listLineItems(dealId: string) {
+export async function listLineItems(dealId: string, workspaceId: string) {
+  await assertOwnDeal(dealId, workspaceId);
   return db.opportunityLineItem.findMany({
     where: { dealId },
     orderBy: { createdAt: 'asc' }
@@ -1021,6 +1050,7 @@ export async function listLineItems(dealId: string) {
 }
 
 export async function createLineItem(dealId: string, workspaceId: string, userId: string, data: any) {
+  await assertOwnDeal(dealId, workspaceId);
   const qty = parseFloat(String(data.quantity)) || 1;
   const unitPrice = parseFloat(String(data.unitPrice)) || 0;
   const subtotal = qty * unitPrice;
@@ -1043,6 +1073,7 @@ export async function createLineItem(dealId: string, workspaceId: string, userId
 }
 
 export async function updateLineItem(itemId: string, dealId: string, workspaceId: string, userId: string, data: any) {
+  await assertOwnDeal(dealId, workspaceId);
   const existing = await db.opportunityLineItem.findUnique({ where: { id: itemId } });
   if (!existing || existing.dealId !== dealId) throw new Error('Line item not found');
 
@@ -1067,7 +1098,8 @@ export async function updateLineItem(itemId: string, dealId: string, workspaceId
 }
 
 export async function deleteLineItem(itemId: string, dealId: string, workspaceId: string, userId: string) {
-  await db.opportunityLineItem.delete({ where: { id: itemId } });
+  await assertOwnDeal(dealId, workspaceId);
+  await db.opportunityLineItem.deleteMany({ where: { id: itemId, dealId } });
   await recalculateDealAmount(dealId, workspaceId, userId);
 }
 
@@ -1075,8 +1107,8 @@ async function recalculateDealAmount(dealId: string, workspaceId: string, userId
   const items = await db.opportunityLineItem.findMany({ where: { dealId } });
   const total = items.reduce((s, i) => s + (i.subtotal || 0), 0);
 
-  await db.deal.update({
-    where: { id: dealId },
+  await db.deal.updateMany({
+    where: { id: dealId, workspaceId },
     data: { amount: total }
   });
 
@@ -1270,16 +1302,28 @@ export async function deletePipeline(id: string, workspaceId: string, reassignme
   const totalPipelines = await db.pipeline.count({ where: { workspaceId } });
   if (totalPipelines <= 1) throw new Error('Cannot delete the only remaining pipeline');
 
+  if (reassignmentStageId) {
+    const target = await db.pipelineStage.findFirst({
+      where: { id: reassignmentStageId, pipeline: { workspaceId } },
+      select: { id: true },
+    });
+    if (!target) throw new Error('Reassignment stage not found in this workspace');
+  }
   const stageIds = p.stages.map(s => s.id);
-  const dealsCount = await db.deal.count({ where: { pipelineStageId: { in: stageIds } } });
+  const dealsCount = await db.deal.count({ where: { pipelineStageId: { in: stageIds }, workspaceId } });
 
   if (dealsCount > 0) {
     if (!reassignmentStageId) {
       throw new Error(`Pipeline contains ${dealsCount} opportunities. Please choose a reassignment stage.`);
     }
+    const target = await db.pipelineStage.findFirst({
+      where: { id: reassignmentStageId, pipeline: { workspaceId } },
+      select: { id: true },
+    });
+    if (!target) throw new Error('Reassignment stage not found in this workspace');
     await db.deal.updateMany({
-      where: { pipelineStageId: { in: stageIds } },
-      data: { pipelineStageId: reassignmentStageId }
+      where: { pipelineStageId: { in: stageIds }, workspaceId },
+      data: { pipelineStageId: target.id }
     });
   }
 
@@ -1299,8 +1343,10 @@ export async function deletePipeline(id: string, workspaceId: string, reassignme
 
 export async function reorderStages(pipelineId: string, stageIds: string[]) {
   for (let i = 0; i < stageIds.length; i++) {
-    await db.pipelineStage.update({
-      where: { id: stageIds[i] },
+    // Scoped to the (already workspace-verified) pipeline: foreign
+    // stage ids simply do not match.
+    await db.pipelineStage.updateMany({
+      where: { id: stageIds[i], pipelineId },
       data: { order: i }
     });
   }
@@ -1338,9 +1384,17 @@ export async function updateStage(stageId: string, data: any) {
   });
 }
 
-export async function deleteStage(stageId: string, reassignmentStageId?: string) {
-  const stage = await db.pipelineStage.findUnique({ where: { id: stageId } });
+export async function deleteStage(stageId: string, reassignmentStageId?: string, workspaceId?: string) {
+  const stage = await db.pipelineStage.findUnique({ where: { id: stageId }, include: { pipeline: true } });
   if (!stage) return;
+  if (workspaceId && stage.pipeline.workspaceId !== workspaceId) throw new Error('Stage not found');
+  if (reassignmentStageId && workspaceId) {
+    const target = await db.pipelineStage.findFirst({
+      where: { id: reassignmentStageId, pipeline: { workspaceId } },
+      select: { id: true },
+    });
+    if (!target) throw new Error('Reassignment stage not found in this workspace');
+  }
 
   const dealsCount = await db.deal.count({ where: { pipelineStageId: stageId } });
   if (dealsCount > 0) {
@@ -1374,6 +1428,7 @@ export async function listWonLostReasons(workspaceId: string, pipelineId?: strin
 }
 
 export async function createWonLostReason(workspaceId: string, data: any) {
+  await assertOwnPipelineId(workspaceId, data.pipelineId);
   return db.wonLostReason.create({
     data: {
       workspaceId,
@@ -1385,6 +1440,7 @@ export async function createWonLostReason(workspaceId: string, data: any) {
 }
 
 export async function updateWonLostReason(id: string, workspaceId: string, data: any) {
+  await assertOwnPipelineId(workspaceId, data.pipelineId);
   return db.wonLostReason.update({
     where: { id, workspaceId },
     data: {
@@ -1413,6 +1469,7 @@ export async function listCustomFields(workspaceId: string, pipelineId?: string)
 }
 
 export async function createCustomField(workspaceId: string, data: any) {
+  await assertOwnPipelineId(workspaceId, data.pipelineId);
   const count = await db.customField.count({ where: { workspaceId, entityType: 'deal' } });
   return db.customField.create({
     data: {
@@ -1430,6 +1487,7 @@ export async function createCustomField(workspaceId: string, data: any) {
 }
 
 export async function updateCustomField(id: string, workspaceId: string, data: any) {
+  await assertOwnPipelineId(workspaceId, data.pipelineId);
   return db.customField.update({
     where: { id, workspaceId },
     data: {
@@ -1580,6 +1638,7 @@ export async function listSavedViews(workspaceId: string, pipelineId?: string) {
 }
 
 export async function createSavedView(workspaceId: string, data: any) {
+  await assertOwnPipelineId(workspaceId, data.pipelineId);
   if (data.isDefault) {
     await db.opportunitySavedView.updateMany({
       where: { workspaceId, isDefault: true },

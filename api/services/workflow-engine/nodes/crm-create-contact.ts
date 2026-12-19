@@ -85,7 +85,9 @@ export const crmCreateContact: NodeImplementation = {
     }
 
     try {
-      const workspaceId = (config.workspaceId as string) ?? context.workspaceId;
+      // Workspace isolation: node config must never override the
+      // executing workflow's workspace.
+      const workspaceId = context.workspaceId;
 
       const contact = await createContact(workspaceId, {
         email: config.email,

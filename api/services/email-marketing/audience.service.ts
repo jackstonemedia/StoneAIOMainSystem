@@ -107,6 +107,8 @@ export async function addContactToList(
 ) {
   const list = await db.emailList.findFirst({ where: { id: listId, workspaceId } });
   if (!list) throw new Error('List not found');
+  const contact = await db.contact.findFirst({ where: { id: contactId, workspaceId }, select: { id: true } });
+  if (!contact) throw new Error('Contact not found in this workspace');
 
   const status: SubscriptionStatus = list.doubleOptIn
     ? SubscriptionStatus.PENDING_CONFIRMATION

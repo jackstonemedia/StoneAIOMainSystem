@@ -83,6 +83,13 @@ export const calendarTools: ToolDefinition[] = [
       },
       ctx
     ) => {
+      if (args.contactId) {
+        const contact = await db.contact.findFirst({
+          where: { id: args.contactId, workspaceId: ctx.workspaceId },
+          select: { id: true },
+        });
+        if (!contact) throw new Error('Contact not found in this workspace.');
+      }
       const appointment = await db.appointment.create({
         data: {
           workspaceId: ctx.workspaceId,

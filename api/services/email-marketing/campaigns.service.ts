@@ -53,6 +53,25 @@ export async function deleteTemplate(workspaceId: string, templateId: string) {
 
 // ── Campaign CRUD ─────────────────────────────────────────────────────────────
 
+async function assertOwnAudienceRefs(
+  workspaceId: string,
+  refs: { listId?: string | null; segmentId?: string | null; smartListId?: string | null },
+): Promise<void> {
+  if (refs.listId) {
+    const row = await db.emailList.findFirst({ where: { id: refs.listId, workspaceId }, select: { id: true } });
+    if (!row) throw new Error('List not found in this workspace');
+  }
+  if (refs.segmentId) {
+    const row = await db.segment.findFirst({ where: { id: refs.segmentId, workspaceId }, select: { id: true } });
+    if (!row) throw new Error('Segment not found in this workspace');
+  }
+  if (refs.smartListId) {
+    const row = await db.smartList.findFirst({ where: { id: refs.smartListId, workspaceId }, select: { id: true } });
+    if (!row) throw new Error('Smart list not found in this workspace');
+  }
+}
+
+
 export async function createCampaign(
   workspaceId: string,
   data: {
@@ -71,6 +90,7 @@ export async function createCampaign(
   // other caller in one place.
   const { assertPlan } = await import('../../middleware/plan-guard.js');
   await assertPlan(workspaceId, EMAIL_AND_AUTOMATION_PLAN);
+  await assertOwnAudienceRefs(workspaceId, data);
   return db.campaign.create({
     data: {
       workspaceId,
@@ -293,6 +313,7 @@ export async function updateCampaign(
     select: { status: true },
   });
   if (!campaign) throw new Error('Campaign not found');
+  await assertOwnAudienceRefs(workspaceId, data);
 
   return db.campaign.updateMany({
     where: { id: campaignId, workspaceId },
@@ -475,6 +496,8 @@ export async function sendCampaign(
     where: { id: campaignId, workspaceId },
   });
   if (!campaign) throw new Error('Campaign not found');
+  // Defense in depth for rows written before audience validation existed.
+  await assertOwnAudienceRefs(workspaceId, campaign as any);
   if (campaign.status === CampaignStatus.CANCELLED) throw new Error('Campaign is cancelled');
 
   if (campaign.status === CampaignStatus.SENDING) {
