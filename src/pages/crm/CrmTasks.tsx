@@ -71,7 +71,7 @@ export default function CrmTasks() {
   // ── Tabs & filters ────────────────────────────────────────────────────────
   const [activeTab, setActiveTab] = useState<'all' | 'today' | 'upcoming' | 'completed'>('all');
   const [panelOpen, setPanelOpen] = useState<'new_task' | 'edit_task' | 'filter' | 'manage' | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '');
   const [sortDropdownOpen, setSortDropdownOpen] = useState(false);
   const [sortConfig, setSortConfig] = useState<{ field: string; dir: 'asc' | 'desc' } | null>(null);
   const [filters, setFilters] = useState<{ field: string; operator: string; value: string }[]>([]);

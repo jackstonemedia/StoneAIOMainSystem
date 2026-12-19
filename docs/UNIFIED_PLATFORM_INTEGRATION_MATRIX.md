@@ -21,7 +21,7 @@ Modules: **CRM** contacts/deals/tasks · **CAP** Lead Capture Kit ·
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | **CRM** | — | ◐ | ◐ | ✓ | ✓ | ✓ | ✓ | ✓ | ◐ | — | ◐ | — | ✓ | ✓ | ◐ |
 | **CAP** | ✓ | — | ◐ | ◐ | ✓ | ✓ | ✓ | ◐ | — | — | ◐ | — | ✓ | ✓ | ✓ |
-| **CONV** | ✓ | — | — | ◐ | ◐ | ◐ | ◐ | ✗¹ | — | — | ◐ | — | ✓ | ✓ | ◐² |
+| **CONV** | ✓ | — | — | ◐ | ◐ | ◐ | ◐ | ◐¹ | — | — | ◐ | — | ✓ | ✓ | ◐² |
 | **EML** | ✓ | — | ◐ | — | ✓ | ◐ | — | ✓ | ✓ | ◐ | ◐ | — | ◐ | ✓ | ◐² |
 | **EMA** | ✓ | ◐ | ◐ | ✓ | — | ◐ | ✓ | ◐ | ✓ | ◐ | ◐ | — | ◐ | ✓ | ◐² |
 | **WF** | ✓ | ◐ | ◐ | ◐ | ◐ | — | ✗ | ✓ | ✗ | — | ✓ | — | ◐ | ✓ | ◐ |
@@ -34,9 +34,10 @@ Modules: **CRM** contacts/deals/tasks · **CAP** Lead Capture Kit ·
 | **DSH** | ✓ | ✓ | ✓ | ◐ | ◐ | ◐ | ✓ | ◐ | ◐ | ✓ | ✓ | ◐ | — | — | — |
 | **SET** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | ◐² |
 
-¹ Conversation copilot UI calls unmounted `/api/conversations/copilot/*`
-— broken (audit gap #1). Assistant can read/reply via tools (◐ overall
-for AI→CONV), but the in-thread copilot path is ✗.
+¹ Conversation copilot fixed in Unified Slice A (§12.64):
+`/api/conversations/copilot/*` mounted outside the legacy-AI flag,
+workspace-scoped, honest AI-not-configured error in dev (no DeepInfra key
+locally); live Qwen proof still owed in production. ◐ until that proof.
 ² Gmail-dependent: code-complete, live send/arrival proof owed.
 ³ Exa key not yet set — web search honestly unavailable.
 ⁴ Stripe code-complete, live products/webhook/checkout proof owed.
@@ -52,7 +53,10 @@ EML ✓ audience from contacts/lists/segments. CAL ✓ contact appointments
 tab + booking creates contact. AI ✓ 22 CRM tools. CAP ◐ contacts can be
 source-attributed but CRM doesn't manage capture sources (Settings does).
 CONV ◐ contact thread history exists via unified inbox; which store a
-thread lives in depends on channel. BILL ◐ payment-intent/invoice per
+thread lives in depends on channel. ContactDetail Email tab now sends for
+real via Gmail conversation dispatch (Slice A; honest error, no fake
+'Emailed/Texted' log, no SMS option); Cmd-K global search is
+workspace-scoped across CRM/CONV/CAL/documents (Slice A). BILL ◐ payment-intent/invoice per
 contact exists; no subscription state on contact. NTF ◐ producers
 unverified. EXT ◐ Gmail send to contact; SMS/Meta gated.
 
@@ -66,7 +70,7 @@ Assistant has no capture-source tools. EXT ✓ public form/webhook/QR on
 the business's own surfaces (by design, no Stone AIO-branded page).
 
 **CONV →** CRM ✓ thread↔contact linking, notes/tasks from thread.
-AI ✗¹ copilot broken (above); ◐ via Assistant tools from the other
+AI ◐¹ copilot mounted (Slice A, above); Assistant tools from the other
 direction. EMA ✓ reply can stop sequences (stop-on-reply) and, since
 Unified Slice B, `conversation.message_received` is a CONVERSATION_REPLY
 automation trigger. WF ◐ same events reach workflow
@@ -148,7 +152,7 @@ live proof owed.
 
 ## Top integration gaps (ranked)
 
-1. CONV→AI copilot broken (unmounted route) — user-visible error.
+1. ~~CONV→AI copilot broken (unmounted route)~~ — fixed Unified Slice A (§12.64); live Qwen proof owed.
 2. AI→CAP and AI→FBK/ACC missing — Assistant can't operate capture,
    feedback, or beta admin; dogfooding has manual seams.
 3. WF→CAL/BILL action nodes missing; EMA↔WF no cross-enrolment —

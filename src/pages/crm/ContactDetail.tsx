@@ -27,7 +27,9 @@ export default function ContactDetail() {
   const { toast } = useToast();
 
   const [activeTab, setActiveTab] = useState('activity');
-  const [commsTab, setCommsTab] = useState<'sms' | 'email' | 'internal'>('internal');
+  const [commsTab, setCommsTab] = useState<'email' | 'internal'>('internal');
+  const [emailSubject, setEmailSubject] = useState('');
+  const [scheduleRequestKey, setScheduleRequestKey] = useState(0);
   const [commsText, setCommsText] = useState('');
   
   const [hideEmptyFields, setHideEmptyFields] = useState(false);
@@ -92,11 +94,13 @@ export default function ContactDetail() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
           type, 
-          title: type === 'note' ? 'Left a Note' : 
-                 type === 'internal_comment' ? 'Added Internal Comment' : 
+          // Only notes/internal comments (and, after a real send, the
+          // email record below) are logged here — never a fake
+          // 'Emailed/Texted' activity for a message that did not send.
+          title: type === 'note' ? 'Left a Note' :
+                 type === 'internal_comment' ? 'Added Internal Comment' :
                  type === 'email' ? `Emailed ${contact.email || 'Contact'}` :
-                 type === 'sms' ? `Texted ${contact.phone || 'Contact'}` :
-                 `Sent ${type.toUpperCase()}`, 
+                 `Logged ${type}`, 
           content, 
           metadata 
         })
@@ -113,9 +117,65 @@ export default function ContactDetail() {
     onError: () => toast('error', 'Failed to log activity')
   });
 
+  // Real Gmail send (Unified Slice A): creates an email conversation and
+  // dispatches through the connected Gmail account via the existing
+  // conversations service. No connected Gmail (or no contact email) is an
+  // honest error from the server — nothing is logged as sent.
+  const sendEmail = useMutation({
+    mutationFn: async () => {
+      const plain = commsText
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/p>/gi, '\n\n')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&nbsp;/g, ' ')
+        .trim();
+      const res = await apiFetch('/api/business/conversations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contactId: id,
+          channel: 'email',
+          subject: emailSubject.trim() || '(no subject)',
+          body: plain,
+          to: contact.email,
+        }),
+      });
+      return res.json();
+    },
+    onSuccess: async () => {
+      // Record the (now truthful) email activity for the center canvas.
+      try {
+        await apiFetch(`/api/crm/contacts/${id}/events`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'email',
+            title: `Emailed ${contact.email}`,
+            content: commsText,
+            metadata: { subject: emailSubject.trim() || '(no subject)' },
+          }),
+        });
+      } catch { /* email sent; activity record is best-effort */ }
+      qc.invalidateQueries({ queryKey: ['contact-events', id] });
+      qc.invalidateQueries({ queryKey: ['contact', id, 'timeline'] });
+      setCommsText('');
+      setEmailSubject('');
+      toast('success', 'Email sent', `Sent to ${contact.email} via Gmail`);
+    },
+    onError: (err: any) => toast('error', 'Email not sent', err?.message || 'Could not send email'),
+  });
+
   const handleSend = () => {
-    if (!commsText.trim()) return;
-    addEvent.mutate({ type: commsTab === 'internal' ? 'internal_comment' : commsTab, content: commsText });
+    if (!commsText.replace(/<[^>]+>/g, '').trim()) return;
+    if (commsTab === 'email') {
+      if (!contact.email) {
+        toast('error', 'Email not sent', 'This contact has no email address.');
+        return;
+      }
+      sendEmail.mutate();
+      return;
+    }
+    addEvent.mutate({ type: 'internal_comment', content: commsText });
   };
 
   const updateContact = useMutation({
@@ -263,10 +323,9 @@ export default function ContactDetail() {
       {/* Fixed Action Buttons - Overlaying Global Banner */}
       <div className="fixed top-2.5 right-6 z-[60] flex items-center gap-2">
         {[
-          { icon: Phone, color: 'text-black bg-white hover:opacity-90', title: 'Email Contact', action: () => { if (contact.email) window.location.href = `mailto:${contact.email}`; } },
-          { icon: Mail, color: 'text-text-muted bg-surface hover:text-white hover:border-white border border-border', title: 'Send Email', action: () => { if (contact.email) window.location.href = `mailto:${contact.email}`; } },
-          { icon: Clock, color: 'text-text-muted bg-surface hover:text-amber-500 hover:border-amber-500 border border-border', title: 'Schedule Meeting', action: () => toast('info', 'Calendar Integration Required') },
-          { icon: CheckCircle2, color: 'text-text-muted bg-surface hover:text-emerald-500 hover:border-emerald-500 border border-border', title: 'View Tasks', action: () => { setActiveTab('tasks'); } }
+          { icon: Mail, color: 'text-black bg-white hover:opacity-90', title: 'Send Email', action: () => setCommsTab('email') },
+          { icon: Clock, color: 'text-text-muted bg-surface hover:text-amber-500 hover:border-amber-500 border border-border', title: 'Schedule Meeting', action: () => { setRightTab('appointments'); setIsRightPanelOpen(true); setScheduleRequestKey(k => k + 1); } },
+          { icon: CheckCircle2, color: 'text-text-muted bg-surface hover:text-emerald-500 hover:border-emerald-500 border border-border', title: 'View Tasks', action: () => { setRightTab('tasks'); setIsRightPanelOpen(true); } }
         ].map((btn, i) => (
           <button key={i} title={btn.title} onClick={btn.action} className={`w-9 h-9 rounded-[6px] flex items-center justify-center transition-all card-hover-lift shadow-sm backdrop-blur-md ${btn.color}`}>
             <btn.icon className="w-4 h-4" />
@@ -607,6 +666,7 @@ export default function ContactDetail() {
           <div className="border-t border-border bg-transparent flex flex-col shrink-0">
             <div className="flex items-center border-b border-border px-5 pt-3 gap-6">
               {[
+                { id: 'email', label: 'Email' },
                 { id: 'internal', label: 'Internal Comment' }
               ].map(t => (
                 <button 
@@ -618,18 +678,15 @@ export default function ContactDetail() {
                 </button>
               ))}
               <div className="flex-1 flex justify-end pb-3 items-center gap-3">
-                 {commsTab === 'sms' && (
-                   <span className="text-[12px] text-text-muted font-medium mr-1">Segs: {Math.max(1, Math.ceil(commsText.replace(/<[^>]*>?/gm, '').length / 160))}</span>
-                 )}
                  <button onClick={() => setCommsText('')} className="px-4 py-1.5 border-none rounded-[6px] text-[12px] font-bold text-white transition-opacity bg-primary hover:bg-primary-hover shadow-sm">
                    Clear
                  </button>
                  <button 
                    onClick={handleSend}
-                   disabled={addEvent.isPending || !commsText.trim()}
+                   disabled={addEvent.isPending || sendEmail.isPending || !commsText.replace(/<[^>]+>/g, '').trim()}
                    className="px-4 py-1.5 rounded-[6px] text-[12px] font-bold text-white transition-opacity bg-primary hover:bg-primary-hover disabled:opacity-50 flex items-center gap-1.5 shadow-sm"
                  >
-                   {addEvent.isPending ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : 'Log'}
+                   {(addEvent.isPending || sendEmail.isPending) ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : commsTab === 'email' ? 'Send Email' : 'Log'}
                    <ChevronDown className="w-3.5 h-3.5 ml-0.5 border-l border-white/20 pl-1" />
                  </button>
               </div>
@@ -639,7 +696,7 @@ export default function ContactDetail() {
               {commsTab === 'email' && (
                 <div className="flex items-center gap-3 border-b border-border/50 pb-2">
                   <span className="text-[13px] text-text-muted font-bold shrink-0">Subject:</span>
-                  <input type="text" placeholder="Enter subject line" className="flex-1 bg-transparent border-none text-[13px] font-medium text-text-main focus:outline-none placeholder:text-text-muted/50" />
+                  <input type="text" value={emailSubject} onChange={e => setEmailSubject(e.target.value)} placeholder={`Subject — to ${contact.email || 'no email on file'}`} className="flex-1 bg-transparent border-none text-[13px] font-medium text-text-main focus:outline-none placeholder:text-text-muted/50" />
                 </div>
               )}
               <div className="w-full">
@@ -647,7 +704,7 @@ export default function ContactDetail() {
                   content={commsText}
                   onChange={(html) => setCommsText(html)}
                   minHeight="min-h-[100px]"
-                  placeholder={commsTab === 'internal' ? "Start typing to log a note..." : commsTab === 'email' ? "Start typing an email..." : "Type a message..."}
+                  placeholder={commsTab === 'internal' ? "Start typing to log a note..." : "Start typing an email — sends via your connected Gmail..."}
                 />
               </div>
             </div>
@@ -828,7 +885,7 @@ export default function ContactDetail() {
 
                 {rightTab === 'appointments' && id && (
                   <div className="h-full">
-                    <ContactAppointmentsTab contactId={id} />
+                    <ContactAppointmentsTab contactId={id} createRequestKey={scheduleRequestKey} contactName={contact.name} />
                   </div>
                 )}
 

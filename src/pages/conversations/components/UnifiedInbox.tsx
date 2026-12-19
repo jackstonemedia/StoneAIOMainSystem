@@ -11,13 +11,16 @@
  * chat from the same person into one thread) is item 1.23, a
  * follow-up; until then the same person can appear as two threads.
  *
- * Out of scope for this view (stated, not hidden): the legacy thread
- * pane's template picker, AI reply, and bulk actions are not wired
- * here yet — the components stay in the repo for a follow-up.
+ * Copilot (Unified Slice A): legacy-store threads get Draft reply /
+ * Summarize / Action items via POST /api/conversations/copilot/* —
+ * the ThreadInfoPanel that used to call it is no longer routed, so the
+ * actions live here in the live thread view. Template picker and bulk
+ * actions remain unwired (stated, not hidden).
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Send, MessageSquare, Mail, MessageCircle, Globe, Plus, Archive, ArchiveRestore, Clock } from 'lucide-react';
+import { Send, MessageSquare, Mail, MessageCircle, Globe, Plus, Archive, ArchiveRestore, Clock, Sparkles, FileText, CheckSquare, Loader2 } from 'lucide-react';
+import { apiFetch } from '../../../lib/apiClient';
 import { useUser } from '@clerk/react';
 import { getSelectedWorkspaceId } from '../../../lib/workspaceSelection';
 import { loadDraft, saveDraft, clearDraft, type DraftScope } from '../../../lib/inboxDrafts';
@@ -50,6 +53,8 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   const [sendError, setSendError] = useState<string | null>(null);
   const [patchError, setPatchError] = useState<string | null>(null);
   const [showNew, setShowNew] = useState(false);
+  const [copilotOutput, setCopilotOutput] = useState<{ title: string; content: string } | null>(null);
+  const [copilotLoading, setCopilotLoading] = useState(false);
 
   // Drafts are per-thread (workspace:user:source:id) — one shared
   // draft across threads was a wrong-recipient risk (Slice 5).
@@ -70,6 +75,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   // Switching threads loads that thread's draft (never the last one's).
   useEffect(() => {
     setDraft(draftScope ? loadDraft(draftScope) : '');
+    setCopilotOutput(null);
     setSendError(null);
     setPatchError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -185,6 +191,36 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   });
 
   const snoozeUntil = (hours: number) => new Date(Date.now() + hours * 3600_000).toISOString();
+
+  // Conversations copilot — legacy-store threads only (the service reads
+  // Conversation rows). Draft lands in the reply box for review; nothing
+  // sends without the user pressing Send. Errors are shown verbatim.
+  const runCopilot = async (action: 'draft' | 'summarize' | 'action-items') => {
+    if (!selected || selected.source !== 'legacy') return;
+    setCopilotLoading(true);
+    setCopilotOutput(null);
+    try {
+      const res = await apiFetch(`/api/conversations/copilot/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conversationId: selected.id }),
+      });
+      const body = await res.json();
+      if (action === 'draft') {
+        updateDraft(body.draft ?? '');
+        setCopilotOutput({ title: 'Smart Reply Draft', content: 'Draft inserted into the reply box below — review before sending.' });
+      } else {
+        setCopilotOutput({
+          title: action === 'summarize' ? 'Thread Summary' : 'Extracted Action Items',
+          content: body.summary ?? body.actionItems ?? '',
+        });
+      }
+    } catch (err: any) {
+      setCopilotOutput({ title: 'Copilot error', content: err?.message || 'Copilot request failed' });
+    } finally {
+      setCopilotLoading(false);
+    }
+  };
 
   return (
     <div className="flex-1 overflow-hidden w-full bg-bg relative z-10 flex min-h-0">
@@ -336,6 +372,30 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
               )}
               {patchError && <span className="text-[12px] text-red-400">{patchError}</span>}
             </div>
+
+            {selected.source === 'legacy' && (
+              <div className="px-5 py-2 border-b border-border/50 flex flex-wrap items-center gap-2 shrink-0">
+                <span className="text-[12px] font-semibold text-text-muted flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5" /> Copilot
+                </span>
+                <button onClick={() => runCopilot('draft')} disabled={copilotLoading} className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border text-[12px] font-semibold text-text-muted hover:text-text-main disabled:opacity-50">
+                  <Sparkles className="w-3.5 h-3.5" /> Generate Suggested Reply
+                </button>
+                <button onClick={() => runCopilot('summarize')} disabled={copilotLoading} className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border text-[12px] font-semibold text-text-muted hover:text-text-main disabled:opacity-50">
+                  <FileText className="w-3.5 h-3.5" /> Summarize Conversation
+                </button>
+                <button onClick={() => runCopilot('action-items')} disabled={copilotLoading} className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border text-[12px] font-semibold text-text-muted hover:text-text-main disabled:opacity-50">
+                  <CheckSquare className="w-3.5 h-3.5" /> Extract Action Items
+                </button>
+                {copilotLoading && <Loader2 className="w-4 h-4 animate-spin text-text-muted" />}
+              </div>
+            )}
+            {copilotOutput && (
+              <div className="mx-5 mt-3 p-3 bg-surface border border-primary/30 rounded-xl shrink-0">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-primary mb-1">{copilotOutput.title}</p>
+                <p className="text-[13px] text-text-main whitespace-pre-wrap leading-relaxed">{copilotOutput.content}</p>
+              </div>
+            )}
 
             <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3 min-h-0">
               {messages.map((m) => (
