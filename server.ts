@@ -69,6 +69,8 @@ import { requireTwoFactorVerified } from './api/middleware/requireTwoFactor.js';
 import inboxRouter from './api/routes/inbox.routes.js';
 import inboxWidgetRouter from './api/routes/inbox-widget.routes.js';
 import inboxCopilotRouter from './api/routes/inbox-copilot.routes.js';
+import conversationCopilotRouter from './api/routes/conversation-copilot.routes.js';
+import searchRouter from './api/routes/search.routes.js';
 
 // ── Channel routes + webhook handlers + realtime ─────────────────────────────
 import channelsRouter from './api/routes/channels.routes.js';
@@ -375,6 +377,12 @@ async function startServer() {
   if (FEATURES.legacyAi) app.use('/api/ai',             aiLimiter, aiRouter);
   if (FEATURES.legacyAi) app.use('/api/ai/actions',     aiActionsRouter);
   if (FEATURES.legacyAi) app.use('/api/workflow-ai',    aiLimiter, workflowAiRouter);
+  // Conversations copilot (Unified Slice A): mounted unconditionally —
+  // the in-thread UI calls it regardless of the legacy-AI flag, and it
+  // must precede the legacy chat router mounted at /api/conversations.
+  app.use('/api/conversations/copilot', aiLimiter, conversationCopilotRouter);
+  // Global search (Cmd-K): workspace-scoped, see search.service.ts.
+  app.use('/api/search', searchRouter);
   if (FEATURES.legacyAi) app.use('/api/conversations',  aiLimiter, chatRouter);
   app.use('/api/crm/actions',    crmActionsRouter);
   if (FEATURES.assistant) app.use('/api/assistant', aiLimiter, assistantRouter);

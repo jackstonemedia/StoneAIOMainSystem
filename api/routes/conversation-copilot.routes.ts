@@ -3,6 +3,16 @@ import { conversationCopilotService } from '../services/conversation-copilot.ser
 
 const router = Router();
 
+// Cross-workspace / missing conversation reads as 404 (no existence leak);
+// AI-not-configured and budget failures surface their honest message.
+function copilotError(res: any, err: any) {
+  const msg = err?.message || 'Internal error';
+  if (msg === 'Conversation not found' || msg === 'Unauthorized') {
+    return res.status(404).json({ error: 'Conversation not found' });
+  }
+  return res.status(502).json({ error: msg });
+}
+
 router.post('/draft', async (req, res) => {
   try {
     const { conversationId } = req.body;
@@ -16,7 +26,7 @@ router.post('/draft', async (req, res) => {
     res.json({ draft });
   } catch (err: any) {
     console.error('[ConversationCopilot] draft error:', err);
-    res.status(500).json({ error: err.message || 'Internal error' });
+    copilotError(res, err);
   }
 });
 
@@ -33,7 +43,7 @@ router.post('/summarize', async (req, res) => {
     res.json({ summary });
   } catch (err: any) {
     console.error('[ConversationCopilot] summarize error:', err);
-    res.status(500).json({ error: err.message || 'Internal error' });
+    copilotError(res, err);
   }
 });
 
@@ -50,7 +60,7 @@ router.post('/action-items', async (req, res) => {
     res.json({ actionItems });
   } catch (err: any) {
     console.error('[ConversationCopilot] action-items error:', err);
-    res.status(500).json({ error: err.message || 'Internal error' });
+    copilotError(res, err);
   }
 });
 

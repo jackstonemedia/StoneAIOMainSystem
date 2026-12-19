@@ -22,7 +22,7 @@ async function throwOnError(res: Response) {
 export default function Documents() {
   const queryClient = useQueryClient();
   const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '');
   const [saveError, setSaveError] = useState<string | null>(null);
 
   // Fetch documents list

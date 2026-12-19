@@ -6,7 +6,7 @@
  * joining video calls, and managing appointment statuses.
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Search, Calendar as CalIcon, Plus, Video, Phone, Users, Clock, Globe,
@@ -19,6 +19,9 @@ import type { Appointment } from '../../types/business';
 
 interface ContactAppointmentsTabProps {
   contactId: string;
+  /** Increment to open the create modal (e.g. ContactDetail header Schedule). */
+  createRequestKey?: number;
+  contactName?: string;
 }
 
 const TYPE_ICONS: Record<string, any> = {
@@ -29,13 +32,21 @@ const TYPE_ICONS: Record<string, any> = {
   consultation: Sparkles,
 };
 
-export default function ContactAppointmentsTab({ contactId }: ContactAppointmentsTabProps) {
+export default function ContactAppointmentsTab({ contactId, createRequestKey = 0, contactName }: ContactAppointmentsTabProps) {
   const { toast } = useToast();
   const qc = useQueryClient();
 
   const [activeTab, setActiveTab] = useState<'Upcoming' | 'Past'>('Upcoming');
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddOpen, setIsAddOpen] = useState(false);
+
+  useEffect(() => {
+    if (createRequestKey > 0) {
+      if (contactName) setTitle(`Meeting with ${contactName}`);
+      setIsAddOpen(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createRequestKey]);
 
   // Form State
   const [title, setTitle] = useState('Discovery Session');

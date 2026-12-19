@@ -32,11 +32,15 @@ noted.
 
 ### Wave A — unbreak + prove (before inviting beta users)
 
-**A1. Conversations copilot fix.** Mount `conversation-copilot.routes.ts`
-at `/api/conversations/copilot` outside the legacy-AI flag (or remove
-buttons if Jack prefers Assistant-only). Add route-mount regression test:
-every frontend `apiFetch` path resolves to a mounted route.
-*Depends: nothing. Small.*
+**A1. Conversations copilot fix — DONE (Unified Slice A,
+`agent/unified-slice-a`, Software Map §12.64).** Mounted
+`conversation-copilot.routes.ts` at `/api/conversations/copilot` outside
+the legacy-AI flag, before the legacy chat router; cross-workspace reads
+404. Same slice also un-broke the ContactDetail fake composer (real Gmail
+conversation send + honest no-Gmail error, no SMS option; header Schedule
+opens the prefilled appointment modal) and replaced the dead localStorage
+Cmd-K with workspace-scoped `GET /api/search` (contacts/companies/
+opportunities/tasks/conversations/appointments/documents).
 
 **A2. Parked-surface gating.** Gate landing-page/funnel builders +
 public `/p/*`, `/f/:slug/:step` behind the same 410/redirect pattern as
