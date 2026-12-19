@@ -2,14 +2,19 @@
  * Pure helpers for the Automation canvas config (complete-platform item 1).
  * Kept pure so they are unit-testable without rendering the canvas.
  *
- * Two honest trims live here, with the reason recorded next to each:
- * - LIST_JOINED / API_EVENT are not offered as triggers: Segments are
- *   filter-based (no membership store to "join"), and there is no inbound
- *   API endpoint for automation events. Offering them would let a business
- *   build an automation that can never fire.
- * - ADD_TO_LIST / REMOVE_FROM_LIST are not offered as steps: there is no
- *   List model (only filter-based Segments), so there is nothing to add a
- *   contact to. The runner has no honest implementation for them.
+ * One honest trim lives here, with the reason recorded next to it:
+ * - LIST_JOINED / API_EVENT are not offered as triggers: nothing emits
+ *   them (list joins by automation deliberately do not cascade, and there
+ *   is no inbound API endpoint for automation events). Offering them
+ *   would let a business build an automation that can never fire. The
+ *   enum values stay in the DB for compatibility.
+ *
+ * Unified Slice B: ADD_TO_LIST / REMOVE_FROM_LIST are offered now — the
+ * EmailList + ContactListMembership models were real all along (the old
+ * "no List model" note was wrong); the runner executes them via
+ * audience.service with consent source AUTOMATION. CREATE_TASK,
+ * ASSIGN_OWNER and INTERNAL_NOTIFICATION steps and the booked/cancelled/
+ * won/lost/task/reply triggers are likewise real runner paths.
  */
 
 export const FIREABLE_TRIGGER_TYPES = [
@@ -25,6 +30,13 @@ export const FIREABLE_TRIGGER_TYPES = [
   'MANUAL_ENROLLMENT',
   'APPOINTMENT_REMINDER',
   'APPOINTMENT_NO_SHOW',
+  'APPOINTMENT_BOOKED',
+  'APPOINTMENT_CANCELLED',
+  'DEAL_WON',
+  'DEAL_LOST',
+  'TASK_CREATED',
+  'TASK_COMPLETED',
+  'CONVERSATION_REPLY',
 ] as const;
 
 export const RUNNABLE_STEP_TYPES = [
@@ -34,6 +46,11 @@ export const RUNNABLE_STEP_TYPES = [
   'ADD_TAG',
   'REMOVE_TAG',
   'UPDATE_FIELD',
+  'ADD_TO_LIST',
+  'REMOVE_FROM_LIST',
+  'CREATE_TASK',
+  'ASSIGN_OWNER',
+  'INTERNAL_NOTIFICATION',
   'WEBHOOK_CALL',
   'GOAL_CHECK',
   'EXIT_AUTOMATION',
@@ -88,6 +105,15 @@ export function defaultStepConfig(stepType: string): Record<string, unknown> {
       return { tag: '' };
     case 'UPDATE_FIELD':
       return { field: 'firstName', value: '', customFieldName: '' };
+    case 'ADD_TO_LIST':
+    case 'REMOVE_FROM_LIST':
+      return { listId: '', listName: '' };
+    case 'CREATE_TASK':
+      return { title: '', description: '', dueInDays: 1, priority: 'medium', assigneeId: '' };
+    case 'ASSIGN_OWNER':
+      return { ownerId: '', ownerName: '' };
+    case 'INTERNAL_NOTIFICATION':
+      return { title: '', body: '' };
     case 'WEBHOOK_CALL':
       return { url: '', method: 'POST' };
     case 'GOAL_CHECK':
@@ -117,6 +143,10 @@ export function defaultTriggerConfig(triggerType: string): Record<string, unknow
       return { field: '' };
     case 'APPOINTMENT_REMINDER':
       return { hoursBefore: 24 };
+    case 'CONVERSATION_REPLY':
+      // The reply IS the trigger — stop-on-reply must default off or the
+      // Gmail reply path would exit the enrollment the reply just created.
+      return { stopOnReply: false };
     default:
       return {};
   }
@@ -166,6 +196,26 @@ export function configSummary(stepType: string, config: Record<string, unknown> 
       const shown = field === 'customField' ? `custom field “${str(config.customFieldName) || '?' }”` : field;
       const value = str(config.value);
       return value ? `Set ${shown} = “${value}”` : `Set ${shown} — no value yet`;
+    }
+    case 'ADD_TO_LIST': {
+      const n = str(config.listName);
+      return n ? `Add to list “${n}”` : 'Add to list — no list yet';
+    }
+    case 'REMOVE_FROM_LIST': {
+      const n = str(config.listName);
+      return n ? `Remove from list “${n}”` : 'Remove from list — no list yet';
+    }
+    case 'CREATE_TASK': {
+      const t = str(config.title);
+      return t ? `Task: ${t}` : 'Create task — no title yet';
+    }
+    case 'ASSIGN_OWNER': {
+      const n = str(config.ownerName);
+      return n ? `Assign to ${n}` : 'Assign owner — nobody chosen yet';
+    }
+    case 'INTERNAL_NOTIFICATION': {
+      const t = str(config.title);
+      return t ? `Notify team: ${t}` : 'Notify team — no title yet';
     }
     case 'WEBHOOK_CALL': {
       const u = str(config.url);

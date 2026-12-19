@@ -1,17 +1,13 @@
 /**
- * Tier 2 fix 14 — workflow triggers that can never fire.
+ * Tier 2 fix 14 + Unified Slice B — workflow triggers that can never fire.
  *
- * 'Form Submitted' (form.submitted) and 'Review Received' (review.received)
- * were offered in the CRM Event trigger picker, but neither can ever fire:
- * there is no form surface in the product (no Form model, no form route, no
- * submission endpoint) and no review source exists (Tier 1 #7: no reputation
- * backend at all). Both are removed from the picker. The same Form Submitted
- * option was also removed from the email-automation trigger select and the
- * frontend node library (trigger-form node definition).
- *
- * The StoneAIOEvent union in trigger-emitter.service.ts intentionally keeps
- * both event names: re-adding either trigger is a one-line change once its
- * source exists. These tests assert the user-facing pickers, not the union.
+ * 'Review Received' (review.received) has no source (no reputation
+ * backend), so it stays out of the picker and its StoneAIOEvent
+ * declaration was deleted in Slice B. 'Form Submitted' (form.submitted)
+ * was removed in Tier 2 when no form surface existed, but capture /
+ * landing / funnel submits emit it today, so Slice B offers it again.
+ * Slice B also hides the gated send-SMS node from the builder catalog
+ * (no-SMS lock; the backend node stays registered).
  */
 process.env.CHANNEL_ENCRYPTION_KEY = 'ab'.repeat(32);
 
@@ -48,19 +44,22 @@ function eventTypeOptions(node: any): string[] {
 }
 
 describe('Tier 2 fix 14 — unfireable workflow triggers', () => {
-  it('the CRM Event node no longer offers form.submitted or review.received', () => {
+  it('the CRM Event node offers only events that emit (no review.received)', () => {
     const values = eventTypeOptions(triggerCrmEvent);
-    expect(values).not.toContain('form.submitted');
     expect(values).not.toContain('review.received');
-    // The real triggers are still there.
+    // The real triggers are there, including form.submitted (emitted by
+    // capture/landing/funnel today) and the Slice B additions.
     expect(values).toContain('contact.created');
     expect(values).toContain('contact.updated');
     expect(values).toContain('deal.won');
     expect(values).toContain('deal.stage_changed');
     expect(values).toContain('appointment.booked');
+    expect(values).toContain('form.submitted');
+    expect(values).toContain('task.completed');
+    expect(values).toContain('conversation.message_received');
   });
 
-  it('the node catalog the builder uses offers no form trigger and no review trigger', async () => {
+  it('the node catalog offers no review trigger and no SMS node (no-SMS lock)', async () => {
     const app = buildApp();
     const res = await request(app).get('/api/workflows/nodes/catalog');
     expect(res.status).toBe(200);
@@ -73,9 +72,12 @@ describe('Tier 2 fix 14 — unfireable workflow triggers', () => {
     const crmEvent = allNodes.find((n) => n.type === 'trigger.crm_event');
     expect(crmEvent).toBeDefined();
     const values = eventTypeOptions(crmEvent);
-    expect(values).not.toContain('form.submitted');
     expect(values).not.toContain('review.received');
     expect(values).toContain('contact.created');
     expect(values).toContain('appointment.booked');
+    expect(values).toContain('form.submitted');
+    // Gated SMS backend stays registered but never surfaces in the palette.
+    expect(allNodes.some((n) => n.type === 'communication.send_sms')).toBe(false);
+    expect(allNodes.some((n) => n.type === 'communication.send_email')).toBe(true);
   });
 });

@@ -246,11 +246,23 @@ router.get('/templates', async (req, res) => {
       select: {
         id: true, name: true, description: true, category: true,
         tags: true, thumbnailUrl: true, usageCount: true, isSystem: true,
-        workspaceId: true, createdAt: true,
+        workspaceId: true, createdAt: true, definitionJson: true,
       },
       orderBy: [{ category: 'asc' }, { name: 'asc' }],
     });
-    res.json(templates);
+    // No-SMS lock (Unified Slice B): templates containing a send-SMS node
+    // do not surface while SMS is off — including rows seeded before the
+    // seed templates were cleaned. The gated backend node stays.
+    const visible = (templates as any[])
+      .filter((t) => {
+        const def = String(t.definitionJson ?? '');
+        // review.received was deleted as a never-emitted event (Slice B):
+        // a seeded template triggering on it could never fire.
+        if (def.includes('review.received')) return false;
+        return process.env.ENABLE_SMS === 'true' || !def.includes('communication.send_sms');
+      })
+      .map(({ definitionJson: _definitionJson, ...t }) => t);
+    res.json(visible);
   } catch (e: any) {
     res.status(500).json({ error: e.message });
   }
@@ -268,6 +280,12 @@ router.post('/templates/:templateId/install', async (req, res) => {
       },
     });
     if (!template) return res.status(404).json({ error: 'Template not found' });
+    if (String(template.definitionJson ?? '').includes('review.received')) {
+      return res.status(400).json({ error: 'This template triggers on reviews, which Stone AIO does not receive yet.' });
+    }
+    if (process.env.ENABLE_SMS !== 'true' && String(template.definitionJson ?? '').includes('communication.send_sms')) {
+      return res.status(400).json({ error: 'This template uses SMS, which is not available. Use email instead.' });
+    }
 
     const def = JSON.parse(template.definitionJson as string) as { nodes: any[]; edges: any[] };
 
@@ -865,7 +883,12 @@ router.get('/runs/:runId/detail', async (req, res) => {
 // GET /api/nodes/catalog — List all registered native nodes
 router.get('/nodes/catalog', (_req, res) => {
   try {
-    const allNodes = nodeRegistry.getAll();
+    // No-SMS lock (Unified Slice B): the gated send-SMS node stays
+    // registered (existing workflows fail honestly at run time), but it
+    // does not surface in the builder palette while SMS is off.
+    const allNodes = nodeRegistry.getAll().filter(
+      (n) => process.env.ENABLE_SMS === 'true' || n.type !== 'communication.send_sms',
+    );
     const grouped = allNodes.reduce((acc: any, node) => {
       acc[node.category] = acc[node.category] || [];
       acc[node.category].push({

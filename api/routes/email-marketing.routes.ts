@@ -503,6 +503,22 @@ router.post('/recipes/:recipeKey/activate', asyncHandler(async (req, res) => {
 router.post('/automations', requirePlan(EMAIL_AND_AUTOMATION_PLAN), asyncHandler(async (req, res) => {
   const { name, triggerType, triggerConfig, canvasJson, reentryAllowed, reentryCooldownDays, status } = req.body;
   if (!name || !triggerType) { res.status(400).json({ error: 'name and triggerType are required' }); return; }
+  // Trigger honesty (Unified Slice B): only triggers with a real firing
+  // path can be created. LIST_JOINED / API_EVENT remain DB enum values for
+  // compatibility but nothing emits them — creating one would build an
+  // automation that can never run.
+  const FIREABLE_TRIGGER_TYPES = [
+    'CONTACT_CREATED', 'TAG_ADDED', 'TAG_REMOVED', 'FORM_SUBMITTED',
+    'DEAL_STAGE_CHANGED', 'CUSTOM_FIELD_CHANGED', 'DATE_BASED',
+    'EMAIL_OPENED', 'EMAIL_LINK_CLICKED', 'MANUAL_ENROLLMENT',
+    'APPOINTMENT_REMINDER', 'APPOINTMENT_NO_SHOW', 'APPOINTMENT_BOOKED',
+    'APPOINTMENT_CANCELLED', 'DEAL_WON', 'DEAL_LOST', 'TASK_CREATED',
+    'TASK_COMPLETED', 'CONVERSATION_REPLY',
+  ];
+  if (!FIREABLE_TRIGGER_TYPES.includes(triggerType)) {
+    res.status(400).json({ error: `Trigger ${String(triggerType)} cannot fire in Stone AIO today, so it cannot be used. Pick a trigger from the builder list.` });
+    return;
+  }
   const { db } = await import('../../infrastructure/database/client.js');
   const automation = await db.automation.create({
     data: {
@@ -612,6 +628,18 @@ router.get('/automations/:automationId/enrollments', asyncHandler(async (req, re
     res.json(await listEnrollments(getWid(req), req.params.automationId, page, pageSize));
   } catch (err) {
     res.status(404).json({ error: err instanceof Error ? err.message : 'Automation not found.' });
+  }
+}));
+
+// Unified Slice B: retry an enrollment parked on a step error. Re-runs the
+// failing step only; a waiting/exited/healthy enrollment is a plain 400.
+router.post('/automations/:automationId/enrollments/:enrollmentId/retry', requirePlan(EMAIL_AND_AUTOMATION_PLAN), asyncHandler(async (req, res) => {
+  const { retryEnrollment } = await import('../services/email-marketing/automation-runner.service.js');
+  try {
+    res.json({ ok: true, enrollment: await retryEnrollment(getWid(req), req.params.automationId, req.params.enrollmentId) });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Retry failed.';
+    res.status(/not found/i.test(message) ? 404 : 400).json({ error: message });
   }
 }));
 

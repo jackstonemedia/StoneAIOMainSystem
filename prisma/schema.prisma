@@ -1966,6 +1966,17 @@ enum AutomationTriggerType {
   API_EVENT
   APPOINTMENT_REMINDER
   APPOINTMENT_NO_SHOW
+  // Unified Slice B: mapped from events that already emit (appointment.booked/
+  // cancelled, deal.won/lost, task.created/completed, conversation reply).
+  // LIST_JOINED / API_EVENT above stay for DB compatibility but are NOT
+  // offered in the UI — nothing emits them (see automationCanvas.ts).
+  APPOINTMENT_BOOKED
+  APPOINTMENT_CANCELLED
+  DEAL_WON
+  DEAL_LOST
+  TASK_CREATED
+  TASK_COMPLETED
+  CONVERSATION_REPLY
 }
 
 enum AutomationStepType {
@@ -1980,6 +1991,10 @@ enum AutomationStepType {
   WEBHOOK_CALL
   GOAL_CHECK
   EXIT_AUTOMATION
+  // Unified Slice B: executed by automation-runner advanceEnrollment.
+  CREATE_TASK
+  ASSIGN_OWNER
+  INTERNAL_NOTIFICATION
 }
 
 enum EnrollmentExitReason {

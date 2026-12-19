@@ -55,10 +55,15 @@ login/signup path from www. *Depends: B2.*
 
 ### Wave B — coherence debts (during concierge beta, before broad launch)
 
-**B-1. Trigger spine honesty.** Delete voice-era events; emit or delete
-`contact.health_score_changed`, `review.received`, `sequence.enrolled/
-completed`; verify `campaign.sent`. Add a test asserting every declared
-event has an emit site (or an explicit allowlist). *Depends: nothing.*
+**B-1. Trigger spine honesty.** ✅ Done in Unified Slice B
+(`agent/unified-slice-b`, Software Map §12.64): voice-era + never-emitted
+events deleted (`contact.health_score_changed`, `review.received`,
+`campaign.sent`, `sequence.enrolled/completed`); emit-site test added;
+duplicate emit sites removed + dispatch dedupe guard + deterministic
+queue `jobId`; email-automation triggers/steps completed (booked/won/
+task/reply, create-task/assign/notify/list) with enrollment retry;
+SMS node/templates hidden from surfacing. Remainder: event outbox
+(probe §2) is still open — dispatch remains fire-and-forget.
 
 **B-2. Notification producers.** Enumerate intended producers (new lead,
 inbox reply, task due/overdue, beta expiry approaching, billing
@@ -72,9 +77,9 @@ gaps; makes Stone AIO operable by its own AI as sold. *Depends: B1 for
 access tools' live use; code independent.*
 
 **B-4. Workflow node completion.** Appointment create/cancel/reschedule
-nodes, enrol-in-email-automation node, conversation reply/assign nodes,
-remove-or-hide gated SMS node from catalog when SMS off. *Depends:
-nothing; catalog is registry-served so UI follows automatically.*
+nodes, enrol-in-email-automation node, conversation reply/assign nodes.
+(SMS node hidden from catalog when SMS off — done in Unified Slice B.)
+*Depends: nothing; catalog is registry-served so UI follows automatically.*
 
 **B-5. Dead-code removal.** Delete `agent.routes.ts` + legacy Agent*
 surfaces (keep metering), `_archived/` inbox, dead node catalog +

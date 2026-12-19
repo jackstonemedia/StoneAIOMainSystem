@@ -33,6 +33,8 @@ interface Props {
   stageOptions: Option[];
   campaignOptions: { id: string; name?: string; title?: string; subject?: string }[];
   pageOptions: { id: string; name: string; slug: string }[];
+  listOptions: { id: string; name: string }[];
+  memberOptions: Option[];
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -113,6 +115,8 @@ export default function AutomationConfigPanel({
   stageOptions,
   campaignOptions,
   pageOptions,
+  listOptions,
+  memberOptions,
 }: Props) {
   if (!node) {
     return (
@@ -239,6 +243,27 @@ export default function AutomationConfigPanel({
           {triggerType === 'APPOINTMENT_NO_SHOW' && (
             <p className="text-xs text-text-muted mb-4 leading-relaxed">
               Fires when an appointment is marked no-show.
+            </p>
+          )}
+          {{
+            APPOINTMENT_BOOKED: 'Fires when an appointment is booked for a contact (manual or public booking).',
+            APPOINTMENT_CANCELLED: 'Fires when an appointment is cancelled.',
+            DEAL_WON: 'Fires when a deal is marked won. The contact on the deal enters.',
+            DEAL_LOST: 'Fires when a deal is marked lost. The contact on the deal enters.',
+            TASK_CREATED: 'Fires when a task linked to a contact is created.',
+            TASK_COMPLETED: 'Fires when a task linked to a contact is completed.',
+            CONVERSATION_REPLY: 'Fires when a contact replies in a conversation. Stop on reply defaults off for this trigger, since the reply is what starts it.',
+          }[triggerType] && (
+            <p className="text-xs text-text-muted mb-4 leading-relaxed">
+              {{
+                APPOINTMENT_BOOKED: 'Fires when an appointment is booked for a contact (manual or public booking).',
+                APPOINTMENT_CANCELLED: 'Fires when an appointment is cancelled.',
+                DEAL_WON: 'Fires when a deal is marked won. The contact on the deal enters.',
+                DEAL_LOST: 'Fires when a deal is marked lost. The contact on the deal enters.',
+                TASK_CREATED: 'Fires when a task linked to a contact is created.',
+                TASK_COMPLETED: 'Fires when a task linked to a contact is completed.',
+                CONVERSATION_REPLY: 'Fires when a contact replies in a conversation. Stop on reply defaults off for this trigger, since the reply is what starts it.',
+              }[triggerType]}
             </p>
           )}
           <label className="flex items-start gap-2 mb-4 cursor-pointer">
@@ -389,6 +414,130 @@ export default function AutomationConfigPanel({
                   onChange={(e) => updateCfg({ value: e.target.value })}
                 />
               </Field>
+            </>
+          )}
+
+          {(stepType === 'ADD_TO_LIST' || stepType === 'REMOVE_FROM_LIST') && (
+            <Field label="Email list">
+              <select
+                className={inputCls}
+                value={typeof cfg.listId === 'string' ? cfg.listId : ''}
+                onChange={(e) => {
+                  const list = listOptions.find((l) => l.id === e.target.value);
+                  updateCfg({ listId: e.target.value, listName: list?.name || '' });
+                }}
+              >
+                <option value="">Choose a list…</option>
+                {listOptions.map((l) => (
+                  <option key={l.id} value={l.id}>{l.name}</option>
+                ))}
+              </select>
+              {listOptions.length === 0 && (
+                <p className="text-[11px] text-text-muted mt-1">No email lists yet — create one under Email Marketing → Audience first.</p>
+              )}
+            </Field>
+          )}
+
+          {stepType === 'CREATE_TASK' && (
+            <>
+              <Field label="Task title">
+                <input
+                  className={inputCls}
+                  value={typeof cfg.title === 'string' ? cfg.title : ''}
+                  onChange={(e) => updateCfg({ title: e.target.value })}
+                  placeholder="e.g. Call {{firstName}} about their quote"
+                />
+              </Field>
+              <Field label="Details (optional)">
+                <textarea
+                  className={inputCls}
+                  rows={3}
+                  value={typeof cfg.description === 'string' ? cfg.description : ''}
+                  onChange={(e) => updateCfg({ description: e.target.value })}
+                />
+              </Field>
+              <div className="flex gap-2">
+                <div className="flex-1">
+                  <Field label="Due in (days)">
+                    <input
+                      className={inputCls}
+                      type="number" min={0} max={365}
+                      value={typeof cfg.dueInDays === 'number' ? cfg.dueInDays : 1}
+                      onChange={(e) => updateCfg({ dueInDays: Math.min(365, Math.max(0, Number(e.target.value) || 0)) })}
+                    />
+                  </Field>
+                </div>
+                <div className="flex-1">
+                  <Field label="Priority">
+                    <select
+                      className={inputCls}
+                      value={typeof cfg.priority === 'string' ? cfg.priority : 'medium'}
+                      onChange={(e) => updateCfg({ priority: e.target.value })}
+                    >
+                      <option value="low">Low</option>
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                    </select>
+                  </Field>
+                </div>
+              </div>
+              <Field label="Assign to (optional)">
+                <select
+                  className={inputCls}
+                  value={typeof cfg.assigneeId === 'string' ? cfg.assigneeId : ''}
+                  onChange={(e) => updateCfg({ assigneeId: e.target.value })}
+                >
+                  <option value="">Unassigned</option>
+                  {memberOptions.map((m) => (
+                    <option key={m.id} value={m.id}>{m.label}</option>
+                  ))}
+                </select>
+              </Field>
+              <p className="text-[11px] text-text-muted leading-relaxed">
+                Creates a task on the enrolled contact. {'{{firstName}}'} and other contact fields work in the title and details.
+              </p>
+            </>
+          )}
+
+          {stepType === 'ASSIGN_OWNER' && (
+            <Field label="Assign contact to">
+              <select
+                className={inputCls}
+                value={typeof cfg.ownerId === 'string' ? cfg.ownerId : ''}
+                onChange={(e) => {
+                  const member = memberOptions.find((m) => m.id === e.target.value);
+                  updateCfg({ ownerId: e.target.value, ownerName: member?.label || '' });
+                }}
+              >
+                <option value="">Choose a team member…</option>
+                {memberOptions.map((m) => (
+                  <option key={m.id} value={m.id}>{m.label}</option>
+                ))}
+              </select>
+            </Field>
+          )}
+
+          {stepType === 'INTERNAL_NOTIFICATION' && (
+            <>
+              <Field label="Notification title">
+                <input
+                  className={inputCls}
+                  value={typeof cfg.title === 'string' ? cfg.title : ''}
+                  onChange={(e) => updateCfg({ title: e.target.value })}
+                  placeholder="e.g. Hot lead: {{firstName}} replied"
+                />
+              </Field>
+              <Field label="Details (optional)">
+                <textarea
+                  className={inputCls}
+                  rows={3}
+                  value={typeof cfg.body === 'string' ? cfg.body : ''}
+                  onChange={(e) => updateCfg({ body: e.target.value })}
+                />
+              </Field>
+              <p className="text-[11px] text-text-muted leading-relaxed">
+                Shows in the workspace notification bell, linked to the contact. Nothing is emailed.
+              </p>
             </>
           )}
 

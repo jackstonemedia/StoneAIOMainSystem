@@ -16,12 +16,28 @@ describe('automationCanvas helpers (complete-platform item 1)', () => {
     expect(FIREABLE_TRIGGER_TYPES).toContain('DATE_BASED');
   });
 
-  it('does not offer list steps with no membership store', () => {
-    expect(RUNNABLE_STEP_TYPES).not.toContain('ADD_TO_LIST');
-    expect(RUNNABLE_STEP_TYPES).not.toContain('REMOVE_FROM_LIST');
+  it('offers list/task/assign/notify steps the runner executes (Unified Slice B)', () => {
+    // EmailList + ContactListMembership were real all along; the runner
+    // executes these via audience.service (consent source AUTOMATION).
+    expect(RUNNABLE_STEP_TYPES).toContain('ADD_TO_LIST');
+    expect(RUNNABLE_STEP_TYPES).toContain('REMOVE_FROM_LIST');
+    expect(RUNNABLE_STEP_TYPES).toContain('CREATE_TASK');
+    expect(RUNNABLE_STEP_TYPES).toContain('ASSIGN_OWNER');
+    expect(RUNNABLE_STEP_TYPES).toContain('INTERNAL_NOTIFICATION');
     expect(RUNNABLE_STEP_TYPES).toContain('SEND_EMAIL');
     expect(RUNNABLE_STEP_TYPES).toContain('WAIT');
     expect(RUNNABLE_STEP_TYPES).toContain('CONDITION_BRANCH');
+  });
+
+  it('offers booked/won/task/reply triggers that emit today (Unified Slice B)', () => {
+    for (const t of ['APPOINTMENT_BOOKED', 'APPOINTMENT_CANCELLED', 'DEAL_WON', 'DEAL_LOST',
+      'TASK_CREATED', 'TASK_COMPLETED', 'CONVERSATION_REPLY']) {
+      expect(FIREABLE_TRIGGER_TYPES).toContain(t);
+    }
+    // The reply is the trigger: stop-on-reply defaults off for it.
+    expect(defaultTriggerConfig('CONVERSATION_REPLY')).toEqual({ stopOnReply: false });
+    expect(configSummary('CREATE_TASK', { title: 'Call them' })).toContain('Call them');
+    expect(configSummary('ADD_TO_LIST', { listName: 'VIPs' })).toContain('VIPs');
   });
 
   it('defaults WAIT to 1 day', () => {

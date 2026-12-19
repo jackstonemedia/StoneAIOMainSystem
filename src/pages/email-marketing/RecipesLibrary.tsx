@@ -41,6 +41,8 @@ const api = {
     apiClient.get(`/email-marketing/automations/${id}/enrollments`, { params: { pageSize: 100 } }).then((r) => r.data),
   bulkEnroll: (id: string, tag: string) =>
     apiClient.post(`/email-marketing/automations/${id}/enroll-bulk`, { tag }).then((r) => r.data),
+  retryEnrollment: (automationId: string, enrollmentId: string) =>
+    apiClient.post(`/email-marketing/automations/${automationId}/enrollments/${enrollmentId}/retry`).then((r) => r.data),
 };
 
 function Modal({ title, subtitle, onClose, children }: {
@@ -356,9 +358,26 @@ export function RecipesLibrary() {
 
 /** Enrollments for one automation: honest counts + per-person status/error. */
 export function EnrollmentsModal({ automation, onClose }: { automation: any; onClose: () => void }) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
   const { data, isLoading, error } = useQuery({
     queryKey: ['email-marketing', 'enrollments', automation.id],
     queryFn: () => api.getEnrollments(automation.id),
+  });
+  // Unified Slice B: retry a contact stopped on a step error. The failing
+  // step re-runs; steps that already succeeded do not.
+  const retryMutation = useMutation({
+    mutationFn: (enrollmentId: string) => api.retryEnrollment(automation.id, enrollmentId),
+    onSuccess: (result: any) => {
+      qc.invalidateQueries({ queryKey: ['email-marketing', 'enrollments', automation.id] });
+      qc.invalidateQueries({ queryKey: ['email-marketing', 'automations'] });
+      if (result?.enrollment?.status === 'error') {
+        toast('error', 'Retry stopped again', result.enrollment.lastError || 'The step failed again.');
+      } else {
+        toast('success', 'Retried', 'The contact picked up where they stopped.');
+      }
+    },
+    onError: (err: any) => toast('error', 'Retry failed', extractApiError(err)),
   });
   return (
     <Modal
@@ -393,9 +412,21 @@ export function EnrollmentsModal({ automation, onClose }: { automation: any; onC
                     {e.resumeAt && e.status === 'waiting' && <> · next step {new Date(e.resumeAt).toLocaleString()}</>}
                   </p>
                   {e.lastError && (
-                    <p className="mt-1 text-[12px] text-red-400 flex items-start gap-1.5">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" /> Stopped: {e.lastError}
-                    </p>
+                    <div className="mt-1 flex items-start justify-between gap-2">
+                      <p className="text-[12px] text-red-400 flex items-start gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" /> Stopped: {e.lastError}
+                      </p>
+                      {e.status === 'error' && (
+                        <button
+                          onClick={() => retryMutation.mutate(e.id)}
+                          disabled={retryMutation.isPending}
+                          className="shrink-0 px-2.5 py-1 rounded-lg border border-border text-[12px] font-semibold text-text-main hover:bg-surface disabled:opacity-50"
+                          title="Re-run the step that failed. Steps that already succeeded will not run again."
+                        >
+                          {retryMutation.isPending ? 'Retrying…' : 'Retry'}
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               ))}

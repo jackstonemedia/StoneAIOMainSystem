@@ -34,7 +34,7 @@ import AutomationConfigPanel from './AutomationConfigPanel';
 import {
   Mail, Clock, GitBranch, Tag, Target, Globe,
   LogOut, Plus, Save, ArrowLeft, Zap, List,
-  UserMinus, UserPlus, Edit3, Loader2, Sparkles, Check
+  UserMinus, UserPlus, Edit3, Loader2, Sparkles, Check, ClipboardList, UserCheck, Bell
 } from 'lucide-react';
 
 // ── Custom Node styles ────────────────────────────────────────────────────────
@@ -49,6 +49,9 @@ const NODE_STYLES: Record<string, { bg: string; border: string; icon: any; label
   UPDATE_FIELD:     { bg: 'bg-indigo-950/80',  border: 'border-indigo-500/60',  icon: Edit3,       label: 'Update Field' },
   ADD_TO_LIST:      { bg: 'bg-teal-950/80',    border: 'border-teal-500/60',    icon: UserPlus,    label: 'Add to List' },
   REMOVE_FROM_LIST: { bg: 'bg-pink-950/80',    border: 'border-pink-500/60',    icon: UserMinus,   label: 'Remove from List' },
+  CREATE_TASK:      { bg: 'bg-sky-950/80',     border: 'border-sky-500/60',     icon: ClipboardList, label: 'Create Task' },
+  ASSIGN_OWNER:     { bg: 'bg-violet-950/80',  border: 'border-violet-500/60',  icon: UserCheck,   label: 'Assign Owner' },
+  INTERNAL_NOTIFICATION: { bg: 'bg-amber-950/80', border: 'border-amber-500/60', icon: Bell,    label: 'Notify Team' },
   WEBHOOK_CALL:     { bg: 'bg-cyan-950/80',    border: 'border-cyan-500/60',    icon: Globe,       label: 'Webhook' },
   GOAL_CHECK:       { bg: 'bg-emerald-950/80', border: 'border-emerald-500/60', icon: Target,      label: 'Goal Check' },
   EXIT_AUTOMATION:  { bg: 'bg-surface/90',     border: 'border-border/80',      icon: LogOut,      label: 'Exit' },
@@ -105,9 +108,7 @@ const nodeTypes: NodeTypes = { automationNode: AutomationNode };
 
 // ── Step type palette ─────────────────────────────────────────────────────────
 
-// Only steps the runner can execute. ADD_TO_LIST / REMOVE_FROM_LIST are NOT
-// offered: there is no List model (only filter-based Segments), so there is
-// nothing to add a contact to. See src/lib/automationCanvas.ts.
+// Only steps the runner can execute (see src/lib/automationCanvas.ts).
 const STEP_PALETTE = [...RUNNABLE_STEP_TYPES] as const;
 
 // ── API ───────────────────────────────────────────────────────────────────────
@@ -119,6 +120,10 @@ const TRIGGER_LABELS: Record<string, string> = {
   EMAIL_OPENED: 'Email Opened', EMAIL_LINK_CLICKED: 'Link Clicked',
   MANUAL_ENROLLMENT: 'Manual Enrollment', API_EVENT: 'API Event',
   APPOINTMENT_REMINDER: 'Appointment Reminder', APPOINTMENT_NO_SHOW: 'Appointment No-Show',
+  APPOINTMENT_BOOKED: 'Appointment Booked', APPOINTMENT_CANCELLED: 'Appointment Cancelled',
+  DEAL_WON: 'Deal Won', DEAL_LOST: 'Deal Lost',
+  TASK_CREATED: 'Task Created', TASK_COMPLETED: 'Task Completed',
+  CONVERSATION_REPLY: 'Conversation Reply',
 };
 
 async function fetchAutomation(id: string) {
@@ -204,6 +209,24 @@ export default function AutomationCanvas() {
   const pageOptions: { id: string; name: string; slug: string }[] = Array.isArray(landingPages)
     ? landingPages
     : [];
+  // Option lists for step config (email lists, workspace members).
+  const { data: listsData } = useQuery({
+    queryKey: ['email-marketing', 'lists'],
+    queryFn: () => apiClient.get('/email-marketing/lists').then((r) => r.data),
+  });
+  // Static email lists only: CRM smart lists are filter-based and have no
+  // membership rows to add/remove (the runner would honestly fail on them).
+  const listOptions: { id: string; name: string }[] = (Array.isArray(listsData)
+    ? listsData
+    : (listsData as any)?.lists || []
+  ).filter((l: any) => !l.isSmartList);
+  const { data: membersData } = useQuery({
+    queryKey: ['inbox', 'unified-members'],
+    queryFn: () => apiClient.get('/inbox/unified/members').then((r) => r.data),
+  });
+  const memberOptions: { id: string; label: string }[] = ((membersData as any)?.members || []).map(
+    (m: any) => ({ id: m.userId, label: m.displayName || m.userId }),
+  );
   const selectedNode = nodes.find((n) => n.id === selectedNodeId) || null;
   const updateSelectedNodeData = (patch: Record<string, unknown>) => {
     if (!selectedNodeId) return;
@@ -389,6 +412,8 @@ export default function AutomationCanvas() {
           stageOptions={stageOptions}
           campaignOptions={campaignOptions}
           pageOptions={pageOptions}
+          listOptions={listOptions}
+          memberOptions={memberOptions}
         />
       </div>
     </div>

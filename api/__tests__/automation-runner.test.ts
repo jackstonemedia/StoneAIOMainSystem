@@ -323,9 +323,11 @@ describe('automation runner (complete-platform item 1)', () => {
   });
 
   it('an unknown step stops the enrollment with lastError and no exit', async () => {
+    // ADD_TO_LIST was the example here until Unified Slice B implemented it;
+    // a genuinely unknown step type still parks honestly.
     const contact = seedContact();
     seedAutomation({
-      canvasJson: { nodes: [node('n1', 'ADD_TO_LIST', {})], edges: [] },
+      canvasJson: { nodes: [node('n1', 'TELEPORT_CONTACT', {})], edges: [] },
     });
     await evaluateAutomationTrigger('ws1', { type: 'contact.created', contactId: contact.id });
     const enr = fakeDb.enrollments[0];
