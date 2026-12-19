@@ -9,14 +9,13 @@ import {
   LogOut, ChevronsUpDown, List, PanelLeftClose, PanelLeftOpen,
   Building2, Briefcase, AlignEndVertical, ListFilter, Mail, MessageSquareText,
   AppWindow, Share2, CheckSquare, LayoutList, Sparkles, Megaphone,
-  Shield, History, Package, Bot, Network, Lock, PaintBucket, Key, Link2, Table2, GitMerge, Play, Target, MailOpen, CreditCard, Check, Plus
+  Shield, History, Package, Bot, Network, Lock, PaintBucket, Key, Link2, Table2, GitMerge, Play, Target, MailOpen, CreditCard, Check, Plus, Copy
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../../lib/apiClient';
 import { getSelectedWorkspaceId, setSelectedWorkspaceId } from '../../lib/workspaceSelection';
 import { IS_DEV_AUTH_BYPASS } from '../../lib/clerkConfig';
 import { FEATURES } from '../../config/features';
-import { FeedbackButton } from '../feedback/FeedbackButton';
 
 interface SidebarProps {
   mobileOpen?: boolean;
@@ -49,7 +48,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
   // Access Clerk without hooks so this works both inside and outside ClerkProvider
   const clerkInstance = (window as any).Clerk;
   const user = IS_DEV_AUTH_BYPASS
-    ? { firstName: 'Dev', fullName: 'Dev User', emailAddresses: [{ emailAddress: 'dev@stoneaio.com' }], imageUrl: null as string | null }
+    ? { id: 'test_user_new', firstName: 'Dev', fullName: 'Dev User', emailAddresses: [{ emailAddress: 'dev@stoneaio.com' }], imageUrl: null as string | null }
     : clerkInstance?.user ?? null;
 
   const signOut = async (opts?: any) => {
@@ -67,11 +66,25 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
     queryKey: ['workspaces'],
     queryFn: async () => {
       const r = await apiFetch('/api/workspaces');
-      return (await r.json()) as Array<{ id: string; name: string; plan: string; role: string; isCurrent: boolean }>;
+      return (await r.json()) as Array<{ id: string; name: string; plan: string; effectivePlan?: string; entitlementSource?: string; role: string; isCurrent: boolean }>;
     },
     staleTime: 60_000,
   });
   const currentWorkspace = workspaces?.find((w) => w.isCurrent) ?? workspaces?.[0] ?? null;
+  // Profile sublabel = the plan they're actually on (real entitlement:
+  // paid vs beta grant vs platform-admin Complete), not workspace name.
+  const planLabel = (() => {
+    const plan = (currentWorkspace?.effectivePlan ?? currentWorkspace?.plan ?? 'free').toLowerCase();
+    const name = plan === 'complete' || plan === 'ultra' || plan === 'team' ? 'Complete'
+      : plan === 'plus' || plan === 'pro' ? 'Plus'
+      : plan === 'basic' || plan === 'starter' ? 'Basic' : 'Free';
+    return `${name} Plan`;
+  })();
+  const [copiedUserId, setCopiedUserId] = useState(false);
+  const copyUserId = async () => {
+    if (!user?.id) return;
+    try { await navigator.clipboard.writeText(user.id); setCopiedUserId(true); setTimeout(() => setCopiedUserId(false), 2000); } catch { /* clipboard unavailable */ }
+  };
   const [creatingWorkspace, setCreatingWorkspace] = useState(false);
   const [newWorkspaceName, setNewWorkspaceName] = useState('');
   const [createWorkspaceError, setCreateWorkspaceError] = useState('');
@@ -401,11 +414,6 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
         {/* ── Bottom Footer ── */}
         <div className="shrink-0 flex flex-col" style={{ borderTop: '1px solid var(--sidebar-border)' }}>
 
-          {/* Feedback + Discord community (Phase 2 Slice 3). The Discord
-              link only renders when VITE_DISCORD_INVITE_URL is set. */}
-          <div className={collapsed ? 'py-2' : 'pt-2 pb-1'}>
-            <FeedbackButton collapsed={collapsed} />
-          </div>
           {collapsed && (
             <div className="pb-2 flex flex-col items-center gap-1">
               <button
@@ -433,6 +441,13 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
                 <div className="px-3 py-2 mb-1" style={{ borderBottom: '1px solid var(--border)' }}>
                   <p className="text-[12px] font-semibold" style={{ color: 'var(--sidebar-text-main)' }}>{fullName}</p>
                   <p className="text-[11px]" style={{ color: 'var(--sidebar-text-muted)', opacity: 0.7 }}>{user?.emailAddresses?.[0]?.emailAddress ?? ''}</p>
+                  <p className="text-[11px] font-semibold mt-0.5" style={{ color: 'var(--sidebar-text-muted)' }}>{planLabel}</p>
+                  {user?.id && (
+                    <button onClick={copyUserId} className="flex items-center gap-1.5 mt-1 text-[11px] font-medium transition-colors hover:opacity-80" style={{ color: 'var(--sidebar-text-muted)', opacity: 0.7 }} title="Copy your user ID (for platform admin setup)">
+                      {copiedUserId ? <Check className="w-3 h-3" strokeWidth={2.5} /> : <Copy className="w-3 h-3" strokeWidth={2} />}
+                      {copiedUserId ? 'User ID copied' : 'Copy user ID'}
+                    </button>
+                  )}
                 </div>
                 {/* Workspaces (complete-platform item 4) */}
                 <div className="px-3 py-2" style={{ borderBottom: '1px solid var(--border)' }}>
@@ -542,7 +557,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
                 <>
                   <div className="flex flex-col justify-center leading-tight min-w-0 flex-1">
                     <span className="text-[12px] font-semibold truncate" style={{ color: 'var(--sidebar-text-main)' }}>{fullName}</span>
-                    <span className="text-[10px] truncate" style={{ color: 'var(--sidebar-text-muted)', opacity: 0.6 }}>{currentWorkspace?.name ?? ''}</span>
+                    <span className="text-[10px] truncate" style={{ color: 'var(--sidebar-text-muted)', opacity: 0.6 }}>{planLabel}</span>
                   </div>
                   <ChevronsUpDown className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--sidebar-text-muted)' }} />
                 </>

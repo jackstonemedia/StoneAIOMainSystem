@@ -10,6 +10,7 @@
  */
 import { Router } from 'express';
 import { db } from '../../infrastructure/database/client.js';
+import { getActiveGrant, resolveEntitlement } from '../services/billing/entitlement.js';
 
 const router = Router();
 
@@ -21,16 +22,24 @@ router.get('/', async (req, res) => {
       include: { workspace: true },
       orderBy: { createdAt: 'asc' },
     });
-    res.json(
-      memberships.map((m: any) => ({
-        id: m.workspace.id,
-        name: m.workspace.name,
-        plan: m.workspace.plan,
-        role: m.role,
-        isCurrent: m.workspaceId === req.workspaceId,
-        createdAt: m.workspace.createdAt,
-      })),
+    // Effective plan = real entitlement (paid vs grant vs platform-admin
+    // owner), so the sidebar profile label never lies about access.
+    const rows = await Promise.all(
+      memberships.map(async (m: any) => {
+        const entitlement = resolveEntitlement(m.workspace, await getActiveGrant(db as any, m.workspace.id));
+        return {
+          id: m.workspace.id,
+          name: m.workspace.name,
+          plan: m.workspace.plan,
+          effectivePlan: entitlement.effectivePlan,
+          entitlementSource: entitlement.source,
+          role: m.role,
+          isCurrent: m.workspaceId === req.workspaceId,
+          createdAt: m.workspace.createdAt,
+        };
+      }),
     );
+    res.json(rows);
   } catch (e) {
     res.status(500).json({ error: String(e) });
   }

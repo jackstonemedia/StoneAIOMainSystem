@@ -91,6 +91,20 @@ describe('resolveEntitlement', () => {
     expect(withGrant).toMatchObject({ source: 'grant', effectivePlan: 'complete', billingBlocked: true });
   });
 
+  it('platform-admin-owned free workspace → Complete (Jack/internal testing)', () => {
+    const env = { NODE_ENV: 'production', PLATFORM_ADMIN_USER_IDS: 'user_jack' } as any;
+    const e = resolveEntitlement({ plan: 'free', subscriptionStatus: 'inactive', ownerId: 'user_jack' }, null, NOW, env);
+    expect(e).toMatchObject({ source: 'platform_admin', paidPlan: 'free', effectivePlan: 'complete' });
+  });
+
+  it('non-admin free workspace stays Free in production (customers unaffected)', () => {
+    const env = { NODE_ENV: 'production', PLATFORM_ADMIN_USER_IDS: 'user_jack' } as any;
+    const e = resolveEntitlement({ plan: 'free', ownerId: 'user_customer' }, null, NOW, env);
+    expect(e).toMatchObject({ source: 'free', effectivePlan: 'free' });
+    const noAllowlist = resolveEntitlement({ plan: 'free', ownerId: 'user_jack' }, null, NOW, { NODE_ENV: 'production' } as any);
+    expect(noAllowlist.effectivePlan).toBe('free');
+  });
+
   it('unknown workspace / garbage plan → free, never higher', () => {
     expect(resolveEntitlement(null, null, NOW).effectivePlan).toBe('free');
     expect(resolveEntitlement({ plan: 'enterprise' }, null, NOW).effectivePlan).toBe('free');

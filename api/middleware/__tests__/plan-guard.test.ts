@@ -46,6 +46,27 @@ describe('requirePlan', () => {
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'PLAN_REQUIRED', requiredPlan: 'complete' }));
   });
 
+  it('allows platform-admin-owned Free workspace into Plus automations/email gate', async () => {
+    process.env.PLATFORM_ADMIN_USER_IDS = 'user_jack';
+    try {
+      (db.workspace.findUnique as any).mockResolvedValue({ plan: 'free', ownerId: 'user_jack' });
+      const req: any = { workspaceId: 'ws_1' };
+      const res = mockRes(); const next = vi.fn();
+      await requirePlan('plus')(req, res, next);
+      expect(next).toHaveBeenCalled();
+      await expect(assertPlan('ws_1', 'complete')).resolves.toBeUndefined();
+    } finally { delete process.env.PLATFORM_ADMIN_USER_IDS; }
+  });
+
+  it('still blocks a Free customer workspace from Plus gate', async () => {
+    (db.workspace.findUnique as any).mockResolvedValue({ plan: 'free', ownerId: 'user_customer' });
+    const req: any = { workspaceId: 'ws_1' };
+    const res = mockRes(); const next = vi.fn();
+    await requirePlan('plus')(req, res, next);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(403);
+  });
+
   it('rejects without workspace context', async () => {
     const req: any = {};
     const res = mockRes();

@@ -18,7 +18,8 @@ import {
   isKnownPlan,
   normalizePlan,
 } from './plans.js';
-import { isGrantActive } from './entitlement.js';
+import { isGrantActive, isPlatformAdmin, DEV_BYPASS_USER_ID } from './entitlement.js';
+export { isPlatformAdmin, DEV_BYPASS_USER_ID };
 
 export class AccessError extends Error {
   status: number;
@@ -31,28 +32,6 @@ export class AccessError extends Error {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** Dev-bypass user id set by resolveWorkspace when Clerk is absent. */
-export const DEV_BYPASS_USER_ID = 'test_user_new';
-
-/**
- * Platform-admin gate: PLATFORM_ADMIN_USER_IDS env allowlist of Clerk
- * user ids (comma-separated). The dev-bypass user counts only outside
- * production, so local dev works without Clerk while prod can never be
- * administered by the bypass identity.
- */
-export function isPlatformAdmin(
-  userId: string | null | undefined,
-  env: NodeJS.ProcessEnv = process.env,
-): boolean {
-  if (!userId) return false;
-  if (userId === DEV_BYPASS_USER_ID && env.NODE_ENV !== 'production') return true;
-  const allowlist = (env.PLATFORM_ADMIN_USER_IDS ?? '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return allowlist.includes(userId);
-}
 
 // ── Tokens ───────────────────────────────────────────────────────────────────
 

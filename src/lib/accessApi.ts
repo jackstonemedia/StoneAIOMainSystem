@@ -51,7 +51,7 @@ export interface GrantReminder {
 }
 
 export interface AccessStatus {
-  source: 'paid' | 'grant' | 'free';
+  source: 'paid' | 'grant' | 'free' | 'platform_admin';
   effectivePlan: string;
   paidPlan: string;
   billingBlocked: boolean;
@@ -64,6 +64,7 @@ export interface AccessStatus {
   } | null;
   reminder: GrantReminder;
   isPlatformAdmin: boolean;
+  userId?: string | null;
 }
 
 export interface AccessLinkRow {
