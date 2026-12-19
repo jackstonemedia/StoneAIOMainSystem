@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { 
   Search, Filter, List as ListIcon, Plus, Download,
   Settings, Phone, Mail, ChevronDown, Check,
-  User, Users, CheckSquare, X, Eye, EyeOff
+  User, Users, CheckSquare, X, Eye, EyeOff, Menu as MenuIcon, ArrowUpDown
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -285,7 +285,7 @@ export default function Contacts() {
   const [importModalOpen, setImportModalOpen] = useState(false);
 
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [sortDropdownOpen, setSortDropdownOpen] = useState(false);
+  const [toolbarMenuOpen, setToolbarMenuOpen] = useState(false);
   const [advancedContactOptionsOpen, setAdvancedContactOptionsOpen] = useState(false);
 
   const [newContact, setNewContact] = useState<any>({ firstName: '', lastName: '', email: '', phone: '', businessName: '', title: '', status: 'Lead', about: '', source: '', color: '#7dd3fc', tags: [], notes: '' });
@@ -548,45 +548,53 @@ export default function Contacts() {
             </button>
           </div>
 
-          <div className="w-[1px] h-5 bg-border mx-1"></div>
-
-          <button onClick={() => setPanelOpen('filter')} className="btn-secondary">
-            <Filter className="w-4 h-4 text-white" /> Advanced filters
-          </button>
-          <button onClick={() => { setPanelOpen('duplicates'); if (scanStatus === 'idle') runDuplicateScan(); }} className="btn-secondary">
-            <Users className="w-4 h-4" /> Merge Duplicates
-          </button>
           <div className="relative">
-            <button onClick={() => setSortDropdownOpen(!sortDropdownOpen)} className="btn-secondary">
-              <ChevronDown className="w-4 h-4" /> Sort
+            <button onClick={() => setToolbarMenuOpen(!toolbarMenuOpen)} className="btn-secondary" aria-haspopup="menu" aria-expanded={toolbarMenuOpen}>
+              <MenuIcon className="w-4 h-4" /> Menu
             </button>
             <AnimatePresence>
-              {sortDropdownOpen && (
+              {toolbarMenuOpen && (
                 <>
-                  <div className="fixed inset-0 z-40" onClick={() => setSortDropdownOpen(false)} />
-                  <motion.div 
+                  <div className="fixed inset-0 z-40" onClick={() => setToolbarMenuOpen(false)} />
+                  <motion.div
                     initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }}
-                    className="absolute left-0 top-full mt-2 w-[180px] bg-surface border border-border/50 shadow-luxury rounded-xl overflow-hidden py-1 z-50 ring-1 ring-white/5"
+                    className="absolute right-0 top-full mt-2 w-[220px] bg-surface border border-border/50 shadow-luxury rounded-xl overflow-hidden py-1 z-50 ring-1 ring-white/5"
+                    role="menu"
                   >
-                    {[
-                      { label: 'Name (A-Z)', field: 'name', dir: 'asc' },
-                      { label: 'Name (Z-A)', field: 'name', dir: 'desc' },
-                      { label: 'Newest First', field: 'createdAt', dir: 'desc' },
-                      { label: 'Oldest First', field: 'createdAt', dir: 'asc' }
-                    ].map((opt, i) => (
-                      <button 
-                        key={i} 
-                        onClick={() => { setSortConfig({ field: opt.field as keyof Contact, direction: opt.dir as 'asc' | 'desc' }); setSortDropdownOpen(false); }} 
-                        className="w-full flex items-center px-4 py-2 text-[13px] font-medium text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                    {sortConfig && (
-                      <div className="border-t border-border mt-1 pt-1">
-                        <button onClick={() => { setSortConfig(null); setSortDropdownOpen(false); }} className="w-full flex items-center px-4 py-2 text-[13px] font-medium text-red-400 hover:bg-surface-hover transition-colors">Clear Sort</button>
-                      </div>
-                    )}
+                    <button onClick={() => { setToolbarMenuOpen(false); setPanelOpen('filter'); }} className="w-full flex items-center gap-2.5 px-4 py-2 text-[13px] font-medium text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors">
+                      <Filter className="w-4 h-4" /> Advanced filters
+                    </button>
+                    <button onClick={() => { setToolbarMenuOpen(false); setPanelOpen('duplicates'); if (scanStatus === 'idle') runDuplicateScan(); }} className="w-full flex items-center gap-2.5 px-4 py-2 text-[13px] font-medium text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors">
+                      <Users className="w-4 h-4" /> Merge Duplicates
+                    </button>
+                    <button onClick={() => { setToolbarMenuOpen(false); setImportModalOpen(true); }} className="w-full flex items-center gap-2.5 px-4 py-2 text-[13px] font-medium text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors">
+                      <Download className="w-4 h-4" /> Import
+                    </button>
+                    <button onClick={() => { setToolbarMenuOpen(false); setPanelOpen('manage'); }} className="w-full flex items-center gap-2.5 px-4 py-2 text-[13px] font-medium text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors">
+                      <Settings className="w-4 h-4" /> Manage fields
+                    </button>
+                    <div className="border-t border-border mt-1 pt-1">
+                      <p className="flex items-center gap-2.5 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-text-muted">
+                        <ArrowUpDown className="w-3.5 h-3.5" /> Sort
+                      </p>
+                      {[
+                        { label: 'Name (A-Z)', field: 'name', dir: 'asc' },
+                        { label: 'Name (Z-A)', field: 'name', dir: 'desc' },
+                        { label: 'Newest First', field: 'createdAt', dir: 'desc' },
+                        { label: 'Oldest First', field: 'createdAt', dir: 'asc' }
+                      ].map((opt, i) => (
+                        <button
+                          key={i}
+                          onClick={() => { setSortConfig({ field: opt.field as keyof Contact, direction: opt.dir as 'asc' | 'desc' }); setToolbarMenuOpen(false); }}
+                          className="w-full flex items-center px-4 py-2 text-[13px] font-medium text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                      {sortConfig && (
+                        <button onClick={() => { setSortConfig(null); setToolbarMenuOpen(false); }} className="w-full flex items-center px-4 py-2 text-[13px] font-medium text-red-400 hover:bg-surface-hover transition-colors">Clear Sort</button>
+                      )}
+                    </div>
                   </motion.div>
                 </>
               )}
@@ -801,20 +809,8 @@ export default function Contacts() {
           '--btn-border': 'transparent'
         } as React.CSSProperties}
       >
-        {/* Left: Manage fields & Import */}
         <div className="flex items-center gap-3">
-          <button 
-            onClick={() => setPanelOpen('manage')} 
-            className="btn-secondary flex items-center gap-1.5"
-          >
-            <Settings className="w-4 h-4" /> Manage fields
-          </button>
-          <button 
-            onClick={() => setImportModalOpen(true)} 
-            className="btn-secondary flex items-center gap-1.5"
-          >
-            <Download className="w-4 h-4" /> Import
-          </button>
+          <span className="text-[12px] font-medium" style={{ color: 'var(--sidebar-text-muted)' }}>{totalContacts} contacts</span>
         </div>
 
         {/* Right: Rows per page & Page Navigation */}

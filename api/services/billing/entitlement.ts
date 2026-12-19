@@ -5,7 +5,12 @@
 //   - its paid plan (a blocked billing status — past_due, incomplete,
 //     incomplete_expired, unpaid, canceled, paused — reads as Free until resolved), and
 //   - an active WorkspaceAccessGrant (beta access link redemption:
-//     Complete-level features for a bounded window).
+//     Complete-level features for a bounded window), and
+//   - platform-admin ownership: a workspace whose owner is on the
+//     PLATFORM_ADMIN_USER_IDS allowlist resolves Complete, so Jack /
+//     the internal Stone AIO workspace can test every feature without
+//     a fake subscription. Customers are unaffected — only env-
+//     allowlisted owners qualify.
 //
 // The grant raises the FEATURE level only. The AI token budget is
 // resolved in metering.ts as max(paid/trial budget, grant.aiTokenCap)
@@ -21,6 +26,30 @@ import {
   planRank,
   type CanonicalPlan,
 } from './plans.js';
+
+/** Dev-bypass user id set by resolveWorkspace when Clerk is absent. */
+export const DEV_BYPASS_USER_ID = 'test_user_new';
+
+/**
+ * Platform-admin gate: PLATFORM_ADMIN_USER_IDS env allowlist of Clerk
+ * user ids (comma-separated). The dev-bypass user counts only outside
+ * production, so local dev works without Clerk while prod can never be
+ * administered by the bypass identity. (Moved here from access.ts so
+ * entitlement resolution can use it without a circular import;
+ * access.ts re-exports it.)
+ */
+export function isPlatformAdmin(
+  userId: string | null | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  if (!userId) return false;
+  if (userId === DEV_BYPASS_USER_ID && env.NODE_ENV !== 'production') return true;
+  const allowlist = (env.PLATFORM_ADMIN_USER_IDS ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return allowlist.includes(userId);
+}
 
 /** Subscription statuses that suspend paid access until resolved. */
 const BLOCKED_SUBSCRIPTION_STATUSES = new Set(['past_due', 'incomplete', 'incomplete_expired', 'unpaid', 'canceled', 'paused']);
@@ -59,7 +88,7 @@ export function isGrantActive(
   return startsAt <= now && endsAt > now;
 }
 
-export type EntitlementSource = 'paid' | 'grant' | 'free';
+export type EntitlementSource = 'paid' | 'grant' | 'free' | 'platform_admin';
 
 export interface Entitlement {
   /** Where the effective plan comes from. 'grant' only when the grant
@@ -86,6 +115,7 @@ export interface Entitlement {
 export interface WorkspaceBillingShape {
   plan?: string | null;
   subscriptionStatus?: string | null;
+  ownerId?: string | null;
 }
 
 /** Pure resolution — no DB. `grant` may be any grant row (or null); only
@@ -94,6 +124,7 @@ export function resolveEntitlement(
   workspace: WorkspaceBillingShape | null | undefined,
   grant: GrantShape | null | undefined,
   now: Date = new Date(),
+  env: NodeJS.ProcessEnv = process.env,
 ): Entitlement {
   const storedPlan = normalizePlan(workspace?.plan);
   const subscriptionStatus = workspace?.subscriptionStatus ?? null;
@@ -102,12 +133,19 @@ export function resolveEntitlement(
   const activeGrant = isGrantActive(grant, now) ? (grant as GrantShape) : null;
   const grantPlan = activeGrant ? normalizePlan(activeGrant.featurePlan) : null;
   const grantWins = grantPlan !== null && planRank(grantPlan) > planRank(paidPlan);
-  const effectivePlan = grantWins ? (grantPlan as CanonicalPlan) : paidPlan;
-  const source: EntitlementSource = grantWins
-    ? 'grant'
-    : paidPlan !== 'free'
-      ? 'paid'
-      : 'free';
+  const platformAdmin = isPlatformAdmin(workspace?.ownerId, env);
+  const effectivePlan: CanonicalPlan = platformAdmin
+    ? 'complete'
+    : grantWins
+      ? (grantPlan as CanonicalPlan)
+      : paidPlan;
+  const source: EntitlementSource = platformAdmin
+    ? 'platform_admin'
+    : grantWins
+      ? 'grant'
+      : paidPlan !== 'free'
+        ? 'paid'
+        : 'free';
   return {
     source,
     paidPlan,
@@ -162,7 +200,7 @@ export async function resolveWorkspaceEntitlement(
   const [ws, grant] = await Promise.all([
     db.workspace.findUnique({
       where: { id: workspaceId },
-      select: { plan: true, subscriptionStatus: true },
+      select: { plan: true, subscriptionStatus: true, ownerId: true },
     }),
     getActiveGrant(db, workspaceId, now),
   ]);

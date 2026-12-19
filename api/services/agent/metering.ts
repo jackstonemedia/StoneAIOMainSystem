@@ -9,7 +9,7 @@
 // lowest tier, never higher.
 import type { PrismaClient } from '@prisma/client';
 import { TRIAL_DAYS } from '../billing/plans.js';
-import { getActiveGrant } from '../billing/entitlement.js';
+import { getActiveGrant, isPlatformAdmin } from '../billing/entitlement.js';
 
 /** Monthly token budgets by workspace plan string. */
 export const MONTHLY_BUDGETS: Record<string, number> = {
@@ -383,7 +383,7 @@ export async function checkBudget(
   const month = monthKey();
   const ws = await (db as any).workspace.findUnique({
     where: { id: workspaceId },
-    select: { plan: true, trialEndsAt: true, subscriptionStatus: true },
+    select: { plan: true, trialEndsAt: true, subscriptionStatus: true, ownerId: true },
   });
   const plan = ws?.plan ?? null;
   // Phase 3: an active beta access grant raises the budget floor to its
@@ -391,9 +391,13 @@ export async function checkBudget(
   // never grants Complete's 10M through its feature level, and a paid
   // workspace above the cap keeps its higher paid budget.
   const grant = await getActiveGrant(db as any, workspaceId);
-  const budget = grant
-    ? Math.max(budgetForWorkspace(ws), grant.aiTokenCap)
-    : budgetForWorkspace(ws);
+  // Platform-admin-owned workspace (Jack / internal) resolves Complete
+  // entitlement, including the Complete AI budget floor.
+  const budget = isPlatformAdmin((ws as any)?.ownerId)
+    ? Math.max(budgetForWorkspace(ws), budgetForPlan('complete'))
+    : grant
+      ? Math.max(budgetForWorkspace(ws), grant.aiTokenCap)
+      : budgetForWorkspace(ws);
   const used = (await getUsage(db, workspaceId, month)).total;
   const dailyBlocked = opts.bypass !== true && dailyCapExceeded(workspaceId);
   return {

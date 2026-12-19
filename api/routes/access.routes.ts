@@ -135,6 +135,7 @@ accessRouter.get('/status', async (req: Request, res: Response) => {
         : null,
       reminder,
       isPlatformAdmin: isPlatformAdmin((req as any).userId),
+      userId: (req as any).userId ?? null,
     });
   } catch (err) {
     sendAccessError(res, err, 'status');

@@ -401,9 +401,11 @@ router.get('/billing/subscription-status', async (req: Request, res: Response) =
     // grant countdown and the AI budget metering really enforces
     // (max(paid/trial budget, grant cap) while a grant is active).
     const entitlement = await resolveWorkspaceEntitlement(db as any, workspaceId);
-    const aiBudget = entitlement.grant
-      ? Math.max(budgetForWorkspace(ws as any), entitlement.grant.aiTokenCap)
-      : budgetForWorkspace(ws as any);
+    const aiBudget = entitlement.source === 'platform_admin'
+      ? Math.max(budgetForWorkspace(ws as any), PLAN_CONFIGS.complete.tokenBudget)
+      : entitlement.grant
+        ? Math.max(budgetForWorkspace(ws as any), entitlement.grant.aiTokenCap)
+        : budgetForWorkspace(ws as any);
     const entitlementBlock = {
       source: entitlement.source,
       effectivePlan: entitlement.effectivePlan,
