@@ -103,7 +103,9 @@ EXT ◐² Gmail-only sending; tracking/unsubscribe public endpoints ✓.
 EML ✓ sends via campaign machinery. CAL ✓ appointment booked/cancelled/
 reminder/no-show triggers + 5m scan cron; deal won/lost + task
 created/completed + conversation-reply triggers (Slice B). Parked
-enrollments have an owner Retry (Slice B). CAP ◐ form-submitted trigger consumes capture;
+enrollments have an owner Retry (Slice B). Spine delivery is via the
+Slice E event outbox (row-first, retry/backoff, failed-visible +
+manual retry at `/api/outbox/events`) for both EMA and WF. CAP ◐ form-submitted trigger consumes capture;
 automations don't create capture sources. WF ◐ both consume spine;
 no cross-engine enrolment (recipe installs into EMA only). AI ◐
 Assistant can list/create campaigns; no automation-builder tool

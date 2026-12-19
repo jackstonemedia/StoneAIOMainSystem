@@ -74,8 +74,15 @@ events deleted (`contact.health_score_changed`, `review.received`,
 duplicate emit sites removed + dispatch dedupe guard + deterministic
 queue `jobId`; email-automation triggers/steps completed (booked/won/
 task/reply, create-task/assign/notify/list) with enrollment retry;
-SMS node/templates hidden from surfacing. Remainder: event outbox
-(probe §2) is still open — dispatch remains fire-and-forget.
+SMS node/templates hidden from surfacing. Remainder closed in Unified
+Slice E (`agent/unified-slice-e`, Software Map §12.67): transactional
+event outbox — `emitTrigger` writes an `OutboxEvent` row (unique
+dedupeKey) before delivery; immediate kick + 1-min cron drainer deliver
+to native workflows + email automations with retry/backoff (5 attempts),
+stale-processing recovery, poison events failed-visible at
+`GET /api/outbox/events?status=failed` with manual retry. Honest limit:
+callers emit after their own commit, so the row is not in the entity's
+transaction; outbox-write failure falls back to one direct dispatch.
 
 **B-2. Notification producers.** Enumerate intended producers (new lead,
 inbox reply, task due/overdue, beta expiry approaching, billing
