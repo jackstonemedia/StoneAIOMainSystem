@@ -30,6 +30,7 @@ import {
 } from '../../lib/automationCanvas';
 import { crmApi } from '../../lib/api/crm';
 import { landingPagesApi } from '../../lib/api/landingPages';
+import { FEATURES } from '../../config/features';
 import AutomationConfigPanel from './AutomationConfigPanel';
 import {
   Mail, Clock, GitBranch, Tag, Target, Globe,
@@ -192,9 +193,12 @@ export default function AutomationCanvas() {
     queryKey: ['email-marketing', 'campaigns'],
     queryFn: () => apiClient.get('/email-marketing/campaigns').then((r) => r.data),
   });
+  // Landing pages are parked for launch (API 410s): don't query them
+  // unless explicitly un-parked — the page picker just stays empty.
   const { data: landingPages } = useQuery({
     queryKey: ['email-marketing', 'landing-pages'],
     queryFn: () => landingPagesApi.list(),
+    enabled: FEATURES.landingFunnels,
   });
   const stageOptions = useMemo(
     () =>

@@ -653,7 +653,15 @@ export default function Contacts() {
               <tr>
                 <td colSpan={8} className="px-6 py-16 text-center">
                   <p className="text-[14px] font-semibold text-text-main">{searchQuery ? 'No contacts match your search' : 'No contacts yet'}</p>
-                  <p className="mt-1 text-[13px] text-text-muted">{searchQuery ? 'Try a different search or clear your filters.' : 'Add a contact or import your list to get started.'}</p>
+                  <p className="mt-1 text-[13px] text-text-muted">{searchQuery ? 'Try a different search or clear your filters.' : 'Contacts are the people your business sells to and supports. Add one, or import your existing list to get started.'}</p>
+                  {searchQuery ? (
+                    <button onClick={() => { setSearchQuery(''); setPage(1); }} className="btn-secondary mt-4">Clear search</button>
+                  ) : (
+                    <div className="mt-4 flex items-center justify-center gap-2">
+                      <button onClick={() => setPanelOpen('new_contact')} className="btn-primary"><Plus className="w-4 h-4" /> Add Contact</button>
+                      <button onClick={() => setImportModalOpen(true)} className="btn-secondary"><Download className="w-4 h-4" /> Import</button>
+                    </div>
+                  )}
                 </td>
               </tr>
             )}

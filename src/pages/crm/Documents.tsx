@@ -166,7 +166,15 @@ export default function Documents() {
             ) : isError ? (
               <div className="p-4 text-[13px] text-red-400 text-center">Couldn&apos;t load documents: {listError instanceof Error ? listError.message : 'Request failed'}</div>
             ) : filteredDocs.length === 0 ? (
-              <div className="p-6 text-[13px] text-text-muted text-center">No documents found.</div>
+              <div className="p-6 text-center">
+                <p className="text-[13px] font-semibold text-text-main">{searchQuery ? 'No documents match your search' : 'No documents yet'}</p>
+                <p className="mt-1 text-[12px] text-text-muted">{searchQuery ? 'Try a different search.' : 'Documents hold notes, proposals, and files you can link to contacts, companies, and deals.'}</p>
+                {searchQuery ? (
+                  <button onClick={() => setSearchQuery('')} className="btn-secondary mt-3">Clear search</button>
+                ) : (
+                  <button onClick={() => createDoc.mutate()} disabled={createDoc.isPending} className="btn-primary mt-3"><Plus className="w-4 h-4" /> New Document</button>
+                )}
+              </div>
             ) : (
               filteredDocs.map(doc => (
                 <div 

@@ -253,7 +253,7 @@ a shipping system · **Unverified** = code present, live behaviour unproven.
 | Billing (plans, checkout, portal, webhook, trial) | Complete in code / Unverified live | `billing.routes.ts` (868), `plans.ts`, `entitlement.ts`; Stripe live proof owed |
 | Beta access link (30d Complete, extend, audit, admin) | Complete in code / Blocked on config | `access.ts` (602), `access.routes.ts`; needs Jack's user ID in `PLATFORM_ADMIN_USER_IDS` (brief) |
 | Lead Capture Kit (form embed, webhook, QR, booking entry) | Complete | `capture.service.ts` (619), `LeadCaptureKit.tsx`, `/f/:publicKey` |
-| Landing pages / funnels | Disconnected (parked by decision) | full builder + public routes still mounted/reachable by URL, absent from sidebar; contradicts "parked" only in reachability, not promotion |
+| Landing pages / funnels | Parked + gated (Slice G) | builders/public routes redirect and APIs 410 while `FEATURE_LANDING_FUNNELS` off; data/routers preserved for one-flag un-park; Lead Capture Kit live |
 | Feedback (in-app + admin inbox) | Complete | `feedback.routes.ts`, `FeedbackItem` |
 | Notifications (list, unread, SSE, preferences) | Incomplete | routes + TopBar exist; producer coverage unverified — which product events actually create notifications is not documented in code |
 | GDPR export/delete | Complete in code | `gdpr.routes.ts` + export/delete services, role-gated export |
@@ -264,9 +264,9 @@ a shipping system · **Unverified** = code present, live behaviour unproven.
 | Lead Studio | Disconnected (parked) | flag off; `Lead` model has 0 `db.lead.` call sites outside parked services |
 | Autonomous SDR | Disconnected (parked) | flag off |
 | Help Center | Placeholder/parked | models exist, flag off, no launch surface |
-| Legacy AI (ai/chat/workflow-ai/inbox-copilot/agent) | Redundant | flag-gated off; `agent.routes.ts` not even mounted; metering shared with Assistant is the only live dependency |
-| Archived inbox UI | Redundant | `src/pages/_archived/` 27 files, imported nowhere |
-| Dead workflow node catalog | Redundant | `src/data/workflowNodes.ts` (27 nodes incl. Slack/Stripe/Shopify/Twitter) + `NodeInspector.tsx` imported nowhere; live builder uses backend catalog |
+| Legacy AI (ai/chat/workflow-ai/inbox-copilot/agent) | Redundant | flag-gated off; unmounted `agent.routes.ts` deleted in Slice G; metering shared with Assistant is the only live dependency |
+| Archived inbox UI | Deleted (Slice G) | `src/pages/_archived/` 27 files removed, was imported nowhere |
+| Dead workflow node catalog | Deleted (Slice G) | `src/data/workflowNodes.ts` (Slack/Stripe/Shopify/Twitter nodes) + `NodeInspector.tsx` removed; live builder uses backend catalog |
 | Marketing website (`/` Landing in-app; www external) | Incomplete | in-app landing honest (Phase 1); **www.stoneaio.com does not load** (brief, DNS) |
 | Legal (Terms/Privacy pages) | Incomplete | pages routable; counsel review + support email/refund policy owed (brief) |
 | Ops (health, Sentry, backups, alerts) | Incomplete/Unverified | health endpoints + Sentry code + `scripts/db-backup.sh` exist; backup restore + alert firing unproven (brief) |
@@ -353,17 +353,17 @@ P5 integrations/proof, P6 production/security/legal/ops.
    `sequence.completed`, plus `campaign.sent` emits only from
    non-launch paths (verify). Workflows/automations subscribing to these
    silently never fire. [P2]
-9. **Parked surfaces still reachable.** `/p/:slug`, `/f/:slug/:step`,
-   `/email-marketing/landing-pages`, `/email-marketing/funnels` and
-   their APIs are live by URL despite the park decision. Either gate
-   them like SMS/Meta (410/redirect) or explicitly accept reachability.
-   Customer-facing Stone-AIO-branded pages were the reason for parking.
-   [P1]
-10. **Legacy AI + dead code mass.** `agent.routes.ts` unmounted,
-    `_archived/` inbox (27 files), dead node catalog advertising
-    Slack/Stripe/Shopify/Twitter nodes, `InboxCampaign`/`ContactSegment`/
-    `Lead` models with zero live call sites. Risk: future builders wire
-    to the wrong system; audit/search noise. [P6]
+9. **Parked surfaces still reachable — FIXED (Slice G).** `/p/:slug`,
+   `/f/:slug/:step`, `/email-marketing/landing-pages`,
+   `/email-marketing/funnels` now redirect in the UI and their APIs
+   410 while `FEATURE_LANDING_FUNNELS` is off (launch default), like
+   SMS/Meta. Data preserved; un-park is Jack's Wave D call. [P1]
+10. **Legacy AI + dead code mass — PARTIALLY FIXED (Slice G).**
+    `agent.routes.ts`, `_archived/` inbox (27 files), dead node catalog
+    (Slack/Stripe/Shopify/Twitter), and fake `ContactFilesTab` deleted
+    (grep-verified unmounted). Remaining: `InboxCampaign`/
+    `ContactSegment`/`Lead` models with zero live call sites (prod-data
+    check owed) and unmounted builder panels. [P6]
 11. **Exa key missing.** Web search tool honestly unavailable; AI
     answers that need current info degrade. One env var. [P4/P5]
 12. **Notification producers unverified.** Read side complete; which
