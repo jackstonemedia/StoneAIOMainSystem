@@ -269,7 +269,7 @@ describe('unified inbox (complete-platform item 2)', () => {
 
   it('legacy reply records the message AND dispatches through the channel', async () => {
     const msg = await sendUnifiedReply('ws1', 'legacy', 'leg-1', 'Plus is $49/mo.', 'u1');
-    expect(legacyCtl.send).toHaveBeenCalledWith('leg-1', 'Plus is $49/mo.', 'u1', 'outbound');
+    expect(legacyCtl.send).toHaveBeenCalledWith('leg-1', 'Plus is $49/mo.', 'u1', 'outbound', 'ws1');
     expect(dispatchCtl.calls).toHaveLength(1);
     expect(dispatchCtl.calls[0]).toMatchObject({ workspaceId: 'ws1', conversationId: 'leg-1', messageId: msg.id });
     expect(liveCtl.createMessage).not.toHaveBeenCalled();

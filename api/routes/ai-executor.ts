@@ -105,14 +105,12 @@ export async function executeTool(workspaceId: string, name: string, args: any, 
       if (!contact || !contact.email) return { error: 'Contact email not found' };
       // Truthfulness (Phase 0): only report a send when Gmail actually accepts it.
       // Resolve the workspace's active Gmail connection (same pattern as crm-actions).
-      let gmailConn = await db.channelConnection.findFirst({
+      // Workspace isolation: ONLY this workspace's Gmail may send.
+      // (A previous unscoped fallback could send from another
+      // workspace's connected mailbox.)
+      const gmailConn = await db.channelConnection.findFirst({
         where: { workspaceId, provider: 'gmail', isActive: true },
       });
-      if (!gmailConn) {
-        gmailConn = await db.channelConnection.findFirst({
-          where: { provider: 'gmail', isActive: true },
-        });
-      }
       if (!gmailConn) {
         return { error: 'No active Gmail connection — email not sent. Connect Gmail in Settings.' };
       }

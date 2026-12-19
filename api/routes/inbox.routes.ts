@@ -69,9 +69,9 @@ router.get('/channels/:id/embed', async (req, res) => {
 });
 
 // Channel Agents
-router.get('/channels/:id/agents', async (req, res) => res.json(await listChannelAgents(req.params.id)));
-router.post('/channels/:id/agents', async (req, res) => res.json(await addChannelAgent(req.params.id, req.body.userId)));
-router.delete('/channels/:id/agents/:userId', async (req, res) => res.json(await removeChannelAgent(req.params.id, req.params.userId)));
+router.get('/channels/:id/agents', async (req, res) => { try { res.json(await listChannelAgents(req.workspaceId!, req.params.id)); } catch { res.status(404).json({ error: 'Not found' }); } });
+router.post('/channels/:id/agents', async (req, res) => { try { res.json(await addChannelAgent(req.workspaceId!, req.params.id, req.body.userId)); } catch { res.status(404).json({ error: 'Not found' }); } });
+router.delete('/channels/:id/agents/:userId', async (req, res) => { try { res.json(await removeChannelAgent(req.workspaceId!, req.params.id, req.params.userId)); } catch { res.status(404).json({ error: 'Not found' }); } });
 
 // Conversations
 router.get('/conversations', async (req, res) => {
@@ -210,9 +210,9 @@ router.get('/teams', async (req, res) => res.json(await listTeams((req as any).w
 router.post('/teams', async (req, res) => res.json(await createTeam((req as any).workspaceId, req.body)));
 router.patch('/teams/:id', async (req, res) => res.json(await updateTeam((req as any).workspaceId, req.params.id, req.body)));
 router.delete('/teams/:id', async (req, res) => res.json(await deleteTeam((req as any).workspaceId, req.params.id)));
-router.get('/teams/:id/members', async (req, res) => res.json(await listTeamMembers(req.params.id)));
-router.post('/teams/:id/members', async (req, res) => res.json(await addTeamMember(req.params.id, req.body.userId)));
-router.delete('/teams/:id/members/:userId', async (req, res) => res.json(await removeTeamMember(req.params.id, req.params.userId)));
+router.get('/teams/:id/members', async (req, res) => { try { res.json(await listTeamMembers(req.workspaceId!, req.params.id)); } catch { res.status(404).json({ error: 'Not found' }); } });
+router.post('/teams/:id/members', async (req, res) => { try { res.json(await addTeamMember(req.workspaceId!, req.params.id, req.body.userId)); } catch { res.status(404).json({ error: 'Not found' }); } });
+router.delete('/teams/:id/members/:userId', async (req, res) => { try { res.json(await removeTeamMember(req.workspaceId!, req.params.id, req.params.userId)); } catch { res.status(404).json({ error: 'Not found' }); } });
 
 // Canned Responses
 router.get('/canned-responses', async (req, res) => res.json(await listCannedResponses((req as any).workspaceId, req.query.q as string)));

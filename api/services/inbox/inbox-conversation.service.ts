@@ -115,6 +115,10 @@ export async function updateConversation(workspaceId: string, id: string, rawDat
   const ALLOWED = ['status','priority','assignedUserId','teamId','subject','resolvedAt','snoozedUntil','unreadCount'] as const;
   const data: any = {};
   for (const k of ALLOWED) if (rawData?.[k] !== undefined) data[k] = rawData[k];
+  if (data.teamId) {
+    const team = await db.inboxTeam.findFirst({ where: { id: data.teamId, workspaceId }, select: { id: true } });
+    if (!team) throw new Error('Team not found in this workspace');
+  }
   if (data.status === 'resolved' && !data.resolvedAt) data.resolvedAt = new Date();
   if (data.status === 'open' && data.resolvedAt) data.resolvedAt = null;
 

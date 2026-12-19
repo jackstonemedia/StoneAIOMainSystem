@@ -81,9 +81,11 @@ export const metaWebhookPost = async (req: Request, res: Response): Promise<void
       const msgText: string = webhookEvent.message.text ?? '';
       const provider = body.object === 'instagram' ? 'instagram' : 'facebook';
       
-      // Resolve workspace by matching the specific page/account ID
-      const whereClause: any = { provider };
-      if (pageId) whereClause.accountId = pageId;
+      // Resolve workspace by matching the specific page/account ID.
+      // Without a page id there is no safe workspace to attribute the
+      // message to — never fall back to an arbitrary integration.
+      if (!pageId) continue;
+      const whereClause: any = { provider, accountId: pageId };
       
       const integration = await db.integration.findFirst({
         where: whereClause,

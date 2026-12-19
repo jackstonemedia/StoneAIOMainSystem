@@ -133,9 +133,9 @@ function cleanField(v: unknown): string {
 async function applyTag(workspaceId: string, contactId: string, tag: string): Promise<void> {
   const contact = await db.contact.findUnique({
     where: { id: contactId },
-    select: { tagsJson: true },
+    select: { tagsJson: true, workspaceId: true },
   });
-  if (!contact) return;
+  if (!contact || contact.workspaceId !== workspaceId) return;
   let tags: unknown[] = [];
   try {
     tags = JSON.parse(contact.tagsJson || '[]');
@@ -154,12 +154,12 @@ async function applyTag(workspaceId: string, contactId: string, tag: string): Pr
   }
 }
 
-async function enrollInCampaign(campaignId: string, contactId: string): Promise<void> {
+async function enrollInCampaign(workspaceId: string, campaignId: string, contactId: string): Promise<void> {
   const campaign = await db.campaign.findUnique({
     where: { id: campaignId },
-    select: { id: true },
+    select: { id: true, workspaceId: true },
   });
-  if (!campaign) return; // The campaign was deleted after the funnel published — skip, don't fail the submit.
+  if (!campaign || campaign.workspaceId !== workspaceId) return; // Deleted (or foreign) after publish — skip, don't fail the submit.
   const existing = await db.campaignRecipient.findFirst({
     where: { campaignId, contactId },
   });
@@ -206,7 +206,7 @@ export async function submitFunnelStepForm(
     await applyTag(workspaceId, contact.id, funnelStep.tagOnSubmit);
   }
   if (funnelStep?.campaignId) {
-    await enrollInCampaign(funnelStep.campaignId, contact.id);
+    await enrollInCampaign(workspaceId, funnelStep.campaignId, contact.id);
   }
 
   await db.formResponse.create({

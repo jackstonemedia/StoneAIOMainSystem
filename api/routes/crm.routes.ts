@@ -430,7 +430,12 @@ router.post('/pipelines', async (req, res) => {
 router.put('/pipelines/:id', async (req, res) => {
   try {
     const { db } = await import('../../infrastructure/database/client.js');
-    const { stages, ...data } = req.body;
+    const { stages, ...raw } = req.body;
+    // Whitelist: workspaceId/id in the body must not move the pipeline.
+    const data: Record<string, any> = {};
+    for (const key of ['name', 'isDefault'] as const) {
+      if (raw[key] !== undefined) data[key] = raw[key];
+    }
     res.json(await db.pipeline.update({
       where: { id: req.params.id, workspaceId: req.workspaceId },
       data,
@@ -546,6 +551,13 @@ router.post('/activities', async (req, res) => {
   try {
     const { db } = await import('../../infrastructure/database/client.js');
     const { dealId, contactId, companyId, type, title, notes, duration, outcome } = req.body;
+    // Related ids must belong to this workspace.
+    for (const [model, fk] of [['deal', dealId], ['contact', contactId], ['company', companyId]] as const) {
+      if (fk) {
+        const row = await (db as any)[model].findFirst({ where: { id: fk, workspaceId: req.workspaceId }, select: { id: true } });
+        if (!row) return res.status(400).json({ error: `${model} not found in this workspace` });
+      }
+    }
     res.json(await db.activity.create({
       data: {
         workspaceId: req.workspaceId!,
@@ -576,6 +588,10 @@ router.post('/custom-fields', async (req, res) => {
   try {
     const { db } = await import('../../infrastructure/database/client.js');
     const { entityType, label, type, optionsJson, required, order, pipelineId, scope } = req.body;
+    if (pipelineId) {
+      const pipe = await db.pipeline.findFirst({ where: { id: pipelineId, workspaceId: req.workspaceId }, select: { id: true } });
+      if (!pipe) return res.status(400).json({ error: 'pipeline not found in this workspace' });
+    }
     res.json(await db.customField.create({
       data: {
         workspaceId: req.workspaceId!,
@@ -604,6 +620,10 @@ router.put('/custom-fields/:id', async (req, res) => {
     if (order !== undefined) updateData.order = Number(order);
     if (pipelineId !== undefined) updateData.pipelineId = pipelineId;
     if (scope !== undefined) updateData.scope = scope;
+    if (updateData.pipelineId) {
+      const pipe = await db.pipeline.findFirst({ where: { id: updateData.pipelineId, workspaceId: req.workspaceId }, select: { id: true } });
+      if (!pipe) return res.status(400).json({ error: 'pipeline not found in this workspace' });
+    }
 
     res.json(await db.customField.update({
       where: { id: req.params.id, workspaceId: req.workspaceId },
@@ -874,7 +894,7 @@ router.post('/bulk-sms', (req,res,next)=>{ if(process.env.ENABLE_SMS!=='true') r
       const convo = await db.conversation.create({
         data: { workspaceId: req.workspaceId!, contactId: contact.id, channel: 'sms', status: 'open', unreadCount: 0 },
       });
-      const msg = await biz.sendConversationMessage(convo.id, message.trim(), req.userId ?? 'agent', 'outbound');
+      const msg = await biz.sendConversationMessage(convo.id, message.trim(), req.userId ?? 'agent', 'outbound', req.workspaceId!);
       try {
         await dispatchOutboundMessage({
           workspaceId: req.workspaceId!,
@@ -938,8 +958,9 @@ router.get('/attachments', async (req, res) => {
 router.post('/attachments', async (req, res) => {
   try {
     const { db } = await import('../../infrastructure/database/client.js');
+    const { entityType, entityId, fileName, fileUrl, fileSize, fileType } = req.body ?? {};
     res.json(await db.attachment.create({
-      data: { ...req.body, workspaceId: req.workspaceId },
+      data: { entityType, entityId, fileName, fileUrl, fileSize, fileType, workspaceId: req.workspaceId! },
     }));
   } catch (e) { dbErr(res, e); }
 });

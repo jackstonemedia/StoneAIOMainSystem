@@ -74,11 +74,18 @@ export async function deleteChannel(workspaceId: string, channelId: string) {
   return db.inboxChannel.delete({ where: { id: channelId, workspaceId } });
 }
 
-export async function listChannelAgents(channelId: string) {
+async function assertOwnChannel(workspaceId: string, channelId: string) {
+  const channel = await db.inboxChannel.findFirst({ where: { id: channelId, workspaceId }, select: { id: true } });
+  if (!channel) throw new Error('Channel not found');
+}
+
+export async function listChannelAgents(workspaceId: string, channelId: string) {
+  await assertOwnChannel(workspaceId, channelId);
   return db.inboxChannelAgent.findMany({ where: { inboxChannelId: channelId } });
 }
 
-export async function addChannelAgent(channelId: string, userId: string) {
+export async function addChannelAgent(workspaceId: string, channelId: string, userId: string) {
+  await assertOwnChannel(workspaceId, channelId);
   return db.inboxChannelAgent.upsert({
     where: { inboxChannelId_userId: { inboxChannelId: channelId, userId } },
     create: { inboxChannelId: channelId, userId },
@@ -86,7 +93,8 @@ export async function addChannelAgent(channelId: string, userId: string) {
   });
 }
 
-export async function removeChannelAgent(channelId: string, userId: string) {
+export async function removeChannelAgent(workspaceId: string, channelId: string, userId: string) {
+  await assertOwnChannel(workspaceId, channelId);
   return db.inboxChannelAgent.deleteMany({
     where: { inboxChannelId: channelId, userId },
   });

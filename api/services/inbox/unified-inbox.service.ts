@@ -252,7 +252,7 @@ export async function sendUnifiedReply(
     // through the channel. A dispatch failure throws (the route turns
     // it into a 400) — the message row stays, marked failed by the
     // dispatcher, exactly as the legacy composer behaves.
-    const msg = await sendConversationMessage(id, body.trim(), userId ?? 'agent', 'outbound');
+    const msg = await sendConversationMessage(id, body.trim(), userId ?? 'agent', 'outbound', workspaceId);
     await dispatchOutboundMessage({
       workspaceId,
       conversationId: id,

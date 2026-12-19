@@ -198,7 +198,7 @@ router.delete('/stages/:stageId', async (req: Request, res: Response) => {
     if (reassignmentStageId) {
       await findScopedStageOrThrow(reassignmentStageId, req.workspaceId!);
     }
-    await oppService.deleteStage(req.params.stageId, reassignmentStageId);
+    await oppService.deleteStage(req.params.stageId, reassignmentStageId, req.workspaceId!);
     res.json({ success: true });
   } catch (e) {
     sendErr(res, e);
@@ -510,7 +510,7 @@ router.delete('/:id', async (req: Request, res: Response) => {
 // GET /api/opportunities/:id/line-items
 router.get('/:id/line-items', async (req: Request, res: Response) => {
   try {
-    res.json(await oppService.listLineItems(req.params.id));
+    res.json(await oppService.listLineItems(req.params.id, req.workspaceId!));
   } catch (e) {
     sendErr(res, e);
   }

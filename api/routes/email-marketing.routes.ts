@@ -723,6 +723,28 @@ export async function handleTrackClick(req: Request, res: Response): Promise<voi
       }
     }
 
+    // Workspace isolation: the claimed workspace, contact, campaign and
+    // enrollment must all agree. A mismatched (forged legacy) link
+    // records nothing — no cross-workspace events or triggers — while
+    // the recipient still gets the redirect/pixel below.
+    if (workspaceId && contactId) {
+      const [ownContact, ownCampaign, ownEnrollment] = await Promise.all([
+        db.contact.findFirst({ where: { id: contactId, workspaceId }, select: { id: true } }),
+        campaignId
+          ? db.campaign.findFirst({ where: { id: campaignId, workspaceId }, select: { id: true } })
+          : Promise.resolve(true),
+        automationEnrollmentId
+          ? db.automationEnrollment.findFirst({
+              where: { id: automationEnrollmentId, workspaceId, contactId },
+              select: { id: true },
+            })
+          : Promise.resolve(true),
+      ]);
+      if (!ownContact || !ownCampaign || !ownEnrollment) {
+        workspaceId = '';
+      }
+    }
+
     if (workspaceId && contactId) {
       // 1. Record EmailEvent — with M3 bot filtering (spec §18): clicks ≤10s
       // after delivery, or matching known scanner user agents, are recorded
@@ -834,6 +856,28 @@ export async function handleTrackOpen(req: Request, res: Response): Promise<void
       if (!workspaceId && contactId) {
         const ct = await db.contact.findFirst({ where: { id: contactId }, select: { workspaceId: true } });
         if (ct) workspaceId = ct.workspaceId;
+      }
+    }
+
+    // Workspace isolation: the claimed workspace, contact, campaign and
+    // enrollment must all agree. A mismatched (forged legacy) link
+    // records nothing — no cross-workspace events or triggers — while
+    // the recipient still gets the redirect/pixel below.
+    if (workspaceId && contactId) {
+      const [ownContact, ownCampaign, ownEnrollment] = await Promise.all([
+        db.contact.findFirst({ where: { id: contactId, workspaceId }, select: { id: true } }),
+        campaignId
+          ? db.campaign.findFirst({ where: { id: campaignId, workspaceId }, select: { id: true } })
+          : Promise.resolve(true),
+        automationEnrollmentId
+          ? db.automationEnrollment.findFirst({
+              where: { id: automationEnrollmentId, workspaceId, contactId },
+              select: { id: true },
+            })
+          : Promise.resolve(true),
+      ]);
+      if (!ownContact || !ownCampaign || !ownEnrollment) {
+        workspaceId = '';
       }
     }
 

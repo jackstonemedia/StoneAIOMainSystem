@@ -7,6 +7,13 @@ function safeJson<T>(str: string | null | undefined, fallback: T): T {
   try { return str ? JSON.parse(str) : fallback; } catch { return fallback; }
 }
 
+// Child rows (fields/records) carry no workspaceId of their own — every
+// child operation must first prove the parent table belongs to the
+// caller's workspace, then scope the child by that table's id.
+async function ownTable(req: any) {
+  return db.automationTable.findFirstOrThrow({ where: { id: req.params.id, workspaceId: req.workspaceId } });
+}
+
 // ── TABLES ────────────────────────────────────────────────────────────────────
 
 router.get('/', async (req, res) => {
@@ -129,8 +136,10 @@ router.post('/:id/fields', async (req, res) => {
 router.patch('/:id/fields/:fieldId', async (req, res) => {
   try {
     const { name, type, options } = req.body;
+    const table = await ownTable(req);
+    const existing = await db.automationTableField.findFirstOrThrow({ where: { id: req.params.fieldId, tableId: table.id } });
     const field = await db.automationTableField.update({
-      where: { id: req.params.fieldId },
+      where: { id: existing.id },
       data: { ...(name !== undefined && { name }), ...(type !== undefined && { type }), ...(options !== undefined && { options: JSON.stringify(options) }) },
     });
     res.json({ id: field.id, name: field.name, type: field.type, order: field.order, options: safeJson(field.options, []) });
@@ -139,7 +148,8 @@ router.patch('/:id/fields/:fieldId', async (req, res) => {
 
 router.delete('/:id/fields/:fieldId', async (req, res) => {
   try {
-    await db.automationTableField.delete({ where: { id: req.params.fieldId } });
+    const table = await ownTable(req);
+    await db.automationTableField.deleteMany({ where: { id: req.params.fieldId, tableId: table.id } });
     res.json({ success: true });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
@@ -158,7 +168,8 @@ router.post('/:id/records', async (req, res) => {
 router.patch('/:id/records/:recordId', async (req, res) => {
   try {
     const { cells } = req.body;
-    const existing = await db.automationTableRecord.findUniqueOrThrow({ where: { id: req.params.recordId } });
+    const table = await ownTable(req);
+    const existing = await db.automationTableRecord.findFirstOrThrow({ where: { id: req.params.recordId, tableId: table.id } });
     const merged = { ...safeJson(existing.cells, {}), ...cells };
     const record = await db.automationTableRecord.update({ where: { id: req.params.recordId }, data: { cells: JSON.stringify(merged) } });
     res.json({ id: record.id, cells: safeJson(record.cells, {}), updatedAt: record.updatedAt.toISOString() });
@@ -167,7 +178,8 @@ router.patch('/:id/records/:recordId', async (req, res) => {
 
 router.delete('/:id/records/:recordId', async (req, res) => {
   try {
-    await db.automationTableRecord.delete({ where: { id: req.params.recordId } });
+    const table = await ownTable(req);
+    await db.automationTableRecord.deleteMany({ where: { id: req.params.recordId, tableId: table.id } });
     res.json({ success: true });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
@@ -176,8 +188,9 @@ router.delete('/:id/records', async (req, res) => {
   try {
     const { recordIds } = req.body as { recordIds: string[] };
     if (!Array.isArray(recordIds) || recordIds.length === 0) return res.status(400).json({ error: 'recordIds array required' });
-    await db.automationTableRecord.deleteMany({ where: { id: { in: recordIds } } });
-    res.json({ success: true, deleted: recordIds.length });
+    const table = await ownTable(req);
+    const result = await db.automationTableRecord.deleteMany({ where: { id: { in: recordIds }, tableId: table.id } });
+    res.json({ success: true, deleted: result.count });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 

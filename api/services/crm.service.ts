@@ -6,6 +6,28 @@ import { db } from '../../infrastructure/database/client.js';
 import { emitTrigger } from './trigger-emitter.service.js';
 import { AppError } from '../middleware/error.js';
 
+// Workspace isolation: a foreign-key id supplied by a caller must name a
+// row in the caller's own workspace, otherwise attaching it leaks the
+// other workspace's row through relation includes and pollutes its
+// timelines/scores.
+async function assertOwnFk(
+  model: 'contact' | 'company' | 'deal' | 'pipeline',
+  id: unknown,
+  workspaceId: string,
+): Promise<void> {
+  if (id === undefined || id === null || id === '') return;
+  const row = await (db as any)[model].findFirst({ where: { id: String(id), workspaceId }, select: { id: true } });
+  if (!row) throw new AppError(400, `${model} not found in this workspace`);
+}
+async function assertOwnStage(stageId: unknown, workspaceId: string): Promise<void> {
+  if (stageId === undefined || stageId === null || stageId === '') return;
+  const row = await db.pipelineStage.findFirst({
+    where: { id: String(stageId), pipeline: { workspaceId } },
+    select: { id: true },
+  });
+  if (!row) throw new AppError(400, 'pipeline stage not found in this workspace');
+}
+
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 export interface ContactFilters {
@@ -650,6 +672,7 @@ export function computeCompanyHealth(company: {
 
 export async function createContact(workspaceId: string, data: any) {
   let finalCompanyId = data.companyId ?? null;
+  if (finalCompanyId && !data.businessName) await assertOwnFk('company', finalCompanyId, workspaceId);
 
   if (data.businessName) {
     const bName = String(data.businessName).trim();
@@ -883,10 +906,13 @@ export async function updateContact(id: string, workspaceId: string, raw: any) {
     }
   }
 
-  const c = await db.contact.update({ 
-    where: { id, workspaceId }, 
+  if (businessName === undefined && data.companyId) {
+    await assertOwnFk('company', data.companyId, workspaceId);
+  }
+  const c = await db.contact.update({
+    where: { id, workspaceId },
     data,
-    include: { company: true } 
+    include: { company: true }
   });
 
   if (c.tagsJson) {
@@ -1307,8 +1333,13 @@ export async function importContacts(workspaceId: string, rows: any[], globalTag
       firstName = businessName || 'Unknown';
     }
 
-    // Handle company auto-link/creation
+    // Handle company auto-link/creation. A supplied companyId that is
+    // not in this workspace is dropped, never attached.
     let companyId = row.companyId ?? null;
+    if (companyId) {
+      const own = await db.company.findFirst({ where: { id: String(companyId), workspaceId }, select: { id: true } }).catch(() => null);
+      if (!own) companyId = null;
+    }
     if (!companyId && businessName) {
       try {
         let comp = await db.company.findFirst({
@@ -1494,6 +1525,9 @@ export async function listDeals(workspaceId: string, filters: Record<string, str
 }
 
 export async function createDeal(workspaceId: string, userId: string, data: DealCreateInput) {
+  await assertOwnFk('contact', data.contactId, workspaceId);
+  await assertOwnFk('company', data.companyId, workspaceId);
+  await assertOwnStage(data.pipelineStageId, workspaceId);
   const deal = await db.deal.create({
     data: {
       workspaceId,
@@ -1527,10 +1561,25 @@ export async function createDeal(workspaceId: string, userId: string, data: Deal
 }
 
 export async function updateDeal(id: string, workspaceId: string, raw: any) {
-  const { company, contact, pipelineStage, activities, ...data } = raw;
+  // Writable-field whitelist: workspaceId/id/timestamps in the body must
+  // never move the deal to another workspace.
+  const DEAL_WRITABLE = [
+    'companyId', 'contactId', 'pipelineStageId', 'title', 'amount',
+    'probability', 'priority', 'closeDate', 'ownerId', 'description',
+    'wonLostReason', 'currency', 'dealType', 'competitor',
+    'probabilityOverride', 'customFieldsJson', 'tagsJson', 'source',
+    'status', 'wonLostNotes',
+  ] as const;
+  const data: Record<string, any> = {};
+  for (const key of DEAL_WRITABLE) {
+    if (raw?.[key] !== undefined) data[key] = raw[key];
+  }
   if (data.amount !== undefined) data.amount = parseFloat(data.amount);
   if (data.probability !== undefined) data.probability = parseInt(data.probability);
-  if (data.closeDate !== undefined) data.closeDate = new Date(data.closeDate);
+  if (data.closeDate !== undefined) data.closeDate = data.closeDate ? new Date(data.closeDate) : null;
+  await assertOwnFk('contact', data.contactId, workspaceId);
+  await assertOwnFk('company', data.companyId, workspaceId);
+  await assertOwnStage(data.pipelineStageId, workspaceId);
 
   const previousDeal = await db.deal.findUnique({ where: { id, workspaceId } });
 
@@ -1656,6 +1705,9 @@ export async function listTasks(workspaceId: string, filters: Record<string, str
 }
 
 export async function createTask(workspaceId: string, data: TaskCreateInput) {
+  await assertOwnFk('contact', data.contactId, workspaceId);
+  await assertOwnFk('company', data.companyId, workspaceId);
+  await assertOwnFk('deal', data.dealId, workspaceId);
   return db.task.create({
     data: {
       workspaceId,
@@ -1675,8 +1727,18 @@ export async function createTask(workspaceId: string, data: TaskCreateInput) {
 }
 
 export async function updateTask(id: string, workspaceId: string, raw: any) {
-  const { contact, ...data } = raw;
+  const TASK_WRITABLE = [
+    'contactId', 'companyId', 'dealId', 'title', 'description', 'type',
+    'dueDate', 'priority', 'status', 'assigneeId',
+  ] as const;
+  const data: Record<string, any> = {};
+  for (const key of TASK_WRITABLE) {
+    if (raw?.[key] !== undefined) data[key] = raw[key];
+  }
   if (data.dueDate) data.dueDate = new Date(data.dueDate);
+  await assertOwnFk('contact', data.contactId, workspaceId);
+  await assertOwnFk('company', data.companyId, workspaceId);
+  await assertOwnFk('deal', data.dealId, workspaceId);
   return db.task.update({ where: { id, workspaceId }, data, include: { contact: true } });
 }
 
