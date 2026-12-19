@@ -302,6 +302,7 @@ export async function enrollContactExplicit(
 export async function evaluateAutomationTrigger(
   workspaceId: string,
   event: AutomationTriggerEvent,
+  opts: { throwOnEnrollError?: boolean } = {},
 ): Promise<void> {
   const triggerType = EVENT_TO_TRIGGER[event.type];
   if (!triggerType) return;
@@ -329,12 +330,19 @@ export async function evaluateAutomationTrigger(
   if (typeof p.taskId === 'string') context.taskId = p.taskId;
   if (typeof p.conversationId === 'string') context.conversationId = p.conversationId;
   if (entityId) context.dedupeKey = `${event.type}:${entityId}`;
+  // Slice E outbox: events with no entity occurrence id (contact.created,
+  // tag changes, form, campaign) dedupe enrollment on the outbox row, so
+  // an outbox retry after a partial delivery cannot double-enroll.
+  else if (typeof p.outboxEventId === 'string') context.dedupeKey = `outbox:${p.outboxEventId}`;
 
   for (const automation of automations as any[]) {
     const triggerConfig = (automation.triggerConfig ?? {}) as Record<string, unknown>;
     if (!matchesTriggerConfig(triggerType, triggerConfig, event)) continue;
     await maybeEnroll(automation, contactId, context).catch((err: unknown) => {
       console.error(`[AutomationRunner] enroll failed (${automation.id} / ${contactId}):`, err);
+      // Outbox delivery (Slice E) must see the failure to retry / mark the
+      // event failed-visible instead of silently dropping the enrollment.
+      if (opts.throwOnEnrollError) throw err;
     });
   }
 }

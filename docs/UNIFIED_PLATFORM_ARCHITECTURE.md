@@ -178,10 +178,23 @@ crons/queues.
 ## 5. Event spine (the unification layer)
 
 `emitTrigger(workspaceId, event, payload)` (`trigger-emitter.service.ts`)
-is fire-and-forget and never throws into the originating request. It
-dispatches to **both** automation consumers: native workflows via
-`CrmTriggerSubscription` → queue, and email automations via
-`evaluateAutomationTrigger`. 34 event types declared; emit sites across
+never throws into the originating request. Since Unified Slice E it
+writes an `OutboxEvent` row first (unique `dedupeKey` — deterministic
+where the occurrence is identifiable: explicit occurrenceId, messageId,
+once-per-entity lifecycle, Stripe subscription/invoice ids; unique
+otherwise, with the 500ms guard still suppressing duplicate emits), then
+delivery to **both** automation consumers — native workflows via
+`CrmTriggerSubscription` → queue (jobId `trigger:outbox:<id>:<workflowId>`)
+and email automations via `evaluateAutomationTrigger` (enrollment dedupe
+on entity occurrence or outbox row id) — happens via an immediate kick
+plus a 1-minute cron drainer with retry/backoff (5 attempts: 30s/2m/10m/
+30m), stale-`processing` recovery, and poison/exhausted events landing
+in a visible `failed` state (`GET /api/outbox/events?status=failed`,
+`POST /api/outbox/events/:id/retry`, workspace-scoped). Honest limits:
+the outbox row is not in the caller's entity transaction (callers emit
+post-commit), and an outbox-write failure falls back to one direct
+dispatch (pre-Slice-E semantics, logged). 26 event types declared
+(Slice B deleted the 7 never-emitted); emit sites across
 CRM, opportunities, capture, business/calendar, billing, email tracking,
 landing/funnel (parked), workflow nodes themselves (tag/deal changes
 re-emit). Payload shapes differ per emitter; the spine normalises the

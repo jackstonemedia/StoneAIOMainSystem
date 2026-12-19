@@ -115,6 +115,7 @@ model Workspace {
   feedbackItems           FeedbackItem[]
   accessGrants            WorkspaceAccessGrant[]
   accessAuditEvents       AccessAuditEvent[]
+  outboxEvents            OutboxEvent[]
 
   // Help Center
   helpCenterPortal        HelpCenterPortal?
@@ -3139,4 +3140,33 @@ model AccessAuditEvent {
   @@index([grantId, createdAt])
   @@index([createdAt])
   @@map("access_audit_events")
+}
+
+// ── Event outbox (Unified Slice E) ────────────────────────────────────────────
+// Transactional outbox for internal trigger events: emitTrigger writes a row
+// here first, then a drainer (immediate kick + 1-min cron) delivers to the
+// native workflow engine + email automations with retry/backoff. dedupeKey
+// is unique — a duplicate emit of the same logical occurrence cannot create
+// a second row (and therefore cannot double-deliver / double-enroll).
+model OutboxEvent {
+  id            String    @id @default(uuid())
+  workspaceId   String    @map("workspace_id")
+  eventType     String    @map("event_type") // StoneAIOEvent, e.g. contact.created
+  entityType    String?   @map("entity_type")
+  entityId      String?   @map("entity_id")
+  payloadJson   String    @map("payload_json")
+  dedupeKey     String    @unique @map("dedupe_key")
+  status        String    @default("pending") // pending | processing | done | failed
+  attempts      Int       @default(0)
+  lastError     String?   @map("last_error")
+  nextAttemptAt DateTime? @map("next_attempt_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  processedAt   DateTime? @map("processed_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt, createdAt])
+  @@index([workspaceId, status, createdAt])
+  @@map("outbox_events")
 }

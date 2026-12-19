@@ -71,6 +71,7 @@ import inboxWidgetRouter from './api/routes/inbox-widget.routes.js';
 import inboxCopilotRouter from './api/routes/inbox-copilot.routes.js';
 import conversationCopilotRouter from './api/routes/conversation-copilot.routes.js';
 import searchRouter from './api/routes/search.routes.js';
+import outboxRouter from './api/routes/outbox.routes.js';
 
 // ── Channel routes + webhook handlers + realtime ─────────────────────────────
 import channelsRouter from './api/routes/channels.routes.js';
@@ -383,6 +384,7 @@ async function startServer() {
   app.use('/api/conversations/copilot', aiLimiter, conversationCopilotRouter);
   // Global search (Cmd-K): workspace-scoped, see search.service.ts.
   app.use('/api/search', searchRouter);
+  app.use('/api/outbox', outboxRouter); // Slice E event-outbox visibility/retry
   if (FEATURES.legacyAi) app.use('/api/conversations',  aiLimiter, chatRouter);
   app.use('/api/crm/actions',    crmActionsRouter);
   if (FEATURES.assistant) app.use('/api/assistant', aiLimiter, assistantRouter);
@@ -622,6 +624,22 @@ async function startServer() {
       } catch (err) { console.error('[WorkflowEngine]', err); }
     }));
     console.log('✅ Workflow Engine pause resumer: active (1-min interval)');
+
+    // ── Event outbox drainer (Unified Slice E, every minute) ─────────────
+    // emitTrigger kicks delivery immediately; this cron is the retry /
+    // crash-recovery path: due pending rows (backoff elapsed) deliver,
+    // stale processing rows return to pending, exhausted rows land in
+    // failed (visible at GET /api/outbox/events?status=failed).
+    trackCron(cron.schedule('* * * * *', async () => {
+      try {
+        const { drainOutbox } = await import('./api/services/trigger-emitter.service.js');
+        const r = await drainOutbox();
+        if (r.done + r.retry + r.failed + r.recovered > 0) {
+          console.log(`[Outbox] drained: ${r.done} done, ${r.retry} retry-scheduled, ${r.failed} failed, ${r.recovered} recovered`);
+        }
+      } catch (err) { console.error('[Outbox]', err); }
+    }));
+    console.log('✅ Event outbox drainer: active (1-min interval)');
 
     // ── AI Assistant: Scheduled tasks runner (every minute) ───────────────
     // Blueprint 3 Phase 1: the Scheduled page had routes + a manual Run
