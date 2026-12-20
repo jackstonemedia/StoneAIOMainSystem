@@ -461,7 +461,7 @@ brief says so. No code was changed in this audit; docs only.
 ## 8. Phase 5 addendum (2026-12-19, branch `agent/unified-phase5`)
 
 Customer-workflow gaps not in the original Phase 0 ranking, verified
-in code and closed gap-only (Map §12.72): no estimate/proposal or job
+in code and closed gap-only (Map §12.73): no estimate/proposal or job
 record existed; customer invoicing stored nothing locally and its
 webhook resolved the workspace by the Stone subscription customer,
 so `payment.received` never fired for CRM invoices and a customer's
@@ -471,3 +471,49 @@ public approval/status links, Stripe hosted invoices when configured
 (honest no-key), overdue/receipt, timeline kinds, and
 estimate/invoice/job trigger events. Live Gmail/Stripe proof remains
 owed (roadmap B4/B5).
+
+## 9. Final status addendum (2026-12-19, main `2dc0063`, Map §12.74)
+
+All Unified slices merged. Ranked-gap disposition:
+
+- **P0-1 copilot Broken — FIXED** (Slice A, §12.66; live Qwen proof owed).
+- **P0-2 platform-admin, P0-3 www, P0-4 Gmail proof, P0-5 Stripe proof —
+  still open**, all Jack/external config (roadmap B1/B2/B4/B5).
+- **P1-6 two conversation stores — open, Wave C** (context panel + DND
+  now work across both, Slice C).
+- **P1-7 three automation systems — partially converged**: trigger
+  honesty + completed triggers/steps (Slice B), event outbox (Slice E);
+  one-builder convergence is Wave C.
+- **P1-8 trigger spine holes — FIXED** (Slice B: never-emitted events
+  deleted, emit-site test).
+- **P1-9 parked surfaces — FIXED** (Slice G, 410 + redirects).
+- **P1-10 legacy/dead mass — PARTIAL** (Slices G+H deleted provably
+  unmounted code; legacy AI registry deletion is Jack's call, metering
+  extraction first; zero-call-site models need prod-data check).
+- **P1-11 Exa key — still open** (roadmap B3).
+- **P1-12 notification producers — FIXED** (Slice F single `notify()`
+  path; email/push delivery still in-app-only).
+- **P2-13 Map header stale — still owed** (§12 current through §12.74;
+  Notion Map synced through §12.73, §12.74 repo-only until merged).
+- **P2-14 single-instance assumptions — open, Wave C4** (cron leader
+  election, Redis required in prod).
+- **P2-15 workspace god object — mitigated** by canonical config read
+  model (Slice F); row extraction only on concrete need.
+- **P2-16 analytics truth — still unverified.**
+- **P2-17 APP_VERSION stale — still open** (health reported `769da4c`
+  on the `2dc0063` deploy, checked 2026-12-19 ~16:25 PT).
+- **P2-18 i18n/a11y/mobile — still unverified.**
+- **§6 security concerns**: tenant-isolation sweep done with 29 attack
+  tests (§12.62); highest-risk writes Zod-validated (Slice H, remainder
+  listed in Map §12.70). Role coverage, SSE token-in-URL, embed CORS,
+  OAuth-callback verification, and secrets rotation remain as flagged.
+- **New since audit, now shipped**: canonical relations + real
+  documents (Slice D, binary storage still owed), global search
+  (Slice A), estimates/jobs/customer invoices (Phase 5), real-state
+  onboarding/templates (Phase 6), jobs-status visibility + AI insight
+  tools (Slice H).
+- **Integrated verification (Map §12.74)**: lint 0 errors (1309 src /
+  2965 server warnings, ceilings = measured), both typechecks pass
+  with a fresh Prisma client (31 Phase 5 type errors exposed by the
+  fresh client and fixed on `agent/unified-final`), build passes,
+  185 files / 1608 tests pass.

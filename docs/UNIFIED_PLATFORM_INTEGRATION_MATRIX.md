@@ -34,7 +34,7 @@ Modules: **CRM** contacts/deals/tasks · **CAP** Lead Capture Kit ·
 | **DSH** | ✓ | ✓ | ✓ | ◐ | ◐ | ◐ | ✓ | ◐ | ◐ | ✓ | ✓ | ◐ | — | — | — |
 | **SET** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | ◐² |
 
-¹ Conversation copilot fixed in Unified Slice A (§12.64):
+¹ Conversation copilot fixed in Unified Slice A (§12.66):
 `/api/conversations/copilot/*` mounted outside the legacy-AI flag,
 workspace-scoped, honest AI-not-configured error in dev (no DeepInfra key
 locally); live Qwen proof still owed in production. ◐ until that proof.
@@ -59,7 +59,7 @@ CONV ◐ contact thread history exists via unified inbox; which store a
 thread lives in depends on channel. ContactDetail Email tab now sends for
 real via Gmail conversation dispatch (Slice A; honest error, no fake
 'Emailed/Texted' log, no SMS option); Cmd-K global search is
-workspace-scoped across CRM/CONV/CAL/documents (Slice A). BILL ✓ customer estimates/jobs/invoices per deal (Phase 5, §12.72): Gmail approval/pay links, Stripe hosted invoice when configured, webhook paid → `payment.received`; no subscription state on contact. NTF ✓ producers enumerable in producers.service.ts (Slice F). EXT ◐ Gmail send to contact; SMS/Meta gated.
+workspace-scoped across CRM/CONV/CAL/documents (Slice A). BILL ✓ customer estimates/jobs/invoices per deal (Phase 5, §12.73): Gmail approval/pay links, Stripe hosted invoice when configured, webhook paid → `payment.received`; no subscription state on contact. NTF ✓ producers enumerable in producers.service.ts (Slice F). EXT ◐ Gmail send to contact; SMS/Meta gated.
 
 **CAP →** CRM ✓ creates/dedupes contacts. EMA/WF ✓ emits
 `contact.created` + `form.submitted`. CAL ✓ booking entry point.
@@ -171,20 +171,33 @@ live proof owed.
 
 ## Top integration gaps (ranked)
 
-1. ~~CONV→AI copilot broken (unmounted route)~~ — fixed Unified Slice A (§12.64); live Qwen proof owed.
+1. ~~CONV→AI copilot broken (unmounted route)~~ — fixed Unified Slice A (§12.66); live Qwen proof owed.
 2. AI→CAP and AI→FBK/ACC missing — Assistant can't operate capture,
    feedback, or beta admin; dogfooding has manual seams.
 3. WF→CAL/BILL action nodes missing; EMA↔WF no cross-enrolment —
    automation story is two half-engines.
-4. ~~NTF producers unverified~~ — fixed Unified Slice F (§12.67);
+4. ~~NTF producers unverified~~ — fixed Unified Slice F (§12.71);
    email/push delivery remains in-app-only.
 5. CONV dual-store — every CONV cell above is ◐ partly for this reason.
 6. Gmail/Stripe/Exa live proofs — three ◐ columns become ✓ with config
    + proof, no code.
 
-**Slice H update (2026-12-19, Map §12.67):** AI→CRM timeline/documents,
+**Slice H update (2026-12-19, Map §12.70):** AI→CRM timeline/documents,
 AI→EMA suppression-check + automation list/run-status, AI→CAL slot
 availability now ✓ (read-only, workspace-isolated tests). `send_sms`
 no longer offered while SMS gated. Background-job failures visible via
 `GET /api/jobs/status` with workflow/recipient retry (enrollment retry
 pre-existing). CI gates lint (src+server) + server typecheck.
+
+**Final update (2026-12-19, main `2dc0063`, Map §12.62–§12.74):** all
+Unified slices merged. Gap 2 (AI→CAP/FBK/ACC) and gap 3 (WF→CAL/BILL
+nodes, EMA↔WF cross-enrolment) remain open as roadmap B-3/B-4 — not
+beta blockers. Gap 5 (dual conversation store) is Wave C. Gap 6 is
+config/proof only: Gmail, Stripe, Exa, plus platform-admin user ID,
+www DNS, Sentry DSN, legal, and Jack's AI/full-bleed verdicts. New
+since the audit: canonical relations/documents (D), global search (A),
+event outbox (E), canonical config + notification producers (F),
+estimates/jobs/customer invoices (Phase 5), real-state onboarding
+(Phase 6), jobs visibility + AI insight tools (H). Integrated
+verification green: 185 files / 1608 tests, both typechecks, build,
+lint 0 errors.

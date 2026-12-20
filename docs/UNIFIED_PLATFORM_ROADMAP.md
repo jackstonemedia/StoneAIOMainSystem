@@ -9,6 +9,16 @@
 > Nothing here redoes shipped work (audit §3 lists what already satisfies
 > the spec).
 
+> **Final status 2026-12-19 (main `2dc0063`, Map §12.62–§12.74):**
+> Phase 0 audit, security sweep, Slices A–H, Phase 5 and Phase 6 are
+> all DONE and merged. Integrated verification green: lint src
+> 0 errors/1309 warnings, lint server 0/2965 (ceilings set to measured),
+> both typechecks pass, build passes, 185 test files / 1608 tests pass.
+> Remaining: blockers B1–B8 below (Jack/external config + live proofs),
+> open coherence items B-3/B-4, Wave C consolidation (one conversation
+> store, one automation story, one audience), binary document storage,
+> and Jack's legacy-AI deletion call. Wave D unchanged: Jack's call only.
+
 ## Blockers only Jack / external config can clear
 
 These gate slices below; none need code. Order = unlock value.
@@ -33,7 +43,7 @@ noted.
 ### Wave A — unbreak + prove (before inviting beta users)
 
 **A1. Conversations copilot fix — DONE (Unified Slice A,
-`agent/unified-slice-a`, Software Map §12.64).** Mounted
+`agent/unified-slice-a`, Software Map §12.66).** Mounted
 `conversation-copilot.routes.ts` at `/api/conversations/copilot` outside
 the legacy-AI flag, before the legacy chat router; cross-workspace reads
 404. Same slice also un-broke the ContactDetail fake composer (real Gmail
@@ -43,7 +53,7 @@ Cmd-K with workspace-scoped `GET /api/search` (contacts/companies/
 opportunities/tasks/conversations/appointments/documents).
 
 **A2. Parked-surface gating — DONE (Unified Slice G,
-`agent/unified-slice-g`, Software Map §12.67).** Landing-page/funnel
+`agent/unified-slice-g`, Software Map §12.69).** Landing-page/funnel
 builders + public `/p/*`, `/f/:slug/:step` redirect in the UI and their
 APIs (`/api/landing-pages`, `/api/funnels`, `/api/public/pages`,
 `/api/public/funnels`) answer 410 while `FEATURE_LANDING_FUNNELS` /
@@ -79,7 +89,7 @@ duplicate emit sites removed + dispatch dedupe guard + deterministic
 queue `jobId`; email-automation triggers/steps completed (booked/won/
 task/reply, create-task/assign/notify/list) with enrollment retry;
 SMS node/templates hidden from surfacing. Remainder closed in Unified
-Slice E (`agent/unified-slice-e`, Software Map §12.67): transactional
+Slice E (`agent/unified-slice-e`, Software Map §12.68): transactional
 event outbox — `emitTrigger` writes an `OutboxEvent` row (unique
 dedupeKey) before delivery; immediate kick + 1-min cron drainer deliver
 to native workflows + email automations with retry/backoff (5 attempts),
@@ -89,7 +99,7 @@ callers emit after their own commit, so the row is not in the entity's
 transaction; outbox-write failure falls back to one direct dispatch.
 
 **B-2. Notification producers — DONE 2026-12-19 (Slice F, branch
-`agent/unified-slice-f`, Software Map §12.67).** All intended producers
+`agent/unified-slice-f`, Software Map §12.71).** All intended producers
 (new lead/capture, inbox reply, task due/overdue, appointment
 booked/cancelled, automation failed, beta expiry, billing problem,
 feedback) implemented through one `notify()` write path (preference →
@@ -110,7 +120,7 @@ automation/calendar empty states; service-business pipeline presets
 with install preview, email starters, and appointment-type templates
 (all editable installs, preview/no-send).
 **Phase 5. Essential customer workflows — DONE 2026-12-19 (branch
-`agent/unified-phase5`, Software Map §12.72).** Gap-only: estimates
+`agent/unified-phase5`, Software Map §12.73).** Gap-only: estimates
 (from deal line items, Gmail send, public approval link, auto-job on
 approval), job lifecycle (deal/contact/appointment/assignees/tasks,
 completion), customer invoices (local record, Gmail + Stripe hosted
@@ -120,13 +130,13 @@ misattribution that kept `payment.received` from ever firing for CRM
 invoices. Remainder: live Gmail/Stripe proof (B4/B5), partial/
 recurring invoices and PDF generation only if beta asks.
 
-**B-3. Assistant dogfood tools.** Capture tools (create/list sources,
+**B-3. Assistant dogfood tools — OPEN (not a beta blocker).** Capture tools (create/list sources,
 analytics), feedback read/triage tool, access-link admin tools
 (platform-admin only, approval-bound). Closes AI→CAP/FBK/ACC matrix
 gaps; makes Stone AIO operable by its own AI as sold. *Depends: B1 for
 access tools' live use; code independent.*
 
-**B-4. Workflow node completion.** Appointment create/cancel/reschedule
+**B-4. Workflow node completion — OPEN (not a beta blocker).** Appointment create/cancel/reschedule
 nodes, enrol-in-email-automation node, conversation reply/assign nodes.
 (SMS node hidden from catalog when SMS off — done in Unified Slice B.)
 *Depends: nothing; catalog is registry-served so UI follows automatically.*
@@ -141,7 +151,7 @@ Gmail sends honestly on every path; task views unified
 Tasks page and dashboard widget. Blueprint:
 `docs/blueprints/unified-slice-c-conversations-context-tasks-blueprint.md`.
 
-**B-5. Dead-code removal — PARTIAL (Unified Slice G).** Deleted,
+**B-5. Dead-code removal — PARTIAL (Slices G+H); remainder is Jack's legacy-AI deletion call + prod-data check.** Deleted,
 grep-verified unmounted: `agent.routes.ts` (live `services/agent/*`
 metering/assistant kept), `_archived/` inbox (27 files), dead node
 catalog (`workflowNodes.ts`, Slack/Stripe/Shopify/Twitter) +
@@ -151,7 +161,7 @@ Remaining: legacy Agent* surfaces + zero-call-site models
 unmounted `AIBuilderChat`/`AgentConfigPanel`/`ExecutionLogsPanel`
 (noted in Slice G Blueprint). Refresh Software Map header (§1–§9)
 still owed.
-**Slice H (done 2026-12-19, branch `agent/unified-slice-h`, Map §12.67).**
+**Slice H (done 2026-12-19, branch `agent/unified-slice-h`, Map §12.70).**
 Phase 4 reliability/CI + AI tool gaps: CI now lints src+server and
 typechecks the server program (errors fixed, warnings ratcheted);
 highest-risk writes Zod-validated (remaining audit list in Map);
@@ -161,13 +171,6 @@ run-status; `send_sms` not offered while gated; dead NodeInspector +
 workflowNodes deleted; legacy second tool registry flagged (mounted
 behind `FEATURE_LEGACY_AI`, deletion is B-5/Jack call); Sentry local-
 catch bypass spot-fixed (DSN/alerts still B8).
-
-**B-5. Dead-code removal.** Delete `agent.routes.ts` + legacy Agent*
-surfaces (keep metering), `_archived/` inbox, dead node catalog +
-NodeInspector, zero-call-site models (`InboxCampaign`,
-`ContactSegment`) after prod-data check. Refresh Software Map header
-(§1–§9) to current stack. *Depends: security helper's tenant sweep
-landing first if it touches these files — coordinate, don't collide.*
 
 ### Wave C — consolidation (post-beta-proof, pre-scale)
 

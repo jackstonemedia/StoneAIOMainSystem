@@ -105,7 +105,7 @@ export function hashPublicToken(raw: string): string {
 }
 
 /** Strip token hashes; derive overdue/expired display status. */
-export function presentEstimate(row: Row, now = new Date()) {
+export function presentEstimate(row: Row, now = new Date()): Row {
   if (!row) return row;
   const { publicTokenHash: _h, ...rest } = row;
   const expired =
@@ -117,7 +117,7 @@ export function presentEstimate(row: Row, now = new Date()) {
   };
 }
 
-export function presentInvoice(row: Row, now = new Date()) {
+export function presentInvoice(row: Row, now = new Date()): Row {
   if (!row) return row;
   const { publicTokenHash: _h, ...rest } = row;
   const overdue =
@@ -130,7 +130,7 @@ export function presentInvoice(row: Row, now = new Date()) {
   };
 }
 
-export function presentJob(row: Row) {
+export function presentJob(row: Row): Row {
   if (!row) return row;
   return { ...row, assigneeIds: safeParse(row.assigneeIdsJson, []) };
 }
@@ -717,12 +717,14 @@ export async function createInvoice(
   let estimate: Row | null = null;
   let job: Row | null = null;
   if (input.estimateId) {
-    estimate = await getEstimate(workspaceId, input.estimateId);
-    deal = await getDeal(workspaceId, estimate.dealId);
+    const est = await getEstimate(workspaceId, input.estimateId);
+    estimate = est;
+    deal = await getDeal(workspaceId, est.dealId);
   } else if (input.jobId) {
-    job = await getJob(workspaceId, input.jobId);
-    if (job.dealId) deal = await getDeal(workspaceId, job.dealId);
-    if (job.estimateId) estimate = await getEstimate(workspaceId, job.estimateId);
+    const jb = await getJob(workspaceId, input.jobId);
+    job = jb;
+    if (jb.dealId) deal = await getDeal(workspaceId, jb.dealId);
+    if (jb.estimateId) estimate = await getEstimate(workspaceId, jb.estimateId);
   } else if (input.dealId) {
     deal = await getDeal(workspaceId, input.dealId);
   } else {
@@ -802,7 +804,7 @@ async function getInvoice(workspaceId: string, id: string) {
 function getStripeClient(): Stripe | null {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) return null;
-  return new Stripe(key, { apiVersion: '2026-04-22.dahlia' } as unknown as Stripe.StripeConfig);
+  return new Stripe(key, { apiVersion: '2026-04-22.dahlia' } as unknown as ConstructorParameters<typeof Stripe>[1]);
 }
 
 /**
