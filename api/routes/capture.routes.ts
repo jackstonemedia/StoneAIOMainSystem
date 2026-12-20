@@ -44,11 +44,19 @@ router.get('/sources', async (req, res) => {
 
 router.post('/sources', requireRole('admin', 'owner'), validate({ body: CaptureSourceCreateSchema }), async (req, res) => {
   try {
-    const { kind, label, tag, timezone } = req.body || {};
+    const { kind, label, tag, timezone, bookingTitle, bookingDescription, durations, hours } = req.body || {};
     if (kind && !(CAPTURE_KINDS as readonly string[]).includes(kind)) {
       return res.status(400).json({ error: `kind must be one of: ${CAPTURE_KINDS.join(', ')}` });
     }
-    const source = await createCaptureSource(req.workspaceId, { kind, label, tag, timezone });
+    // Appointment-type template install (Phase 6): one call creates the
+    // editable booking link. Nothing is sent and nothing is activated.
+    const source = await createCaptureSource(req.workspaceId, {
+      kind, label, tag, timezone,
+      bookingTitle: typeof bookingTitle === 'string' ? bookingTitle : undefined,
+      bookingDescription: typeof bookingDescription === 'string' ? bookingDescription : undefined,
+      durations: Array.isArray(durations) ? durations : undefined,
+      hours: hours && typeof hours === 'object' ? hours : undefined,
+    });
     res.status(201).json({ source: serializeCaptureSource(source) });
   } catch (e) {
     console.error('[Capture] create source failed:', e);

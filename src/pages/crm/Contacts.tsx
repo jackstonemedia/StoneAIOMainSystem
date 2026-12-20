@@ -13,6 +13,7 @@ import { HeaderPortal } from '../../components/layout/HeaderPortal';
 import { NewContactSlideOver } from './components/NewContactSlideOver';
 import { ImportContactsModal } from './components/ImportContactsModal';
 import { apiFetch } from '../../lib/apiClient';
+import ContextualGuide from '../../components/onboarding/ContextualGuide';
 
 interface Contact {
   id: string;
@@ -661,6 +662,17 @@ export default function Contacts() {
                       <button onClick={() => setPanelOpen('new_contact')} className="btn-primary"><Plus className="w-4 h-4" /> Add Contact</button>
                       <button onClick={() => setImportModalOpen(true)} className="btn-secondary"><Download className="w-4 h-4" /> Import</button>
                     </div>
+                  )}
+                  {!searchQuery && (
+                    <ContextualGuide
+                      id="crm-contacts-empty"
+                      title="First customers, in order"
+                      steps={[
+                        { label: 'Import or add your customers', detail: 'A CSV from your old tool, or your first few by hand. Everything else — pipeline, email, booking — hangs off contacts.' },
+                        { label: 'Share a capture link for the next lead', detail: 'A form link, booking link and QR code for your own website and truck; new leads land here automatically.', href: '/settings?tab=capture', actionLabel: 'Open Lead Capture' },
+                        { label: 'Check your pipeline stages', detail: 'Rename the stages to match how a job actually moves, so deals never sit in a stage that means nothing.', href: '/crm/opportunities/settings/pipelines', actionLabel: 'Review pipeline' },
+                      ]}
+                    />
                   )}
                 </td>
               </tr>

@@ -159,7 +159,12 @@ EXT ◐⁵ Discord external/manual. CRM/EMA ✗ feedback doesn't create
 contact/task/automation (dogfood loop is manual).
 
 **DSH →** Reads ✓ CRM/CAP/CONV/CAL/ACC/NTF (Today queue, onboarding
-status). EML/EMA/WF ◐ summary-level; analytics truth unverified.
+status). Setup checklist ✓ (Phase 6, §12.72): real-state items from
+canonical config + live rows on Today/Settings/onboarding, per-item
+skip; contextual first-run guides in CRM/campaigns/automation/calendar
+empty states; pipeline/email/appointment-type templates install as
+editable copies with preview, no send. EML/EMA/WF ◐ summary-level;
+analytics truth unverified.
 
 **SET →** Configures everything ✓ (team, mailboxes, capture, billing,
 admin access, privacy/GDPR, 2FA). EXT ◐² Gmail OAuth connect here;

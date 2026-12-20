@@ -83,6 +83,42 @@ export const PIPELINE_TEMPLATES: Record<string, {
       { reason: 'Internal resource hired', type: 'lost' },
     ]
   },
+  'home-services': {
+    name: 'Home Services Jobs',
+    stages: [
+      { name: 'New Lead', color: '#818CF8', order: 0, probability: 15 },
+      { name: 'Estimate Scheduled', color: '#38BDF8', order: 1, probability: 35 },
+      { name: 'Quote Sent', color: '#FBBF24', order: 2, probability: 55 },
+      { name: 'Job Booked', color: '#A78BFA', order: 3, probability: 85 },
+      { name: 'Job Completed', color: '#10B981', order: 4, probability: 100, isWon: true },
+      { name: 'Lost', color: '#EF4444', order: 5, probability: 0, isLost: true },
+    ],
+    reasons: [
+      { reason: 'Fast response / availability', type: 'won' },
+      { reason: 'Price / Budget fit', type: 'won' },
+      { reason: 'Referral / repeat customer', type: 'won' },
+      { reason: 'Went with another company', type: 'lost' },
+      { reason: 'No response to quote', type: 'lost' },
+      { reason: 'Job postponed / cancelled', type: 'lost' },
+    ]
+  },
+  'local-appointments': {
+    name: 'Local Appointments',
+    stages: [
+      { name: 'Inquiry', color: '#94A3B8', order: 0, probability: 20 },
+      { name: 'Booked', color: '#38BDF8', order: 1, probability: 50 },
+      { name: 'Showed Up', color: '#F59E0B', order: 2, probability: 75 },
+      { name: 'Became a Customer', color: '#10B981', order: 3, probability: 100, isWon: true },
+      { name: 'No-Show / Lost', color: '#EF4444', order: 4, probability: 0, isLost: true },
+    ],
+    reasons: [
+      { reason: 'Good fit / first visit went well', type: 'won' },
+      { reason: 'Convenient location / hours', type: 'won' },
+      { reason: 'No-show', type: 'lost' },
+      { reason: 'Price', type: 'lost' },
+      { reason: 'Went elsewhere', type: 'lost' },
+    ]
+  },
   realestate: {
     name: 'Real Estate Deals',
     stages: [

@@ -100,6 +100,16 @@ documented precedence; Today/calendar/booking/email consumers migrated)
 — the Phase 1/2 config debt behind audit P1/P2. Remainder: email/push
 notification delivery (in-app only today).
 
+**Phase 6 onboarding/templates/guidance — DONE 2026-12-19 (branch
+`agent/unified-phase6`, Software Map §12.72).** Real-state guided setup
+checklist (canonical config + live rows; "later" answers never tick a
+box; per-item reversible skip; honest branding placeholder) on Today,
+Settings and onboarding final step; onboarding asks timezone into
+canonical config; contextual first-run guides in CRM/campaigns/
+automation/calendar empty states; service-business pipeline presets
+with install preview, email starters, and appointment-type templates
+(all editable installs, preview/no-send).
+
 **B-3. Assistant dogfood tools.** Capture tools (create/list sources,
 analytics), feedback read/triage tool, access-link admin tools
 (platform-admin only, approval-bound). Closes AI→CAP/FBK/ACC matrix

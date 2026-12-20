@@ -193,6 +193,9 @@ export async function createCaptureSource(
     bookingDescription?: string | null;
     slug?: string | null;
     isDefault?: boolean;
+    /** Appointment-type templates (Phase 6): durations/hours at create. */
+    durations?: number[];
+    hours?: { days: number[]; startHour: number; endHour: number };
   },
 ): Promise<CaptureSourceRow> {
   const kind = (CAPTURE_KINDS as readonly string[]).includes(input.kind || '') ? input.kind! : 'form';
@@ -212,6 +215,12 @@ export async function createCaptureSource(
       timezone: isValidTimezone(input.timezone) ? input.timezone! : DEFAULT_BOOKING_TIMEZONE,
       bookingTitle: cleanString(input.bookingTitle, 120),
       bookingDescription: cleanString(input.bookingDescription, 500),
+      ...(Array.isArray(input.durations) && input.durations.length
+        ? { durationsJson: JSON.stringify(parseBookingDurations(JSON.stringify(input.durations))) }
+        : {}),
+      ...(input.hours && typeof input.hours === 'object'
+        ? { hoursJson: JSON.stringify(parseBookingHours(JSON.stringify(input.hours))) }
+        : {}),
       slug,
       isDefault: !!input.isDefault,
     },
