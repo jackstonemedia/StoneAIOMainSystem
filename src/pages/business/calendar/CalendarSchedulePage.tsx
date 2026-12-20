@@ -18,6 +18,7 @@ import { saveAppointment, deleteAppointment, mergeCalendarAppointments } from '.
 import type { Appointment } from '../../../types/business';
 import { AssistantLauncher } from '../../../components/assistant/AssistantLauncher';
 import { useWorkspaceConfig } from '../../../hooks/useWorkspaceConfig';
+import ContextualGuide from '../../../components/onboarding/ContextualGuide';
 
 // ─── Constants & Configurations ───────────────────────────────────────────────
 
@@ -1275,6 +1276,17 @@ export default function CalendarSchedulePage() {
                 >
                   <Plus className="w-4 h-4" /> Add Event
                 </button>
+                {serverAppointments.length === 0 && !searchQuery.trim() && (
+                  <ContextualGuide
+                    id="calendar-empty"
+                    title="Make this calendar bookable"
+                    steps={[
+                      { label: 'Set hours & time zone', detail: 'Your booking page only offers slots inside your open hours, in your business time zone.', href: '/settings?tab=general', actionLabel: 'Set hours & time zone' },
+                      { label: 'Name your appointment types', detail: 'Add a booking link customers understand — consultation, estimate visit, service appointment — then share it anywhere.', href: '/settings?tab=capture', actionLabel: 'Open Lead Capture' },
+                      { label: 'Turn on reminders', detail: 'The appointment reminder + no-show recovery recipe emails customers before their slot.', href: '/email-marketing/automations', actionLabel: 'Browse recipes' },
+                    ]}
+                  />
+                )}
               </div>
             ) : (
               <div className="divide-y divide-border/50">

@@ -1,11 +1,14 @@
 import { Router } from 'express';
 import { db } from '../../infrastructure/database/client.js';
 import {
+  CHECKLIST_ITEM_IDS,
   isBusinessType,
+  parseChecklistSkips,
   parseProgress,
   recommendedRecipeKey,
   sanitizeProgress,
 } from '../services/onboarding.service.js';
+import { getSetupChecklist } from '../services/setup-checklist.service.js';
 
 const router = Router();
 
@@ -27,6 +30,7 @@ function statusPayload(req: any, ws: any) {
     workspaceId: ws.id,
     workspaceName: ws.name,
     businessType: ws.businessType ?? null,
+    timezone: ws.timezone ?? null,
     isOwner,
     completed,
     completedAt: ws.onboardingCompletedAt ?? null,
@@ -154,6 +158,51 @@ router.post('/complete', async (req, res) => {
   } catch (e: any) {
     console.error('[Onboarding complete]', e);
     res.status(e?.status ?? 500).json({ error: e?.message ?? String(e) });
+  }
+});
+
+// Guided setup checklist (Phase 6): every item computed from real rows +
+// canonical workspace config — never from onboarding answers, so choosing
+// "later" in the flow cannot tick a box. Any member may read it (it is
+// workspace state); only the owner may skip/un-skip an item.
+router.get('/checklist', async (req, res) => {
+  try {
+    const checklist = await getSetupChecklist(req.workspaceId, req.userId ?? '');
+    if (!checklist) return res.status(404).json({ error: 'Workspace not found' });
+    res.json(checklist);
+  } catch (e) {
+    console.error('[Onboarding checklist]', e);
+    res.status(500).json({ error: 'Setup checklist could not be loaded' });
+  }
+});
+
+router.post('/checklist/skip', async (req, res) => {
+  try {
+    const ws = await ownerWorkspace(req, res);
+    if (!ws) return;
+    const itemId = String(req.body?.itemId ?? '');
+    if (!(CHECKLIST_ITEM_IDS as readonly string[]).includes(itemId) || itemId === 'branding') {
+      return res.status(400).json({ error: 'Unknown checklist item' });
+    }
+    const skipped = req.body?.skipped !== false;
+    const progress = parseProgress(ws.onboardingProgressJson) ?? { step: 1, answers: {} };
+    const skips = new Set(parseChecklistSkips(progress.answers.checklistSkips));
+    if (skipped) skips.add(itemId as any);
+    else skips.delete(itemId as any);
+    const answers = { ...progress.answers };
+    if (skips.size) answers.checklistSkips = [...skips].join(',');
+    else delete answers.checklistSkips;
+    await db.workspace.update({
+      where: { id: req.workspaceId },
+      data: {
+        onboardingProgressJson: JSON.stringify({ step: progress.step, answers }),
+      },
+    });
+    const checklist = await getSetupChecklist(req.workspaceId, req.userId ?? '');
+    res.json(checklist);
+  } catch (e: any) {
+    console.error('[Onboarding checklist skip]', e);
+    res.status(500).json({ error: 'Checklist skip could not be saved' });
   }
 });
 

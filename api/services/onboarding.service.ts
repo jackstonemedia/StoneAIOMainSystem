@@ -42,7 +42,34 @@ const ANSWER_KEYS = [
   'gmailChoice',
   'recipeKey',
   'theme',
+  'timezone',
+  // Comma-separated setup-checklist item ids the owner consciously
+  // skipped (Phase 6). Sanitized to known ids below; a skip is
+  // reversible and never marks the underlying work done.
+  'checklistSkips',
 ] as const;
+
+/** Guided setup checklist items (Phase 6). Branding is info-only. */
+export const CHECKLIST_ITEM_IDS = [
+  'business-info',
+  'branding',
+  'hours-timezone',
+  'team',
+  'customers',
+  'gmail',
+  'pipeline',
+  'booking',
+  'recipe',
+  'community',
+] as const;
+
+export type ChecklistItemId = (typeof CHECKLIST_ITEM_IDS)[number];
+
+export function parseChecklistSkips(raw: string | undefined | null): ChecklistItemId[] {
+  if (!raw) return [];
+  const known = new Set<string>(CHECKLIST_ITEM_IDS);
+  return [...new Set(raw.split(',').map((s) => s.trim()).filter((s) => known.has(s)))] as ChecklistItemId[];
+}
 
 export const ONBOARDING_TOTAL_STEPS = 6;
 
@@ -60,6 +87,11 @@ export function sanitizeAnswers(raw: unknown): Record<string, string> {
   }
   if (out.businessType && !isBusinessType(out.businessType)) delete out.businessType;
   if (out.goal && !(ONBOARDING_GOALS as readonly string[]).includes(out.goal)) delete out.goal;
+  if (out.checklistSkips) {
+    const skips = parseChecklistSkips(out.checklistSkips);
+    if (skips.length) out.checklistSkips = skips.join(',');
+    else delete out.checklistSkips;
+  }
   return out;
 }
 

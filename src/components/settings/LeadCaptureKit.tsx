@@ -13,6 +13,7 @@ import QRCode from 'qrcode';
 import { Copy, Download, Loader2, Plus, QrCode, RefreshCw, Trash2 } from 'lucide-react';
 import { apiFetch } from '../../lib/apiClient';
 import { useToast } from '../ui/Toast';
+import { useWorkspaceConfig } from '../../hooks/useWorkspaceConfig';
 
 interface CaptureSource {
   id: string;
@@ -54,6 +55,40 @@ const TIMEZONES = [
 ];
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+// Appointment-type templates (Phase 6): preview first, then one click
+// creates a normal editable booking link using the canonical business
+// hours/time zone. Installing sends nothing to anyone.
+const APPOINTMENT_TEMPLATES = [
+  {
+    id: 'consultation',
+    label: 'Consultation',
+    bookingTitle: 'Book a consultation',
+    bookingDescription: 'A short call to talk through what you need and whether we are the right fit.',
+    durations: [15, 30],
+  },
+  {
+    id: 'estimate-visit',
+    label: 'Estimate / quote visit',
+    bookingTitle: 'Book an estimate visit',
+    bookingDescription: 'We come out, look at the job, and leave you a written quote.',
+    durations: [30, 60],
+  },
+  {
+    id: 'service-appointment',
+    label: 'Service appointment',
+    bookingTitle: 'Book a service appointment',
+    bookingDescription: 'Book the job itself. We will confirm the details before we arrive.',
+    durations: [60, 90, 120],
+  },
+  {
+    id: 'follow-up',
+    label: 'Follow-up',
+    bookingTitle: 'Book a follow-up',
+    bookingDescription: 'A quick check-in after your appointment or job.',
+    durations: [15],
+  },
+];
 
 async function jsonOrThrow(res: Response) {
   if (!res.ok) {
@@ -100,6 +135,7 @@ export default function LeadCaptureKit() {
     queryKey: ['capture', 'sources'],
     queryFn: () => apiFetch('/api/capture/sources').then(jsonOrThrow),
   });
+  const { data: workspaceConfig } = useWorkspaceConfig();
   const { data: analytics } = useQuery<Analytics>({
     queryKey: ['capture', 'analytics'],
     queryFn: () => apiFetch('/api/capture/analytics?days=30').then(jsonOrThrow),
@@ -130,6 +166,28 @@ export default function LeadCaptureKit() {
     }).then(jsonOrThrow),
     onSuccess: () => { setNewLabel(''); invalidate(); toast('success', 'Capture source created'); },
     onError: (e: any) => toast('error', 'Could not create source', e?.message),
+  });
+
+  const installAppointmentTemplate = useMutation({
+    mutationFn: (t: (typeof APPOINTMENT_TEMPLATES)[number]) =>
+      apiFetch('/api/capture/sources', {
+        method: 'POST',
+        body: JSON.stringify({
+          kind: 'booking',
+          label: t.label,
+          bookingTitle: t.bookingTitle,
+          bookingDescription: t.bookingDescription,
+          durations: t.durations,
+          timezone: workspaceConfig?.timezone || undefined,
+          hours: workspaceConfig?.hours,
+        }),
+      }).then(jsonOrThrow),
+    onSuccess: () => {
+      invalidate();
+      qc.invalidateQueries({ queryKey: ['onboarding', 'checklist'] });
+      toast('success', 'Appointment type added', 'Edit its title, durations and hours below — nothing was sent to anyone.');
+    },
+    onError: (e: any) => toast('error', 'Could not add appointment type', e?.message),
   });
 
   const patchSource = useMutation({
@@ -219,6 +277,39 @@ export default function LeadCaptureKit() {
             {' · '}{analytics.totals.spam} spam blocked
           </p>
         )}
+      </div>
+
+      {/* Appointment-type templates: preview, then add an editable
+          booking link. Hours/time zone come from canonical config. */}
+      <div className="bg-surface border border-border rounded-[12px] p-4">
+        <h3 className="text-[13px] font-bold text-text-main">Appointment types</h3>
+        <p className="text-[12px] text-text-muted mt-0.5 mb-3">
+          Start from a template — preview shows exactly what customers will see.
+          Adding one creates an editable booking link
+          {workspaceConfig?.timezone
+            ? <> in <strong className="text-text-main">{workspaceConfig.timezone.replace(/_/g, ' ')}</strong> during your business hours</>
+            : <> — set your business hours &amp; time zone in Settings → General first for accurate slots</>}.
+          Nothing is sent to anyone.
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {APPOINTMENT_TEMPLATES.map((t) => (
+            <div key={t.id} className="rounded-[8px] border border-border bg-bg p-3">
+              <p className="text-[13px] font-semibold text-text-main">{t.bookingTitle}</p>
+              <p className="text-[11px] text-text-muted mt-0.5">{t.bookingDescription}</p>
+              <p className="text-[11px] text-text-muted mt-1.5">
+                Durations: {t.durations.map((d) => `${d} min`).join(' · ')}
+              </p>
+              <button
+                type="button"
+                onClick={() => installAppointmentTemplate.mutate(t)}
+                disabled={installAppointmentTemplate.isPending}
+                className="mt-2 px-3 py-1.5 bg-primary text-white rounded-[6px] text-[12px] font-semibold hover:opacity-90 disabled:opacity-50"
+              >
+                Add this appointment type
+              </button>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Create a labeled source */}

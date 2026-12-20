@@ -4,6 +4,7 @@ import { ArrowRight, Check, ExternalLink, Loader2 } from 'lucide-react';
 import { apiFetch } from '../lib/apiClient';
 import { DISCORD_INVITE_URL } from '../lib/community';
 import { channelConnectionsApi } from '../lib/api/conversations';
+import SetupChecklist from '../components/onboarding/SetupChecklist';
 
 /**
  * Onboarding first win (Phase 2 Slice 3).
@@ -46,6 +47,15 @@ const RECIPE_NAMES: Record<string, string> = {
 
 const TOTAL_STEPS = 6;
 
+const TIMEZONES = [
+  'America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix',
+  'America/Los_Angeles', 'America/Anchorage', 'Pacific/Honolulu',
+  'America/Toronto', 'America/Mexico_City', 'America/Sao_Paulo',
+  'Europe/London', 'Europe/Paris', 'Europe/Berlin', 'Africa/Lagos',
+  'Asia/Dubai', 'Asia/Karachi', 'Asia/Kolkata', 'Asia/Singapore',
+  'Asia/Tokyo', 'Australia/Sydney', 'Pacific/Auckland', 'UTC',
+];
+
 interface Answers {
   businessName?: string;
   businessType?: string;
@@ -53,6 +63,7 @@ interface Answers {
   customersChoice?: string;
   gmailChoice?: string;
   recipeKey?: string;
+  timezone?: string;
 }
 
 export default function Onboarding() {
@@ -84,6 +95,11 @@ export default function Onboarding() {
         const saved: Answers = { ...(s.progress?.answers ?? {}) };
         if (!saved.businessName && s.workspaceName) saved.businessName = s.workspaceName;
         if (!saved.businessType && s.businessType) saved.businessType = s.businessType;
+        // Canonical config timezone wins; otherwise prefill the browser's
+        // so Today/calendar/booking stop falling back per-viewer.
+        if (!saved.timezone) {
+          saved.timezone = s.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+        }
         setAnswers(saved);
         if (s.progress?.step) setStep(Math.min(Math.max(s.progress.step, 1), TOTAL_STEPS));
         if (s.recommendedRecipeKey) setRecommendedRecipe(s.recommendedRecipeKey);
@@ -119,6 +135,15 @@ export default function Onboarding() {
     if (!r.ok) throw new Error(`Save failed (${r.status})`);
     const s = await r.json();
     if (s.recommendedRecipeKey) setRecommendedRecipe(s.recommendedRecipeKey);
+    // Time zone lives in canonical workspace config (Slice F), not just
+    // onboarding answers — Today, calendar and booking read it there.
+    if (nextAnswers.timezone) {
+      const cr = await apiFetch('/api/settings/config', {
+        method: 'PUT',
+        body: JSON.stringify({ timezone: nextAnswers.timezone }),
+      });
+      if (!cr.ok) throw new Error(`Time zone save failed (${cr.status})`);
+    }
   };
 
   const goNext = async (patch: Partial<Answers> = {}) => {
@@ -311,6 +336,20 @@ export default function Onboarding() {
                 </button>
               ))}
             </div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-2">Business time zone</label>
+            <select
+              value={answers.timezone ?? ''}
+              onChange={(e) => set({ timezone: e.target.value })}
+              className="w-full px-4 py-3 bg-surface/60 border border-border rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm mb-2"
+            >
+              {[...new Set([answers.timezone, ...TIMEZONES].filter(Boolean))].map((tz) => (
+                <option key={tz} value={tz}>{String(tz).replace(/_/g, ' ')}</option>
+              ))}
+            </select>
+            <p className="text-xs text-text-muted mb-8">
+              Today, your calendar, and your booking page run on this time zone. Open days and hours
+              are on the setup checklist — confirm them in Settings whenever you are ready.
+            </p>
             <div className="text-center">
               <button
                 type="button"
@@ -536,20 +575,14 @@ export default function Onboarding() {
             </h1>
             <p className="text-text-muted mb-8">
               Your day now starts on Today: replies waiting, follow-ups due, appointments,
-              and deals needing a next step — one list, in order.
+              and deals needing a next step — one list, in order. Here is where setup
+              really stands:
             </p>
-            <div className="text-left max-w-md mx-auto space-y-2 mb-8">
-              {[
-                ['Customers', answers.customersChoice === 'later' ? 'Add them from Contacts or lead capture' : 'Started — keep them coming'],
-                ['Gmail', answers.gmailChoice === 'later' ? 'Not connected yet — email recipes stay off until you connect' : 'Connected or connecting'],
-                ['Recipe', answers.recipeKey && answers.recipeKey !== 'later' ? RECIPE_NAMES[answers.recipeKey] ?? answers.recipeKey : 'Pick one under Email Marketing → Automations'],
-              ].map(([label, value]) => (
-                <div key={label} className="flex gap-3 p-3 rounded-xl border border-border bg-surface/40">
-                  <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                  <span className="text-xs"><span className="font-bold text-text-main">{label}:</span>{' '}
-                    <span className="text-text-muted">{value}</span></span>
-                </div>
-              ))}
+            {/* Real state, not answers (Phase 6): anything still todo
+                stays on Today and in Settings until it is actually
+                done or consciously skipped. */}
+            <div className="text-left mb-8">
+              <SetupChecklist compact showWhenAllDone />
             </div>
             <button type="button" onClick={finish} disabled={saving} className={primaryBtn}>
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Go to Today <ArrowRight className="w-4 h-4" /></>}

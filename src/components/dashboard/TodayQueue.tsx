@@ -1,11 +1,12 @@
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  AlertTriangle, ArrowRight, Calendar, CheckCircle2, ChevronRight,
+  AlertTriangle, ArrowRight, Calendar, ChevronRight,
   Clock, Inbox, Loader2, RefreshCw, ShieldAlert, Target, UserPlus,
 } from 'lucide-react';
 import { apiFetch } from '../../lib/apiClient';
 import { formatCurrency } from '../../lib/utils';
+import SetupChecklist from '../onboarding/SetupChecklist';
 
 /**
  * Today queue (Phase 2 Slice 3) — the top of the Dashboard.
@@ -26,13 +27,6 @@ interface TodayPayload {
   timezone?: string | null;
   timezoneSource?: 'config' | 'viewer' | null;
 }
-interface OnboardingStatus {
-  completed: boolean;
-  skipped: boolean;
-  isOwner: boolean;
-  progress: { step: number; answers: Record<string, string> } | null;
-}
-
 function waitLabel(minutes: number): string {
   if (minutes < 60) return `${Math.max(minutes, 1)}m waiting`;
   if (minutes < 60 * 24) return `${Math.floor(minutes / 60)}h waiting`;
@@ -122,26 +116,9 @@ export function TodayQueue() {
     },
     staleTime: 60_000,
   });
-  const onboarding = useQuery<OnboardingStatus>({
-    queryKey: ['onboarding', 'status'],
-    queryFn: async () => {
-      const r = await apiFetch('/api/onboarding/status');
-      if (!r.ok) throw new Error(`Request failed (${r.status})`);
-      return r.json();
-    },
-    staleTime: 60_000,
-  });
 
   const s = today.data?.sections;
   const retry = () => { today.refetch(); };
-  const showChecklist = onboarding.data?.isOwner && !onboarding.data?.completed;
-  const answers = onboarding.data?.progress?.answers ?? {};
-  const checklist = [
-    { label: 'Business basics', done: Boolean(answers.businessName && answers.businessType) },
-    { label: 'Bring in customers', done: Boolean(answers.customersChoice) },
-    { label: 'Connect Gmail (or skip for now)', done: Boolean(answers.gmailChoice) },
-    { label: 'Pick a first recipe', done: Boolean(answers.recipeKey) },
-  ];
 
   const actionTotal = s
     ? ['awaitingReply', 'tasksDue', 'dealsNeedingNextStep', 'approvals', 'captureHealth']
@@ -184,35 +161,10 @@ export function TodayQueue() {
         </button>
       </div>
 
-      {showChecklist && (
-        <div className="rounded-[10px] bg-surface/30 backdrop-blur-xl border border-primary/30 shadow-luxury ring-1 ring-white/5 p-4">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div>
-              <h3 className="text-sm font-semibold text-text-main">
-                {onboarding.data?.skipped ? 'Finish setting up' : 'Set up your workspace'}
-              </h3>
-              <p className="text-[11px] text-text-muted mt-0.5">
-                A few minutes to your first win — your progress is saved.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate('/onboarding')}
-              className="px-3.5 py-2 rounded-lg bg-primary text-white text-xs font-semibold flex items-center gap-1.5"
-            >
-              Continue setup <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-3">
-            {checklist.map((c) => (
-              <span key={c.label} className="flex items-center gap-1.5 text-[11px] text-text-muted">
-                <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${c.done ? 'text-emerald-400' : 'opacity-30'}`} />
-                {c.label}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* Real-state setup checklist (Phase 6): stays until the work is
+          actually done or consciously skipped — onboarding answers
+          ("later") never tick a box. Owner only. */}
+      <SetupChecklist compact ownerOnly />
 
       {today.isLoading ? (
         <div className="py-10 flex items-center justify-center text-text-muted gap-2 text-xs">

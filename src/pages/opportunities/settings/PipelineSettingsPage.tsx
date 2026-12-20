@@ -12,6 +12,18 @@ import { useToast } from '../../../components/ui/Toast';
 import { HeaderPortal } from '../../../components/layout/HeaderPortal';
 import type { Pipeline, Stage, WonLostReason, CustomField } from '../../../types/opportunities';
 
+// Pipeline template presets (Phase 6): stage preview before install.
+// Mirrors PIPELINE_TEMPLATES in api/services/opportunities.service.ts —
+// installing creates an editable pipeline; nothing is sent or automated.
+const PIPELINE_PRESETS: Array<{ id: string; label: string; stages: string[] }> = [
+  { id: 'home-services', label: 'Home Services Jobs', stages: ['New Lead', 'Estimate Scheduled', 'Quote Sent', 'Job Booked', 'Job Completed', 'Lost'] },
+  { id: 'local-appointments', label: 'Local Appointments', stages: ['Inquiry', 'Booked', 'Showed Up', 'Became a Customer', 'No-Show / Lost'] },
+  { id: 'sales', label: 'Standard Sales', stages: ['New Lead', 'Proposal Sent', 'Closed', 'Lost'] },
+  { id: 'consulting', label: 'Consulting & Agency', stages: ['Initial Inquiry', 'Scope Definition', 'Statement of Work (SOW)', 'Contract Sent', 'Engagement Signed', 'Declined'] },
+  { id: 'realestate', label: 'Real Estate', stages: ['New Prospect', 'Showing / Viewing', 'Offer Submitted', 'Under Contract / Escrow', 'Deal Closed', 'Terminated'] },
+  { id: 'saas', label: 'SaaS Inbound & Expansion', stages: ['Trial / Demo Request', 'Product Demo Completed', 'Proof of Concept (POC)', 'Security & Legal Review', 'Active Subscription (Won)', 'Churned / Disqualified'] },
+];
+
 const COLOR_PALETTE = [
   '#818CF8', '#60A5FA', '#38BDF8', '#34D399', '#10B981',
   '#FBBF24', '#F59E0B', '#F472B6', '#EC4899', '#A78BFA',
@@ -30,7 +42,7 @@ export default function PipelineSettingsPage() {
   // New Pipeline form
   const [newPipelineName, setNewPipelineName] = useState('');
   const [newPipelineMode, setNewPipelineMode] = useState<'preset' | 'blank' | 'copy'>('preset');
-  const [selectedPreset, setSelectedPreset] = useState('sales');
+  const [selectedPreset, setSelectedPreset] = useState('home-services');
   const [selectedSourcePipelineId, setSelectedSourcePipelineId] = useState('');
 
   // Reason form state
@@ -615,11 +627,26 @@ export default function PipelineSettingsPage() {
                       onChange={e => setSelectedPreset(e.target.value)}
                       className="w-full px-3 py-2 bg-surface-hover/50 border border-border rounded-xl text-[13px] text-text-main"
                     >
-                      <option value="sales">Standard B2B Sales (6 Stages)</option>
-                      <option value="saas">SaaS Inbound & Expansion (6 Stages)</option>
-                      <option value="consulting">Consulting & Agency (6 Stages)</option>
-                      <option value="realestate">Real Estate Opportunities (6 Stages)</option>
+                      {PIPELINE_PRESETS.map(preset => (
+                        <option key={preset.id} value={preset.id}>
+                          {preset.label} ({preset.stages.length} stages)
+                        </option>
+                      ))}
                     </select>
+                    {/* Install preview: exactly the stages that will be
+                        created. They stay fully editable afterwards. */}
+                    <div className="rounded-xl border border-border bg-surface-hover/30 px-3 py-2.5">
+                      <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wide mb-1.5">
+                        Preview — stages created
+                      </p>
+                      <p className="text-[12px] text-text-main leading-relaxed">
+                        {PIPELINE_PRESETS.find(preset => preset.id === selectedPreset)?.stages.join(' → ')}
+                      </p>
+                      <p className="text-[11px] text-text-muted mt-1.5">
+                        Rename, reorder or delete stages after creating. Installing a template
+                        sends nothing and turns on no automation.
+                      </p>
+                    </div>
                   </div>
                 )}
 

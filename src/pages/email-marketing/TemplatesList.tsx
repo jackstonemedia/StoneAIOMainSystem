@@ -19,6 +19,77 @@ import {
 } from 'lucide-react';
 
 const STARTER_TEMPLATES = [
+  // Service-business starters (Phase 6): plain, text-first, honest
+  // placeholders. "Use" installs an editable workspace copy — nothing
+  // sends until you review it and send a campaign yourself.
+  {
+    id: 'starter-service-new-lead',
+    name: 'New Lead Reply',
+    subject: 'Thanks for reaching out, {{contact.first_name | fallback:"there"}} — here is what happens next',
+    category: 'Service business',
+    description: 'First reply to a new inquiry: confirm, set expectations, offer a booking link.',
+    html: `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1f2937;">
+  <p>Hi {{contact.first_name | fallback:"there"}},</p>
+  <p>Thanks for contacting [Your business name]. We got your message and will get back to you within [one business day].</p>
+  <p>If it is easier, you can book a time that suits you here: [paste your Stone AIO booking link]</p>
+  <p>Anything urgent? Just reply to this email.</p>
+  <p>— [Your name], [Your business name]</p>
+</div>`,
+  },
+  {
+    id: 'starter-service-quote-follow-up',
+    name: 'Quote Follow-Up',
+    subject: 'Your quote from [Your business name] — any questions?',
+    category: 'Service business',
+    description: 'Polite nudge after a quote goes quiet, with a clear next step.',
+    html: `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1f2937;">
+  <p>Hi {{contact.first_name | fallback:"there"}},</p>
+  <p>Just checking in on the quote we sent for [the job]. Happy to walk through it, adjust the scope, or split it into phases if that helps.</p>
+  <p>Want us to hold a slot? Reply here or book a quick call: [paste your Stone AIO booking link]</p>
+  <p>— [Your name], [Your business name]</p>
+</div>`,
+  },
+  {
+    id: 'starter-service-appointment-reminder',
+    name: 'Appointment Reminder',
+    subject: 'Reminder: your appointment with [Your business name]',
+    category: 'Service business',
+    description: 'Day-before reminder that cuts no-shows; edit the details before sending.',
+    html: `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1f2937;">
+  <p>Hi {{contact.first_name | fallback:"there"}},</p>
+  <p>A quick reminder about your appointment with [Your business name] on [date] at [time].</p>
+  <p>Need to move it? Reply to this email and we will find another time — no problem at all.</p>
+  <p>See you then,<br/>— [Your name], [Your business name]</p>
+</div>`,
+  },
+  {
+    id: 'starter-service-review-request',
+    name: 'Review Request',
+    subject: 'How did we do, {{contact.first_name | fallback:"there"}}?',
+    category: 'Service business',
+    description: 'Ask a happy customer for a review right after the job, with your real review link.',
+    html: `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1f2937;">
+  <p>Hi {{contact.first_name | fallback:"there"}},</p>
+  <p>Thanks for choosing [Your business name] for [the job]. If we did a good job, a short review helps other local customers find us:</p>
+  <p><a href="[paste your Google review link]">Leave a review</a></p>
+  <p>And if anything was not right, reply here first — we will make it right.</p>
+  <p>— [Your name], [Your business name]</p>
+</div>`,
+  },
+  {
+    id: 'starter-service-win-back',
+    name: 'Win Back Old Customers',
+    subject: 'It has been a while, {{contact.first_name | fallback:"there"}}',
+    category: 'Service business',
+    description: 'Reactivation note for past customers, with an honest offer placeholder.',
+    html: `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1f2937;">
+  <p>Hi {{contact.first_name | fallback:"there"}},</p>
+  <p>It has been a while since we last helped you at [Your business name]. If [the service] is due again, we would love to take care of it.</p>
+  <p>[Optional: your returning-customer offer, e.g. 10% off your next visit through the end of the month.]</p>
+  <p>Book here: [paste your Stone AIO booking link] — or just reply.</p>
+  <p>— [Your name], [Your business name]</p>
+</div>`,
+  },
   {
     id: 'starter-welcome',
     name: '👋 Welcome & Onboarding',
