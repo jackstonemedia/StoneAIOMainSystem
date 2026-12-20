@@ -11,7 +11,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Mail, Phone, CalendarDays, FileText, CircleDollarSign, MessageSquare,
-  Sparkles, CheckSquare, Megaphone, Inbox, Zap, Activity,
+  Sparkles, CheckSquare, Megaphone, Inbox, Zap, Activity, Receipt, Wrench, ClipboardList,
 } from 'lucide-react';
 import { apiFetch } from '../../lib/apiClient';
 
@@ -39,6 +39,9 @@ const KIND_ICONS: Record<string, any> = {
   automation: Zap,
   campaign: Megaphone,
   feedback: Inbox,
+  estimate: ClipboardList,
+  invoice: Receipt,
+  job: Wrench,
   capture: Sparkles,
   activity: Activity,
 };
@@ -51,6 +54,7 @@ const KIND_FILTERS: Array<{ id: string; label: string }> = [
   { id: 'opportunity', label: 'Opportunities' },
   { id: 'task', label: 'Tasks' },
   { id: 'document', label: 'Documents' },
+  { id: 'estimate,invoice,job', label: 'Estimates, jobs & invoices' },
   { id: 'automation,campaign', label: 'Marketing' },
   { id: 'feedback,capture', label: 'Feedback & capture' },
 ];

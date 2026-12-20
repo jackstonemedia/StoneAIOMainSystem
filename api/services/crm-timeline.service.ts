@@ -73,6 +73,9 @@ function kindForEventType(type: string): string {
   if (t.includes('task')) return 'task';
   if (t.includes('campaign')) return 'campaign';
   if (t.includes('automation') || t.includes('sequence')) return 'automation';
+  if (t.includes('estimate')) return 'estimate';
+  if (t.includes('invoice') || t.includes('payment')) return 'invoice';
+  if (t === 'job' || t.includes('job_')) return 'job';
   if (t.includes('feedback')) return 'feedback';
   if (t.includes('capture') || t.includes('form')) return 'capture';
   return 'activity';

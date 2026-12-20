@@ -14,7 +14,8 @@
  * InboxChannel.embedToken, WorkflowCredential.dataEncrypted,
  * CaptureSource.secretHash (Phase 2 Slice 1), AccessLink.tokenHash
  * (Phase 3 — AccessLink is platform-level, not workspace-scoped, so it
- * is not in this registry at all; grants + audit events are exported).
+ * is not in this registry at all; grants + audit events are exported),
+ * Estimate/CustomerInvoice.publicTokenHash (Phase 5 public links).
  */
 import { db } from '../../../infrastructure/database/client.js';
 
@@ -122,6 +123,10 @@ export const EXPORT_DIRECT_TABLES: ExportTable[] = [
   { key: 'funnel', delegate: 'funnel' },
   { key: 'funnelStep', delegate: 'funnelStep' },
   { key: 'funnelStepView', delegate: 'funnelStepView' },
+  { key: 'estimate', delegate: 'estimate', omit: ["publicTokenHash"] },
+  { key: 'serviceJob', delegate: 'serviceJob' },
+  { key: 'customerInvoice', delegate: 'customerInvoice', omit: ["publicTokenHash"] },
+  { key: 'outboxEvent', delegate: 'outboxEvent' },
 ];
 
 export interface ExportChildTable extends ExportTable {

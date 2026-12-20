@@ -67,6 +67,9 @@ model Workspace {
   wonLostReasons          WonLostReason[]
   opportunitySavedViews   OpportunitySavedView[]
   opportunityActivityLogs OpportunityActivityLog[]
+  estimates               Estimate[]
+  customerInvoices        CustomerInvoice[]
+  serviceJobs             ServiceJob[]
   automationFolders AutomationFolder[]
   automationTables  AutomationTable[]
   Release           Release[]
@@ -662,6 +665,9 @@ model Contact {
   tasks                 Task[]
   appointments          Appointment[]
   documents             CrmDocument[]
+  estimates             Estimate[]
+  customerInvoices      CustomerInvoice[]
+  serviceJobs           ServiceJob[]
   conversations         Conversation[]
   events                ContactEvent[]
   captureEvents         CaptureEvent[]
@@ -713,6 +719,9 @@ model Company {
   tasks            Task[]
   appointments     Appointment[]
   documents        CrmDocument[]
+  estimates        Estimate[]
+  customerInvoices CustomerInvoice[]
+  serviceJobs      ServiceJob[]
   activities       Activity[]
   events           CompanyEvent[]
   feedbackItems   FeedbackItem[]
@@ -755,6 +764,9 @@ model Deal {
   tasks               Task[]
   appointments        Appointment[]
   documents           CrmDocument[]
+  estimates           Estimate[]
+  customerInvoices    CustomerInvoice[]
+  serviceJobs         ServiceJob[]
   lineItems           OpportunityLineItem[]
   opportunityLogs     OpportunityActivityLog[]
 
@@ -772,6 +784,7 @@ model Task {
   companyId   String?   @map("company_id")
   dealId      String?   @map("deal_id")
   appointmentId String? @map("appointment_id")
+  jobId       String? @map("job_id")
   title       String
   description String?
   type        String    @default("follow_up")
@@ -786,12 +799,14 @@ model Task {
   company     Company?  @relation(fields: [companyId], references: [id], onDelete: Cascade)
   deal        Deal?     @relation(fields: [dealId], references: [id], onDelete: Cascade)
   appointment Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  job         ServiceJob?  @relation(fields: [jobId], references: [id], onDelete: SetNull)
   captureEvents CaptureEvent[]
 
   @@index([workspaceId, contactId])
   @@index([workspaceId, companyId])
   @@index([workspaceId, dealId])
   @@index([workspaceId, appointmentId])
+  @@index([workspaceId, jobId])
   @@map("tasks")
 }
 
@@ -918,6 +933,7 @@ model Appointment {
   deal        Deal?     @relation(fields: [dealId], references: [id], onDelete: SetNull)
   company     Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
   tasks       Task[]
+  serviceJobs ServiceJob[]
   captureSource CaptureSource? @relation(fields: [captureSourceId], references: [id], onDelete: SetNull)
   captureEvent  CaptureEvent?  @relation(fields: [captureEventId], references: [id], onDelete: SetNull)
 
@@ -1013,6 +1029,8 @@ model CrmDocument {
   contact     Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
   company     Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
   deal        Deal?     @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  estimates   Estimate[]
+  customerInvoices CustomerInvoice[]
 
   @@index([workspaceId])
   @@index([workspaceId, contactId])
@@ -3179,4 +3197,133 @@ model OutboxEvent {
   @@index([status, nextAttemptAt, createdAt])
   @@index([workspaceId, status, createdAt])
   @@map("outbox_events")
+}
+
+// ── Unified Phase 5: essential customer workflows ─────────────────────────
+// Estimate → approval → ServiceJob → CustomerInvoice. Money is integer
+// cents; line items are a JSON snapshot ([{name,description,quantity,
+// unitPriceCents,subtotalCents}]) taken from the deal's
+// OpportunityLineItems at creation so later deal edits never rewrite a
+// sent estimate/invoice. Public tokens are sha256-hashed at rest (access
+// link pattern); the raw token exists only in the emailed link.
+model Estimate {
+  id              String    @id @default(uuid())
+  workspaceId     String    @map("workspace_id")
+  dealId          String    @map("deal_id")
+  contactId       String?   @map("contact_id")
+  companyId       String?   @map("company_id")
+  documentId      String?   @map("document_id")
+  title           String
+  status          String    @default("draft") // draft|sent|approved|declined|expired
+  currency        String    @default("USD")
+  lineItemsJson   String    @default("[]") @map("line_items_json")
+  subtotalCents   Int       @default(0) @map("subtotal_cents")
+  taxRateBps      Int       @default(0) @map("tax_rate_bps")
+  taxCents        Int       @default(0) @map("tax_cents")
+  totalCents      Int       @default(0) @map("total_cents")
+  notes           String?
+  publicTokenHash String?   @unique @map("public_token_hash")
+  sentAt          DateTime? @map("sent_at")
+  expiresAt       DateTime? @map("expires_at")
+  decidedAt       DateTime? @map("decided_at")
+  decisionName    String?   @map("decision_name")
+  decisionNote    String?   @map("decision_note")
+  createdBy       String?   @map("created_by")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  deal            Deal      @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  contact         Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  company         Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  document        CrmDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  serviceJobs     ServiceJob[]
+  customerInvoices CustomerInvoice[]
+
+  @@index([workspaceId, dealId])
+  @@index([workspaceId, contactId])
+  @@index([workspaceId, status])
+  @@map("estimates")
+}
+
+model ServiceJob {
+  id              String    @id @default(uuid())
+  workspaceId     String    @map("workspace_id")
+  dealId          String?   @map("deal_id")
+  contactId       String?   @map("contact_id")
+  companyId       String?   @map("company_id")
+  estimateId      String?   @map("estimate_id")
+  appointmentId   String?   @map("appointment_id")
+  title           String
+  status          String    @default("scheduled") // scheduled|in_progress|completed|cancelled
+  scheduledStart  DateTime? @map("scheduled_start")
+  scheduledEnd    DateTime? @map("scheduled_end")
+  assigneeIdsJson String    @default("[]") @map("assignee_ids_json")
+  notes           String?
+  completedAt     DateTime? @map("completed_at")
+  completionNotes String?   @map("completion_notes")
+  createdBy       String?   @map("created_by")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  deal            Deal?     @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  contact         Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  company         Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  estimate        Estimate? @relation(fields: [estimateId], references: [id], onDelete: SetNull)
+  appointment     Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  tasks           Task[]
+  customerInvoices CustomerInvoice[]
+
+  @@index([workspaceId, dealId])
+  @@index([workspaceId, contactId])
+  @@index([workspaceId, status])
+  @@map("service_jobs")
+}
+
+// A workspace's invoice TO its customer — distinct from the Stone
+// subscription invoice (Workspace.stripeCustomerId). Stripe fields are
+// set only when STRIPE_SECRET_KEY is configured; without it the invoice
+// still sends via Gmail with a public status page and no pay link.
+model CustomerInvoice {
+  id               String    @id @default(uuid())
+  workspaceId      String    @map("workspace_id")
+  dealId           String?   @map("deal_id")
+  contactId        String?   @map("contact_id")
+  companyId        String?   @map("company_id")
+  estimateId       String?   @map("estimate_id")
+  jobId            String?   @map("job_id")
+  documentId       String?   @map("document_id")
+  title            String
+  status           String    @default("draft") // draft|sent|paid|void|failed (overdue derived on read)
+  currency         String    @default("USD")
+  lineItemsJson    String    @default("[]") @map("line_items_json")
+  subtotalCents    Int       @default(0) @map("subtotal_cents")
+  taxRateBps       Int       @default(0) @map("tax_rate_bps")
+  taxCents         Int       @default(0) @map("tax_cents")
+  totalCents       Int       @default(0) @map("total_cents")
+  amountPaidCents  Int       @default(0) @map("amount_paid_cents")
+  notes            String?
+  dueDate          DateTime? @map("due_date")
+  publicTokenHash  String?   @unique @map("public_token_hash")
+  stripeInvoiceId  String?   @unique @map("stripe_invoice_id")
+  stripeCustomerId String?   @map("stripe_customer_id")
+  hostedInvoiceUrl String?   @map("hosted_invoice_url")
+  invoicePdfUrl    String?   @map("invoice_pdf_url")
+  sentAt           DateTime? @map("sent_at")
+  paidAt           DateTime? @map("paid_at")
+  receiptSentAt    DateTime? @map("receipt_sent_at")
+  createdBy        String?   @map("created_by")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  deal             Deal?     @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  contact          Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  company          Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  estimate         Estimate? @relation(fields: [estimateId], references: [id], onDelete: SetNull)
+  job              ServiceJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  document         CrmDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, dealId])
+  @@index([workspaceId, contactId])
+  @@index([workspaceId, status])
+  @@map("customer_invoices")
 }

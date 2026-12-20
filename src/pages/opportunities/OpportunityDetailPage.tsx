@@ -17,6 +17,7 @@ import { RequiredFieldsModal } from './components/RequiredFieldsModal';
 import type { Opportunity, Pipeline, Stage, CustomField, Tag } from '../../types/opportunities';
 import CrmTimeline from '../../components/crm/CrmTimeline';
 import CustomFieldValues from '../../components/crm/CustomFieldValues';
+import CustomerWorkflowsPanel from '../../components/crm/CustomerWorkflowsPanel';
 
 function parseJsonSafe<T>(jsonStr: any, fallback: T): T {
   if (!jsonStr) return fallback;
@@ -600,6 +601,9 @@ export default function OpportunityDetailPage() {
                   />
                 )}
               </div>
+
+              {/* Unified Phase 5: estimate → job → customer invoice */}
+              {id && <CustomerWorkflowsPanel dealId={id} dealTitle={opp.title} />}
             </div>
           </div>
 

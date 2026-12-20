@@ -109,6 +109,16 @@ canonical config; contextual first-run guides in CRM/campaigns/
 automation/calendar empty states; service-business pipeline presets
 with install preview, email starters, and appointment-type templates
 (all editable installs, preview/no-send).
+**Phase 5. Essential customer workflows — DONE 2026-12-19 (branch
+`agent/unified-phase5`, Software Map §12.72).** Gap-only: estimates
+(from deal line items, Gmail send, public approval link, auto-job on
+approval), job lifecycle (deal/contact/appointment/assignees/tasks,
+completion), customer invoices (local record, Gmail + Stripe hosted
+when configured, honest no-key, overdue derived, receipt) — reusing
+documents/timeline/notifications/outbox. Fixed the webhook
+misattribution that kept `payment.received` from ever firing for CRM
+invoices. Remainder: live Gmail/Stripe proof (B4/B5), partial/
+recurring invoices and PDF generation only if beta asks.
 
 **B-3. Assistant dogfood tools.** Capture tools (create/list sources,
 analytics), feedback read/triage tool, access-link admin tools

@@ -22,6 +22,7 @@ import rateLimit from 'express-rate-limit';
 // ── Route modules (api/routes/*.routes.ts) ───────────────────────────────────
 import crmRouter           from './api/routes/crm.routes.js';
 import opportunitiesRouter from './api/routes/opportunities.routes.js';
+import customerWorkflowsRouter, { publicCustomerWorkflowsRouter } from './api/routes/customer-workflows.routes.js';
 import businessRouter      from './api/routes/business.routes.js';
 import settingsRouter      from './api/routes/settings.routes.js';
 import captureRouter       from './api/routes/capture.routes.js';
@@ -355,6 +356,9 @@ async function startServer() {
   // ── Public calendar booking & ICS downloads (no JWT) ──────────────────────────
   app.use('/api/public/calendar', publicBookingRouter);
 
+  // ── Public estimate approval / invoice status links (no JWT; hashed token) ──
+  app.use('/api/public/customer-workflows', publicCustomerWorkflowsRouter);
+
   // ── Public landing pages / funnel steps (no JWT) — PARKED for launch ────
   // Customer landing pages + funnels are parked (Lead Capture Kit instead);
   // while FEATURE_LANDING_FUNNELS is off these answer 410 like the SMS/Meta
@@ -399,6 +403,7 @@ async function startServer() {
 
   // ── Domain routes ─────────────────────────────────────────────────────────
   app.use('/api/opportunities',  opportunitiesRouter);
+  app.use('/api/customer-workflows', customerWorkflowsRouter);
   app.use('/api/crm',            crmRouter);
   app.use('/api/business',       businessRouter);
   app.use('/api/landing-pages',  parkedGate(FEATURES.landingFunnels, 'Landing pages'), landingPagesRouter);
