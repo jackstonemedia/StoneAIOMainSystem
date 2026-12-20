@@ -19,7 +19,7 @@ Modules: **CRM** contacts/deals/tasks · **CAP** Lead Capture Kit ·
 
 | ↓ acts on → | CRM | CAP | CONV | EML | EMA | WF | CAL | AI | BILL | ACC | NTF | FBK | DSH | SET | EXT |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **CRM** | — | ◐ | ◐ | ✓ | ✓ | ✓ | ✓ | ✓ | ◐ | — | ◐ | — | ✓ | ✓ | ◐ |
+| **CRM** | — | ◐ | ◐ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ | — | ✓ | ✓ | ◐ |
 | **CAP** | ✓ | — | ◐ | ◐ | ✓ | ✓ | ✓ | ◐ | — | — | ◐ | — | ✓ | ✓ | ✓ |
 | **CONV** | ✓ | — | — | ◐ | ◐ | ◐ | ◐ | ◐¹ | — | — | ◐ | — | ✓ | ✓ | ◐² |
 | **EML** | ✓ | — | ◐ | — | ✓ | ◐ | — | ✓ | ✓ | ◐ | ◐ | — | ◐ | ✓ | ◐² |
@@ -27,7 +27,7 @@ Modules: **CRM** contacts/deals/tasks · **CAP** Lead Capture Kit ·
 | **WF** | ✓ | ◐ | ◐ | ◐ | ◐ | — | ✗ | ✓ | ✗ | — | ✓ | — | ◐ | ✓ | ◐ |
 | **CAL** | ✓ | ✓ | ◐ | ◐ | ✓ | ◐ | — | ✓ | — | — | ◐ | — | ✓ | ✓ | ◐ |
 | **AI** | ✓ | ✗ | ◐ | ✓ | ◐ | ✓ | ✓ | — | ◐ | ✗ | ◐ | ✗ | ◐ | ◐ | ◐³ |
-| **BILL** | ◐ | — | — | ✓ | ✓ | ✓ | — | ✓ | — | ✓ | ◐ | — | ◐ | ✓ | ◐⁴ |
+| **BILL** | ✓ | — | — | ✓ | ✓ | ✓ | — | ✓ | — | ✓ | ✓ | — | ◐ | ✓ | ◐⁴ |
 | **ACC** | — | — | — | ✓ | ✓ | ✓ | — | ✓ | ✓ | — | ◐ | — | ✓ | ✓ | — |
 | **NTF** | ◐ | ◐ | ◐ | ◐ | ◐ | ✓ | ◐ | ◐ | ◐ | ◐ | — | ◐ | ✓ | ✓ | ✗ |
 | **FBK** | — | — | — | — | — | — | — | ✗ | — | — | ◐ | — | ◐ | ✓ | ◐⁵ |
@@ -59,8 +59,7 @@ CONV ◐ contact thread history exists via unified inbox; which store a
 thread lives in depends on channel. ContactDetail Email tab now sends for
 real via Gmail conversation dispatch (Slice A; honest error, no fake
 'Emailed/Texted' log, no SMS option); Cmd-K global search is
-workspace-scoped across CRM/CONV/CAL/documents (Slice A). BILL ◐ payment-intent/invoice per
-contact exists; no subscription state on contact. NTF ✓ producers enumerable in producers.service.ts (Slice F). EXT ◐ Gmail send to contact; SMS/Meta gated.
+workspace-scoped across CRM/CONV/CAL/documents (Slice A). BILL ✓ customer estimates/jobs/invoices per deal (Phase 5, §12.72): Gmail approval/pay links, Stripe hosted invoice when configured, webhook paid → `payment.received`; no subscription state on contact. NTF ✓ producers enumerable in producers.service.ts (Slice F). EXT ◐ Gmail send to contact; SMS/Meta gated.
 
 **CAP →** CRM ✓ creates/dedupes contacts. EMA/WF ✓ emits
 `contact.created` + `form.submitted`. CAL ✓ booking entry point.
@@ -139,7 +138,7 @@ actions (correctly approval-bound). EXT ◐³ DeepInfra ✓, Exa pending key.
 
 **BILL →** EML/EMA/WF ✓ Plus gate. AI ✓ token budgets + trial caps.
 ACC ✓ grant outranks billing-blocked paid plan; conversion path
-grant→paid exists. CRM ◐ contact invoices. EXT ◐⁴ Stripe.
+grant→paid exists. CRM ✓ customer invoices resolve in the webhook before subscription handling (Phase 5); a customer's failed invoice never marks the Stone subscription past_due. EXT ◐⁴ Stripe.
 NTF ✓ billing-problem in-app notifications (payment_failed, past_due/unpaid/cancelled) + trial-ending email via Gmail (Slice F).
 
 **ACC →** EML/EMA/WF/AI ✓ Complete features + 2.5M AI cap during grant.

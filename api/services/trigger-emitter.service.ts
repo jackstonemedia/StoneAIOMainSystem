@@ -42,7 +42,15 @@ export type StoneAIOEvent =
   | 'subscription.canceled'
   | 'trial.ending'
   | 'task.created'
-  | 'task.completed';
+  | 'task.completed'
+  // Unified Phase 5 customer workflows — emit sites in
+  // customer-workflows.service.ts / billing webhook.
+  | 'estimate.sent'
+  | 'estimate.approved'
+  | 'estimate.declined'
+  | 'invoice.sent'
+  | 'job.created'
+  | 'job.completed';
 
 /** Runtime list of the union above, for honesty tests / pickers. */
 export const STONE_AIO_EVENTS: StoneAIOEvent[] = [
@@ -56,6 +64,8 @@ export const STONE_AIO_EVENTS: StoneAIOEvent[] = [
   'payment.received', 'payment.failed',
   'subscription.activated', 'subscription.canceled', 'trial.ending',
   'task.created', 'task.completed',
+  'estimate.sent', 'estimate.approved', 'estimate.declined',
+  'invoice.sent', 'job.created', 'job.completed',
 ];
 
 // ── Duplicate-emit guard ──────────────────────────────────────────────────────
@@ -75,6 +85,9 @@ export function triggerDedupeKey(
 ): string | null {
   const p = payload as Record<string, unknown>;
   const entity =
+    (typeof p.estimateId === 'string' && p.estimateId) ||
+    (typeof p.customerInvoiceId === 'string' && p.customerInvoiceId) ||
+    (typeof p.jobId === 'string' && p.jobId) ||
     (typeof p.appointmentId === 'string' && p.appointmentId) ||
     (typeof p.dealId === 'string' && p.dealId) ||
     (typeof p.taskId === 'string' && p.taskId) ||
@@ -213,7 +226,8 @@ const ONCE_PER_ENTITY_EVENTS = new Set<string>([
 export function outboxEntityId(payload: Record<string, unknown>): string | null {
   const p = payload as Record<string, any>;
   const candidate =
-    p.appointmentId ?? p.dealId ?? p.taskId ?? p.contactId ?? p.entityId ??
+    p.estimateId ?? p.customerInvoiceId ?? p.jobId ?? p.appointmentId ??
+    p.dealId ?? p.taskId ?? p.contactId ?? p.entityId ??
     p.id ?? p.deal?.id ?? p.contact?.id ?? null;
   return typeof candidate === 'string' && candidate ? candidate : null;
 }

@@ -457,3 +457,17 @@ call sites = `db.<model>.` outside tests). "Complete in code" means the
 full path UI→API→service→DB exists and is mounted; it does not claim a
 live production proof — those are listed as Unverified/owed where the
 brief says so. No code was changed in this audit; docs only.
+
+## 8. Phase 5 addendum (2026-12-19, branch `agent/unified-phase5`)
+
+Customer-workflow gaps not in the original Phase 0 ranking, verified
+in code and closed gap-only (Map §12.72): no estimate/proposal or job
+record existed; customer invoicing stored nothing locally and its
+webhook resolved the workspace by the Stone subscription customer,
+so `payment.received` never fired for CRM invoices and a customer's
+failed payment could mark the workspace subscription past_due. Now:
+`Estimate`/`ServiceJob`/`CustomerInvoice` with Gmail sends, hashed
+public approval/status links, Stripe hosted invoices when configured
+(honest no-key), overdue/receipt, timeline kinds, and
+estimate/invoice/job trigger events. Live Gmail/Stripe proof remains
+owed (roadmap B4/B5).

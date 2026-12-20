@@ -100,6 +100,17 @@ documented precedence; Today/calendar/booking/email consumers migrated)
 — the Phase 1/2 config debt behind audit P1/P2. Remainder: email/push
 notification delivery (in-app only today).
 
+**Phase 5. Essential customer workflows — DONE 2026-12-19 (branch
+`agent/unified-phase5`, Software Map §12.72).** Gap-only: estimates
+(from deal line items, Gmail send, public approval link, auto-job on
+approval), job lifecycle (deal/contact/appointment/assignees/tasks,
+completion), customer invoices (local record, Gmail + Stripe hosted
+when configured, honest no-key, overdue derived, receipt) — reusing
+documents/timeline/notifications/outbox. Fixed the webhook
+misattribution that kept `payment.received` from ever firing for CRM
+invoices. Remainder: live Gmail/Stripe proof (B4/B5), partial/
+recurring invoices and PDF generation only if beta asks.
+
 **B-3. Assistant dogfood tools.** Capture tools (create/list sources,
 analytics), feedback read/triage tool, access-link admin tools
 (platform-admin only, approval-bound). Closes AI→CAP/FBK/ACC matrix

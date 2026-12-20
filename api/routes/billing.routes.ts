@@ -15,6 +15,7 @@ import { getActiveGrant, resolveWorkspaceEntitlement } from '../services/billing
 import { markGrantConverted } from '../services/billing/access.js';
 import { getUsage, budgetForWorkspace, isTrialingWorkspace, monthKey } from '../services/agent/metering.js';
 import { notifyBillingProblem } from '../services/notifications/producers.service.js';
+import { createInvoice, sendInvoice, handleCustomerInvoiceStripeEvent, CustomerWorkflowError } from '../services/customer-workflows.service.js';
 
 const createCheckoutSchema = {
   body: z.object({
@@ -507,60 +508,39 @@ router.get('/billing/invoices', async (req: Request, res: Response) => {
 });
 
 // ── 5. CRM Client Invoicing (Deals/Opportunities) ────────────────────────────
+// Unified Phase 5: this legacy endpoint now creates a real CustomerInvoice
+// record (line-item snapshot from the deal) and sends it through the
+// customer-workflows service — Gmail + public status link, plus a Stripe
+// hosted invoice when STRIPE_SECRET_KEY is configured. The old version
+// fired a Stripe invoice from a manual amount and stored nothing, so the
+// invoice was invisible in-app and its payment never emitted
+// payment.received (the webhook resolved the workspace by the Stone
+// subscription customer). Response keeps { success, invoiceId } for
+// compat; invoiceId is the local CustomerInvoice id.
 router.post('/stripe/create-payment-intent', validate(createPaymentIntentSchema), requireRole('admin', 'owner'), async (req: Request, res: Response) => {
   try {
     const { amount, dealId } = req.body;
-    if (!amount) return res.status(400).json({ error: 'Amount is required' });
-
-    let contactEmail: string | null = null;
-    let deal = null;
-
-    if (dealId) {
-      deal = await db.deal.findFirst({
-        where: { id: dealId, workspaceId: (req as any).workspaceId },
-        include: { contact: true }
-      });
-      if (!deal) return res.status(404).json({ error: 'Deal not found in this workspace.' });
-      if (deal?.contact?.email) contactEmail = deal.contact.email;
-    }
-
-    if (!contactEmail) {
-      return res.status(400).json({ error: 'No contact email found. Link a contact with an email to this deal.' });
-    }
-
-    const stripe = getStripe();
-
-    // 1. Create or retrieve customer
-    const existing = await stripe.customers.list({ email: contactEmail, limit: 1 });
-    const customer = existing.data[0] ?? await stripe.customers.create({
-      email: contactEmail,
-      name: deal?.contact ? `${deal.contact.firstName} ${deal.contact.lastName}` : 'Client',
-      metadata: { workspaceId: (req as any).workspaceId, contactId: deal?.contact?.id || '' },
+    const workspaceId = (req as any).workspaceId;
+    const userId = (req as any).userId || 'system';
+    const invoice = await createInvoice(workspaceId, userId, {
+      dealId,
+      amountCents: Math.round(amount * 100),
     });
-
-    // 2. Create invoice item
-    await stripe.invoiceItems.create({
-      customer: customer.id,
-      amount: Math.round(amount * 100),
-      currency: 'usd',
-      description: deal?.title || 'Stone AIO Services',
+    const sent = await sendInvoice(workspaceId, userId, invoice.id);
+    return res.json({
+      success: true,
+      invoiceId: invoice.id,
+      stripeInvoiceId: sent.invoice.stripeInvoiceId ?? null,
+      invoiceLink: sent.invoiceLink,
+      paymentConfigured: sent.paymentConfigured,
+      ...(sent.warning ? { warning: sent.warning } : {}),
     });
-
-    // 3. Create and finalize invoice
-    const invoice = await stripe.invoices.create({
-      customer: customer.id,
-      collection_method: 'send_invoice',
-      days_until_due: 7,
-      metadata: { dealId: dealId || '', workspaceId: (req as any).workspaceId }
-    });
-
-    // 4. Send invoice
-    await stripe.invoices.sendInvoice(invoice.id);
-
-    return res.json({ success: true, invoiceId: invoice.id });
   } catch (error: any) {
+    if (error instanceof CustomerWorkflowError) {
+      return res.status(error.status).json({ error: error.message, code: error.code });
+    }
     console.error('Stripe error:', error);
-    return res.status(500).json({ error: error.message || 'Failed to generate invoice' });
+    return sendBillingError(res, error, 'Failed to generate invoice');
   }
 });
 
@@ -787,6 +767,9 @@ export async function stripeWebhookHandler(req: Request, res: Response) {
 
       case 'invoice.paid': {
         const invoice = event.data.object as Stripe.Invoice;
+        // Customer invoice (workspace billing ITS customer) first: it
+        // must never be treated as Stone subscription billing.
+        if (await handleCustomerInvoiceStripeEvent('invoice.paid', invoice as any)) break;
         const dealId = invoice.metadata?.dealId;
 
         const deal = dealId ? await db.deal.findFirst({ where: { id: dealId, ...(invoice.metadata?.workspaceId ? { workspaceId: invoice.metadata.workspaceId } : {}) }, include: { pipelineStage: { include: { pipeline: { include: { stages: true } } } } } }).catch(() => null) : null;
@@ -824,6 +807,9 @@ export async function stripeWebhookHandler(req: Request, res: Response) {
 
       case 'invoice.payment_failed': {
         const invoice = event.data.object as Stripe.Invoice;
+        // A customer's failed invoice is not the workspace's Stone
+        // subscription going past due.
+        if (await handleCustomerInvoiceStripeEvent('invoice.payment_failed', invoice as any)) break;
         const customerId = invoice.customer as string;
         const ws = customerId ? await (db as any).workspace.findFirst({ where: { stripeCustomerId: customerId } }) : null;
         const workspaceId = ws?.id;
