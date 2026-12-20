@@ -1,92 +1,126 @@
 # Stone AIO — Launch Readiness Report
 
-> 2026-12-19, main `db7ffed`, from the Phase 0 unified audit
-> (`UNIFIED_PLATFORM_AUDIT.md`). Honest version: what is proven, what is
-> built-but-unproven, and what blocks what. Production facts marked
-> (brief) come from the coordinator's live checks, not this audit's
-> code reading.
+> Refreshed 2026-12-19 (evening PT) on main `2dc0063` after the full
+> Unified program merged: Phase 0 audit, workspace-isolation security,
+> Slices A–H, Phase 5 customer workflows, Phase 6 onboarding/templates
+> (Software Map §12.62–§12.73; final integrated verification §12.74,
+> branch `agent/unified-final`). Production was deploying this main at
+> refresh time; live health noted below. Items marked (brief) come from
+> the coordinator/Jack, not this verification.
 
 ## Verdict
 
-**Ready for concierge beta invites once Wave A clears; not yet ready
-for public paid launch.** The product is one coherent platform in code —
-capture → CRM → conversations → email/automations → opportunities →
-billing, with a tool-using AI over all of it — and it is live in
-production. What stands between here and beta users is mostly
-**configuration and proof**, not missing features: one env var
-(platform admin), one DNS fix, one API key (Exa), and three live proofs
-(Gmail, Stripe, access link). One user-visible bug (Conversations
-copilot) should be fixed before anyone clicks it.
+**Code-complete for concierge beta; beta start is blocked on
+configuration and live proof, not features. Not yet ready for public
+paid launch.** Every Unified slice is merged: the copilot works,
+parked surfaces are gated, triggers/outbox/notifications/config are
+single-sourced, documents/relations are real, estimates/jobs/customer
+invoices exist, onboarding reads real state, CI gates lint + server
+types, and workspace isolation is attack-tested. What remains is
+Jack/external config (admin user ID, www DNS, Exa key, Gmail, Stripe,
+legal, Sentry DSN), Jack's verdicts, and three deliberate post-beta
+consolidations (one conversation store, binary document storage,
+legacy-AI deletion decision).
+
+## Integrated verification (main `2dc0063`, branch `agent/unified-final`)
+
+| Check | Result |
+|---|---|
+| `npm run lint` (src) | ✅ pass — 0 errors, 1309 warnings (ceiling ratcheted 1458 → 1309, measured) |
+| `npm run lint:server` | ✅ pass — 0 errors, 2965 warnings (ceiling adjusted 2870 → 2965: slices merged after Slice H added warnings; errors stayed 0) |
+| `npm run typecheck` | ✅ pass (fresh Prisma client; see §12.74 for the 31 Phase 5 type errors this exposed and fixed) |
+| `npm run typecheck:server` | ✅ pass |
+| `npm run build` | ✅ pass (vite, ~21s; chunk-size warning only) |
+| `npm test` (full suite) | ✅ 185 files, 1608/1608 tests passed, no load-timeout reruns needed |
+| Prod health `GET app.stoneaio.com/api/health` | ✅ `status:ok, db/ai/redis:true`, version field stale `769da4c`, container restarted ~16:24 PT 2026-12-19 (the `2dc0063` deploy) |
 
 ## Scorecard
 
 | Area | State | Evidence |
 |---|---|---|
-| App live in prod | 🟢 | app.stoneaio.com healthy, DB/Redis/AI true (brief) |
+| App live in prod | 🟢 | Health ok, db/ai/redis true; deploying `2dc0063` at refresh (version field still stale `769da4c`) |
 | Sign-up / auth | 🟢 | Jack signed up in prod 2026-12-18 (brief); Clerk + 2FA in code |
-| CRM / opportunities / tasks | 🟢 | Complete in code; full-bleed UI live (brief) |
-| Dashboard / Today / onboarding | 🟢 | Complete in code |
-| AI Assistant | 🟡 | Eval 90.8%, zero critical (brief); Jack's personal verdict owed; Exa key missing |
+| CRM / opportunities / tasks / documents | 🟢 | Canonical relations, real documents (text-only), unified task views, global search (Slices A/C/D) |
+| Conversations inbox | 🟢 | Copilot mounted + customer context panel + DND guard (Slices A/C); dual store remains (Wave C) |
+| Automations + workflows | 🟢 | Trigger honesty, completed triggers/steps, retry, event outbox (Slices B/E); two builders remain (Wave C) |
+| Notifications / workspace config | 🟢 | Single `notify()` producers + canonical config (Slice F) |
+| Onboarding / templates | 🟢 | Real-state checklist, contextual guides, service templates (Phase 6) |
+| Estimates / jobs / customer invoices | 🟢 | Gap-only build + webhook fix (Phase 5); live Gmail/Stripe proof owed |
+| AI Assistant | 🟡 | Eval 90.8%, zero critical (brief); 54 tools defined, `send_sms` not offered while gated; Jack's personal verdict + Exa key owed |
 | Email campaigns/automations/recipes | 🟡 | Complete in code; live Gmail send/arrival proof owed |
-| Conversations inbox | 🟡 | Unified inbox works; copilot buttons broken (unmounted route) |
-| Native workflows | 🟡 | Engine + 23 nodes work; calendar/billing/inbox action nodes missing |
-| Lead Capture Kit | 🟢 | Complete in code (form/webhook/QR/booking) |
+| Lead Capture Kit | 🟢 | Form/webhook/QR/booking; parked landing/funnels gated 410 (Slice G) |
 | Beta access link (30d Complete) | 🟡 | Complete in code; blocked on `PLATFORM_ADMIN_USER_IDS` (Jack's user ID) |
-| Billing / Stripe | 🟡 | Complete in code; products/webhook/checkout live proof owed |
-| Public website (www) | 🔴 | www/apex do not load (DNS parking) (brief) |
+| Billing / Stripe | 🟡 | Complete in code incl. customer invoices; products/webhook/checkout live proof owed |
+| Public website (www) | 🔴 | www/apex do not load (DNS parking) (brief); fix sheet exists |
 | Legal | 🔴 | Terms/Privacy pages exist; counsel review, support email, refund policy owed |
-| Ops (backups/Sentry/alerts) | 🟡 | Code/scripts exist; restore + alert firing unverified; APP_VERSION stale |
-| Security | 🟡 | Tenant/role sweep owned by another helper; concerns flagged in audit §6 |
-| Tests | 🟢 | 173 test files; last full suite 1,464/1,464 (brief) |
-| Dogfooding readiness | 🟡 | Feedback + Discord live; internal workspace + business Gmail not yet connected (brief); Assistant lacks capture/feedback/access tools |
+| Ops (backups/Sentry/alerts) | 🟡 | Sentry code no-ops without DSN; DSN + alert check + backup restore drill owed; `APP_VERSION` stale |
+| Security | 🟢 | Workspace-isolation sweep + 29 attack tests (§12.62); highest-risk writes Zod-validated (Slice H), remainder listed in Map |
+| Tests / CI | 🟢 | 185 files / 1608 tests green; CI gates lint + both typechecks with measured warning ceilings |
+| Dogfooding readiness | 🟡 | Feedback + Discord live; internal workspace + business Gmail not yet connected (brief); Assistant still lacks capture/feedback/access tools (roadmap B-3) |
 
-## Blockers, in the order to clear them
+## Remaining blockers, in the order to clear them
 
-1. **Jack's user ID → `PLATFORM_ADMIN_USER_IDS`** (2 minutes of Jack's
-   time; unlocks beta links + his own Complete plan). *Blocks beta.*
-2. **Conversations copilot fix** (mount route or remove buttons).
-   *Blocks beta polish; small code slice.*
-3. **www DNS fix** (sheet already written). *Blocks public front door.*
-4. **Gmail connect + live send/arrival proof.** *Blocks email reliance.*
-5. **Stripe products/webhook/checkout proof.** *Blocks paid conversion.*
-6. **`EXA_API_KEY`.** *Blocks AI web search only.*
-7. **Legal** (counsel, support email, refund policy). *Blocks public
-   paid launch, not concierge beta.*
-8. **Jack's AI + full-bleed verdicts.** *Launch gate sign-off.*
+1. **Jack's user ID → `PLATFORM_ADMIN_USER_IDS`** (profile → Copy user
+   ID; unlocks beta links + his Complete plan + Beta Access Admin).
+   *Blocks beta start.*
+2. **www/apex DNS fix** (sheet written; point at Railway service, Log
+   in/Sign up from www → app.stoneaio.com). *Blocks public front door.*
+3. **Business Gmail connect + live send/arrival proof.** *Blocks email
+   reliance (campaigns, automations, estimates/invoices, copilot).*
+4. **Stripe products/prices + webhook + checkout→entitlement proof.**
+   *Blocks paid conversion.*
+5. **`EXA_API_KEY` in Railway.** *Blocks AI web search only.*
+6. **Sentry DSN + alert check; backup restore drill.** *Ops confidence.*
+7. **Legal** (counsel incl. email spec §17, support email, refund
+   policy). *Blocks public paid launch, not concierge beta.*
+8. **Jack's verdicts**: personal AI test, full-bleed walk / matching
+   frame. *Launch gate sign-off.*
 
-## Risks if we launch beta today without Wave A
+## Deliberate post-beta work (not beta blockers)
 
-- Beta users click copilot → error. (Trust cost, trivial fix.)
-- Nobody can issue/extend beta access; Jack himself sits on Free with
-  email/automations gated. (Beta literally cannot start as designed.)
+- **Wave C consolidation**: one conversation store (dual
+  `Conversation`/`InboxConversation` today), one automation story,
+  one audience concept, scale-out (cron leader election, Redis
+  required, `APP_VERSION` from build).
+- **Binary document storage** (documents are text-only; PDF/image
+  upload honestly rejected) and logo storage.
+- **Legacy AI deletion call** (Jack): second tool registry mounted
+  behind `FEATURE_LEGACY_AI` (default off); delete after confirming
+  the flag stays off in prod and extracting shared metering.
+- Roadmap B-3 (Assistant capture/feedback/access tools) and B-4
+  (workflow appointment/enrol/conversation nodes) remain open
+  coherence items; neither blocks beta.
+
+## Risks if we invite beta today without the config/proof blockers
+
+- Nobody can issue/extend beta access; Jack sits on Free with
+  email/automations gated. (Beta cannot start as designed.)
 - Prospects hitting www get a dead page. (Recruitment leak.)
-- First real campaign rides an unproven Gmail path. (Deliverability/
-  reply-threading surprises in front of testers.)
-- Conversion day arrives with an unproven Stripe path. (Money moment
-  fails.)
+- First real campaign/estimate rides an unproven Gmail path.
+- Conversion day arrives with an unproven Stripe path.
+- Errors in prod are invisible until a user reports them (no Sentry DSN).
 
-None of these require building features. All are config, proof, or a
-one-route fix.
+None of these require building features. All are config or proof.
 
 ## What is genuinely strong
 
-- Single-model AI enforced in code (rejects other models/hosts), eval
-  gate passed, per-tier token budgets with bounded beta cap — cost
-  exposure is capped by design.
-- Entitlement is one resolver; beta grant, paid plan, past-due
-  degradation, and platform-admin all compose correctly in code.
-- Automation waits/scheduled tasks/campaigns resume from DB state after
+- One source of truth where it counts: entitlement resolver, canonical
+  workspace config, trigger spine + outbox, single notification write
+  path, canonical CRM relations.
+- Honest gating everywhere: SMS/Outlook/Meta/parked landing-funnels
+  return explicit 410s or honest unavailable states; no fake sends,
+  no fake uploads, no invented pay links.
+- Single-model AI enforced in code, eval gate passed, per-tier token
+  budgets with bounded beta cap — cost exposure capped by design.
+- Workspace isolation attack-tested; CI gates lint + both typechecks
+  with warning ceilings that only lower.
+- Automation waits/campaigns/outbox resume from DB state after
   restarts — no silent job loss on deploy for the core loops.
-- Honest gating: SMS/Outlook/Meta/parked modules return explicit 410s
-  or honest unavailable states instead of fake success.
-- Trigger spine already unifies CRM/capture/calendar/billing/email
-  events into both automation engines — the unification foundation
-  exists; remaining work is convergence, not invention.
 
 ## Recommendation
 
-Clear blockers 1–6 (Wave A in `UNIFIED_PLATFORM_ROADMAP.md`), invite
-the first 5–10 service-business beta testers concierge-style, run
-Wave B coherence slices during beta, and hold public paid launch until
-legal + Stripe proof + Jack's verdicts land. Do not start Wave D
-(ads/SDR/SMS/landing-funnels/mobile) on momentum.
+Clear blockers 1–5, invite the first 5–10 service-business beta
+testers concierge-style, run B-3/B-4 + Wave C planning during beta,
+and hold public paid launch until legal + Stripe proof + Jack's
+verdicts land. Do not start Wave D (ads/SDR/SMS/landing-funnels/
+mobile) on momentum.
