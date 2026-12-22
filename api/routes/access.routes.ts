@@ -30,6 +30,7 @@ import {
 } from '../services/billing/access.js';
 import { resolveWorkspaceEntitlement } from '../services/billing/entitlement.js';
 import { activationSummary } from '../services/analytics/activation.js';
+import { platformMonitor } from '../services/analytics/platform-monitor.js';
 
 function sendAccessError(res: Response, err: unknown, logLabel: string) {
   if (err instanceof AccessError) {
@@ -161,6 +162,11 @@ accessRouter.get('/admin/activation', requirePlatformAdmin, async (req: Request,
   } catch (err) {
     sendAccessError(res, err, 'admin activation');
   }
+});
+
+accessRouter.get('/admin/monitor', requirePlatformAdmin, async (_req: Request, res: Response) => {
+  try { res.json(await platformMonitor(db as any)); }
+  catch (err) { sendAccessError(res, err, 'admin monitor'); }
 });
 
 accessRouter.get('/admin/links', requirePlatformAdmin, async (_req: Request, res: Response) => {
