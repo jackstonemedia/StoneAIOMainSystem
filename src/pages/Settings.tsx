@@ -8,7 +8,7 @@ import {
   Plug, Globe, Phone, Mail, Copy, Plus,
   ChevronRight, RefreshCw, CheckCircle2, X, Loader2,
   QrCode, Monitor, Trash2, ExternalLink, Unlink, CreditCard, Database,
-  MessageSquare, KeyRound
+  MessageSquare, KeyRound, Activity
 } from 'lucide-react';
 import Billing from './Billing';
 import DataPrivacySettings from './settings/DataPrivacySettings';
@@ -19,6 +19,7 @@ import { channelConnectionsApi } from '../lib/api/conversations';
 import { OutreachMailboxesSettings } from '../components/settings/OutreachMailboxesSettings';
 import LeadCaptureKit from '../components/settings/LeadCaptureKit';
 import AdminAccessSettings from '../components/settings/AdminAccessSettings';
+import PlatformAdminMonitor from '../components/settings/PlatformAdminMonitor';
 import FeedbackSettings from '../components/settings/FeedbackSettings';
 import BusinessConfigSettings from '../components/settings/BusinessConfigSettings';
 import SetupChecklist from '../components/onboarding/SetupChecklist';
@@ -39,6 +40,7 @@ const TABS = [
 ];
 
 const ADMIN_TAB = { id: 'admin-access', label: 'Beta Access (Admin)', icon: KeyRound };
+const MONITOR_TAB = { id: 'platform-admin', label: 'Platform Admin', icon: Activity };
 
 const INTEGRATIONS = [
   {
@@ -171,7 +173,7 @@ export default function SettingsPage() {
     },
   });
   const isPlatformAdmin = accessStatus?.isPlatformAdmin === true;
-  const visibleTabs = isPlatformAdmin ? [...TABS, ADMIN_TAB] : TABS;
+  const visibleTabs = isPlatformAdmin ? [...TABS, MONITOR_TAB, ADMIN_TAB] : TABS;
 
   const { data: channelConnections = [] } = useQuery<any[]>({
     queryKey: ['channel-connections'],
@@ -249,7 +251,7 @@ export default function SettingsPage() {
   const tabContent: Record<string, React.ReactNode> = {
     billing: <Billing />,
     feedback: <FeedbackSettings />,
-    ...(isPlatformAdmin ? { 'admin-access': <AdminAccessSettings /> } : {}),
+    ...(isPlatformAdmin ? { 'admin-access': <AdminAccessSettings />, 'platform-admin': <PlatformAdminMonitor /> } : {}),
     outreach: <OutreachMailboxesSettings />,
     general: (
       <div className="space-y-6">
@@ -793,7 +795,7 @@ export default function SettingsPage() {
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto w-full bg-bg px-6 py-6">
-          <div className={activeTab === 'billing' || activeTab === 'outreach' || activeTab === 'admin-access' || activeTab === 'feedback' ? 'w-full max-w-5xl mx-auto' : 'max-w-[680px]'}>
+          <div className={activeTab === 'billing' || activeTab === 'outreach' || activeTab === 'admin-access' || activeTab === 'feedback' ? 'w-full max-w-5xl mx-auto' : activeTab === 'platform-admin' ? 'w-full' : 'max-w-[680px]'}>
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeTab}

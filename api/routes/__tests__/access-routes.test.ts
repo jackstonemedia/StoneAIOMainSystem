@@ -63,6 +63,19 @@ function makeDelegate(table: string) {
       }
       return { count: matched.length };
     }),
+    count: vi.fn(async ({ where }: any = {}) => rows().filter((r) => matchWhere(r, where)).length),
+    groupBy: vi.fn(async ({ where, _count, _max, _sum }: any = {}) => {
+      const groups = new Map<string, any[]>();
+      for (const r of rows().filter((x) => matchWhere(x, where))) {
+        const k = r.workspaceId; groups.set(k, [...(groups.get(k) ?? []), r]);
+      }
+      return [...groups.entries()].map(([workspaceId, list]) => ({
+        workspaceId,
+        ...(_count ? { _count: { _all: list.length } } : {}),
+        ...(_max ? { _max: Object.fromEntries(Object.keys(_max).map((f) => [f, list.reduce((m: any, r: any) => (r[f] && (!m || r[f] > m) ? r[f] : m), null)])) } : {}),
+        ...(_sum ? { _sum: Object.fromEntries(Object.keys(_sum).map((f) => [f, list.reduce((s2: number, r: any) => s2 + (r[f] ?? 0), 0)])) } : {}),
+      }));
+    }),
     upsert: vi.fn(async ({ where, create }: any) => {
       const existing = rows().find((r) => matchWhere(r, where));
       if (existing) return existing;
@@ -153,6 +166,8 @@ describe('access routes', () => {
       ['get', '/api/access/admin/links'],
       ['get', '/api/access/admin/grants'],
       ['get', '/api/access/admin/audit'],
+      ['get', '/api/access/admin/monitor'],
+      ['get', '/api/access/admin/activation'],
       ['post', '/api/access/admin/links/x/revoke'],
       ['post', '/api/access/admin/grants/x/extend'],
       ['post', '/api/access/admin/grants/x/revoke'],
@@ -220,5 +235,32 @@ describe('access routes', () => {
     const again = await request(app('user_1')).post('/api/access/redeem').send({ token: created.body.token });
     expect(again.status).toBe(409);
     expect(again.body.code).toBe('LINK_EXHAUSTED');
+  });
+});
+
+describe('platform monitor', () => {
+  it('admin sees aggregates only; no private content fields', async () => {
+    state.tables.workspace.push({ id: 'ws_2', name: 'Beta Plumbing', ownerId: 'user_2', plan: 'free', subscriptionStatus: 'inactive', createdAt: new Date(Date.now() - 10 * 86400_000), onboardingCompletedAt: null });
+    state.tables.contact = [{ id: 'c1', workspaceId: 'ws_2', firstName: 'Secret', email: 'secret@example.com', createdAt: new Date() }];
+    state.tables.feedbackItem = [{ id: 'f1', workspaceId: 'ws_2', status: 'open', body: 'private bug body', createdAt: new Date() }];
+    state.tables.channelConnection = [{ id: 'ch1', workspaceId: 'ws_2', provider: 'gmail', isActive: true, credentialsJson: 'SECRET', email: 'owner@example.com' }];
+    const res = await request(app('admin_1')).get('/api/access/admin/monitor');
+    expect(res.status).toBe(200);
+    expect(res.body.summary.workspaces).toBe(2);
+    const beta = res.body.workspaces.find((w: any) => w.id === 'ws_2');
+    expect(beta.counts.contacts).toBe(1);
+    expect(beta.counts.feedbackOpen).toBe(1);
+    expect(beta.gmailConnected).toBe(true);
+    expect(beta.flags).toContain('never_activated');
+    const raw = JSON.stringify(res.body);
+    for (const leak of ['Secret', 'secret@example.com', 'private bug body', 'credentialsJson', 'owner@example.com']) {
+      expect(raw).not.toContain(leak);
+    }
+  });
+  it('non-admin and prod dev-bypass cannot read monitor (attack)', async () => {
+    expect((await request(app('user_1')).get('/api/access/admin/monitor')).status).toBe(403);
+    process.env.NODE_ENV = 'production';
+    expect((await request(app('test_user_new')).get('/api/access/admin/monitor')).status).toBe(403);
+    expect((await request(app('admin_1')).get('/api/access/admin/monitor')).status).toBe(200);
   });
 });
