@@ -65,16 +65,7 @@ export function DataTable({ contacts, isLoading }: DataTableProps) {
                     </td>
                   </tr>
                 ))
-              ) : recent.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center">
-                    <p className="text-[13px] font-medium text-text-muted mb-3">No contacts yet.</p>
-                    <Link to="/crm/contacts" className="btn-primary inline-flex">
-                      Add your first contact
-                    </Link>
-                  </td>
-                </tr>
-              ) : (
+              ) : recent.length === 0 ? null : (
                 recent.map((contact) => {
                   const name =
                     [contact.firstName, contact.lastName].filter(Boolean).join(' ') || 'Unknown';

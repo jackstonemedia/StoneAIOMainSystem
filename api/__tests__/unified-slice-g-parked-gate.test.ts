@@ -117,10 +117,11 @@ describe('parked landing/funnel gate (Slice G)', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('major-module empty states explain and offer a next action', () => {
+  it('major-module empty states are clean, no onboarding clutter (Jack 2026-12-23)', () => {
     const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
-    expect(read('src/pages/crm/Contacts.tsx')).toContain('No contacts yet');
-    expect(read('src/pages/Workflows.tsx')).toContain('No workflows yet');
+    expect(read('src/pages/crm/Contacts.tsx')).not.toContain('No contacts yet');
+    expect(read('src/pages/crm/Contacts.tsx')).toContain('No contacts match your search');
+    expect(read('src/pages/Workflows.tsx')).not.toContain('No workflows yet');
     expect(read('src/pages/Workflows.tsx')).toContain('No workflows match your search');
     expect(read('src/pages/crm/Documents.tsx')).toContain('No documents yet');
     expect(read('src/pages/conversations/components/UnifiedInbox.tsx')).toContain(

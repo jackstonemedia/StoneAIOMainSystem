@@ -93,21 +93,7 @@ export default function AutomationsTables() {
       <div className="flex-1 overflow-auto p-6">
         {isLoading ? (
           <div className="flex items-center justify-center h-32"><Loader2 className="w-5 h-5 animate-spin text-text-muted" /></div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-64 gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-accent/10 flex items-center justify-center">
-              <Database className="w-7 h-7 text-accent" />
-            </div>
-            <div className="text-center">
-              <p className="text-text-main font-semibold">No tables yet</p>
-              <p className="text-text-muted text-sm mt-1">Tables let you store and manage structured data for your automations</p>
-            </div>
-            <button onClick={() => setShowCreate(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-accent text-white text-sm rounded-lg hover:bg-accent/90">
-              <Plus className="w-4 h-4" /> Create Table
-            </button>
-          </div>
-        ) : (
+        ) : filtered.length === 0 ? null : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {filtered.map((table) => {
               if (deleteConfirm === table.id) {

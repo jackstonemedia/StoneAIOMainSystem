@@ -239,13 +239,7 @@ export function PipelinesTab({ pipelines, onRefresh, onBack }: { pipelines: Pipe
           ))}
         </div>
 
-        {filtered.length === 0 ? (
-          <div className="px-5 py-16 text-center">
-            <div className="w-12 h-12 rounded-full bg-surface-hover border border-border flex items-center justify-center mx-auto mb-3"><Target className="w-6 h-6 text-text-muted" /></div>
-            <p className="text-[14px] font-semibold text-text-main mb-1">No pipelines found</p>
-            <p className="text-[12px] text-text-muted">Create your first pipeline to start tracking deals.</p>
-          </div>
-        ) : filtered.map(pipeline => (
+        {filtered.length === 0 ? null : filtered.map(pipeline => (
           <div key={pipeline.id}
             className="grid grid-cols-[1fr_120px_200px_80px] items-center px-5 py-4 border-b border-border/40 last:border-b-0 hover:bg-surface-hover/20 transition-colors"
           >
