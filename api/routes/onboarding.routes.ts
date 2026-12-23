@@ -8,6 +8,7 @@ import {
   recommendedRecipeKey,
   sanitizeProgress,
 } from '../services/onboarding.service.js';
+import { gmailConfigured } from '../services/channels/gmail.service.js';
 import { getSetupChecklist } from '../services/setup-checklist.service.js';
 
 const router = Router();
@@ -37,6 +38,7 @@ function statusPayload(req: any, ws: any) {
     skipped,
     skippedAt: ws.onboardingSkippedAt ?? null,
     progress,
+    gmailConfigured: gmailConfigured(),
     recommendedRecipeKey: recommendedRecipeKey(
       ws.businessType ?? progress?.answers.businessType,
       progress?.answers.goal,
@@ -52,6 +54,7 @@ router.get('/status', async (req, res) => {
         shouldRedirect: false, workspaceId: req.workspaceId, workspaceName: null,
         businessType: null, isOwner: false, completed: false, completedAt: null,
         skipped: false, skippedAt: null, progress: null,
+        gmailConfigured: gmailConfigured(),
         recommendedRecipeKey: recommendedRecipeKey(null, null),
       });
     }
@@ -63,7 +66,8 @@ router.get('/status', async (req, res) => {
       shouldRedirect: false, workspaceId: req.workspaceId, workspaceName: null,
       businessType: null, isOwner: false, completed: false, completedAt: null,
       skipped: false, skippedAt: null, progress: null,
-      recommendedRecipeKey: recommendedRecipeKey(null, null),
+      gmailConfigured: gmailConfigured(),
+        recommendedRecipeKey: recommendedRecipeKey(null, null),
     });
   }
 });

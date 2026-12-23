@@ -5,7 +5,6 @@ import { motion, AnimatePresence } from 'motion/react';
 import { apiClient } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
 import { HeaderPortal } from '../../components/layout/HeaderPortal';
-import ContextualGuide from '../../components/onboarding/ContextualGuide';
 import { Plus, Send, Clock, CheckCircle2, XCircle, Pause, BarChart2, Edit2, Trash2, ChevronRight, Mail, Loader2, AlertCircle, Search, Filter, ChevronDown, Check, CheckSquare, X, Flame, Split, Copy, Sparkles } from 'lucide-react';
 import { AICampaignCopilotModal, type GeneratedCampaignPayload } from '../../components/email-marketing/AICampaignCopilotModal';
 
@@ -601,17 +600,7 @@ export default function CampaignsList() {
                           </button>
                         </div>
                       )}
-                      {!(searchQuery.trim() || statusFilter !== 'ALL') && (
-                        <ContextualGuide
-                          id="campaigns-empty"
-                          title="Before your first campaign"
-                          steps={[
-                            { label: 'Have customers to send to', detail: 'Campaigns send to your CRM contacts and lists — import your customers first if the CRM is empty.', href: '/crm/contacts', actionLabel: 'Open Contacts' },
-                            { label: 'Connect Gmail', detail: 'Email sends from your own mailbox. Without a connected mailbox a campaign can be drafted but not sent.', href: '/settings?tab=outreach', actionLabel: 'Connect Gmail' },
-                            { label: 'Start from a template', detail: 'Service-business starters (quote follow-up, review request, win-back) install as an editable copy — nothing sends until you send it.', href: '/email-marketing/templates', actionLabel: 'Browse templates' },
-                          ]}
-                        />
-                      )}
+                      
                     </div>
                   </td>
                 </tr>
