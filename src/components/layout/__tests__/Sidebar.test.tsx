@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -28,5 +28,12 @@ describe('Sidebar (Jack UX 2026-12-19)', () => {
     expect(screen.queryByText('Feedback')).toBeNull();
     expect(screen.queryByText('Discord')).toBeNull();
     expect(screen.queryByText('My Stone AIO Workspace')).toBeNull();
+    // Support lives in the profile menu only (2026-12-23), not the sidebar.
+    expect(screen.queryByText('Support')).toBeNull();
+    fireEvent.click(screen.getByText('Complete Plan'));
+    const support = await screen.findByText('Support');
+    expect(support.closest('a')?.getAttribute('href')).toBe('https://discord.gg/BWxRQEfFnd');
+    expect(screen.queryByText('Feedback')).toBeNull();
+    expect(screen.queryByText('Discord')).toBeNull();
   });
 });

@@ -13,7 +13,7 @@ function P({ children }: { children: React.ReactNode }) {
 
 export default function PrivacyPolicy() {
   return (
-    <LegalLayout title="Privacy Policy" updated="December 18, 2026">
+    <LegalLayout title="Privacy Policy" updated="December 23, 2026">
       <P>
         This policy explains what Stone AIO collects, how it is used, and the
         choices you have. Stone AI Platform (“we”, “us”) operates the Service.
@@ -91,8 +91,8 @@ export default function PrivacyPolicy() {
         data from the app, disconnect connected mailboxes and channels, and
         opt out of non-essential communications. Depending on your location,
         you may have additional rights under applicable privacy law; contact
-        us through the app’s feedback/support channel or our Discord
-        community to exercise them.
+        us through the Support link in the app profile menu, which opens our
+        Discord community, to exercise them.
       </P>
       <H>8. Changes</H>
       <P>
