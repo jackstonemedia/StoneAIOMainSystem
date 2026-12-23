@@ -13,6 +13,7 @@ import { useUser } from '@clerk/react';
 import { Check, Loader2 } from 'lucide-react';
 import { IS_DEV_AUTH_BYPASS } from '../lib/clerkConfig';
 import { DISCORD_INVITE_URL } from '../lib/community';
+import { appAuthUrl } from '../lib/appHost';
 import { setSelectedWorkspaceId } from '../lib/workspaceSelection';
 import {
   accessFetch,
@@ -124,7 +125,7 @@ export default function AccessPage() {
             <p className="text-[13px] text-text-muted mt-2">
               You can still start on the free plan, and ask whoever sent you this link for a fresh one.
             </p>
-            <Link to="/signup" className="btn-primary mt-6 inline-block px-4 py-2 text-[13px]">Start free</Link>
+            <a href={appAuthUrl('/signup')} className="btn-primary mt-6 inline-block px-4 py-2 text-[13px]">Start free</a>
             <div className="mt-3">
               <Link to="/" className="text-[13px] font-semibold text-primary hover:opacity-80">Go to Stone AIO</Link>
             </div>
@@ -208,12 +209,12 @@ export default function AccessPage() {
               </div>
             ) : (
               <div className="mt-6">
-                <Link to={`/signup${redirectParam}`} className="btn-primary px-6 py-2.5 text-[13px] w-full inline-block text-center">
+                <a href={appAuthUrl(`/signup${redirectParam}`)} className="btn-primary px-6 py-2.5 text-[13px] w-full inline-block text-center">
                   Create your account to activate
-                </Link>
+                </a>
                 <p className="text-[12px] text-text-muted mt-3 text-center">
                   Already have an account?{' '}
-                  <Link to={`/login${redirectParam}`} className="text-primary font-semibold hover:opacity-80">Log in</Link>
+                  <a href={appAuthUrl(`/login${redirectParam}`)} className="text-primary font-semibold hover:opacity-80">Log in</a>
                   {' '}— we will bring you back to this link.
                 </p>
               </div>

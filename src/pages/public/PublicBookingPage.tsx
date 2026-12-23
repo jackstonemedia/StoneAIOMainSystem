@@ -53,7 +53,7 @@ interface BookingConfirmation {
 }
 
 export default function PublicBookingPage() {
-  const { slug = 'default' } = useParams<{ slug: string }>();
+  const { slug } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
 
   const [bookingInfo, setBookingInfo] = useState<BookingInfo | null>(null);
@@ -72,6 +72,7 @@ export default function PublicBookingPage() {
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [isLoadingSlots, setIsLoadingSlots] = useState<boolean>(false);
   const [isLoadingInfo, setIsLoadingInfo] = useState<boolean>(true);
+  const [infoFailed, setInfoFailed] = useState<boolean>(false);
 
   // Form fields
   const [name, setName] = useState<string>('');
@@ -86,6 +87,13 @@ export default function PublicBookingPage() {
   // 1. Fetch workspace booking info
   useEffect(() => {
     async function fetchInfo() {
+      // No slug = no business: honest unavailable, never a generic
+      // "Discovery Session" calendar that cannot actually book.
+      if (!slug) {
+        setInfoFailed(true);
+        setIsLoadingInfo(false);
+        return;
+      }
       setIsLoadingInfo(true);
       try {
         const res = await fetch(`/api/public/calendar/booking-info/${encodeURIComponent(slug)}`);
@@ -95,8 +103,8 @@ export default function PublicBookingPage() {
         if (data.defaultDuration) {
           setSelectedDuration(data.defaultDuration);
         }
-      } catch (err: unknown) {
-        setErrorMessage(err instanceof Error ? err.message : 'Unable to load booking information.');
+      } catch {
+        setInfoFailed(true);
       } finally {
         setIsLoadingInfo(false);
       }
@@ -106,7 +114,7 @@ export default function PublicBookingPage() {
 
   // 2. Fetch available slots for the selected date & duration
   useEffect(() => {
-    if (!bookingInfo || !selectedDate) return;
+    if (!bookingInfo || !selectedDate || !slug) return;
 
     let isCancelled = false;
     async function fetchSlots() {
@@ -138,6 +146,10 @@ export default function PublicBookingPage() {
 
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!slug) {
+      setErrorMessage('This booking link is not available.');
+      return;
+    }
     if (!selectedSlot || !selectedDate) {
       setErrorMessage('Please pick an available date and time slot.');
       return;
@@ -238,6 +250,22 @@ export default function PublicBookingPage() {
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
           <p className="text-sm text-slate-400 font-medium">Loading scheduling calendar...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Unavailable State (no slug / unknown or disabled booking link) ───────
+  if (infoFailed || !bookingInfo) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 text-center">
+          <AlertCircle className="w-10 h-10 text-slate-500 mx-auto mb-4" />
+          <h1 className="text-lg font-bold text-white mb-2">This booking link is not available</h1>
+          <p className="text-sm text-slate-400 leading-relaxed">
+            The link may be incomplete, expired, or turned off. Please check
+            the link, or ask the business for a fresh booking link.
+          </p>
         </div>
       </div>
     );

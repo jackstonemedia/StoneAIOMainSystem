@@ -1,4 +1,6 @@
-import { Link } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { appAuthUrl } from '../lib/appHost';
 import { ArrowRight, Inbox, Users, CalendarCheck, Mail, Workflow, Bot, Check } from 'lucide-react';
 import { DISCORD_INVITE_URL } from '../lib/community';
 
@@ -19,6 +21,11 @@ const PLANS = [
 ];
 
 export default function Landing() {
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!hash) return;
+    document.querySelector(hash)?.scrollIntoView();
+  }, [hash]);
   return (
     <div className="min-h-screen bg-bg text-text-main font-sans">
       <nav className="sticky top-0 z-50 bg-bg/80 backdrop-blur-md border-b border-border/50">
@@ -33,10 +40,10 @@ export default function Landing() {
             <a href="#beta" className="hover:text-text-main transition-colors">Beta access</a>
           </div>
           <div className="flex items-center gap-4">
-            <Link to="/login" className="text-sm font-medium text-text-muted hover:text-text-main transition-colors">Log in</Link>
-            <Link to="/signup" className="bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 transition-all flex items-center gap-2">
+            <a href={appAuthUrl("/login")} className="text-sm font-medium text-text-muted hover:text-text-main transition-colors">Log in</a>
+            <a href={appAuthUrl("/signup")} className="bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 transition-all flex items-center gap-2">
               Start free <ArrowRight className="w-4 h-4" />
-            </Link>
+            </a>
           </div>
         </div>
       </nav>
@@ -54,9 +61,9 @@ export default function Landing() {
           prepares the next action and asks before anything risky is sent.
         </p>
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-          <Link to="/signup" className="w-full sm:w-auto bg-primary text-white px-8 py-3.5 rounded-lg font-medium hover:bg-primary/90 transition-all flex items-center justify-center gap-2">
+          <a href={appAuthUrl("/signup")} className="w-full sm:w-auto bg-primary text-white px-8 py-3.5 rounded-lg font-medium hover:bg-primary/90 transition-all flex items-center justify-center gap-2">
             Start free <ArrowRight className="w-4 h-4" />
-          </Link>
+          </a>
           <a href="#features" className="w-full sm:w-auto bg-surface text-text-main border border-border px-8 py-3.5 rounded-lg font-medium hover:bg-surface-hover transition-colors flex items-center justify-center gap-2">
             See how it works
           </a>
@@ -100,9 +107,9 @@ export default function Landing() {
             what gets built next. No card required for beta access.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link to="/signup" className="inline-flex bg-primary text-white px-8 py-3.5 rounded-lg font-medium hover:bg-primary/90 transition-all items-center justify-center gap-2">
+            <a href={appAuthUrl("/signup")} className="inline-flex bg-primary text-white px-8 py-3.5 rounded-lg font-medium hover:bg-primary/90 transition-all items-center justify-center gap-2">
               Create your account <ArrowRight className="w-4 h-4" />
-            </Link>
+            </a>
             {DISCORD_INVITE_URL && (
               <a href={DISCORD_INVITE_URL} target="_blank" rel="noreferrer" className="inline-flex bg-surface text-text-main border border-border px-8 py-3.5 rounded-lg font-medium hover:bg-surface-hover transition-colors items-center justify-center gap-2">
                 Join the Discord community
@@ -135,7 +142,7 @@ export default function Landing() {
                   </li>
                 ))}
               </ul>
-              <Link to="/signup" className="mt-8 text-center bg-primary text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90 transition-all">Start free</Link>
+              <a href={appAuthUrl("/signup")} className="mt-8 text-center bg-primary text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90 transition-all">Start free</a>
             </div>
           ))}
         </div>
@@ -144,9 +151,9 @@ export default function Landing() {
       <section className="py-20 px-6 text-center border-t border-border">
         <h2 className="text-3xl md:text-4xl font-bold mb-4">Run the customer side of your business in one place</h2>
         <p className="text-text-muted mb-8 text-lg">Start on the free plan, or join the beta with a special access link.</p>
-        <Link to="/signup" className="inline-flex bg-primary text-white px-8 py-3.5 rounded-lg font-medium hover:bg-primary/90 transition-all items-center justify-center gap-2">
+        <a href={appAuthUrl("/signup")} className="inline-flex bg-primary text-white px-8 py-3.5 rounded-lg font-medium hover:bg-primary/90 transition-all items-center justify-center gap-2">
           Start free <ArrowRight className="w-4 h-4" />
-        </Link>
+        </a>
       </section>
 
       <footer className="border-t border-border py-8 px-6">
@@ -158,7 +165,7 @@ export default function Landing() {
           <div className="flex items-center gap-6">
             <Link to="/terms" className="hover:text-text-main transition-colors">Terms</Link>
             <Link to="/privacy" className="hover:text-text-main transition-colors">Privacy</Link>
-            <Link to="/login" className="hover:text-text-main transition-colors">Log in</Link>
+            <a href={appAuthUrl("/login")} className="hover:text-text-main transition-colors">Log in</a>
           </div>
           <p>© 2026 Stone AIO. All rights reserved.</p>
         </div>
