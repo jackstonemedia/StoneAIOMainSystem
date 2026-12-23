@@ -161,6 +161,9 @@ function AppRoutes({ withAuth = false }: { withAuth?: boolean }) {
         <Routes>
           {/* ── Public ─────────────────────────────────────────────────────── */}
           <Route path="/"           element={<Landing />} />
+          {/* Shareable marketing URLs: pricing/beta are landing sections. */}
+          <Route path="/pricing"    element={<Navigate to={{ pathname: '/', hash: '#pricing' }} replace />} />
+          <Route path="/beta"       element={<Navigate to={{ pathname: '/', hash: '#beta' }} replace />} />
           <Route path="/login"      element={withAuth ? <Login /> : <Navigate to="/crm" replace />} />
           <Route path="/signup"     element={withAuth ? <Signup /> : <Navigate to="/crm" replace />} />
           <Route path="/sso-callback" element={withAuth ? <SSOCallback /> : <Navigate to="/crm" replace />} />

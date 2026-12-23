@@ -36,4 +36,16 @@ describe('Landing page honesty', () => {
     );
     expect(deadLinks).toHaveLength(0);
   });
+
+  it('auth CTAs stay relative off marketing hosts (app host/localhost)', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <Landing />
+      </MemoryRouter>
+    );
+    const hrefs = Array.from(container.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+    expect(hrefs).toContain('/login');
+    expect(hrefs).toContain('/signup');
+    expect(hrefs.some((h) => h?.includes('app.stoneaio.com'))).toBe(false);
+  });
 });

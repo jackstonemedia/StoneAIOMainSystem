@@ -10,6 +10,7 @@ import { apiFetch } from '../lib/apiClient';
 import { setSelectedWorkspaceId } from '../lib/workspaceSelection';
 import { useUser } from '@clerk/react';
 import { IS_DEV_AUTH_BYPASS } from '../lib/clerkConfig';
+import { appAuthUrl } from '../lib/appHost';
 
 interface InviteInfo {
   email: string;
@@ -116,8 +117,8 @@ export default function InviteAcceptPage() {
             </button>
             {!isSignedIn && (
               <div className="mt-3 flex items-center justify-center gap-4 text-[13px] font-semibold">
-                <Link to="/signup" className="text-primary hover:opacity-80">Sign up</Link>
-                <Link to="/login" className="text-primary hover:opacity-80">Log in</Link>
+                <a href={appAuthUrl('/signup')} className="text-primary hover:opacity-80">Sign up</a>
+                <a href={appAuthUrl('/login')} className="text-primary hover:opacity-80">Log in</a>
               </div>
             )}
           </>
@@ -129,7 +130,7 @@ export default function InviteAcceptPage() {
             <p className="text-[13px] text-text-muted mt-2">
               You're not signed in. Sign in (or sign up), then open this invite link again to join.
             </p>
-            <div className="mt-6 flex items-center justify-center gap-3"><Link to="/login" className="btn-primary inline-block px-4 py-2 text-[13px]">Log in</Link><Link to="/signup" className="text-[13px] font-semibold text-primary hover:opacity-80">Sign up</Link></div>
+            <div className="mt-6 flex items-center justify-center gap-3"><a href={appAuthUrl('/login')} className="btn-primary inline-block px-4 py-2 text-[13px]">Log in</a><a href={appAuthUrl('/signup')} className="text-[13px] font-semibold text-primary hover:opacity-80">Sign up</a></div>
           </>
         )}
 

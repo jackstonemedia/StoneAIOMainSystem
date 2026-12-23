@@ -50,6 +50,7 @@ import { facebookLeadsWebhookVerify, facebookLeadsWebhookPost } from './api/webh
 import { startAdsMetricsSyncJob } from './api/jobs/ads-metrics-sync.job.js';
 import { startGoogleLeadPollJob }  from './api/jobs/google-ads-lead-poll.job.js';
 import publicBookingRouter from './api/routes/public-booking.routes.js';
+import { marketingHostMiddleware } from './api/middleware/marketingHost.js';
 import publicLandingRouter from './api/routes/public-landing.routes.js';
 import publicFunnelsRouter from './api/routes/public-funnels.routes.js';
 import invitesRouter, { publicInvitesRouter } from './api/routes/invites.routes.js';
@@ -118,6 +119,10 @@ async function startServer() {
   // and rate limiting sees one shared proxy IP.)
   app.set('trust proxy', 1);
 
+  // Marketing hosts (stoneaio.com / www): landing + public pages serve
+  // here; auth/app URLs 302 to app.stoneaio.com where Clerk lives.
+  app.use(marketingHostMiddleware);
+
   // Request-id + structured access log (Phase 6): honor inbound
   // x-request-id, echo it back, log one JSON line per request in prod.
   app.use((req, res, next) => {
@@ -151,6 +156,9 @@ async function startServer() {
   const allowedOrigins = [
     env.VITE_APP_URL,
     env.PUBLIC_APP_URL,
+    'https://app.stoneaio.com',
+    'https://stoneaio.com',
+    'https://www.stoneaio.com',
     'http://localhost:5173',
     'http://localhost:3000',
     'http://localhost:4000',
