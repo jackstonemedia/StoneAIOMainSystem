@@ -21,6 +21,7 @@ import LeadCaptureKit from '../components/settings/LeadCaptureKit';
 import AdminAccessSettings from '../components/settings/AdminAccessSettings';
 import PlatformAdminMonitor from '../components/settings/PlatformAdminMonitor';
 import FeedbackSettings from '../components/settings/FeedbackSettings';
+import CustomerPaymentsSettings from '../components/settings/CustomerPaymentsSettings';
 import BusinessConfigSettings from '../components/settings/BusinessConfigSettings';
 import SetupChecklist from '../components/onboarding/SetupChecklist';
 import { accessFetch, type AccessStatus } from '../lib/accessApi';
@@ -444,6 +445,7 @@ export default function SettingsPage() {
               </motion.div>
             );
           })}
+          <CustomerPaymentsSettings />
         </div>
       </div>
     ),

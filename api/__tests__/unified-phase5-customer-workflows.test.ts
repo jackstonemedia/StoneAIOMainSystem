@@ -152,7 +152,7 @@ function appFor(workspaceId: string, userId = 'owner1') {
 function seed() {
   state.rows = {
     workspace: [
-      { id: 'ws1', name: 'Acme Plumbing', ownerId: 'owner1', stripeCustomerId: 'cus_stone_sub' },
+      { id: 'ws1', name: 'Acme Plumbing', ownerId: 'owner1', stripeCustomerId: 'cus_stone_sub', stripeConnectAccountId: 'acct_ws1', stripeConnectChargesEnabled: true, stripeConnectPayoutsEnabled: true, stripeConnectDetailsSubmitted: true },
       { id: 'ws2', name: 'Other Co', ownerId: 'owner2' },
     ],
     workspaceMember: [{ workspaceId: 'ws1', userId: 'tech1', role: 'member' }],
@@ -366,6 +366,8 @@ describe('customer invoices', () => {
     expect(sent.body.paymentConfigured).toBe(true);
     expect(sent.body.invoice.stripeCustomerId).not.toBe('cus_other_ws');
     expect(sent.body.invoice.hostedInvoiceUrl).toContain('invoice.stripe.test');
+    expect(sent.body.invoice.stripeAccountId).toBe('acct_ws1');
+    expect(sent.body.paymentRouting).toBe('ready');
     expect(state.sentMail[0].body).toContain('Pay online:');
     const stripeInvoice = state.stripeInvoices[0];
     expect(stripeInvoice.metadata.customerInvoiceId).toBe(created.body.id);
@@ -374,7 +376,7 @@ describe('customer invoices', () => {
     const handled = await svc.handleCustomerInvoiceStripeEvent('invoice.paid', {
       id: stripeInvoice.id, amount_paid: 165000, currency: 'usd',
       metadata: stripeInvoice.metadata,
-    });
+    }, 'acct_ws1');
     expect(handled).toBe(true);
     expect(state.rows.customerInvoice[0].status).toBe('paid');
     expect(state.rows.customerInvoice[0].amountPaidCents).toBe(165000);
@@ -384,7 +386,7 @@ describe('customer invoices', () => {
     // Idempotent repeat.
     await svc.handleCustomerInvoiceStripeEvent('invoice.paid', {
       id: stripeInvoice.id, amount_paid: 165000, currency: 'usd', metadata: stripeInvoice.metadata,
-    });
+    }, 'acct_ws1');
     expect(state.events.filter((e) => e.event === 'payment.received')).toHaveLength(1);
     // Stone subscription customer untouched.
     expect(state.rows.workspace[0].stripeCustomerId).toBe('cus_stone_sub');
@@ -399,7 +401,7 @@ describe('customer invoices', () => {
     const stripeInvoice = state.stripeInvoices[0];
     const handled = await svc.handleCustomerInvoiceStripeEvent('invoice.payment_failed', {
       id: stripeInvoice.id, amount_due: 165000, currency: 'usd', metadata: stripeInvoice.metadata,
-    });
+    }, 'acct_ws1');
     expect(handled).toBe(true);
     expect(state.rows.customerInvoice[0].status).toBe('failed');
     expect(state.rows.workspace[0].subscriptionStatus).toBeUndefined();

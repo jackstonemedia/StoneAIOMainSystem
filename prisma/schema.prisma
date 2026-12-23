@@ -15,6 +15,14 @@ model Workspace {
   plan              String             @default("free")
   stripeCustomerId       String?            @map("stripe_customer_id")
   stripeSubscriptionId   String?            @map("stripe_subscription_id")
+  // Stripe Connect (customer payment routing): the workspace's OWN
+  // Express account. Customer invoices are direct charges there and
+  // pay out to the business — never the Stone platform account above.
+  stripeConnectAccountId       String?   @unique @map("stripe_connect_account_id")
+  stripeConnectChargesEnabled  Boolean   @default(false) @map("stripe_connect_charges_enabled")
+  stripeConnectPayoutsEnabled  Boolean   @default(false) @map("stripe_connect_payouts_enabled")
+  stripeConnectDetailsSubmitted Boolean  @default(false) @map("stripe_connect_details_submitted")
+  stripeConnectOnboardedAt     DateTime? @map("stripe_connect_onboarded_at")
   subscriptionStatus     String?            @default("inactive") @map("subscription_status")
   trialEndsAt            DateTime?          @map("trial_ends_at")
   creditsUsed            Int                @default(0) @map("credits_used")
@@ -3306,6 +3314,10 @@ model CustomerInvoice {
   publicTokenHash  String?   @unique @map("public_token_hash")
   stripeInvoiceId  String?   @unique @map("stripe_invoice_id")
   stripeCustomerId String?   @map("stripe_customer_id")
+  // Connected account this Stripe invoice lives on. Null with a
+  // stripeInvoiceId = legacy platform-account invoice; its pay link is
+  // suppressed (customer money must not route to Stone).
+  stripeAccountId  String?   @map("stripe_account_id")
   hostedInvoiceUrl String?   @map("hosted_invoice_url")
   invoicePdfUrl    String?   @map("invoice_pdf_url")
   sentAt           DateTime? @map("sent_at")

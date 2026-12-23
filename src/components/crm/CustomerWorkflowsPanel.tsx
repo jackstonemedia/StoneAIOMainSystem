@@ -24,6 +24,7 @@ interface Invoice {
   id: string; title: string; status: string; displayStatus: string;
   totalCents: number; currency: string; dueDate?: string | null; paidAt?: string | null;
   hostedInvoiceUrl?: string | null; paymentConfigured?: boolean;
+  paymentRouting?: 'not_configured' | 'not_connected' | 'onboarding_incomplete' | 'ready' | null;
 }
 
 const money = (cents: number, currency = 'USD') =>
@@ -229,7 +230,13 @@ export default function CustomerWorkflowsPanel({ dealId, dealTitle }: { dealId: 
               {money(inv.totalCents, inv.currency)}
               {inv.dueDate && inv.status !== 'paid' ? ` · Due ${new Date(inv.dueDate).toLocaleDateString()}` : ''}
               {inv.paidAt ? ` · Paid ${new Date(inv.paidAt).toLocaleDateString()}` : ''}
-              {inv.paymentConfigured === false && inv.status !== 'paid' ? ' · Online payment not configured' : ''}
+              {inv.paymentConfigured === false && inv.status !== 'paid' && inv.status !== 'void'
+                      ? inv.paymentRouting === 'not_connected'
+                        ? ' · No pay link — connect Stripe payouts in Settings → Integrations'
+                        : inv.paymentRouting === 'onboarding_incomplete'
+                          ? ' · No pay link — finish Stripe payout setup in Settings → Integrations'
+                          : ' · Online payment not configured'
+                      : ''}
             </div>
             <div className="flex flex-wrap gap-1.5">
               {(inv.status === 'draft' || inv.status === 'sent' || inv.status === 'failed') && (

@@ -16,6 +16,14 @@ import { markGrantConverted } from '../services/billing/access.js';
 import { getUsage, budgetForWorkspace, isTrialingWorkspace, monthKey } from '../services/agent/metering.js';
 import { notifyBillingProblem } from '../services/notifications/producers.service.js';
 import { createInvoice, sendInvoice, handleCustomerInvoiceStripeEvent, CustomerWorkflowError } from '../services/customer-workflows.service.js';
+import {
+  getPaymentRouting,
+  refreshConnectStatus,
+  createConnectOnboardingLink,
+  createConnectDashboardLink,
+  handleConnectAccountUpdated,
+  ConnectNotConfiguredError,
+} from '../services/billing/connect.js';
 
 const createCheckoutSchema = {
   body: z.object({
@@ -507,6 +515,49 @@ router.get('/billing/invoices', async (req: Request, res: Response) => {
   }
 });
 
+// ── 4b. Stripe Connect — customer payment routing ────────────────────────────
+// Each workspace's customers pay the workspace's own connected account
+// (direct charges; payouts to its bank), never Stone's platform account.
+// Owner/admin only: onboarding involves identity + bank details on
+// Stripe's hosted flow. No STRIPE_SECRET_KEY = honest 503.
+function sendConnectError(res: Response, err: any, fallback: string) {
+  if (err instanceof ConnectNotConfiguredError) {
+    return res.status(503).json({ error: err.message, code: err.code });
+  }
+  return res.status(500).json({ error: err?.message || fallback });
+}
+
+router.get('/billing/connect/status', requireRole('admin', 'owner'), async (req: Request, res: Response) => {
+  try {
+    const workspaceId = (req as any).workspaceId;
+    // ?refresh=1 re-reads the account from Stripe (return from onboarding).
+    const routing = req.query.refresh === '1'
+      ? await refreshConnectStatus(workspaceId)
+      : await getPaymentRouting(workspaceId);
+    return res.json(routing);
+  } catch (error: any) {
+    return sendConnectError(res, error, 'Failed to load Stripe payout status');
+  }
+});
+
+router.post('/billing/connect/onboarding-link', requireRole('admin', 'owner'), async (req: Request, res: Response) => {
+  try {
+    const workspaceId = (req as any).workspaceId;
+    return res.json(await createConnectOnboardingLink(workspaceId));
+  } catch (error: any) {
+    return sendConnectError(res, error, 'Failed to start Stripe payout setup');
+  }
+});
+
+router.post('/billing/connect/dashboard-link', requireRole('admin', 'owner'), async (req: Request, res: Response) => {
+  try {
+    const workspaceId = (req as any).workspaceId;
+    return res.json(await createConnectDashboardLink(workspaceId));
+  } catch (error: any) {
+    return sendConnectError(res, error, 'Failed to open Stripe dashboard');
+  }
+});
+
 // ── 5. CRM Client Invoicing (Deals/Opportunities) ────────────────────────────
 // Unified Phase 5: this legacy endpoint now creates a real CustomerInvoice
 // record (line-item snapshot from the deal) and sends it through the
@@ -533,6 +584,7 @@ router.post('/stripe/create-payment-intent', validate(createPaymentIntentSchema)
       stripeInvoiceId: sent.invoice.stripeInvoiceId ?? null,
       invoiceLink: sent.invoiceLink,
       paymentConfigured: sent.paymentConfigured,
+      paymentRouting: sent.paymentRouting,
       ...(sent.warning ? { warning: sent.warning } : {}),
     });
   } catch (error: any) {
@@ -603,15 +655,27 @@ async function notifyTrialEnding(ws: {
 
 export async function stripeWebhookHandler(req: Request, res: Response) {
   const sig = req.headers['stripe-signature'];
-  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  // Two endpoints in Stripe point here: the platform endpoint
+  // (STRIPE_WEBHOOK_SECRET, Stone subscriptions) and the Connect
+  // endpoint (STRIPE_CONNECT_WEBHOOK_SECRET, connected-account events
+  // carrying event.account). Either secret may verify an event.
+  const secrets = [process.env.STRIPE_WEBHOOK_SECRET, process.env.STRIPE_CONNECT_WEBHOOK_SECRET]
+    .filter((v): v is string => Boolean(v));
 
   let event: Stripe.Event | null = null;
 
   try {
     const stripe = getStripe();
 
-    if (sig && secret) {
-      event = stripe.webhooks.constructEvent((req as any).rawBody ?? req.body, sig, secret);
+    if (sig && secrets.length) {
+      let lastErr: any = null;
+      for (const secret of secrets) {
+        try {
+          event = stripe.webhooks.constructEvent((req as any).rawBody ?? req.body, sig, secret);
+          break;
+        } catch (err: any) { lastErr = err; }
+      }
+      if (!event) throw lastErr || new Error('signature verification failed');
     } else if (process.env.NODE_ENV === 'production') {
       console.error('[Stripe Webhook] Rejected: missing signature or webhook secret in production.');
       return res.status(400).send('Webhook Error: signature verification required in production.');
@@ -640,6 +704,13 @@ export async function stripeWebhookHandler(req: Request, res: Response) {
   }
 
   try {
+    // Connect account lifecycle: sync charges/payouts flags so the
+    // routing gate opens/closes without waiting for a manual refresh.
+    if (event.type === 'account.updated') {
+      await handleConnectAccountUpdated(event.data.object as any);
+      if (event.id) await completeWebhookEvent('stripe', event.id);
+      return res.json({ received: true });
+    }
     switch (event.type) {
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session;
@@ -769,7 +840,7 @@ export async function stripeWebhookHandler(req: Request, res: Response) {
         const invoice = event.data.object as Stripe.Invoice;
         // Customer invoice (workspace billing ITS customer) first: it
         // must never be treated as Stone subscription billing.
-        if (await handleCustomerInvoiceStripeEvent('invoice.paid', invoice as any)) break;
+        if (await handleCustomerInvoiceStripeEvent('invoice.paid', invoice as any, (event as any).account ?? null)) break;
         const dealId = invoice.metadata?.dealId;
 
         const deal = dealId ? await db.deal.findFirst({ where: { id: dealId, ...(invoice.metadata?.workspaceId ? { workspaceId: invoice.metadata.workspaceId } : {}) }, include: { pipelineStage: { include: { pipeline: { include: { stages: true } } } } } }).catch(() => null) : null;
@@ -809,7 +880,7 @@ export async function stripeWebhookHandler(req: Request, res: Response) {
         const invoice = event.data.object as Stripe.Invoice;
         // A customer's failed invoice is not the workspace's Stone
         // subscription going past due.
-        if (await handleCustomerInvoiceStripeEvent('invoice.payment_failed', invoice as any)) break;
+        if (await handleCustomerInvoiceStripeEvent('invoice.payment_failed', invoice as any, (event as any).account ?? null)) break;
         const customerId = invoice.customer as string;
         const ws = customerId ? await (db as any).workspace.findFirst({ where: { stripeCustomerId: customerId } }) : null;
         const workspaceId = ws?.id;

@@ -13,20 +13,29 @@
  *
  * Customer invoicing is distinct from the Stone subscription:
  * Stripe customer/invoice ids here belong to the workspace's
- * customer, never Workspace.stripeCustomerId. Without
- * STRIPE_SECRET_KEY an invoice still sends via Gmail with a public
- * status page; the result says paymentConfigured:false and no pay
- * link is invented. Without a connected Gmail, sends fail honestly
- * (422) and the record stays draft.
+ * customer, never Workspace.stripeCustomerId. PAYMENT ROUTING
+ * (2026-12-23): customer money settles on the workspace's OWN Stripe
+ * Connect account (direct charges, { stripeAccount } on every call)
+ * and pays out to the business. Until Connect onboarding is complete
+ * (charges + payouts enabled) NO Stripe invoice is created anywhere —
+ * the invoice sends via Gmail with a public status page, no pay link,
+ * and an honest warning. There is no platform-account fallback:
+ * Stone must never be merchant of record for a tenant's revenue.
+ * Without a connected Gmail, sends fail honestly (422), record draft.
  */
 import crypto from 'crypto';
-import Stripe from 'stripe';
 import { db } from '../../infrastructure/database/client.js';
 import { emitTrigger } from './trigger-emitter.service.js';
 import { notify } from './notifications/producers.service.js';
 import { sendGmailMessage } from './channels/gmail.service.js';
 import { assertEmailRecipientNotDnd, ContactDndError } from './contact-guard.service.js';
 import { getWorkspaceConfig } from './workspace-config.service.js';
+import {
+  getPlatformStripe,
+  getPaymentRouting,
+  applicationFeeCents,
+  type PaymentRouting,
+} from './billing/connect.js';
 
 // Prisma client in this VM predates these models; rows are plain records.
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -117,16 +126,23 @@ export function presentEstimate(row: Row, now = new Date()): Row {
   };
 }
 
-export function presentInvoice(row: Row, now = new Date()): Row {
+export function presentInvoice(row: Row, now = new Date(), routing?: PaymentRouting): Row {
   if (!row) return row;
   const { publicTokenHash: _h, ...rest } = row;
   const overdue =
     rest.status === 'sent' && rest.dueDate && new Date(rest.dueDate) < now;
+  // A pay link is only ever surfaced for an invoice that lives on the
+  // workspace's connected account. Legacy platform-account invoices
+  // (stripeInvoiceId without stripeAccountId) have theirs suppressed.
+  const payLinkSafe = Boolean(rest.stripeAccountId && rest.hostedInvoiceUrl);
   return {
     ...rest,
+    hostedInvoiceUrl: payLinkSafe ? rest.hostedInvoiceUrl : null,
+    invoicePdfUrl: payLinkSafe ? (rest.invoicePdfUrl ?? null) : null,
     lineItems: safeParse(rest.lineItemsJson, []),
     displayStatus: overdue ? 'overdue' : rest.status,
-    paymentConfigured: Boolean(process.env.STRIPE_SECRET_KEY),
+    paymentConfigured: routing?.paymentConfigured ?? false,
+    paymentRouting: routing?.state ?? null,
   };
 }
 
@@ -777,7 +793,7 @@ export async function createInvoice(
     description: `Total ${formatMoney(totals.totalCents, currency)} (draft)`,
     userId, metadata: { customerInvoiceId: row.id },
   });
-  return presentInvoice(row);
+  return presentInvoice(row, new Date(), await getPaymentRouting(workspaceId));
 }
 
 export async function listInvoices(workspaceId: string, filter: { dealId?: string; contactId?: string } = {}) {
@@ -789,7 +805,8 @@ export async function listInvoices(workspaceId: string, filter: { dealId?: strin
     },
     orderBy: { createdAt: 'desc' },
   });
-  return rows.map((r: Row) => presentInvoice(r));
+  const routing = await getPaymentRouting(workspaceId);
+  return rows.map((r: Row) => presentInvoice(r, new Date(), routing));
 }
 
 async function getInvoice(workspaceId: string, id: string) {
@@ -801,28 +818,31 @@ async function getInvoice(workspaceId: string, id: string) {
   return row;
 }
 
-function getStripeClient(): Stripe | null {
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) return null;
-  return new Stripe(key, { apiVersion: '2026-04-22.dahlia' } as unknown as ConstructorParameters<typeof Stripe>[1]);
-}
-
 /**
- * Create the Stripe side of a customer invoice. The Stripe customer is
- * matched by workspace metadata — an email match belonging to another
- * workspace is never reused (the old endpoint reused by email alone).
+ * Create the Stripe side of a customer invoice ON THE WORKSPACE'S
+ * CONNECTED ACCOUNT (direct charge). Every call carries
+ * { stripeAccount } — without it the money would settle on Stone's
+ * platform account. Caller must have verified routing.state==='ready';
+ * this function refuses otherwise, so there is no code path that
+ * creates a customer invoice on the platform account.
+ * The Stripe customer is matched by workspace metadata within the
+ * connected account — an email match for another workspace is never
+ * reused.
  */
-async function createStripeInvoice(workspaceId: string, invoice: Row, contact: Row) {
-  const stripe = getStripeClient();
+async function createStripeInvoice(workspaceId: string, invoice: Row, contact: Row, routing: PaymentRouting) {
+  if (routing.state !== 'ready' || !routing.stripeAccountId) return null;
+  const stripe = getPlatformStripe();
   if (!stripe) return null;
-  const existing = await stripe.customers.list({ email: contact.email, limit: 10 });
+  const stripeAccount = routing.stripeAccountId;
+  const opts = { stripeAccount };
+  const existing = await stripe.customers.list({ email: contact.email, limit: 10 }, opts);
   const customer =
     existing.data.find((c) => c.metadata?.workspaceId === workspaceId) ??
     (await stripe.customers.create({
       email: contact.email,
       name: `${contact.firstName} ${contact.lastName}`.trim(),
       metadata: { workspaceId, contactId: contact.id },
-    }));
+    }, opts));
   const items = safeParse(invoice.lineItemsJson, []) as LineItemSnapshot[];
   for (const item of items) {
     await stripe.invoiceItems.create({
@@ -830,7 +850,7 @@ async function createStripeInvoice(workspaceId: string, invoice: Row, contact: R
       amount: item.subtotalCents,
       currency: invoice.currency.toLowerCase(),
       description: item.quantity !== 1 ? `${item.name} × ${item.quantity}` : item.name,
-    });
+    }, opts);
   }
   if (invoice.taxCents > 0) {
     await stripe.invoiceItems.create({
@@ -838,25 +858,28 @@ async function createStripeInvoice(workspaceId: string, invoice: Row, contact: R
       amount: invoice.taxCents,
       currency: invoice.currency.toLowerCase(),
       description: 'Tax',
-    });
+    }, opts);
   }
   const daysUntilDue = invoice.dueDate
     ? Math.max(0, Math.ceil((new Date(invoice.dueDate).getTime() - Date.now()) / 86_400_000))
     : 7;
+  const fee = applicationFeeCents(invoice.totalCents);
   const stripeInvoice = await stripe.invoices.create({
     customer: customer.id,
     collection_method: 'send_invoice',
     days_until_due: daysUntilDue,
+    ...(fee > 0 ? { application_fee_amount: fee } : {}),
     metadata: {
       customerInvoiceId: invoice.id,
       workspaceId,
       dealId: invoice.dealId || '',
     },
-  });
-  const sent = await stripe.invoices.sendInvoice(stripeInvoice.id);
+  }, opts);
+  const sent = await stripe.invoices.sendInvoice(stripeInvoice.id, {}, opts);
   return {
     stripeInvoiceId: sent.id,
     stripeCustomerId: customer.id,
+    stripeAccountId: stripeAccount,
     hostedInvoiceUrl: sent.hosted_invoice_url ?? null,
     invoicePdfUrl: sent.invoice_pdf ?? null,
   };
@@ -882,16 +905,27 @@ export async function sendInvoice(workspaceId: string, userId: string, id: strin
   }
   await gmailConnectionOrThrow(workspaceId);
 
+  const routing = await getPaymentRouting(workspaceId);
+  // Reuse an existing Stripe invoice only if it lives on this
+  // workspace's connected account. A legacy platform-account invoice
+  // (or one from a previous connected account) is never re-sent: when
+  // routing is ready a fresh invoice is created on the connected
+  // account; when it is not, the invoice goes out with no pay link.
+  const existingOnConnectedAccount =
+    Boolean(invoice.stripeInvoiceId) &&
+    routing.state === 'ready' &&
+    invoice.stripeAccountId === routing.stripeAccountId;
   let stripeFields: Awaited<ReturnType<typeof createStripeInvoice>> = null;
-  if (!invoice.stripeInvoiceId) {
-    stripeFields = await createStripeInvoice(workspaceId, invoice, invoice.contact);
+  if (routing.state === 'ready' && !existingOnConnectedAccount) {
+    stripeFields = await createStripeInvoice(workspaceId, invoice, invoice.contact, routing);
   }
   const token = newPublicToken();
   const link = `${publicBaseUrl()}/invoice/${token.raw}`;
   const config = await getWorkspaceConfig(workspaceId).catch(() => null);
   const business = config?.businessName || 'Stone AIO';
   const items = safeParse(invoice.lineItemsJson, []) as LineItemSnapshot[];
-  const hostedUrl = stripeFields?.hostedInvoiceUrl ?? invoice.hostedInvoiceUrl ?? null;
+  const hostedUrl = stripeFields?.hostedInvoiceUrl ??
+    (existingOnConnectedAccount ? invoice.hostedInvoiceUrl ?? null : null);
   await sendCustomerEmail({
     workspaceId,
     contact: invoice.contact,
@@ -920,6 +954,11 @@ export async function sendInvoice(workspaceId: string, userId: string, id: strin
       sentAt: new Date(),
       publicTokenHash: token.hash,
       ...(stripeFields ?? {}),
+      // Sending without a pay link must not leave a stale legacy
+      // platform pay link attached to the record.
+      ...(!hostedUrl && !stripeFields
+        ? { hostedInvoiceUrl: null, invoicePdfUrl: null }
+        : {}),
     },
   });
   await recordHistory({
@@ -930,12 +969,11 @@ export async function sendInvoice(workspaceId: string, userId: string, id: strin
   });
   await emitTrigger(workspaceId, 'invoice.sent', { customerInvoiceId: invoice.id, dealId: invoice.dealId, contactId: invoice.contactId, totalCents: invoice.totalCents, currency: invoice.currency });
   return {
-    invoice: presentInvoice(row),
+    invoice: presentInvoice(row, new Date(), routing),
     invoiceLink: link,
-    paymentConfigured: Boolean(process.env.STRIPE_SECRET_KEY),
-    ...(process.env.STRIPE_SECRET_KEY
-      ? {}
-      : { warning: 'Stripe is not configured, so the invoice was emailed without an online pay link. Connect Stripe to accept card payments.' }),
+    paymentConfigured: routing.paymentConfigured,
+    paymentRouting: routing.state,
+    ...(hostedUrl ? {} : { warning: routing.message }),
   };
 }
 
@@ -961,7 +999,7 @@ export async function getPublicInvoice(rawToken: string) {
     notes: presented.notes,
     dueDate: presented.dueDate,
     paidAt: presented.paidAt,
-    hostedInvoiceUrl: presented.status === 'paid' ? null : (presented.hostedInvoiceUrl ?? null),
+    hostedInvoiceUrl: presented.status === 'paid' ? null : (presented.hostedInvoiceUrl ?? null), // presentInvoice already suppresses non-connected-account links
     invoicePdfUrl: presented.invoicePdfUrl ?? null,
     businessName: ws?.name ?? null,
     contactName: row.contact ? `${row.contact.firstName} ${row.contact.lastName}`.trim() : null,
@@ -1004,7 +1042,7 @@ async function sendReceiptEmail(invoice: Row) {
 /** Manual mark-paid for cash/offline payment. */
 export async function markInvoicePaid(workspaceId: string, userId: string, id: string) {
   const invoice = await getInvoice(workspaceId, id);
-  if (invoice.status === 'paid') return { invoice: presentInvoice(invoice), alreadyPaid: true };
+  if (invoice.status === 'paid') return { invoice: presentInvoice(invoice, new Date(), await getPaymentRouting(workspaceId)), alreadyPaid: true };
   if (invoice.status === 'void') {
     throw new CustomerWorkflowError(409, 'INVOICE_VOID', 'A void invoice cannot be marked paid.');
   }
@@ -1020,7 +1058,7 @@ export async function markInvoicePaid(workspaceId: string, userId: string, id: s
   });
   await emitTrigger(workspaceId, 'payment.received', { customerInvoiceId: invoice.id, invoiceId: invoice.stripeInvoiceId || invoice.id, dealId: invoice.dealId, contactId: invoice.contactId, amount: invoice.totalCents / 100, currency: invoice.currency, occurrenceId: `customer-invoice:${invoice.id}` });
   const receiptSent = await sendReceiptEmail({ ...row, contact: invoice.contact });
-  return { invoice: presentInvoice(row), alreadyPaid: false, receiptSent };
+  return { invoice: presentInvoice(row, new Date(), await getPaymentRouting(workspaceId)), alreadyPaid: false, receiptSent };
 }
 
 export async function voidInvoice(workspaceId: string, userId: string, id: string) {
@@ -1037,7 +1075,7 @@ export async function voidInvoice(workspaceId: string, userId: string, id: strin
     type: 'invoice', title: `Invoice voided: ${invoice.title}`,
     userId, metadata: { customerInvoiceId: invoice.id },
   });
-  return presentInvoice(row);
+  return presentInvoice(row, new Date(), await getPaymentRouting(workspaceId));
 }
 
 /**
@@ -1049,6 +1087,7 @@ export async function voidInvoice(workspaceId: string, userId: string, id: strin
 export async function handleCustomerInvoiceStripeEvent(
   eventType: 'invoice.paid' | 'invoice.payment_failed',
   stripeInvoice: { id: string; amount_paid?: number; amount_due?: number; currency?: string; metadata?: Record<string, string> | null; hosted_invoice_url?: string | null; invoice_pdf?: string | null },
+  eventAccountId?: string | null,
 ): Promise<boolean> {
   // Delegate absent (unmigrated client) must never break Stone's own
   // subscription webhook handling.
@@ -1071,7 +1110,21 @@ export async function handleCustomerInvoiceStripeEvent(
       include: { contact: true },
     }).catch(() => null);
   }
-  if (!invoice) return false;
+  if (!invoice) {
+    // A Connect event (event.account set) for an unknown invoice is
+    // still never Stone subscription billing — claim it so the caller
+    // does not fall through to subscription handling.
+    return Boolean(eventAccountId);
+  }
+  // Connect events must come from the connected account the invoice
+  // lives on. A paid event from any other account (or a platform event
+  // for a connected-account invoice) never marks it paid.
+  if ((eventAccountId ?? null) !== (invoice.stripeAccountId ?? null)) {
+    console.warn(
+      `[CustomerWorkflows] ignoring ${eventType} for invoice ${invoice.id}: event account ${eventAccountId ?? 'platform'} != invoice account ${invoice.stripeAccountId ?? 'platform'}`,
+    );
+    return true;
+  }
 
   if (eventType === 'invoice.paid') {
     if (invoice.status === 'paid') return true;
