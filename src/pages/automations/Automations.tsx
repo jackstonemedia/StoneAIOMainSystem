@@ -179,19 +179,7 @@ export default function Automations() {
         <div className="flex-1 overflow-auto">
           {isLoading ? (
             <div className="flex items-center justify-center h-32"><Loader2 className="w-5 h-5 animate-spin text-text-muted" /></div>
-          ) : filtered.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-64 gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-accent/10 flex items-center justify-center"><Zap className="w-7 h-7 text-accent" /></div>
-              <div className="text-center">
-                <p className="text-text-main font-semibold">No workflows here</p>
-                <p className="text-text-muted text-sm mt-1">Create your first automation to get started</p>
-              </div>
-              <button onClick={() => setShowNewModal(true)}
-                className="flex items-center gap-2 px-4 py-2 bg-accent text-white text-sm rounded-lg hover:bg-accent/90">
-                <Plus className="w-4 h-4" /> New Automation
-              </button>
-            </div>
-          ) : (
+          ) : filtered.length === 0 ? null : (
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-10 bg-surface border-b border-border">
                 <tr>

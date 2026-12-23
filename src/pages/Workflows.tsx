@@ -120,35 +120,7 @@ export default function Workflows() {
                       Loading workflows...
                     </td>
                   </tr>
-                ) : filteredWorkflows.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-6 py-16 text-center">
-                      <div className="w-12 h-12 bg-surface border border-border rounded-xl flex items-center justify-center mx-auto mb-4 shadow-sm">
-                        <Zap className="w-6 h-6 text-text-muted" />
-                      </div>
-                      <h3 className="text-sm font-medium text-text-main mb-1">{search ? 'No workflows match your search' : 'No workflows yet'}</h3>
-                      <p className="text-xs text-text-muted max-w-sm mx-auto">{search ? 'Try a different search.' : 'Workflows run multi-step actions automatically when something happens in your CRM — a new lead, a booked appointment, a won deal. Create your first one to automate follow-up.'}</p>
-                      {search ? (
-                        <button onClick={() => setSearch('')} className="mt-4 px-3 py-1.5 bg-surface-hover hover:bg-surface border border-border rounded-lg text-xs font-semibold text-text-main transition-all">Clear search</button>
-                      ) : (
-                        <button
-                          onClick={async () => {
-                            try {
-                              const wf: any = await createWorkflow.mutateAsync({ name: 'Untitled Workflow' });
-                              if (wf?.id) navigate(`/automations/${wf.id}`);
-                              else toast('error', 'Failed to create workflow');
-                            } catch (e: any) {
-                              toast('error', e?.message || 'Failed to create workflow');
-                            }
-                          }}
-                          className="mt-4 bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors inline-flex items-center gap-2 shadow-sm"
-                        >
-                          <Plus className="w-4 h-4" /> Create Workflow
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ) : (
+                ) : filteredWorkflows.length === 0 && search ? (<tr><td colSpan={5} className="px-6 py-10 text-center"><p className="text-[13px] text-text-muted">No workflows match your search.</p><button onClick={() => setSearch('')} className="mt-3 px-3 py-1.5 bg-surface-hover border border-border rounded-lg text-xs font-semibold text-text-main">Clear search</button></td></tr>) : filteredWorkflows.length === 0 ? null : (
                   filteredWorkflows.map((workflow) => {
                     const statusObj = STATUS_CONFIG[workflow.status] || STATUS_CONFIG['draft'];
                     const StatusIcon = statusObj.icon;

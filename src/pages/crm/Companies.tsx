@@ -341,21 +341,7 @@ export default function Companies() {
               </tr>
             </thead>
             <tbody>
-              {paginatedCompanies.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="py-16 text-center text-text-muted">
-                    <Building2 className="w-10 h-10 mx-auto mb-2 text-text-muted/40" />
-                    <p className="text-[14px] font-bold text-text-main">No accounts found</p>
-                    <p className="text-[12px] text-text-muted mt-1">Create your first company account to start organizing contacts and deals.</p>
-                    <button
-                      onClick={() => setPanelOpen('new_company')}
-                      className="mt-3 px-4 py-2 bg-primary text-white rounded-lg text-[13px] font-bold shadow-sm"
-                    >
-                      + Add Company
-                    </button>
-                  </td>
-                </tr>
-              ) : (
+              {paginatedCompanies.length === 0 ? null : (
                 paginatedCompanies.map(company => (
                   <tr
                     key={company.id}

@@ -104,21 +104,7 @@ export default function AutomationsReleases() {
             <div className="flex justify-center p-12">
               <Loader2 className="w-8 h-8 text-accent animate-spin" />
             </div>
-          ) : releases.length === 0 && !showNewRelease ? (
-            <div className="bg-surface border border-border rounded-xl p-8 flex flex-col items-center justify-center text-center">
-              <div className="w-12 h-12 rounded-full bg-accent/10 flex items-center justify-center mb-4">
-                <GitMerge className="w-6 h-6 text-accent" />
-              </div>
-              <h2 className="text-base font-semibold text-text-main">No releases yet</h2>
-              <p className="text-sm text-text-muted mt-1 max-w-sm">Releases allow you to package flows, connections, and tables into a versioned deployment.</p>
-              <button 
-                onClick={() => setShowNewRelease(true)}
-                className="mt-6 px-4 py-2 bg-accent text-white text-sm font-medium rounded-lg hover:bg-accent/90"
-              >
-                Create First Release
-              </button>
-            </div>
-          ) : (
+          ) : releases.length === 0 && !showNewRelease ? null : (
             <div className="bg-surface border border-border rounded-xl overflow-hidden">
               <table className="w-full text-sm">
                 <thead className="bg-bg border-b border-border">

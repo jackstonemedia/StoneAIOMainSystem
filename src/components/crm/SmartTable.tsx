@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronRight, ChevronUp, ChevronsUpDown, Plus, Search } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp, ChevronsUpDown, Plus } from 'lucide-react';
 
 export interface Column<T> {
   key: string;
@@ -26,11 +26,6 @@ interface SmartTableProps<T> {
   addLabel?: string;
   isLoading?: boolean;
   skeletonRows?: number;
-  emptyIcon?: React.ReactNode;
-  emptyTitle?: string;
-  emptySubtitle?: string;
-  onEmptyAction?: () => void;
-  emptyActionLabel?: string;
 }
 
 type SortDir = 'asc' | 'desc' | null;
@@ -62,11 +57,6 @@ export function SmartTable<T extends { id: string }>({
   addLabel = '+ Add Item',
   isLoading = false,
   skeletonRows = 5,
-  emptyIcon,
-  emptyTitle = 'No items yet',
-  emptySubtitle = 'Get started by adding your first item.',
-  onEmptyAction,
-  emptyActionLabel = 'Add Item',
 }: SmartTableProps<T>) {
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   const [sortKey, setSortKey] = useState<string | null>(null);
@@ -99,26 +89,7 @@ export function SmartTable<T extends { id: string }>({
 
   const totalItems = groups.reduce((s, g) => s + g.items.length, 0);
 
-  // Empty state (no items at all and not loading)
-  if (!isLoading && totalItems === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20 px-8 text-center">
-        {emptyIcon && <div className="mb-5 opacity-25 scale-150">{emptyIcon}</div>}
-        {!emptyIcon && <Search className="w-12 h-12 mb-4 opacity-20 text-text-muted" />}
-        <p className="text-base font-semibold text-text-main mb-1">{emptyTitle}</p>
-        <p className="text-sm text-text-muted max-w-xs">{emptySubtitle}</p>
-        {onEmptyAction && (
-          <button
-            onClick={onEmptyAction}
-            className="mt-5 flex items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-xl font-medium text-sm shadow-md shadow-primary/20 hover:bg-primary-hover transition-all"
-          >
-            <Plus className="w-4 h-4" />
-            {emptyActionLabel}
-          </button>
-        )}
-      </div>
-    );
-  }
+  if (!isLoading && totalItems === 0) return null;
 
   return (
     <div className="w-full flex flex-col gap-8 pb-12 font-sans">
