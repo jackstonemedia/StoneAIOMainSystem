@@ -31,7 +31,7 @@ function P({ children }: { children: React.ReactNode }) {
 
 export default function TermsOfService() {
   return (
-    <LegalLayout title="Terms of Service" updated="December 17, 2026">
+    <LegalLayout title="Terms of Service" updated="December 23, 2026">
       <P>
         These Terms of Service govern your use of Stone AIO (the “Service”),
         operated by Stone AI Platform (“we”, “us”). By creating an account or
@@ -66,6 +66,17 @@ export default function TermsOfService() {
         charge and with no card on file; when that period ends, the workspace
         returns to the Free plan unless a paid plan is chosen, and workspace
         data is not deleted.
+      </P>
+      <P>
+        <strong>Refunds.</strong> If you are unhappy with your first paid
+        subscription charge, contact us through the Support link in the app
+        profile menu (our Discord community) within 14 days of that charge
+        and we will refund it in full. After 14 days, payments are
+        non-refundable, but you may cancel at any time and keep access until
+        the end of your current billing period; no partial refunds are given
+        for unused time. Beta access granted at no charge has no refund. We
+        may make exceptions for duplicate charges or billing errors at any
+        time.
       </P>
       <H>4. AI agent and your responsibility</H>
       <P>
@@ -130,8 +141,9 @@ export default function TermsOfService() {
       </P>
       <H>11. Contact</H>
       <P>
-        Questions about these terms can be sent through the feedback/support
-        channel in the app or our Discord community, linked from the app.
+        Questions about these terms, billing, or your account: use the
+        Support link in the app profile menu, which opens our Discord
+        community. We aim to reply within one business day.
       </P>
     </LegalLayout>
   );

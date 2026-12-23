@@ -9,13 +9,14 @@ import {
   LogOut, ChevronsUpDown, List, PanelLeftClose, PanelLeftOpen,
   Building2, Briefcase, AlignEndVertical, ListFilter, Mail, MessageSquareText,
   AppWindow, Share2, CheckSquare, LayoutList, Sparkles, Megaphone,
-  Shield, History, Package, Bot, Network, Lock, PaintBucket, Key, Link2, Table2, GitMerge, Play, Target, MailOpen, CreditCard, Check, Plus, Copy
+  Shield, History, Package, Bot, Network, Lock, PaintBucket, Key, Link2, Table2, GitMerge, Play, Target, MailOpen, CreditCard, Check, Plus, Copy, LifeBuoy
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../../lib/apiClient';
 import { getSelectedWorkspaceId, setSelectedWorkspaceId } from '../../lib/workspaceSelection';
 import { IS_DEV_AUTH_BYPASS } from '../../lib/clerkConfig';
 import { FEATURES } from '../../config/features';
+import { SUPPORT_URL } from '../../lib/community';
 
 interface SidebarProps {
   mobileOpen?: boolean;
@@ -518,6 +519,16 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
                 >
                   <CreditCard className="w-[14px] h-[14px] shrink-0" strokeWidth={2} /> Billing & Plans
                 </button>
+                <a
+                  href={SUPPORT_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => setProfileMenuOpen(false)}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium transition-colors hover:bg-[var(--sidebar-active)]"
+                  style={{ color: 'var(--sidebar-text-muted)' }}
+                >
+                  <LifeBuoy className="w-[14px] h-[14px] shrink-0" strokeWidth={2} /> Support
+                </a>
                 <button
                   onClick={() => { setProfileMenuOpen(false); navigate('/settings'); }}
                   className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium transition-colors hover:bg-[var(--sidebar-active)]"
