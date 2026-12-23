@@ -99,3 +99,32 @@ describe('Onboarding complete (item 6)', () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe('Onboarding Gmail honesty (2026-12-23 redo)', () => {
+  const OLD = { ...process.env };
+  beforeEach(() => {
+    state.workspace = { id: 'ws_new', name: 'New Co', ownerId: 'user_owner', onboardingCompletedAt: null };
+    delete process.env.GMAIL_CLIENT_ID;
+    delete process.env.GMAIL_CLIENT_SECRET;
+    delete process.env.GMAIL_REDIRECT_URI;
+  });
+  it('status reports gmailConfigured=false when OAuth env is missing', async () => {
+    const res = await request(app()).get('/onboarding/status');
+    expect(res.body.gmailConfigured).toBe(false);
+  });
+  it('status reports gmailConfigured=true only with all three env vars', async () => {
+    process.env.GMAIL_CLIENT_ID = 'x';
+    let res = await request(app()).get('/onboarding/status');
+    expect(res.body.gmailConfigured).toBe(false);
+    process.env.GMAIL_CLIENT_SECRET = 'y';
+    process.env.GMAIL_REDIRECT_URI = 'https://app.stoneaio.com/api/channels/gmail/callback';
+    res = await request(app()).get('/onboarding/status');
+    expect(res.body.gmailConfigured).toBe(true);
+    process.env = OLD;
+  });
+  it('old multi-step progress clamps to step 2', async () => {
+    state.workspace.onboardingProgressJson = JSON.stringify({ step: 6, answers: {} });
+    const res = await request(app()).get('/onboarding/status');
+    expect(res.body.progress.step).toBe(2);
+  });
+});

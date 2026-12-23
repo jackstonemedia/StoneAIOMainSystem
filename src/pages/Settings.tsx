@@ -23,7 +23,6 @@ import PlatformAdminMonitor from '../components/settings/PlatformAdminMonitor';
 import FeedbackSettings from '../components/settings/FeedbackSettings';
 import CustomerPaymentsSettings from '../components/settings/CustomerPaymentsSettings';
 import BusinessConfigSettings from '../components/settings/BusinessConfigSettings';
-import SetupChecklist from '../components/onboarding/SetupChecklist';
 import { accessFetch, type AccessStatus } from '../lib/accessApi';
 
 const TABS = [
@@ -290,7 +289,6 @@ export default function SettingsPage() {
         </div>
         {/* Guided setup checklist (Phase 6): real-state progress,
             resumable here any time, per-item skip. */}
-        <SetupChecklist showWhenAllDone />
         <BusinessConfigSettings />
       </div>
     ),

@@ -6,7 +6,6 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../../lib/apiClient';
 import { formatCurrency } from '../../lib/utils';
-import SetupChecklist from '../onboarding/SetupChecklist';
 
 /**
  * Today queue (Phase 2 Slice 3) — the top of the Dashboard.
@@ -164,7 +163,6 @@ export function TodayQueue() {
       {/* Real-state setup checklist (Phase 6): stays until the work is
           actually done or consciously skipped — onboarding answers
           ("later") never tick a box. Owner only. */}
-      <SetupChecklist compact ownerOnly />
 
       {today.isLoading ? (
         <div className="py-10 flex items-center justify-center text-text-muted gap-2 text-xs">

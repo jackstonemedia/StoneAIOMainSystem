@@ -71,7 +71,7 @@ export function parseChecklistSkips(raw: string | undefined | null): ChecklistIt
   return [...new Set(raw.split(',').map((s) => s.trim()).filter((s) => known.has(s)))] as ChecklistItemId[];
 }
 
-export const ONBOARDING_TOTAL_STEPS = 6;
+export const ONBOARDING_TOTAL_STEPS = 2;
 
 export interface OnboardingProgress {
   step: number;

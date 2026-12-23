@@ -399,10 +399,10 @@ describe('Onboarding first win', () => {
 
   it('skip is honest: not complete, no forced redirect, progress kept for resume', async () => {
     await request(app()).put('/onboarding/progress').send({
-      progress: { step: 3, answers: { businessName: 'Acme', businessType: 'local' } },
+      progress: { step: 2, answers: { businessName: 'Acme', businessType: 'local' } },
     });
     const res = await request(app()).post('/onboarding/skip').send({
-      progress: { step: 3, answers: { businessName: 'Acme', businessType: 'local' } },
+      progress: { step: 2, answers: { businessName: 'Acme', businessType: 'local' } },
     });
     expect(res.status).toBe(200);
     expect(state.workspace.onboardingCompletedAt).toBeNull();
@@ -412,7 +412,7 @@ describe('Onboarding first win', () => {
     expect(status.body.completed).toBe(false);
     expect(status.body.skipped).toBe(true);
     expect(status.body.shouldRedirect).toBe(false);
-    expect(status.body.progress.step).toBe(3);
+    expect(status.body.progress.step).toBe(2);
   });
 
   it('complete after skip finishes setup and clears the skip', async () => {

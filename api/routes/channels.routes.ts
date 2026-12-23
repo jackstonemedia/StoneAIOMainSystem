@@ -2,7 +2,7 @@ import { Router } from 'express';
 import twilio from 'twilio';
 import { db } from '../../infrastructure/database/client.js';
 import { encryptJson, decryptJson } from '../services/channels/encryption.js';
-import { getGmailAuthUrl, exchangeGmailCode } from '../services/channels/gmail.service.js';
+import { getGmailAuthUrl, exchangeGmailCode, gmailConfigured } from '../services/channels/gmail.service.js';
 import { getOutlookAuthUrl, exchangeOutlookCode, createOutlookSubscription } from '../services/channels/outlook.service.js';
 import { signOAuthState, verifyOAuthState } from '../services/channels/oauth-state.js';
 import { subscribeToWorkspace } from '../services/channels/realtime.service.js';
@@ -47,8 +47,11 @@ router.delete('/connections/:id', async (req, res) => {
 
 // ── Gmail OAuth — start ───────────────────────────────────────────────────────
 router.get('/gmail/connect', (req, res) => {
-  if (!process.env.GMAIL_CLIENT_ID) {
-    return res.status(400).json({ error: 'Gmail OAuth is not configured on this server.' });
+  if (!gmailConfigured()) {
+    return res.status(400).json({
+      error: 'Gmail connect is not switched on yet. You can skip this and connect later in Settings.',
+      code: 'GMAIL_NOT_CONFIGURED',
+    });
   }
   let state: string;
   try {
@@ -62,7 +65,12 @@ router.get('/gmail/connect', (req, res) => {
   } catch (e: any) {
     return res.status(400).json({ error: e?.message ?? 'OAuth state signing is not configured.' });
   }
-  res.json({ url: getGmailAuthUrl(state) });
+  try {
+    res.json({ url: getGmailAuthUrl(state) });
+  } catch (e: any) {
+    console.error('[Gmail connect]', e);
+    res.status(500).json({ error: 'Gmail connect could not start. Please try again or connect later in Settings.', code: 'GMAIL_CONNECT_FAILED' });
+  }
 });
 
 // ── Gmail OAuth — callback ────────────────────────────────────────────────────

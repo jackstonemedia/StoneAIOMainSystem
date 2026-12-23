@@ -14,6 +14,8 @@ process.env.ENABLE_META='true';
 process.env.ENABLE_OUTLOOK='true';
 process.env.CHANNEL_ENCRYPTION_KEY = 'ab'.repeat(32);
 process.env.GMAIL_CLIENT_ID = 'gmail-client-id';
+process.env.GMAIL_CLIENT_SECRET = 'gmail-secret';
+process.env.GMAIL_REDIRECT_URI = 'https://app.stoneaio.com/api/channels/gmail/callback';
 process.env.META_CLIENT_ID = 'meta-client-id';
 process.env.VITE_APP_URL = 'http://localhost:3000';
 
@@ -39,6 +41,7 @@ vi.mock('../../infrastructure/database/client.js', () => ({
 }));
 
 vi.mock('../services/channels/gmail.service.js', () => ({
+  gmailConfigured: () => true,
   getGmailAuthUrl: vi.fn((state: string) => `https://accounts.google.com/o/oauth2/auth?state=${state}`),
   exchangeGmailCode: vi.fn().mockResolvedValue({
     credentials: { access_token: 'gmail_token', refresh_token: 'gmail_refresh' },

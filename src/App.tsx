@@ -16,6 +16,7 @@ import { FEATURES } from './config/features';
 import AppShell from './components/layout/AppShell';
 // ── Eager imports (small, always needed) ──────────────────────────────────────
 import Landing from './pages/Landing';
+import { ThemeProvider } from './context/ThemeContext';
 import TermsOfService from './pages/legal/TermsOfService';
 import PrivacyPolicy from './pages/legal/PrivacyPolicy';
 import Login from './pages/Login';
@@ -160,7 +161,7 @@ function AppRoutes({ withAuth = false }: { withAuth?: boolean }) {
       <Suspense fallback={null}>
         <Routes>
           {/* ── Public ─────────────────────────────────────────────────────── */}
-          <Route path="/"           element={<Landing />} />
+          <Route path="/"           element={<ThemeProvider><Landing /></ThemeProvider>} />
           {/* Shareable marketing URLs: pricing/beta are landing sections. */}
           <Route path="/pricing"    element={<Navigate to={{ pathname: '/', hash: '#pricing' }} replace />} />
           <Route path="/beta"       element={<Navigate to={{ pathname: '/', hash: '#beta' }} replace />} />

@@ -13,7 +13,6 @@ import { apiClient, extractApiError } from '../../lib/apiClient';
 import { RecipesLibrary, EnrollmentsModal, BulkEnrollModal } from './RecipesLibrary';
 import { useToast } from '../../components/ui/Toast';
 import { HeaderPortal } from '../../components/layout/HeaderPortal';
-import ContextualGuide from '../../components/onboarding/ContextualGuide';
 import { Plus, Zap, Trash2, Play, Pause, ChevronRight, AlertCircle, Search, Edit2, UserPlus, X, Users } from 'lucide-react';
 
 const api = {
@@ -295,17 +294,7 @@ export default function AutomationsList() {
                           <Plus className="w-3.5 h-3.5" /> Create Automation
                         </button>
                       )}
-                      {!(searchQuery.trim() || statusFilter !== 'ALL') && (
-                        <ContextualGuide
-                          id="automations-empty"
-                          title="Start with one recipe, not a blank canvas"
-                          steps={[
-                            { label: 'Pick a recipe above', detail: 'New-lead follow-up, quote follow-up, appointment reminders, review requests — preview renders the emails with sample data and sends nothing.' },
-                            { label: 'Connect Gmail first', detail: 'Recipes email from your own mailbox; activation checks your plan and mailbox and explains plainly if something is missing.', href: '/settings?tab=outreach', actionLabel: 'Connect Gmail' },
-                            { label: 'Test, then activate', detail: 'Send yourself a labeled test, edit the installed copy like any automation, and pause it anytime.' },
-                          ]}
-                        />
-                      )}
+                      
                     </div>
                   </td>
                 </tr>

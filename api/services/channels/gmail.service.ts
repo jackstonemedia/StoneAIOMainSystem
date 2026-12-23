@@ -9,6 +9,17 @@ interface GmailCredentials {
   expiry_date: number;
 }
 
+/** True only when all three Gmail OAuth env vars are present. The UI
+ *  uses this to show an honest "not switched on yet" state instead of
+ *  a Connect button that dead-ends in a raw server error. */
+export function gmailConfigured(): boolean {
+  return Boolean(
+    process.env.GMAIL_CLIENT_ID &&
+    process.env.GMAIL_CLIENT_SECRET &&
+    process.env.GMAIL_REDIRECT_URI,
+  );
+}
+
 function makeOAuthClient() {
   return new google.auth.OAuth2(
     process.env.GMAIL_CLIENT_ID,
