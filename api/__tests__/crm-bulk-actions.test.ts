@@ -44,6 +44,7 @@ app.use(express.json());
 app.use((req: any, _res, next) => {
   req.workspaceId = 'ws_test';
   req.userId = 'user_test';
+  req.userRole = 'admin'; // bulk actions are admin-only (Step 5.5)
   next();
 });
 app.use('/api/crm', router);

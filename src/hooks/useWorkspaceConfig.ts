@@ -21,7 +21,7 @@ export interface WorkspaceConfig {
   physicalAddress: string | null;
   serviceArea: string | null;
   bookingTitle: string | null;
-  logoUrl: null;
+  logoUrl: string | null;
   hasBusinessProfile: boolean;
   sources: Record<string, string | null>;
 }

@@ -21,7 +21,8 @@
  *   senderName    BusinessProfile.senderName → businessName
  *   replyToEmail  BusinessProfile.replyToEmail → CrmSettings.adminEmail
  *   branding/     websiteUrl / phone / physicalAddress / serviceArea from
- *   contact       the profile; logoUrl is null (no logo storage exists)
+ *   contact       the profile; logoUrl is the public logo route when a
+ *                 logo has been uploaded (Step 5.4), else null
  *
  * Writes go to the owning rows and mirror to the duplicates, so existing
  * surfaces (email profile, Lead Capture kit, workspace rename) can never
@@ -62,8 +63,8 @@ export interface WorkspaceConfig {
   physicalAddress: string | null;
   serviceArea: string | null;
   bookingTitle: string | null;
-  /** No logo storage exists yet — always null, never invented. */
-  logoUrl: null;
+  /** Public logo URL when a logo is uploaded, else null — never invented. */
+  logoUrl: string | null;
   /** Whether an email BusinessProfile row exists (sender fields need one). */
   hasBusinessProfile: boolean;
   sources: Record<string, ConfigSource>;
@@ -190,7 +191,7 @@ export async function getWorkspaceConfig(
     physicalAddress: cleanOrNull(profile?.physicalAddress),
     serviceArea: cleanOrNull(profile?.serviceArea),
     bookingTitle: cleanOrNull(bookingSource?.bookingTitle),
-    logoUrl: null,
+    logoUrl: (workspace as any).logoStoredFileId ? `/api/public/logo/${workspaceId}` : null,
     hasBusinessProfile: !!profile,
     sources,
   };

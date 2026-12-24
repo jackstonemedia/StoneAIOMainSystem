@@ -27,7 +27,7 @@ export const GdprAccountDeleteSchema = z.object({
 // ── Settings: team invite + 2FA ──────────────────────────────────────────────
 export const TeamInviteSchema = z.object({
   email: z.string().email('A valid email is required'),
-  role: z.enum(['member', 'admin']).optional(),
+  role: z.enum(['viewer', 'member', 'admin']).optional(),
 }).passthrough();
 
 export const TwoFactorCodeSchema = z.object({

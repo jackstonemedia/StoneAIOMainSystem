@@ -23,6 +23,8 @@ import rateLimit from 'express-rate-limit';
 import crmRouter           from './api/routes/crm.routes.js';
 import opportunitiesRouter from './api/routes/opportunities.routes.js';
 import customerWorkflowsRouter, { publicCustomerWorkflowsRouter } from './api/routes/customer-workflows.routes.js';
+import filesRouter, { publicLogoRouter } from './api/routes/files.routes.js';
+import { requireWriteAccess } from './api/middleware/tenant-guard.js';
 import businessRouter      from './api/routes/business.routes.js';
 import settingsRouter      from './api/routes/settings.routes.js';
 import captureRouter       from './api/routes/capture.routes.js';
@@ -366,6 +368,8 @@ async function startServer() {
 
   // ── Public estimate approval / invoice status links (no JWT; hashed token) ──
   app.use('/api/public/customer-workflows', publicCustomerWorkflowsRouter);
+  // Public business logo (branding on estimate/invoice/booking pages).
+  app.use('/api/public/logo', publicLogoRouter);
 
   // ── Public landing pages / funnel steps (no JWT) — PARKED for launch ────
   // Customer landing pages + funnels are parked (Lead Capture Kit instead);
@@ -389,6 +393,9 @@ async function startServer() {
   // gate sees userId/workspaceId. Exempts the 2FA endpoints themselves, the
   // public widget, and requests with no resolved user (see middleware).
   app.use('/api', requireTwoFactorVerified);
+  // Team permissions (Step 5.5): viewers are read-only across every
+  // mutating handler; admin-only gates layer per-route via requireRole.
+  app.use('/api', requireWriteAccess);
 
   // ── AI / Agent routes (rate-limited more aggressively — AI calls) ──
   if (FEATURES.legacyAi) app.use('/api/ai',             aiLimiter, aiRouter);
@@ -412,6 +419,7 @@ async function startServer() {
   // ── Domain routes ─────────────────────────────────────────────────────────
   app.use('/api/opportunities',  opportunitiesRouter);
   app.use('/api/customer-workflows', customerWorkflowsRouter);
+  app.use('/api/files', filesRouter);
   app.use('/api/crm',            crmRouter);
   app.use('/api/business',       businessRouter);
   app.use('/api/landing-pages',  parkedGate(FEATURES.landingFunnels, 'Landing pages'), landingPagesRouter);

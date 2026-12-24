@@ -17,7 +17,7 @@ import {
 } from '../schemas/opportunities.schema.js';
 import { validate } from '../middleware/validate.js';
 import { db } from '../../infrastructure/database/client.js';
-import { scopedFindOrThrow, findScopedStageOrThrow } from '../middleware/tenant-guard.js';
+import { scopedFindOrThrow, findScopedStageOrThrow, requireRole } from '../middleware/tenant-guard.js';
 import { getOpportunityTimeline } from '../services/crm-timeline.service.js';
 
 const router = Router();
@@ -99,7 +99,7 @@ router.post('/import', validate({ body: OpportunityImportSchema }), async (req: 
 });
 
 // POST /api/opportunities/bulk
-router.post('/bulk', validate({ body: OpportunityBulkActionSchema }), async (req: Request, res: Response) => {
+router.post('/bulk', requireRole('admin'), validate({ body: OpportunityBulkActionSchema }), async (req: Request, res: Response) => {
   try {
     const { action, opportunityIds, payload } = req.body;
     const result = await oppService.bulkOpportunities(

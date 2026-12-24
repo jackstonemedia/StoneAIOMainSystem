@@ -9,9 +9,9 @@ export type AccessMode = 'unset' | 'read_only' | 'draft' | 'full';
 export interface GateEvaluationInput {
   chatMode: AccessMode;
   workspaceMaxMode?: AccessMode;
-  userRole: string; // 'owner' | 'admin' | 'member'
+  userRole: string; // 'owner' | 'admin' | 'member' | 'viewer'
   toolRisk: ToolRisk;
-  minimumRole: string; // 'owner' | 'admin' | 'member'
+  minimumRole: string; // 'owner' | 'admin' | 'member' | 'viewer'
   affectedRecordsCount?: number;
   bulkThreshold?: number;
   requiresExplicitApproval?: boolean;
@@ -31,17 +31,21 @@ export type GateDecision =
   | { action: 'mode_prompt' };
 
 /**
- * Checks role hierarchy: owner satisfies admin, admin satisfies member.
+ * Checks role hierarchy: owner > admin > member > viewer.
+ * Unknown roles rank below viewer (deny) — they must never default to
+ * member, which previously let a 'viewer' (or any stray role string)
+ * pass member-level tool gates.
  */
 export function hasMinimumRole(userRole: string, minimumRole: string): boolean {
   const roleHierarchy: Record<string, number> = {
+    viewer: 0,
     member: 1,
     admin: 2,
     owner: 3,
   };
 
-  const userLevel = roleHierarchy[userRole.toLowerCase()] || 1;
-  const minLevel = roleHierarchy[minimumRole.toLowerCase()] || 1;
+  const userLevel = roleHierarchy[userRole?.toLowerCase()] ?? -1;
+  const minLevel = roleHierarchy[minimumRole?.toLowerCase()] ?? 1;
 
   return userLevel >= minLevel;
 }
