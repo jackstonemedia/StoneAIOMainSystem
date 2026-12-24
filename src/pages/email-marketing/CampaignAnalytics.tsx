@@ -346,7 +346,7 @@ export default function CampaignAnalytics() {
                     <span className="text-text-main">{pct(ab.variantA?.openRate)}</span>
                   </div>
                   <div className="w-full bg-surface-hover rounded-full h-2 overflow-hidden">
-                    <div className="bg-[var(--ds-button-bg)] h-full rounded-full" style={{ width: `${Math.min((ab.variantA?.openRate || 0) * 100, 100)}%` }} />
+                    <div className="bg-[var(--text-muted)] h-full rounded-full" style={{ width: `${Math.min((ab.variantA?.openRate || 0) * 100, 100)}%` }} />
                   </div>
                 </div>
               </div>
@@ -465,7 +465,7 @@ export default function CampaignAnalytics() {
               </div>
               <div className="w-full bg-surface-hover rounded-full h-2.5 overflow-hidden">
                 <div 
-                  className="bg-[var(--ds-button-bg)] h-full rounded-full transition-all duration-500" 
+                  className="bg-[var(--text-muted)] h-full rounded-full transition-all duration-500" 
                   style={{ width: m.sent > 0 ? `${(m.delivered / m.sent) * 100}%` : '0%' }}
                 />
               </div>
@@ -479,7 +479,7 @@ export default function CampaignAnalytics() {
               </div>
               <div className="w-full bg-surface-hover rounded-full h-2.5 overflow-hidden">
                 <div 
-                  className="bg-[var(--ds-success)] h-full rounded-full transition-all duration-500" 
+                  className="bg-[var(--text-muted)] h-full rounded-full transition-all duration-500" 
                   style={{ width: `${Math.min(m.openRate * 100, 100)}%` }}
                 />
               </div>
@@ -493,7 +493,7 @@ export default function CampaignAnalytics() {
               </div>
               <div className="w-full bg-surface-hover rounded-full h-2.5 overflow-hidden">
                 <div 
-                  className="bg-[var(--ds-button-bg)] h-full rounded-full transition-all duration-500" 
+                  className="bg-[var(--text-muted)] h-full rounded-full transition-all duration-500" 
                   style={{ width: `${Math.min(m.clickToOpenRate * 100, 100)}%` }}
                 />
               </div>

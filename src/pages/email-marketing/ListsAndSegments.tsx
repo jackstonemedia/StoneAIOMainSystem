@@ -299,12 +299,12 @@ export default function ListsAndSegments() {
             columns={[
               { key: 'name', label: tab === 'suppression' ? 'Email' : tab === 'domains' ? 'Domain' : 'Name',
                 render: (r: any) => <span className="font-medium">{tab === 'domains' ? r.domain : tab === 'suppression' ? r.email : r.name}</span> },
-              { key: 'type', label: 'Type', hideBelow: 'md', render: (r: any) => (
+              { key: 'type', label: tab === 'suppression' ? 'Reason' : 'Type', hideBelow: 'md', render: (r: any) => (
                 tab === 'lists' ? <Tag>List</Tag>
                 : tab === 'saved' ? <Tag>{r.kind === 'smart' ? 'Smart list' : 'Segment'}</Tag>
                 : tab === 'suppression' ? <span className="text-[var(--text-muted)]">{r.reason || 'Suppressed'}</span>
                 : <Tag>{r.status === 'VERIFIED' ? 'Verified' : r.status === 'FAILED' ? 'Failed' : 'Pending verification'}</Tag>) },
-              { key: 'count', label: tab === 'domains' ? 'DNS records' : 'Contacts', hideBelow: 'sm',
+              { key: 'count', label: tab === 'domains' ? 'DNS records' : tab === 'suppression' ? 'Status' : 'Contacts', hideBelow: 'sm',
                 render: (r: any) => <span className="tabular-nums">{
                   tab === 'lists' ? `${(r._count?.subscribers ?? r._count?.members ?? r.memberCount ?? 0).toLocaleString()} members`
                   : tab === 'saved' ? (r.kind === 'segment' ? 'Dynamic' : `${(r._count?.contacts ?? r.contactCount ?? 0).toLocaleString()} contacts`)

@@ -6,14 +6,13 @@
  * theme filter pills, and modern modal composer.
  */
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { apiClient, extractApiError } from '../../lib/apiClient';
+import { apiClient } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
 import { PageFrame } from '../../components/shared/PageFrame';
 import { Button } from '../../components/shared/Button';
-import { DataTable } from '../../components/shared/DataTable';
 import { SearchInput, TextField, TextAreaField } from '../../components/shared/fields';
 import { EmptyState, Tag } from '../../components/shared/panels';
 import { Plus, Trash2, Loader2, X, Edit3, Send, AlertCircle } from 'lucide-react';
