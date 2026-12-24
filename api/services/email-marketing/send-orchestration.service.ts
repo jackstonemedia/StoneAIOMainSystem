@@ -346,10 +346,10 @@ export function renderFinalHtml(
 }
 
 /**
- * Test send (spec §13): delivers the email to the owner's address(es) only,
- * subject prefixed [TEST Email 1]. Returns delivered or an honest error —
- * never a fake success. In dev the provider key is a stub, so this reports
- * "not configured" until a real key is present.
+ * Test send (spec §13): sends the email to the owner's address(es) only,
+ * subject exactly as written (Phase 0: no [TEST] mangling). Returns sent
+ * or an honest error — never a fake success. Counts against the mailbox's
+ * Stone daily cap (default 40/day) like any other send.
  */
 export async function testSendEmail(
   workspaceId: string,
@@ -370,7 +370,7 @@ export async function testSendEmail(
     throw new SendError('Business Profile needs a sender name and reply-to email before a test send.', 400);
   }
   const subjects = (Array.isArray(email.subjectVariants) ? email.subjectVariants : []).filter((s: unknown): s is string => typeof s === 'string') as string[];
-  const subject = `[TEST Email 1] ${subjects[email.subjectSelected ?? 0] || 'Campaign email'}`;
+  const subject = subjects[email.subjectSelected ?? 0] || 'Campaign email';
   const trackBase = `${(env as any).VITE_APP_URL || 'http://localhost:3000'}/api/email-marketing/track/click`;
   const { html, text } = renderFinalHtml(workspaceId, 'test', email, {
     businessName: String(snap.businessName || ''),
@@ -381,25 +381,30 @@ export async function testSendEmail(
   // the campaign worker uses (sendGmailMessage via the workspace Gmail
   // OAuth connection). No provider key, no Resend. Without a Gmail
   // connection the test send fails honestly with a 503 — never faked.
-  const gmailConn = await db.channelConnection.findFirst({
-    where: { workspaceId, provider: 'gmail', isActive: true },
-  }).catch(() => null);
-  if (!gmailConn) {
-    throw new SendError('Gmail is not connected for this workspace. Connect a Gmail account to send test emails.', 503);
+  const { selectNextMailbox, recordSendSuccess, recordSendAuthError } =
+    await import('./mailbox-pool.service.js');
+  const mailbox = await selectNextMailbox(workspaceId);
+  if (!mailbox) {
+    throw new SendError('Test email not sent: no Gmail inbox is connected, or every inbox has reached its Stone daily cap (default 40/day per inbox) or is paused. Connect a Gmail account in Settings → Channels, then try again.', 503);
+  }
+  if (clean.length > mailbox.remaining) {
+    throw new SendError(`Test email not sent: ${clean.length} test addresses would exceed today's remaining Stone cap for ${mailbox.email || 'the sending inbox'} (${mailbox.remaining} of ${mailbox.dailySendLimit}/day left).`, 400);
   }
   const { sendGmailMessage } = await import('../channels/gmail.service.js');
   try {
     for (const to of clean) {
-      await sendGmailMessage(gmailConn.id, to, subject, text, undefined, html, String(snap.senderName));
+      await sendGmailMessage(mailbox.id, to, subject, text, undefined, html, String(snap.senderName));
+      await recordSendSuccess(mailbox.id).catch(() => {});
     }
   } catch (err: unknown) {
+    await recordSendAuthError(mailbox.id, err instanceof Error ? err.message : String(err)).catch(() => {});
     throw new SendError(`Test send failed: ${err instanceof Error ? err.message : String(err)}`, 502);
   }
   return {
     sent: clean.length,
     to: clean,
     subject,
-    note: 'Test send delivered via Gmail. The unsubscribe link in a test send is a placeholder (no real contact), and clicks on it are not recorded.',
+    note: `Sent via Gmail from ${mailbox.email || 'your connected inbox'} with the real subject; counts toward the ${mailbox.dailySendLimit}/day Stone cap. The unsubscribe link in a test send is a placeholder (no real contact), and clicks on it are not recorded.`,
   };
 }
 

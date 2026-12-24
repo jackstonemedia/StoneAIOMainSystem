@@ -203,10 +203,10 @@ describe('resolveCampaignRecipientContactIds', () => {
     expect(ids).toEqual(['ct_dan']);
   });
 
-  it('no rows and no audience falls back to all contacts with emails (unchanged)', async () => {
+  it('no rows and no audience resolves to nobody (Phase 0: never all contacts)', async () => {
     state.campaigns = [bulkDraft()];
     const ids = await resolveCampaignRecipientContactIds('ws_test', state.campaigns[0]);
-    expect([...ids].sort()).toEqual(['ct_alice', 'ct_bob', 'ct_carol', 'ct_dan']);
+    expect(ids).toEqual([]);
   });
 });
 

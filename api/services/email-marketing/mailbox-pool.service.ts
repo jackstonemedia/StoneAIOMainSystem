@@ -15,6 +15,12 @@ import { db } from '../../../infrastructure/database/client.js';
 export interface MailboxCapacitySummary {
   connectedMailboxes: number;
   activeMailboxes: number;
+  /** Phase 0: rotation is explicit, never silent — campaign sends rotate
+   * across active inboxes least-used-first, so the From address may be any
+   * listed mailbox. */
+  rotation: 'least-used-first';
+  /** Stone's default daily cap per mailbox (deliverability guardrail). */
+  defaultDailySendLimit: number;
   totalDailyLimit: number;
   sentToday: number;
   remainingToday: number;
@@ -115,6 +121,8 @@ export async function getWorkspaceOutreachCapacity(workspaceId: string): Promise
   return {
     connectedMailboxes: connections.length,
     activeMailboxes: activeMailboxes.length,
+    rotation: 'least-used-first',
+    defaultDailySendLimit: 40,
     totalDailyLimit,
     sentToday,
     remainingToday,

@@ -41,17 +41,37 @@ describe('deriveAudienceCount', () => {
     ).toEqual({ count: 7, isDirect: false });
   });
 
-  it('no list and no direct recipients shows All (the send fallback)', () => {
+  it('no audience and no direct recipients is null, never All (Phase 0)', () => {
     const campaign = { recipients: [] };
     expect(deriveAudienceCount(campaign, undefined, { smartListId: '', segmentId: '', listId: '' })).toEqual({
-      count: 'All',
+      count: null,
+      isDirect: false,
+    });
+  });
+
+  it('a list/segment audience is not counted from a smart list', () => {
+    const campaign = { recipients: [] };
+    expect(deriveAudienceCount(campaign, list, { smartListId: '', segmentId: '', listId: 'l_1' })).toEqual({
+      count: null,
+      isDirect: false,
+    });
+    expect(deriveAudienceCount(campaign, list, { smartListId: '', segmentId: 'seg_1', listId: '' })).toEqual({
+      count: null,
+      isDirect: false,
+    });
+  });
+
+  it('an empty selected smart list shows 0, not All', () => {
+    const campaign = { recipients: [] };
+    expect(deriveAudienceCount(campaign, { contactCount: 0 }, { smartListId: 'sl_1', segmentId: '', listId: '' })).toEqual({
+      count: 0,
       isDirect: false,
     });
   });
 
   it('a campaign without a recipients field is not treated as direct', () => {
     expect(deriveAudienceCount({}, list, { smartListId: '', segmentId: '', listId: '' })).toEqual({
-      count: 120,
+      count: null,
       isDirect: false,
     });
   });

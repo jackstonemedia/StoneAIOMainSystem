@@ -391,8 +391,8 @@ router.post('/campaigns/:campaignId/send', asyncHandler(async (req, res) => {
 router.post('/campaigns/:campaignId/schedule', validate({ body: CampaignScheduleSchema }), asyncHandler(async (req, res) => {
   const { scheduledAtUtc } = req.body;
   if (!scheduledAtUtc) { res.status(400).json({ error: 'scheduledAtUtc is required' }); return; }
-  await scheduleCampaign(getWid(req), req.params.campaignId, new Date(scheduledAtUtc));
-  res.json({ ok: true });
+  const result = await scheduleCampaign(getWid(req), req.params.campaignId, new Date(scheduledAtUtc));
+  res.json({ ok: true, recipientCount: result.recipientCount });
 }));
 
 router.post('/campaigns/:campaignId/cancel', asyncHandler(async (req, res) => {
@@ -423,9 +423,13 @@ router.post('/campaigns/:campaignId/send-test', validate({ body: CampaignSendTes
   const workspaceId = getWid(req);
 
   // Item 1.7: test emails require + carry the business postal address.
-  // Blocked honestly (with the settings path) before any send/simulated
-  // success. Item 1.8: placeholders resolve here too, so a literal
+  // Item 1.8: placeholders resolve here too, so a literal
   // {{contact.first_name | fallback:"there"}} never reaches the inbox.
+  // Phase 0 honest test send: subject sent exactly as written (no [TEST]
+  // mangling), footer appended only once, no invented from-name, and NO
+  // simulated success — without a usable Gmail mailbox nothing is sent
+  // and the error says so. Test sends count against the mailbox's Stone
+  // daily cap (default 40/day) like any other send.
   const { getWorkspaceMailingAddress, appendMailingAddressFooterHtml, MissingMailingAddressError } =
     await import('../services/email-marketing/mailing-address.js');
   const mailingAddress = await getWorkspaceMailingAddress(workspaceId);
@@ -437,31 +441,48 @@ router.post('/campaigns/:campaignId/send-test', validate({ body: CampaignSendTes
   const { replaceEmailPlaceholders } = await import('../services/email-marketing/mjml-compiler.service.js');
   const testCtx = { contact: { first_name: null, last_name: null, email } };
   const resolvedSubject = replaceEmailPlaceholders(subject || 'Campaign Preview', testCtx);
-  const resolvedHtml = appendMailingAddressFooterHtml(
-    replaceEmailPlaceholders(html || '', testCtx), mailingAddress);
+  const resolvedBody = replaceEmailPlaceholders(html || '', testCtx);
+  const resolvedHtml = resolvedBody.includes(mailingAddress)
+    ? resolvedBody
+    : appendMailingAddressFooterHtml(resolvedBody, mailingAddress);
 
-  const { db } = await import('../../infrastructure/database/client.js');
-  const gmailConn = await db.channelConnection.findFirst({
-    where: { workspaceId, provider: 'gmail', isActive: true },
-  }).catch(() => null);
+  const { selectNextMailbox, getWorkspaceOutreachCapacity, recordSendSuccess, recordSendAuthError } =
+    await import('../services/email-marketing/mailbox-pool.service.js');
+  const mailbox = await selectNextMailbox(workspaceId);
+  if (!mailbox) {
+    const capacity = await getWorkspaceOutreachCapacity(workspaceId).catch(() => null);
+    const error = capacity && capacity.activeMailboxes > 0
+      ? `Test email not sent: every connected Gmail inbox has reached its Stone daily cap (default ${capacity.defaultDailySendLimit}/day per inbox) or is paused. It will be available again tomorrow, or raise the cap in Settings → Email Outreach.`
+      : 'Test email not sent: no Gmail inbox is connected. Connect one in Settings → Channels, then send the test again.';
+    res.status(400).json({ error, code: 'NO_GMAIL_MAILBOX' });
+    return;
+  }
 
-  if (gmailConn) {
-    const { sendGmailMessage } = await import('../services/channels/gmail.service.js');
-    const plainText = resolvedHtml.replace(/<[^>]*>?/gm, '').trim();
+  const { sendGmailMessage } = await import('../services/channels/gmail.service.js');
+  const plainText = resolvedHtml.replace(/<[^>]*>?/gm, '').trim();
+  try {
     await sendGmailMessage(
-      gmailConn.id,
+      mailbox.id,
       email,
-      `[TEST] ${resolvedSubject}`,
+      resolvedSubject,
       plainText,
       undefined,
       resolvedHtml,
-      fromName || 'Stone AIO Preview'
+      fromName || undefined
     );
-    res.json({ ok: true, sentTo: email });
-  } else {
-    // Return simulated success if no Gmail connected in dev
-    res.json({ ok: true, sentTo: email, simulated: true });
+  } catch (err: any) {
+    await recordSendAuthError(mailbox.id, err?.message || String(err)).catch(() => {});
+    throw err;
   }
+  await recordSendSuccess(mailbox.id).catch(() => {});
+  res.json({
+    ok: true,
+    sentTo: email,
+    sentFrom: mailbox.email,
+    dailySendLimit: mailbox.dailySendLimit,
+    sentTodayCount: mailbox.sentTodayCount + 1,
+    remainingToday: Math.max(0, mailbox.remaining - 1),
+  });
 }));
 
 router.get('/campaigns/:campaignId/analytics', asyncHandler(async (req, res) => {

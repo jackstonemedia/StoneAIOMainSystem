@@ -134,7 +134,7 @@ export default function ReviewSend({
     try {
       const addresses = testAddresses.split(',').map((a) => a.trim()).filter(Boolean);
       const res = await testSendDraftEmail(email.id, addresses);
-      setTestResult(`Test send delivered to ${res.to.join(', ')} — subject: ${res.subject}. ${res.note}`);
+      setTestResult(`Test send sent to ${res.to.join(', ')} — subject: ${res.subject}. ${res.note}`);
     } catch (err) {
       setError(apiError(err));
     } finally {

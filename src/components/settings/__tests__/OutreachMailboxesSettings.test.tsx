@@ -44,10 +44,10 @@ vi.mock('../../../lib/apiClient', () => ({
       if (url === '/email-marketing/outreach/capacity') {
         return Promise.resolve({
           data: {
-            totalCapacity: 80,
-            totalSentToday: 20,
-            remainingCapacity: 60,
-            activeMailboxesCount: 2,
+            totalDailyLimit: 80,
+            sentToday: 20,
+            remainingToday: 60,
+            activeMailboxes: 2,
             mailboxes: [
               { id: 'conn-1', email: 'alex@company.com', status: 'ACTIVE', dailySendLimit: 40, sentTodayCount: 15 },
               { id: 'conn-2', email: 'sales@company.com', status: 'ACTIVE', dailySendLimit: 40, sentTodayCount: 5 },

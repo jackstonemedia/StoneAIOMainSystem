@@ -62,10 +62,10 @@ export function OutreachMailboxesSettings() {
     },
   });
 
-  const activeCount = capacityData?.activeMailboxesCount ?? mailboxes.filter(m => m.isActive && m.status !== 'PAUSED').length;
-  const totalCapacity = capacityData?.totalCapacity ?? mailboxes.reduce((acc, m) => acc + (m.dailySendLimit || 40), 0);
-  const sentToday = capacityData?.totalSentToday ?? mailboxes.reduce((acc, m) => acc + (m.sentTodayCount || 0), 0);
-  const remainingToday = capacityData?.remainingCapacity ?? Math.max(0, totalCapacity - sentToday);
+  const activeCount = capacityData?.activeMailboxes ?? mailboxes.filter(m => m.isActive && m.status !== 'PAUSED').length;
+  const totalCapacity = capacityData?.totalDailyLimit ?? mailboxes.reduce((acc, m) => acc + (m.dailySendLimit || 40), 0);
+  const sentToday = capacityData?.sentToday ?? mailboxes.reduce((acc, m) => acc + (m.sentTodayCount || 0), 0);
+  const remainingToday = capacityData?.remainingToday ?? Math.max(0, totalCapacity - sentToday);
   const capacityPct = totalCapacity > 0 ? Math.min(100, Math.round((sentToday / totalCapacity) * 100)) : 0;
 
   const handleSaveLimit = (id: string) => {

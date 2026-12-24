@@ -542,17 +542,9 @@ export default function CampaignBuilder() {
     }
   }, [campaign]);
 
-  // Default select first available smart list — never for a campaign whose
-  // real recipients are direct rows: that auto-select would overwrite the
-  // draft's audience with a list it never chose.
-  useEffect(() => {
-    const hasDirectRecipients =
-      Array.isArray((campaign as any)?.recipients) && (campaign as any).recipients.length > 0;
-    if (smartLists.length > 0 && !smartListId && !listId && !segmentId && !hasDirectRecipients) {
-      setSmartListId(smartLists[0].id);
-      setAudienceType('smartList');
-    }
-  }, [smartLists, smartListId, listId, segmentId, campaign]);
+  // Phase 0: NO auto-selected audience. A new campaign starts with nobody
+  // chosen; sending/scheduling blocks with a plain reason until the user
+  // picks an audience. (This used to silently select the first smart list.)
 
   // ── Drip Sequence Step Handlers ─────────────────────────────────────────────
 
@@ -897,34 +889,34 @@ export default function CampaignBuilder() {
         // Send Variant A
         await apiClient.post(`/email-marketing/campaigns/${currentId}/send-test`, {
           email: testEmailAddress,
-          subject: `[Variant A] ${activeSubjectA || 'Campaign Preview'}`,
+          subject: activeSubjectA || 'Campaign Preview',
           html: previewHtmlA,
-          fromName: sender.fromName || 'Stone AIO Test',
+          fromName: sender.fromName || undefined,
         });
         // Send Variant B
         await apiClient.post(`/email-marketing/campaigns/${currentId}/send-test`, {
           email: testEmailAddress,
-          subject: `[Variant B] ${activeSubjectB || 'Campaign Preview'}`,
+          subject: activeSubjectB || 'Campaign Preview',
           html: previewHtmlB,
-          fromName: fromNameB || sender.fromName || 'Stone AIO Test',
+          fromName: fromNameB || sender.fromName || undefined,
         });
-        toast('success', 'Both Variants Sent', `Delivered Variant A and Variant B test emails to ${testEmailAddress}`);
+        toast('success', 'Both Variants Sent', `Sent Variant A and Variant B test emails to ${testEmailAddress} with their real subjects.`);
       } else if (abTestEnabled && testEmailVariant === 'B') {
         await apiClient.post(`/email-marketing/campaigns/${currentId}/send-test`, {
           email: testEmailAddress,
-          subject: `[Variant B] ${activeSubjectB || 'Campaign Preview'}`,
+          subject: activeSubjectB || 'Campaign Preview',
           html: previewHtmlB,
-          fromName: fromNameB || sender.fromName || 'Stone AIO Test',
+          fromName: fromNameB || sender.fromName || undefined,
         });
-        toast('success', 'Variant B Test Sent', `Delivered Variant B preview to ${testEmailAddress}`);
+        toast('success', 'Variant B Test Sent', `Sent the Variant B test email to ${testEmailAddress} with its real subject.`);
       } else {
         await apiClient.post(`/email-marketing/campaigns/${currentId}/send-test`, {
           email: testEmailAddress,
-          subject: abTestEnabled ? `[Variant A] ${activeSubjectA || 'Campaign Preview'}` : activeSubjectA,
+          subject: activeSubjectA,
           html: previewHtmlA,
-          fromName: sender.fromName || 'Stone AIO Test',
+          fromName: sender.fromName || undefined,
         });
-        toast('success', 'Test Email Sent', `Preview delivered to ${testEmailAddress}`);
+        toast('success', 'Test Email Sent', `Sent to ${testEmailAddress} with the real subject. It counts toward today's daily cap.`);
       }
 
       setShowTestEmailModal(false);
@@ -942,7 +934,7 @@ export default function CampaignBuilder() {
       setErrorMsg('');
 
       // Verify active outreach mailboxes are available
-      if (!outreachCapacity || outreachCapacity.activeMailboxesCount === 0) {
+      if (!outreachCapacity || outreachCapacity.activeMailboxes === 0) {
         toast('error', 'No Active Mailbox Connected', 'Please connect a Google Workspace (Gmail) inbox in Settings → Email Outreach before launching campaigns.');
         return;
       }
@@ -957,7 +949,7 @@ export default function CampaignBuilder() {
         const sent = sendResult?.queued ?? 0;
         const failed = sendResult?.failed ?? 0;
         if (failed > 0 && sent === 0) {
-          toast('error', 'Send Failed', `0 emails delivered. Please connect or reconnect your Gmail account in Settings → Channels.`);
+          toast('error', 'Send Failed', `0 emails sent. Please connect or reconnect your Gmail account in Settings → Channels.`);
         } else if (failed > 0) {
           toast('warning', 'Partial Send', `${sent} email${sent !== 1 ? 's' : ''} sent, ${failed} failed.`);
         } else {
@@ -1333,7 +1325,7 @@ export default function CampaignBuilder() {
                   </span>
                   <div className="flex items-center gap-2">
                     <span className="text-[11px] font-semibold text-text-muted">
-                      Matching Contacts: <strong className="text-text-main">{targetRecipientCount}</strong>
+                      Matching Contacts: <strong className="text-text-main">{targetRecipientCount === null ? 'not counted yet' : targetRecipientCount}</strong>
                     </span>
                     <span className="text-[10px] font-semibold text-primary bg-primary/10 border border-primary/20 px-2 py-0.5 rounded-full">
                       {hasDirectAudience ? 'Direct Recipients' : 'CRM Smart Lists'}
@@ -1983,24 +1975,25 @@ export default function CampaignBuilder() {
                       </button>
                     </div>
 
-                    {outreachCapacity && outreachCapacity.activeMailboxesCount > 0 ? (
+                    {outreachCapacity && outreachCapacity.activeMailboxes > 0 ? (
                       <div className="space-y-2">
                         <div className="p-2.5 rounded-lg bg-surface border border-border/60 space-y-1">
                           <div className="flex items-center justify-between text-xs">
                             <span className="font-bold text-text-main flex items-center gap-1.5">
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                              {outreachCapacity.activeMailboxesCount} Connected {outreachCapacity.activeMailboxesCount === 1 ? 'Inbox' : 'Inboxes'}
+                              {outreachCapacity.activeMailboxes} Connected {outreachCapacity.activeMailboxes === 1 ? 'Inbox' : 'Inboxes'}
                             </span>
                             <span className="font-semibold text-emerald-400 text-[11px]">
-                              {outreachCapacity.totalCapacity} sends/day
+                              {outreachCapacity.totalDailyLimit} sends/day
                             </span>
                           </div>
-                          <div className="text-[11px] text-text-muted truncate">
-                            Rotation active: {outreachCapacity.mailboxes?.map((m: any) => m.email).filter(Boolean).join(', ')}
+                          <div className="text-[11px] text-text-muted">
+                            Sends rotate across these inboxes, least-used first — the From address can be any of them:{' '}
+                            {outreachCapacity.mailboxes?.filter((m: any) => m.email).map((m: any) => `${m.email} (${m.sentTodayCount}/${m.dailySendLimit} today)`).join(', ')}
                           </div>
                         </div>
                         <div className="text-[10px] text-text-muted flex items-center gap-1.5 flex-wrap">
-                          <span>Safe 40/day limit</span>
+                          <span>Stone cap: {outreachCapacity.defaultDailySendLimit ?? 40}/day per inbox</span>
                           <span>•</span>
                           <span>90–180s human pacing</span>
                           <span>•</span>
@@ -2307,7 +2300,7 @@ export default function CampaignBuilder() {
                   </div>
                   <div className="flex justify-between text-text-muted">
                     <span>Total Audience:</span>
-                    <strong className="text-text-main">{targetRecipientCount} contacts</strong>
+                    <strong className="text-text-main">{targetRecipientCount === null ? 'Counted exactly at send — an empty audience blocks, it never becomes everyone' : `${targetRecipientCount} contacts`}</strong>
                   </div>
                   {abTestEnabled && (
                     <div className="flex justify-between text-text-main pt-1 border-t border-border/30 font-semibold">
@@ -2321,10 +2314,10 @@ export default function CampaignBuilder() {
                 {(() => {
                   const audienceCount = typeof targetRecipientCount === 'number'
                     ? targetRecipientCount
-                    : (selectedSmartList?.contactCount || 1);
-                  const capacityNum = outreachCapacity?.totalCapacity || 40;
-                  const estimatedDays = Math.max(1, Math.ceil(audienceCount / capacityNum));
-                  const activeMailboxes = outreachCapacity?.activeMailboxesCount || 0;
+                    : null;
+                  const capacityNum = outreachCapacity?.totalDailyLimit || 40;
+                  const estimatedDays = audienceCount ? Math.max(1, Math.ceil(audienceCount / capacityNum)) : 1;
+                  const activeMailboxes = outreachCapacity?.activeMailboxes || 0;
 
                   return (
                     <div className="space-y-2">
@@ -2358,9 +2351,13 @@ export default function CampaignBuilder() {
                             </span>
                           </div>
                           <p className="text-[11px] text-text-muted leading-relaxed">
-                            {audienceCount > capacityNum
-                              ? `${audienceCount} contacts will send over ${estimatedDays} business days (${capacityNum}/day limit across your ${activeMailboxes} active inbox${activeMailboxes === 1 ? '' : 'es'}).`
-                              : `${audienceCount} contacts will send within today's remaining capacity across your ${activeMailboxes} active inbox${activeMailboxes === 1 ? '' : 'es'}.`}
+                            {audienceCount === null
+                              ? `Your exact recipient count is resolved at send. Stone caps each inbox at ${outreachCapacity?.defaultDailySendLimit ?? 40}/day (${capacityNum}/day across your ${activeMailboxes} active inbox${activeMailboxes === 1 ? '' : 'es'}); larger audiences spread over business days.`
+                              : audienceCount === 0
+                                ? 'This audience is empty — sending is blocked and nobody will be emailed. Choose an audience with contacts first.'
+                                : audienceCount > capacityNum
+                                  ? `${audienceCount} contacts will send over ${estimatedDays} business days (${capacityNum}/day limit across your ${activeMailboxes} active inbox${activeMailboxes === 1 ? '' : 'es'}).`
+                                  : `${audienceCount} contacts will send within today's remaining capacity across your ${activeMailboxes} active inbox${activeMailboxes === 1 ? '' : 'es'}.`}
                           </p>
                           <div className="text-[10px] text-text-muted flex items-center gap-2 pt-1.5 border-t border-border/40 flex-wrap">
                             <span>90–180s human pacing</span>
@@ -2423,7 +2420,8 @@ export default function CampaignBuilder() {
                 </button>
                 <button
                   onClick={handleConfirmSendOrSchedule}
-                  disabled={isSendingOrScheduling || (!outreachCapacity || outreachCapacity.activeMailboxesCount === 0)}
+                  disabled={isSendingOrScheduling || (!outreachCapacity || outreachCapacity.activeMailboxes === 0) || targetRecipientCount === 0}
+                  title={targetRecipientCount === 0 ? 'This audience is empty — nobody would receive it. Choose an audience with contacts.' : (!outreachCapacity || outreachCapacity.activeMailboxes === 0) ? 'Connect a Gmail inbox first.' : undefined}
                   className="px-5 py-2 bg-primary hover:bg-primary-hover disabled:opacity-40 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-interactive transition-all"
                 >
                   {isSendingOrScheduling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Rocket className="w-3.5 h-3.5" />}
