@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   X, Copy, Check, Download, Edit3, Eye, Clock, RotateCcw,
-  Sparkles, Send, FileText, Table, Mail, Layers, ExternalLink
+  Send, FileText, Table, Mail, Layers
 } from 'lucide-react';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import type { ArtifactItem } from '../../pages/assistant/AssistantArtifactsPage';
@@ -95,32 +95,32 @@ export function ArtifactSidePanel({
   const getTypeIcon = (type: string) => {
     switch (type) {
       case 'table':
-        return <Table className="w-3.5 h-3.5 text-blue-400" />;
+        return <Table className="w-3.5 h-3.5 text-[var(--accent-blue)]" />;
       case 'email':
-        return <Mail className="w-3.5 h-3.5 text-emerald-400" />;
+        return <Mail className="w-3.5 h-3.5 text-[var(--ds-success)]" />;
       case 'proposal':
-        return <FileText className="w-3.5 h-3.5 text-amber-400" />;
+        return <FileText className="w-3.5 h-3.5 text-[var(--ds-warning)]" />;
       default:
-        return <Layers className="w-3.5 h-3.5 text-primary" />;
+        return <Layers className="w-3.5 h-3.5 text-text-main" />;
     }
   };
 
   return (
-    <aside className="w-full md:w-[480px] lg:w-[540px] xl:w-[600px] h-full flex flex-col bg-surface border-l border-border text-text-main shrink-0 animate-in slide-in-from-right-4 duration-200 select-none font-inter overflow-hidden">
+    <aside className="w-full md:w-[480px] lg:w-[540px] xl:w-[600px] h-full flex flex-col bg-surface border-l border-border text-text-main shrink-0 animate-in slide-in-from-right-4 duration-200 select-none  overflow-hidden">
       {/* Top Header */}
       <div className="p-3.5 border-b border-border flex items-center justify-between gap-3 bg-surface">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="p-1.5 rounded-lg bg-surface border border-border">
+          <div className="p-1.5 rounded-[var(--radius-control)] bg-surface border border-border">
             {getTypeIcon(artifact.type)}
           </div>
           <div className="min-w-0">
-            <h2 className="text-[13.5px] font-semibold text-text-main truncate leading-tight">
+            <h2 className="text-body font-semibold text-text-main truncate leading-tight">
               {artifact.title}
             </h2>
-            <div className="flex items-center gap-1.5 text-[11px] text-text-muted mt-0.5">
+            <div className="flex items-center gap-1.5 text-caption text-text-muted mt-0.5">
               <span className="capitalize">{artifact.type}</span>
               <span>•</span>
-              <span className="font-mono bg-surface-hover px-1.5 py-0.2 rounded text-[10px] text-text-muted">
+              <span className="font-mono bg-surface-hover px-1.5 py-0.2 rounded text-caption ">
                 v{artifact.version || 1}
               </span>
             </div>
@@ -130,13 +130,13 @@ export function ArtifactSidePanel({
         {/* Header Actions */}
         <div className="flex items-center gap-1 shrink-0">
           {/* Tab Selector */}
-          <div className="flex items-center bg-surface p-0.5 rounded-lg border border-border mr-1">
+          <div className="flex items-center bg-surface p-0.5 rounded-[var(--radius-control)] border border-border mr-1">
             <button
               type="button"
               onClick={() => setActiveTab('preview')}
               aria-label="Preview"
-              className={`px-2 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer flex items-center gap-1 ${
-                activeTab === 'preview' ? 'bg-surface-hover text-text-main shadow-xs' : 'text-text-muted hover:text-text-main'
+              className={`px-2 py-1 rounded text-caption font-medium transition-colors cursor-pointer flex items-center gap-1 ${
+                activeTab === 'preview' ? 'bg-surface-hover text-text-main ' : ' hover:text-text-main'
               }`}
             >
               <Eye className="w-3 h-3" />
@@ -146,8 +146,8 @@ export function ArtifactSidePanel({
               type="button"
               onClick={() => setActiveTab('edit')}
               aria-label="Edit"
-              className={`px-2 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer flex items-center gap-1 ${
-                activeTab === 'edit' ? 'bg-surface-hover text-text-main shadow-xs' : 'text-text-muted hover:text-text-main'
+              className={`px-2 py-1 rounded text-caption font-medium transition-colors cursor-pointer flex items-center gap-1 ${
+                activeTab === 'edit' ? 'bg-surface-hover text-text-main ' : ' hover:text-text-main'
               }`}
             >
               <Edit3 className="w-3 h-3" />
@@ -157,8 +157,8 @@ export function ArtifactSidePanel({
               type="button"
               onClick={() => setActiveTab('versions')}
               aria-label="Versions"
-              className={`px-2 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer flex items-center gap-1 ${
-                activeTab === 'versions' ? 'bg-surface-hover text-text-main shadow-xs' : 'text-text-muted hover:text-text-main'
+              className={`px-2 py-1 rounded text-caption font-medium transition-colors cursor-pointer flex items-center gap-1 ${
+                activeTab === 'versions' ? 'bg-surface-hover text-text-main ' : ' hover:text-text-main'
               }`}
             >
               <Clock className="w-3 h-3" />
@@ -171,9 +171,9 @@ export function ArtifactSidePanel({
             onClick={handleCopy}
             aria-label="Copy artifact content"
             title="Copy content"
-            className="p-1.5 rounded-lg hover:bg-surface-hover text-text-muted hover:text-text-main transition-colors cursor-pointer"
+            className="p-1.5 rounded-[var(--radius-control)] hover:bg-surface-hover text-text-muted hover:text-text-main transition-colors cursor-pointer"
           >
-            {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+            {copied ? <Check className="w-3.5 h-3.5 text-[var(--ds-success)]" /> : <Copy className="w-3.5 h-3.5" />}
           </button>
 
           <button
@@ -181,7 +181,7 @@ export function ArtifactSidePanel({
             onClick={handleDownload}
             aria-label="Download markdown"
             title="Download markdown"
-            className="p-1.5 rounded-lg hover:bg-surface-hover text-text-muted hover:text-text-main transition-colors cursor-pointer"
+            className="p-1.5 rounded-[var(--radius-control)] hover:bg-surface-hover text-text-muted hover:text-text-main transition-colors cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
           </button>
@@ -190,7 +190,7 @@ export function ArtifactSidePanel({
             type="button"
             onClick={onClose}
             aria-label="Close artifact panel"
-            className="p-1.5 rounded-lg hover:bg-surface-hover text-text-muted hover:text-text-main transition-colors cursor-pointer ml-1"
+            className="p-1.5 rounded-[var(--radius-control)] hover:bg-surface-hover text-text-muted hover:text-text-main transition-colors cursor-pointer ml-1"
           >
             <X className="w-4 h-4" />
           </button>
@@ -212,10 +212,10 @@ export function ArtifactSidePanel({
               onChange={(e) => setEditContent(e.target.value)}
               aria-label="Edit artifact content"
               rows={18}
-              className="w-full flex-1 p-3.5 text-[13px] font-mono leading-relaxed rounded-xl bg-bg border border-border text-text-main outline-none focus:border-primary resize-none custom-scrollbar"
+              className="w-full flex-1 p-3.5 text-body font-mono leading-relaxed rounded-[var(--radius-panel)] bg-bg border border-border text-text-main outline-none focus:border-[var(--ds-focus-ring)] resize-none custom-scrollbar"
             />
             <div className="flex items-center justify-between pt-1">
-              <span className="text-[11px] text-text-muted">
+              <span className="text-caption text-text-muted">
                 Editing v{artifact.version || 1} • Saving will increment version
               </span>
               <div className="flex items-center gap-2">
@@ -225,14 +225,14 @@ export function ArtifactSidePanel({
                     setEditContent(artifact.content);
                     setActiveTab('preview');
                   }}
-                  className="px-3 py-1.5 text-xs text-text-muted hover:text-text-main transition-colors cursor-pointer"
+                  className="px-3 py-1.5 text-xs  hover:text-text-main transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={handleSaveEdit}
-                  className="px-3.5 py-1.5 text-xs font-medium rounded-lg bg-primary text-white hover:opacity-90 transition cursor-pointer shadow-xs"
+                  className="px-3.5 py-1.5 text-xs font-medium rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:opacity-90 transition cursor-pointer "
                 >
                   Save New Version
                 </button>
@@ -247,16 +247,16 @@ export function ArtifactSidePanel({
               Version History
             </h3>
             {(!artifact.versions || artifact.versions.length === 0) ? (
-              <div className="p-4 rounded-xl border border-border bg-surface text-xs text-text-muted text-center">
+              <div className="p-4 rounded-[var(--radius-panel)] border border-border bg-surface text-xs text-text-muted text-center">
                 This is initial version v1. Edits will appear here with history and rollback support.
               </div>
             ) : (
               artifact.versions.map((v) => (
                 <div
                   key={v.version}
-                  className={`p-3 rounded-xl border transition-all ${
+                  className={`p-3 rounded-[var(--radius-panel)] border transition-all ${
                     v.version === artifact.version
-                      ? 'border-primary/50 bg-primary/5'
+                      ? 'border-transparent bg-[var(--ds-selected)]'
                       : 'border-border bg-surface hover:border-border'
                   }`}
                 >
@@ -266,12 +266,12 @@ export function ArtifactSidePanel({
                         v{v.version}
                       </span>
                       {v.version === artifact.version && (
-                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-primary/20 text-primary font-medium">
+                        <span className="text-caption px-1.5 py-0.2 rounded bg-[var(--ds-selected)] text-text-main font-medium">
                           Active
                         </span>
                       )}
                     </div>
-                    <span className="text-[11px] text-text-muted">
+                    <span className="text-caption text-text-muted">
                       {new Date(v.createdAt).toLocaleDateString()} {new Date(v.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>
@@ -283,7 +283,7 @@ export function ArtifactSidePanel({
                       <button
                         type="button"
                         onClick={() => handleRestoreVersion(v.content, v.version)}
-                        className="flex items-center gap-1 px-2.5 py-1 rounded bg-surface-hover hover:bg-surface-hover text-[11px] text-text-main transition-colors cursor-pointer"
+                        className="flex items-center gap-1 px-2.5 py-1 rounded bg-surface-hover  text-caption text-text-main transition-colors cursor-pointer"
                       >
                         <RotateCcw className="w-3 h-3" />
                         <span>Restore this version</span>
@@ -304,21 +304,21 @@ export function ArtifactSidePanel({
           <button
             type="button"
             onClick={() => handleSendPrompt('Make this more concise and executive-focused')}
-            className="px-2 py-1 rounded-full text-[10.5px] bg-surface hover:bg-surface-hover text-text-muted hover:text-text-main transition-colors whitespace-nowrap border border-border cursor-pointer"
+            className="px-2 py-1 rounded-full text-[10.5px] bg-surface   hover:text-text-main transition-colors whitespace-nowrap border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] cursor-pointer"
           >
             Shorter & Executive
           </button>
           <button
             type="button"
             onClick={() => handleSendPrompt('Add a detailed pricing/metrics table')}
-            className="px-2 py-1 rounded-full text-[10.5px] bg-surface hover:bg-surface-hover text-text-muted hover:text-text-main transition-colors whitespace-nowrap border border-border cursor-pointer"
+            className="px-2 py-1 rounded-full text-[10.5px] bg-surface   hover:text-text-main transition-colors whitespace-nowrap border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] cursor-pointer"
           >
             Add Metrics Table
           </button>
           <button
             type="button"
             onClick={() => handleSendPrompt('Improve formatting and strengthen key points')}
-            className="px-2 py-1 rounded-full text-[10.5px] bg-surface hover:bg-surface-hover text-text-muted hover:text-text-main transition-colors whitespace-nowrap border border-border cursor-pointer"
+            className="px-2 py-1 rounded-full text-[10.5px] bg-surface   hover:text-text-main transition-colors whitespace-nowrap border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] cursor-pointer"
           >
             Polish Tone
           </button>
@@ -335,16 +335,16 @@ export function ArtifactSidePanel({
             }}
             placeholder="Ask AI to revise this artifact..."
             aria-label="Ask AI to revise this artifact"
-            className="w-full pl-3 pr-9 py-2 rounded-xl text-xs bg-surface border border-border text-text-main placeholder:text-text-muted outline-none focus:border-primary transition-colors"
+            className="w-full pl-3 pr-9 py-2 rounded-[var(--radius-panel)] text-xs bg-surface border border-border text-text-main placeholder:text-text-muted outline-none focus:border-[var(--ds-focus-ring)] transition-colors"
           />
           <button
             type="button"
             onClick={() => handleSendPrompt()}
             disabled={!changePrompt.trim()}
             aria-label="Submit revision request"
-            className={`absolute right-1.5 p-1 rounded-lg transition-colors cursor-pointer ${
+            className={`absolute right-1.5 p-1 rounded-[var(--radius-control)] transition-colors cursor-pointer ${
               changePrompt.trim()
-                ? 'bg-primary text-white hover:opacity-90'
+                ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:opacity-90'
                 : 'text-text-muted cursor-not-allowed'
             }`}
           >

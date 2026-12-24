@@ -66,22 +66,22 @@ export default function PlatformAdminMonitor() {
     ['AI tokens (mo)', s.aiTokensThisMonth.toLocaleString()], ['AI est. cost (mo)', `$${s.aiEstimatedCostUsd.toFixed(2)}`],
   ] : [];
   const th = 'px-3 py-2.5 font-semibold text-left whitespace-nowrap'; const td = 'px-3 py-2.5 align-top';
-  const input = 'px-3 py-2 rounded-[8px] border border-border bg-bg text-[13px] text-text-main';
+  const input = 'px-3 py-2 rounded-[var(--radius-control)] border border-border bg-bg text-body text-text-main';
 
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-[18px] font-bold text-text-main mb-0.5">Platform Admin</h2>
-        <p className="text-[13px] text-text-muted">Every workspace at a glance — aggregate usage only, no customer message content. Last active is derived from product activity (no login tracker).</p>
+        <h2 className="text-title font-semibold text-text-main mb-0.5">Platform Admin</h2>
+        <p className="text-body text-text-muted">Every workspace at a glance — aggregate usage only, no customer message content. Last active is derived from product activity (no login tracker).</p>
       </div>
-      {q.isLoading && <p className="text-[13px] text-text-muted flex gap-2 items-center"><Loader2 className="w-4 h-4 animate-spin" />Loading workspaces…</p>}
-      {q.isError && <p className="text-[13px] text-red-400">{(q.error as Error)?.message}</p>}
+      {q.isLoading && <p className="text-body text-text-muted flex gap-2 items-center"><Loader2 className="w-4 h-4 animate-spin" />Loading workspaces…</p>}
+      {q.isError && <p className="text-body text-[var(--ds-danger)]">{(q.error as Error)?.message}</p>}
       {q.data && <>
         <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3">
           {cards.map(([label, value]) => (
-            <div key={label} className="bg-surface border border-border rounded-[10px] px-4 py-3">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-text-muted">{label}</div>
-              <div className="text-[20px] font-bold text-text-main">{value}</div>
+            <div key={label} className="bg-surface border border-border rounded-[var(--radius-panel)] px-4 py-3">
+              <div className="text-caption font-semibold uppercase tracking-wider text-text-muted">{label}</div>
+              <div className="text-page font-semibold text-text-main">{value}</div>
             </div>))}
         </div>
         <div className="flex flex-wrap gap-2 items-center">
@@ -96,9 +96,9 @@ export default function PlatformAdminMonitor() {
             <option value="contacts">Most contacts</option><option value="ai">Most AI use</option><option value="trialEnd">Trial ending first</option>
           </select>
         </div>
-        <div className="bg-surface border border-border rounded-[12px] overflow-x-auto">
-          <table className="w-full text-[13px] min-w-[1080px]">
-            <thead className="text-text-muted text-[11px] uppercase tracking-wider border-b border-border"><tr>
+        <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-x-auto">
+          <table className="w-full text-body min-w-[1080px]">
+            <thead className="text-text-muted text-caption uppercase tracking-wider border-b border-border"><tr>
               <th className={th}>Workspace</th><th className={th}>Plan / trial</th><th className={th}>Setup</th>
               <th className={th}>Usage</th><th className={th}>AI (mo)</th><th className={th}>Flags</th><th className={th}>Actions</th>
             </tr></thead>
@@ -107,11 +107,11 @@ export default function PlatformAdminMonitor() {
               {rows.map(w => (
                 <tr key={w.id} className="hover:bg-surface-hover/40">
                   <td className={td}><div className="font-semibold text-text-main">{w.name}</div>
-                    <div className="text-[11px] text-text-muted font-mono break-all">{w.ownerId}</div>
-                    <div className="text-[11px] text-text-muted">Joined {fmt(w.createdAt)} · Active {fmt(w.lastActiveAt)}{w.businessType ? ` · ${w.businessType}` : ''}</div></td>
+                    <div className="text-caption text-text-muted font-mono break-all">{w.ownerId}</div>
+                    <div className="text-caption text-text-muted">Joined {fmt(w.createdAt)} · Active {fmt(w.lastActiveAt)}{w.businessType ? ` · ${w.businessType}` : ''}</div></td>
                   <td className={td}><div className="text-text-main capitalize">{w.effectivePlan} <span className="text-text-muted">({w.source})</span></div>
-                    {w.grant && <div className="text-[11px] text-text-muted">Beta ends {fmt(w.grant.endsAt)}{w.grant.extendedDays ? ` · +${w.grant.extendedDays}d` : ''}</div>}
-                    {w.subscriptionStatus && <div className="text-[11px] text-text-muted">{w.subscriptionStatus}</div>}</td>
+                    {w.grant && <div className="text-caption text-text-muted">Beta ends {fmt(w.grant.endsAt)}{w.grant.extendedDays ? ` · +${w.grant.extendedDays}d` : ''}</div>}
+                    {w.subscriptionStatus && <div className="text-caption text-text-muted">{w.subscriptionStatus}</div>}</td>
                   <td className={td}><div className="text-text-muted">Onboarding: <span className="text-text-main">{w.onboarding.replace('_', ' ')}</span></div>
                     <div className="text-text-muted">Gmail: <span className="text-text-main">{w.gmailConnected ? 'Connected' : 'Not connected'}</span></div>
                     <div className="text-text-muted">Members: <span className="text-text-main">{w.counts.members}</span></div></td>
@@ -119,28 +119,28 @@ export default function PlatformAdminMonitor() {
                     <div className="text-text-muted whitespace-nowrap">{w.counts.conversations} conv · {w.counts.appointments} appts</div>
                     <div className="text-text-muted whitespace-nowrap">{w.counts.deals} deals · {w.counts.tasks} tasks · {w.counts.automationsActive} automations</div></td>
                   <td className={td}><div className="text-text-main">{w.ai.totalTokens.toLocaleString()} tok</div>
-                    <div className="text-[11px] text-text-muted">~${w.ai.estimatedCostUsd.toFixed(2)} est.</div></td>
+                    <div className="text-caption text-text-muted">~${w.ai.estimatedCostUsd.toFixed(2)} est.</div></td>
                   <td className={td}><div className="flex flex-wrap gap-1 max-w-[180px]">
                     {w.flags.length === 0 ? <span className="text-text-muted">—</span> : w.flags.map(f => (
-                      <span key={f} className="px-2 py-0.5 rounded-full border border-border bg-surface-hover text-[11px] text-text-main">{FLAG_LABEL[f] ?? f}</span>))}
+                      <span key={f} className="px-2 py-0.5 rounded-full border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] bg-surface-hover text-caption text-text-main">{FLAG_LABEL[f] ?? f}</span>))}
                   </div></td>
                   <td className={td}>{w.grant ? (
                     <div className="space-y-1.5 min-w-[170px]">
                       <input value={reason[w.grant.id] ?? ''} onChange={e => setReason(p => ({ ...p, [w.grant!.id]: e.target.value }))}
-                        placeholder="Extension reason" className={`${input} w-full !py-1.5 text-[12px]`} />
+                        placeholder="Extension reason" className={`${input} w-full !py-1.5 text-caption`} />
                       <div className="flex gap-1">
                         {[7, 14, 30].map(d => <button key={d} disabled={act.isPending}
                           onClick={() => act.mutate({ grantId: w.grant!.id, kind: 'extend', days: d })}
-                          className="px-2 py-1 rounded-[6px] border border-border text-[12px] text-text-main hover:bg-surface-hover disabled:opacity-50">+{d}d</button>)}
+                          className="px-2 py-1 rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-caption text-text-main  disabled:opacity-50">+{d}d</button>)}
                         <button disabled={act.isPending} onClick={() => { if (window.confirm(`Revoke beta access for ${w.name}?`)) act.mutate({ grantId: w.grant!.id, kind: 'revoke' }); }}
-                          className="px-2 py-1 rounded-[6px] border border-border text-[12px] text-red-400 hover:bg-surface-hover disabled:opacity-50">Revoke</button>
+                          className="px-2 py-1 rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-caption text-[var(--ds-danger)]  disabled:opacity-50">Revoke</button>
                       </div>
                     </div>) : <span className="text-text-muted">—</span>}</td>
                 </tr>))}
             </tbody>
           </table>
         </div>
-        <p className="text-[11px] text-text-muted">{q.data.notes.join(' ')} Updated {new Date(q.data.generatedAt).toLocaleString()}.</p>
+        <p className="text-caption text-text-muted">{q.data.notes.join(' ')} Updated {new Date(q.data.generatedAt).toLocaleString()}.</p>
       </>}
     </div>
   );

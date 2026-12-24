@@ -38,9 +38,9 @@ const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NZD', 'JPY', 'INR', 'MXN
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const inputCls =
-  'w-full px-3 py-2 bg-bg border border-border rounded-[6px] text-[13px] text-text-main focus:outline-none focus:border-primary';
+  'w-full px-3 py-2 bg-bg border border-border rounded-[var(--radius-control)] text-body text-text-main focus:outline-none focus:border-transparent';
 const labelCls =
-  'text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1.5';
+  'text-caption font-semibold text-text-muted uppercase tracking-wider block mb-1.5';
 
 interface FormState {
   businessName: string;
@@ -126,7 +126,7 @@ export default function BusinessConfigSettings() {
 
   if (isLoading || !form || !config) {
     return (
-      <div className="bg-surface border border-border rounded-[12px] p-6 text-[13px] text-text-muted">
+      <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-6 text-body text-text-muted">
         Loading business settings…
       </div>
     );
@@ -136,10 +136,10 @@ export default function BusinessConfigSettings() {
   const currencyOptions = [...new Set([form.currency, ...CURRENCIES])];
 
   return (
-    <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
+    <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
       <div className="px-6 py-5 border-b border-border bg-surface-hover/20">
-        <h3 className="text-[13px] font-bold text-text-main">Business</h3>
-        <p className="text-[12px] text-text-muted mt-0.5">
+        <h3 className="text-body font-semibold text-text-main">Business</h3>
+        <p className="text-caption text-text-muted mt-0.5">
           One set of business details for the whole platform — Today, calendar,
           booking pages and email all read these.
         </p>
@@ -170,7 +170,7 @@ export default function BusinessConfigSettings() {
                 <option key={tz} value={tz}>{tz.replace(/_/g, ' ')}</option>
               ))}
             </select>
-            <p className="text-[11px] text-text-muted mt-1">
+            <p className="text-caption text-text-muted mt-1">
               Defines “today” on the dashboard, calendar times, booking hours and the email send window.
             </p>
           </div>
@@ -196,38 +196,38 @@ export default function BusinessConfigSettings() {
                   onClick={() =>
                     set('days', open ? form.days.filter((d) => d !== day) : [...form.days, day].sort())
                   }
-                  className={`px-3 py-1.5 rounded-[6px] text-[12px] font-semibold border transition-colors ${
+                  className={`px-3 py-1.5 rounded-[var(--radius-control)] text-caption font-semibold border transition-colors ${
                     open
-                      ? 'bg-primary text-white border-primary'
-                      : 'bg-bg text-text-muted border-border hover:border-primary/40'
+                      ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent'
+                      : 'bg-bg  border-border hover:border-transparent'
                   }`}
                 >
                   {label}
                 </button>
               );
             })}
-            <span className="text-[12px] text-text-muted ml-2">from</span>
+            <span className="text-caption text-text-muted ml-2">from</span>
             <select
               value={form.startHour}
               onChange={(e) => set('startHour', Number(e.target.value))}
-              className="px-2 py-1.5 bg-bg border border-border rounded-[6px] text-[13px] text-text-main"
+              className="px-2 py-1.5 bg-bg border border-border rounded-[var(--radius-control)] text-body text-text-main"
             >
               {Array.from({ length: 24 }, (_, h) => (
                 <option key={h} value={h}>{h === 0 ? '12 AM' : h < 12 ? `${h} AM` : h === 12 ? '12 PM' : `${h - 12} PM`}</option>
               ))}
             </select>
-            <span className="text-[12px] text-text-muted">to</span>
+            <span className="text-caption text-text-muted">to</span>
             <select
               value={form.endHour}
               onChange={(e) => set('endHour', Number(e.target.value))}
-              className="px-2 py-1.5 bg-bg border border-border rounded-[6px] text-[13px] text-text-main"
+              className="px-2 py-1.5 bg-bg border border-border rounded-[var(--radius-control)] text-body text-text-main"
             >
               {Array.from({ length: 24 }, (_, i) => i + 1).map((h) => (
                 <option key={h} value={h}>{h === 24 ? '12 AM' : h < 12 ? `${h} AM` : h === 12 ? '12 PM' : `${h - 12} PM`}</option>
               ))}
             </select>
           </div>
-          <p className="text-[11px] text-text-muted mt-1">
+          <p className="text-caption text-text-muted mt-1">
             Your default booking link takes bookings on these days and hours.
           </p>
         </div>
@@ -252,7 +252,7 @@ export default function BusinessConfigSettings() {
             </div>
           </div>
         ) : (
-          <p className="text-[12px] text-text-muted">
+          <p className="text-caption text-text-muted">
             Sender name, reply-to email, website and phone come from your email
             business profile — set that up in Email Marketing → Create with AI
             and they will be editable here too.
@@ -263,7 +263,7 @@ export default function BusinessConfigSettings() {
           <button
             onClick={() => save.mutate()}
             disabled={save.isPending}
-            className="flex items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-[8px] text-[13px] font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity shadow-sm shadow-primary/20"
+            className="flex items-center gap-2 px-5 py-2.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity  shadow-primary/20"
           >
             {save.isPending ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             Save Business Settings

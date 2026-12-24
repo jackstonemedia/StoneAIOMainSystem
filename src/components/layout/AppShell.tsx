@@ -121,7 +121,8 @@ export default function AppShell() {
              !location.pathname.startsWith('/admin') &&
              !location.pathname.startsWith('/ads') &&
              !location.pathname.startsWith('/dashboard') &&
-             !location.pathname.startsWith('/assistant') && (
+             !location.pathname.startsWith('/assistant') &&
+             !location.pathname.startsWith('/settings') && (
               <TopBar 
                 onOpenCommandPalette={() => setCommandPaletteOpen(true)}
                 onOpenNotifications={() => setNotificationPanelOpen(true)}

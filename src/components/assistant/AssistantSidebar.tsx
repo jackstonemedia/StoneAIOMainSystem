@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, KeyboardEvent } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Search, Pin, Trash2, Edit3, MoreHorizontal,
-  Settings, Loader2, Folder, Archive,
+  Settings, Loader2, Folder,
   Brain, CalendarClock, ShieldCheck, ChevronDown, Check,
   Layers
 } from 'lucide-react';
@@ -30,7 +30,7 @@ export function AssistantSidebar({
   conversations,
   activeConversationId,
   streamingConversationId,
-  onNewChat,
+
   onRenameChat,
   onTogglePin,
   onDeleteChat,
@@ -132,7 +132,7 @@ export function AssistantSidebar({
   }
 
   return (
-    <aside className="w-[220px] md:w-[240px] h-full flex flex-col border-l border-r border-border bg-surface shrink-0 select-none font-inter overflow-hidden">
+    <aside className="w-[220px] md:w-[240px] h-full flex flex-col border-r border-[var(--sidebar-border)] bg-[var(--sidebar-bg)] shrink-0 select-none  overflow-hidden">
       {/* Top Header: Search Chats at the very top */}
       <div className="p-2.5 border-b border-border">
         <div className="relative">
@@ -146,7 +146,7 @@ export function AssistantSidebar({
             }}
             placeholder="Search chats..."
             aria-label="Search chats"
-            className="w-full pl-8 pr-2.5 py-1.5 rounded-lg text-[12px] bg-bg text-text-main placeholder:text-text-muted border border-border outline-none focus:border-border transition-colors"
+            className="w-full pl-8 pr-2.5 py-1.5 rounded-[var(--radius-control)] text-caption bg-bg text-text-main placeholder:text-text-muted border border-border outline-none focus:border-border transition-colors"
           />
         </div>
       </div>
@@ -156,7 +156,7 @@ export function AssistantSidebar({
         <button
           type="button"
           onClick={() => navigate('/assistant/projects')}
-          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md transition-colors text-left ${
+          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[var(--radius-control)] transition-colors text-left ${
             location.pathname.startsWith('/assistant/projects')
               ? 'bg-surface text-text-main font-semibold'
               : 'text-text-main hover:text-text-main hover:bg-surface'
@@ -168,7 +168,7 @@ export function AssistantSidebar({
         <button
           type="button"
           onClick={() => navigate('/assistant/scheduled')}
-          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md transition-colors text-left ${
+          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[var(--radius-control)] transition-colors text-left ${
             location.pathname.startsWith('/assistant/scheduled')
               ? 'bg-surface text-text-main font-semibold'
               : 'text-text-main hover:text-text-main hover:bg-surface'
@@ -180,7 +180,7 @@ export function AssistantSidebar({
         <button
           type="button"
           onClick={() => navigate('/assistant/activity')}
-          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md transition-colors text-left ${
+          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[var(--radius-control)] transition-colors text-left ${
             location.pathname.startsWith('/assistant/activity')
               ? 'bg-surface text-text-main font-semibold'
               : 'text-text-main hover:text-text-main hover:bg-surface'
@@ -192,7 +192,7 @@ export function AssistantSidebar({
         <button
           type="button"
           onClick={() => navigate('/assistant/artifacts')}
-          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md transition-colors text-left ${
+          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[var(--radius-control)] transition-colors text-left ${
             location.pathname.startsWith('/assistant/artifacts')
               ? 'bg-surface text-text-main font-semibold'
               : 'text-text-main hover:text-text-main hover:bg-surface'
@@ -207,8 +207,8 @@ export function AssistantSidebar({
         {/* Pinned Section */}
         {pinnedList.length > 0 && (
           <div>
-            <div className="px-2 pb-0.5 pt-1 font-medium text-[10px] uppercase tracking-wider text-text-muted/60 flex items-center gap-1.5">
-              <Pin className="w-2.5 h-2.5 text-primary/70" />
+            <div className="px-2 pb-0.5 pt-1 font-medium text-caption uppercase tracking-wider text-text-muted/60 flex items-center gap-1.5">
+              <Pin className="w-2.5 h-2.5 text-text-main/70" />
               <span>Pinned</span>
             </div>
             <div className="space-y-0.5">
@@ -241,7 +241,7 @@ export function AssistantSidebar({
           if (list.length === 0) return null;
           return (
             <div key={groupTitle}>
-              <div className="px-2 pb-0.5 pt-1 font-medium text-[10px] uppercase tracking-wider text-text-muted/60">
+              <div className="px-2 pb-0.5 pt-1 font-medium text-caption uppercase tracking-wider text-text-muted/60">
                 {groupTitle}
               </div>
               <div className="space-y-0.5">
@@ -275,7 +275,7 @@ export function AssistantSidebar({
           <div className="pt-1.5 pb-2 px-1">
             {showAllOlder ? (
               <div className="space-y-0.5">
-                <div className="px-2 pb-0.5 pt-1 font-medium text-[10px] uppercase tracking-wider text-text-muted/60">
+                <div className="px-2 pb-0.5 pt-1 font-medium text-caption uppercase tracking-wider text-text-muted/60">
                   Older
                 </div>
                 {olderList.map((convo) => (
@@ -301,7 +301,7 @@ export function AssistantSidebar({
                 <button
                   type="button"
                   onClick={() => setShowAllOlder(false)}
-                  className="w-full text-center py-1 text-[11px] text-text-main hover:text-text-main transition-colors cursor-pointer"
+                  className="w-full text-center py-1 text-caption text-text-main hover:text-text-main transition-colors cursor-pointer"
                 >
                   Show fewer
                 </button>
@@ -310,7 +310,7 @@ export function AssistantSidebar({
               <button
                 type="button"
                 onClick={() => setShowAllOlder(true)}
-                className="w-full flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-surface hover:bg-surface text-[11px] text-text-main hover:text-text-main transition-colors cursor-pointer border border-border"
+                className="w-full flex items-center justify-between py-1.5 px-2.5 rounded-[var(--radius-control)] bg-surface hover:bg-surface text-caption text-text-main hover:text-text-main transition-colors cursor-pointer border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)]"
               >
                 <span>View all ({olderList.length} older)</span>
                 <ChevronDown className="w-3 h-3 text-text-main" />
@@ -324,7 +324,7 @@ export function AssistantSidebar({
             <button
               type="button"
               onClick={onLoadMore}
-              className="text-xs text-primary hover:underline px-2 py-1 font-medium"
+              className="text-xs text-text-main hover:underline px-2 py-1 font-medium"
             >
               Load more
             </button>
@@ -340,16 +340,16 @@ export function AssistantSidebar({
             <button
               type="button"
               onClick={() => setModeDropdownOpen(!modeDropdownOpen)}
-              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-[11px] font-medium text-text-main hover:text-text-main hover:bg-surface transition-colors"
+              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[var(--radius-control)] text-caption font-medium text-text-main hover:text-text-main hover:bg-surface transition-colors"
             >
               <div className="flex items-center gap-2 min-w-0">
                 <span
                   className={`w-2 h-2 rounded-full shrink-0 ${
                     mode === 'full'
-                      ? 'bg-amber-400'
+                      ? 'bg-[var(--ds-button-bg)]'
                       : mode === 'draft'
-                      ? 'bg-blue-400'
-                      : 'bg-emerald-400'
+                      ? 'bg-[var(--accent-blue)]'
+                      : 'bg-[var(--ds-button-bg)]'
                   }`}
                 />
                 <span className="truncate capitalize">{mode === 'full' ? 'Full Autonomy' : mode === 'draft' ? 'Draft Mode' : 'Read-Only'}</span>
@@ -358,7 +358,7 @@ export function AssistantSidebar({
             </button>
 
             {modeDropdownOpen && (
-              <div className="absolute bottom-full left-0 right-0 mb-1 rounded-xl bg-surface border border-border shadow-xl p-1 z-50 text-[11px] animate-in fade-in zoom-in-95">
+              <div className="absolute bottom-full left-0 right-0 mb-1 rounded-[var(--radius-panel)] bg-surface border border-border  p-1 z-50 text-caption animate-in fade-in zoom-in-95">
                 {(['read_only', 'draft', 'full'] as const).map((m) => (
                   <button
                     key={m}
@@ -367,14 +367,14 @@ export function AssistantSidebar({
                       onModeChange(m);
                       setModeDropdownOpen(false);
                     }}
-                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-colors ${
+                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-[var(--radius-control)] text-left transition-colors ${
                       mode === m ? 'bg-surface text-text-main font-semibold' : 'text-text-main hover:text-text-main hover:bg-surface'
                     }`}
                   >
                     <div className="flex items-center gap-2">
                       <span
                         className={`w-2 h-2 rounded-full ${
-                          m === 'full' ? 'bg-amber-400' : m === 'draft' ? 'bg-blue-400' : 'bg-emerald-400'
+                          m === 'full' ? 'bg-[var(--ds-button-bg)]' : m === 'draft' ? 'bg-[var(--accent-blue)]' : 'bg-[var(--ds-button-bg)]'
                         }`}
                       />
                       <span>{m === 'full' ? 'Full Autonomy' : m === 'draft' ? 'Draft' : 'Read-Only'}</span>
@@ -391,7 +391,7 @@ export function AssistantSidebar({
         <button
           type="button"
           onClick={() => navigate('/assistant/memory')}
-          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-[11px] font-medium transition-colors ${
+          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[var(--radius-control)] text-caption font-medium transition-colors ${
             location.pathname.startsWith('/assistant/memory')
               ? 'bg-surface text-text-main font-semibold'
               : 'text-text-main hover:text-text-main hover:bg-surface'
@@ -405,7 +405,7 @@ export function AssistantSidebar({
         <button
           type="button"
           onClick={() => navigate('/assistant/settings')}
-          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-[11px] font-medium transition-colors ${
+          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[var(--radius-control)] text-caption font-medium transition-colors ${
             location.pathname.startsWith('/assistant/settings')
               ? 'bg-surface text-text-main font-semibold'
               : 'text-text-main hover:text-text-main hover:bg-surface'
@@ -418,14 +418,14 @@ export function AssistantSidebar({
 
       {/* Delete Confirmation Dialog (Spec Section 1.2) */}
       {deleteDialogId && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4 animate-in fade-in">
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="delete-dialog-title"
-            className="w-full max-w-sm rounded-2xl bg-surface border border-border p-5 shadow-xl space-y-4"
+            className="w-full max-w-sm rounded-[var(--radius-panel)] bg-surface border border-border p-5  space-y-4"
           >
-            <h3 id="delete-dialog-title" className="text-base font-semibold text-text-main">
+            <h3 id="delete-dialog-title" className="text-body-lg font-semibold text-text-main">
               Delete this chat?
             </h3>
             <p className="text-xs text-text-main leading-relaxed">
@@ -436,7 +436,7 @@ export function AssistantSidebar({
                 ref={deleteCancelBtnRef}
                 type="button"
                 onClick={() => setDeleteDialogId(null)}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-medium border border-border text-text-main hover:text-text-main hover:bg-surface transition-colors"
+                className="px-3.5 py-1.5 rounded-[var(--radius-control)] text-xs font-medium border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-text-main hover:text-text-main hover:bg-surface transition-colors"
               >
                 Cancel
               </button>
@@ -447,7 +447,7 @@ export function AssistantSidebar({
                   setDeleteDialogId(null);
                   await onDeleteChat(idToDelete);
                 }}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-rose-600 text-white hover:bg-rose-700 transition-colors shadow-sm"
+                className="px-3.5 py-1.5 rounded-[var(--radius-control)] text-xs font-medium bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-bg)] transition-colors "
               >
                 Delete
               </button>
@@ -519,7 +519,7 @@ function ConversationRow({
           onChange={(e) => setEditTitle(e.target.value)}
           onBlur={onEditSave}
           onKeyDown={onEditKeyDown}
-          className="w-full px-2 py-1 text-xs rounded bg-bg border border-primary text-text-main outline-none"
+          className="w-full px-2 py-1 text-xs rounded bg-bg border border-transparent text-text-main outline-none"
         />
       </div>
     );
@@ -527,16 +527,16 @@ function ConversationRow({
 
   return (
     <div
-      className={`group relative flex items-center justify-between px-2 py-1.5 rounded-lg cursor-pointer transition-colors ${
+      className={`group relative flex items-center justify-between px-2 py-1.5 rounded-[var(--radius-control)] cursor-pointer transition-colors ${
         isActive
-          ? 'bg-surface text-text-main font-medium border border-border shadow-xs'
+          ? 'bg-surface text-text-main font-medium border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] '
           : 'text-text-main hover:text-text-main hover:bg-surface border border-transparent'
       }`}
       onClick={onClick}
     >
       <div className="flex items-center gap-1.5 truncate pr-2">
         {isStreaming ? (
-          <Loader2 className="w-3 h-3 animate-spin text-primary shrink-0" />
+          <Loader2 className="w-3 h-3 animate-spin text-text-main shrink-0" />
         ) : convo.pinnedAt ? (
           <Pin className="w-2.5 h-2.5 text-text-muted/60 shrink-0 rotate-45" />
         ) : null}
@@ -560,11 +560,11 @@ function ConversationRow({
         </button>
 
         {menuOpen && (
-          <div className="absolute right-0 top-full mt-1 w-36 rounded-xl bg-surface border border-border shadow-xl p-1 z-50 animate-in fade-in zoom-in-95 text-xs">
+          <div className="absolute right-0 top-full mt-1 w-36 rounded-[var(--radius-panel)] bg-surface border border-border  p-1 z-50 animate-in fade-in zoom-in-95 text-xs">
             <button
               type="button"
               onClick={onStartRename}
-              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-surface text-left text-text-main hover:text-text-main"
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[var(--radius-control)] hover:bg-surface text-left text-text-main hover:text-text-main"
             >
               <Edit3 className="w-3.5 h-3.5 opacity-70" />
               <span>Rename</span>
@@ -575,7 +575,7 @@ function ConversationRow({
                 setMenuOpen(false);
                 onTogglePin();
               }}
-              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-surface text-left text-text-main hover:text-text-main"
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[var(--radius-control)] hover:bg-surface text-left text-text-main hover:text-text-main"
             >
               <Pin className="w-3.5 h-3.5 opacity-70" />
               <span>{convo.pinnedAt ? 'Unpin' : 'Pin'}</span>
@@ -586,7 +586,7 @@ function ConversationRow({
                 setMenuOpen(false);
                 onOpenDelete();
               }}
-              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-rose-500/10 text-rose-500 text-left"
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[var(--radius-control)] hover:bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] text-left"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Delete</span>

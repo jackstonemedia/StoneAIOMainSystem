@@ -69,8 +69,8 @@ export default function FeedbackSettings() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-[18px] font-bold text-text-main mb-0.5">Feedback</h2>
-        <p className="text-[13px] text-text-muted">
+        <h2 className="text-title font-semibold text-text-main mb-0.5">Feedback</h2>
+        <p className="text-body text-text-muted">
           Feedback, bug reports, and support notes submitted in this workspace. Triage them here —
           closing the loop with the person who sent it is what earns the next report.
         </p>
@@ -81,10 +81,10 @@ export default function FeedbackSettings() {
           <button
             key={f.id || 'all'}
             onClick={() => setStatusFilter(f.id)}
-            className={`px-3 py-1.5 rounded-[7px] text-[12px] font-semibold border transition-colors ${
+            className={`px-3 py-1.5 rounded-[var(--radius-control)] text-caption font-semibold border transition-colors ${
               statusFilter === f.id
-                ? 'bg-primary/10 text-primary border-primary/20'
-                : 'text-text-muted border-border hover:bg-surface-hover hover:text-text-main'
+                ? 'bg-[var(--ds-selected)] text-text-main border-transparent'
+                : ' border-border  hover:text-text-main'
             }`}
           >
             {f.label}
@@ -92,23 +92,23 @@ export default function FeedbackSettings() {
         ))}
       </div>
 
-      <div className="bg-surface border border-border rounded-[12px] overflow-hidden divide-y divide-border/60">
-        {isLoading && <p className="px-6 py-6 text-[13px] text-text-muted">Loading feedback…</p>}
+      <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden divide-y divide-border/60">
+        {isLoading && <p className="px-6 py-6 text-body ">Loading feedback…</p>}
         {isError && (
           <div className="px-6 py-6">
-            <p className="text-[13px] text-red-400">{(error as Error)?.message || 'Could not load feedback.'}</p>
-            <button onClick={() => refetch()} className="mt-2 text-[12px] font-semibold text-primary hover:opacity-80">Retry</button>
+            <p className="text-body text-[var(--ds-danger)]">{(error as Error)?.message || 'Could not load feedback.'}</p>
+            <button onClick={() => refetch()} className="mt-2 text-caption font-semibold text-text-main hover:opacity-80">Retry</button>
           </div>
         )}
         {!isLoading && !isError && items.length === 0 && (
-          <p className="px-6 py-6 text-[13px] text-text-muted">
+          <p className="px-6 py-6 text-body ">
             No {statusFilter ? `${statusFilter} ` : ''}feedback yet. Items submitted from the in-app feedback button land here.
           </p>
         )}
         {items.map((item) => (
           <div key={item.id} className="px-6 py-4">
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-              <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 uppercase tracking-wider">
+            <div className="flex flex-wrap items-center gap-2 text-caption font-semibold">
+              <span className="px-2 py-0.5 rounded-full bg-[var(--ds-selected)] text-text-main border border-transparent uppercase tracking-wider">
                 {KIND_LABEL[item.kind] ?? item.kind}
               </span>
               <span className="text-text-muted uppercase tracking-wider">{item.source === 'discord' ? 'From Discord' : 'In app'}</span>
@@ -121,7 +121,7 @@ export default function FeedbackSettings() {
                   value={item.status}
                   disabled={setStatus.isPending}
                   onChange={(e) => setStatus.mutate({ id: item.id, status: e.target.value as FeedbackItem['status'] })}
-                  className="px-2 py-1 rounded-[6px] border border-border bg-bg text-[12px] text-text-main capitalize"
+                  className="px-2 py-1 rounded-[var(--radius-control)] border border-border bg-bg text-caption text-text-main capitalize"
                 >
                   <option value="open">Open</option>
                   <option value="triaged">Triaged</option>
@@ -129,7 +129,7 @@ export default function FeedbackSettings() {
                 </select>
               </label>
             </div>
-            <p className="text-[13px] text-text-main mt-2 whitespace-pre-wrap">{item.body}</p>
+            <p className="text-body text-text-main mt-2 whitespace-pre-wrap">{item.body}</p>
           </div>
         ))}
       </div>

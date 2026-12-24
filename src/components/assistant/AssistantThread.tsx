@@ -151,7 +151,7 @@ export function AssistantThread({
     >
       {/* Temporary Chat Notice Banner */}
       {isTemporary && (
-        <div className="max-w-3xl mx-auto px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-xs flex items-center gap-2 select-none shadow-sm">
+        <div className="max-w-3xl mx-auto px-4 py-2.5 rounded-[var(--radius-panel)] bg-[var(--ds-warning-bg)] border border-transparent text-[var(--ds-warning)] dark:text-[var(--ds-warning)] text-xs flex items-center gap-2 select-none ">
           <ShieldAlert className="w-4 h-4 shrink-0" />
           <span>Temporary chat. This conversation won’t be saved.</span>
         </div>
@@ -168,7 +168,7 @@ export function AssistantThread({
               <div key={m.id} className="flex justify-end w-full group">
                 <div className="max-w-[80%] space-y-1.5">
                   {editingMessageId === m.id ? (
-                    <div className="p-3 rounded-2xl bg-surface-hover/80 border border-border/60 space-y-2">
+                    <div className="p-3 rounded-[var(--radius-panel)] bg-surface-hover/80 border border-border/60 space-y-2">
                       <textarea
                         value={editInput}
                         onChange={(e) => setEditInput(e.target.value)}
@@ -179,14 +179,14 @@ export function AssistantThread({
                         <button
                           type="button"
                           onClick={() => setEditingMessageId(null)}
-                          className="px-2.5 py-1 rounded border border-border/50 text-text-muted hover:text-text-main"
+                          className="px-2.5 py-1 rounded border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)]  hover:text-text-main"
                         >
                           Cancel
                         </button>
                         <button
                           type="button"
                           onClick={() => handleConfirmEdit(m.id)}
-                          className="px-2.5 py-1 rounded bg-primary text-white hover:opacity-90 font-medium"
+                          className="px-2.5 py-1 rounded bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:opacity-90 font-medium"
                         >
                           Send
                         </button>
@@ -194,7 +194,7 @@ export function AssistantThread({
                     </div>
                   ) : (
                     <>
-                      <div className="px-4 py-2.5 rounded-2xl bg-surface-hover text-text-main text-[14.5px] leading-relaxed shadow-sm space-y-2">
+                      <div className="px-4 py-2.5 rounded-[var(--radius-panel)] bg-surface-hover text-text-main text-[14.5px] leading-relaxed  space-y-2">
                         {Array.isArray(m.parts) &&
                           m.parts.map((p, idx) =>
                             p.type === 'image' && p.data ? (
@@ -202,7 +202,7 @@ export function AssistantThread({
                                 key={idx}
                                 src={p.data as string}
                                 alt={(p.name as string) || 'Attachment'}
-                                className="max-w-[280px] max-h-[200px] object-cover rounded-lg border border-white/20"
+                                className="max-w-[280px] max-h-[200px] object-cover rounded-[var(--radius-control)] border border-white/20"
                               />
                             ) : null
                           )}
@@ -217,7 +217,7 @@ export function AssistantThread({
                           aria-label="Copy message"
                           className="p-1 rounded hover:bg-surface-hover hover:text-text-main transition-colors"
                         >
-                          {copiedId === m.id ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedId === m.id ? <Check className="w-3.5 h-3.5 text-[var(--ds-success)]" /> : <Copy className="w-3.5 h-3.5" />}
                         </button>
                         <button
                           type="button"
@@ -250,7 +250,7 @@ export function AssistantThread({
           return (
             <div key={m.id} className="w-full space-y-1.5 group">
               {isStopped && (
-                <span className="text-[11px] font-normal text-text-muted px-1.5 py-0.5 rounded bg-surface-hover border border-border/40 inline-block mb-1">
+                <span className="text-caption font-normal  px-1.5 py-0.5 rounded bg-surface-hover border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)]/40 inline-block mb-1">
                   Stopped
                 </span>
               )}
@@ -267,8 +267,8 @@ export function AssistantThread({
                   }
                   className="inline-flex items-center gap-1.5 text-[11.5px] text-text-main hover:text-text-main transition-colors cursor-pointer"
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary/70" />
-                  <span className="font-serif italic">Thought for 2s</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--ds-selected)]" />
+                  <span className=" italic">Thought for 2s</span>
                   <ChevronDown className={`w-3 h-3 transition-transform duration-200 ${isThoughtExpanded ? 'rotate-180' : ''}`} />
                 </button>
 
@@ -277,7 +277,7 @@ export function AssistantThread({
                   <button
                     type="button"
                     onClick={() => onOpenArtifact({ title: artifactTitle, content: text, type: artifactType })}
-                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-surface hover:bg-surface-hover border border-border text-[11px] text-primary hover:text-primary/90 transition-colors cursor-pointer shadow-xs"
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--radius-control)] bg-surface  border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-caption text-text-main hover:text-text-main/90 transition-colors cursor-pointer "
                   >
                     <Layers className="w-3 h-3" />
                     <span>Open in Artifacts ↗</span>
@@ -287,8 +287,8 @@ export function AssistantThread({
 
               {/* Expanded Thinking Process Drawer */}
               {isThoughtExpanded && (
-                <div className="mb-2.5 p-3 rounded-xl bg-surface border border-border text-xs font-mono text-text-main space-y-1.5 animate-in fade-in duration-150">
-                  <div className="flex items-center gap-1.5 text-primary text-[11px] font-medium uppercase tracking-wider">
+                <div className="mb-2.5 p-3 rounded-[var(--radius-panel)] bg-surface border border-border text-xs font-mono text-text-main space-y-1.5 animate-in fade-in duration-150">
+                  <div className="flex items-center gap-1.5 text-text-main text-caption font-medium uppercase tracking-wider">
                     <Sparkles className="w-3 h-3" />
                     <span>Reasoning & Analysis Steps</span>
                   </div>
@@ -298,7 +298,7 @@ export function AssistantThread({
                 </div>
               )}
 
-              <div className="text-text-main text-[14px] leading-relaxed">
+              <div className="text-text-main text-body-lg leading-relaxed">
                 <MarkdownRenderer content={text} />
               </div>
 
@@ -308,9 +308,9 @@ export function AssistantThread({
                   type="button"
                   onClick={() => handleCopy(m.id, text)}
                   aria-label="Copy message"
-                  className="p-1.5 rounded-lg hover:bg-surface-hover hover:text-text-main transition-colors"
+                  className="p-1.5 rounded-[var(--radius-control)] hover:bg-surface-hover hover:text-text-main transition-colors"
                 >
-                  {copiedId === m.id ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedId === m.id ? <Check className="w-3.5 h-3.5 text-[var(--ds-success)]" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
 
                 <button
@@ -318,8 +318,8 @@ export function AssistantThread({
                   onClick={() => handleToggleSpeak(m.id, text)}
                   aria-label={speakingMessageId === m.id ? 'Stop reading' : 'Read aloud'}
                   title={speakingMessageId === m.id ? 'Stop' : 'Read aloud'}
-                  className={`p-1.5 rounded-lg hover:bg-surface-hover hover:text-text-main transition-colors ${
-                    speakingMessageId === m.id ? 'text-primary animate-pulse' : ''
+                  className={`p-1.5 rounded-[var(--radius-control)] hover:bg-surface-hover hover:text-text-main transition-colors ${
+                    speakingMessageId === m.id ? 'text-text-main animate-pulse' : ''
                   }`}
                 >
                   {speakingMessageId === m.id ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
@@ -330,7 +330,7 @@ export function AssistantThread({
                     type="button"
                     onClick={onRegenerate}
                     aria-label="Regenerate reply"
-                    className="p-1.5 rounded-lg hover:bg-surface-hover hover:text-text-main transition-colors"
+                    className="p-1.5 rounded-[var(--radius-control)] hover:bg-surface-hover hover:text-text-main transition-colors"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                   </button>
@@ -340,8 +340,8 @@ export function AssistantThread({
                   type="button"
                   onClick={() => onFeedback(m.id, 'up')}
                   aria-label="Thumbs up"
-                  className={`p-1.5 rounded-lg hover:bg-surface-hover hover:text-text-main transition-colors ${
-                    m.feedback?.rating === 'up' ? 'text-primary font-semibold' : ''
+                  className={`p-1.5 rounded-[var(--radius-control)] hover:bg-surface-hover hover:text-text-main transition-colors ${
+                    m.feedback?.rating === 'up' ? 'text-text-main font-semibold' : ''
                   }`}
                 >
                   <ThumbsUp className="w-3.5 h-3.5" />
@@ -357,8 +357,8 @@ export function AssistantThread({
                     }
                   }}
                   aria-label="Thumbs down"
-                  className={`p-1.5 rounded-lg hover:bg-surface-hover hover:text-text-main transition-colors ${
-                    m.feedback?.rating === 'down' ? 'text-rose-500 font-semibold' : ''
+                  className={`p-1.5 rounded-[var(--radius-control)] hover:bg-surface-hover hover:text-text-main transition-colors ${
+                    m.feedback?.rating === 'down' ? 'text-[var(--ds-danger)] font-semibold' : ''
                   }`}
                 >
                   <ThumbsDown className="w-3.5 h-3.5" />
@@ -367,20 +367,20 @@ export function AssistantThread({
 
               {/* Optional Feedback Comment Box */}
               {feedbackPromptId === m.id && (
-                <div className="mt-2 p-2.5 rounded-xl border border-border bg-bg-card space-y-2 max-w-sm animate-in fade-in text-xs">
+                <div className="mt-2 p-2.5 rounded-[var(--radius-panel)] border border-border bg-surface space-y-2 max-w-sm animate-in fade-in text-xs">
                   <p className="font-medium text-text-main">What could have been better?</p>
                   <textarea
                     value={feedbackComment}
                     onChange={(e) => setFeedbackComment(e.target.value)}
                     placeholder="Optional feedback..."
                     rows={2}
-                    className="w-full p-2 text-xs rounded-lg bg-surface-hover/50 border border-border/50 text-text-main outline-none"
+                    className="w-full p-2 text-xs rounded-[var(--radius-control)] bg-bg border border-border/50 text-text-main outline-none"
                   />
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setFeedbackPromptId(null)}
-                      className="px-2.5 py-1 rounded text-text-muted hover:text-text-main"
+                      className="px-2.5 py-1 rounded  hover:text-text-main"
                     >
                       Skip
                     </button>
@@ -391,7 +391,7 @@ export function AssistantThread({
                         setFeedbackPromptId(null);
                         setFeedbackComment('');
                       }}
-                      className="px-2.5 py-1 rounded bg-primary text-white font-medium hover:opacity-90"
+                      className="px-2.5 py-1 rounded bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] font-medium hover:opacity-90"
                     >
                       Submit
                     </button>
@@ -412,16 +412,16 @@ export function AssistantThread({
                 onClick={() => setIsThinkingExpanded(!isThinkingExpanded)}
                 className="inline-flex items-center gap-1.5 text-xs text-text-main hover:text-text-main transition-colors cursor-pointer"
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-                <span className="font-serif italic">
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--ds-button-bg)] animate-pulse" />
+                <span className=" italic">
                   {streamingText ? `Thought for ${Math.max(1, thinkingSeconds)}s` : `Thinking... (${thinkingSeconds}s)`}
                 </span>
                 <ChevronDown className={`w-3 h-3 transition-transform duration-200 ${isThinkingExpanded ? 'rotate-180' : ''}`} />
               </button>
 
               {isThinkingExpanded && (
-                <div className="mt-1.5 p-3 rounded-xl bg-surface border border-border text-xs font-mono text-text-main space-y-1.5 animate-in fade-in duration-150">
-                  <div className="flex items-center gap-1.5 text-primary text-[11px] font-medium uppercase tracking-wider">
+                <div className="mt-1.5 p-3 rounded-[var(--radius-panel)] bg-surface border border-border text-xs font-mono text-text-main space-y-1.5 animate-in fade-in duration-150">
+                  <div className="flex items-center gap-1.5 text-text-main text-caption font-medium uppercase tracking-wider">
                     <Sparkles className="w-3 h-3" />
                     <span>Real-time Thought Process</span>
                   </div>
@@ -433,7 +433,7 @@ export function AssistantThread({
             </div>
 
             {streamingText && (
-              <div className="text-text-main text-[14px] leading-relaxed" aria-live="polite">
+              <div className="text-text-main text-body-lg leading-relaxed" aria-live="polite">
                 <MarkdownRenderer content={streamingText} />
                 <span className="inline-block w-1.5 h-4 ml-1 bg-text-muted/60 animate-pulse align-middle" />
               </div>
@@ -443,7 +443,7 @@ export function AssistantThread({
 
         {/* Inline Error Bubble */}
         {lastError && (
-          <div className="p-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs flex items-start justify-between gap-3 animate-in fade-in">
+          <div className="p-3.5 rounded-[var(--radius-panel)] border border-transparent bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] dark:text-[var(--ds-danger)] text-xs flex items-start justify-between gap-3 animate-in fade-in">
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{lastError.message}</span>
@@ -452,7 +452,7 @@ export function AssistantThread({
               <button
                 type="button"
                 onClick={onRetryError}
-                className="px-2.5 py-1 rounded font-medium bg-rose-600 text-white hover:bg-rose-700 transition-colors shadow-sm shrink-0"
+                className="px-2.5 py-1 rounded font-medium bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-bg)] transition-colors  shrink-0"
               >
                 Try again
               </button>
@@ -483,7 +483,7 @@ export function AssistantThread({
           type="button"
           onClick={scrollToBottom}
           aria-label="Jump to latest"
-          className="fixed bottom-24 left-1/2 -translate-x-1/2 w-7 h-7 rounded-full bg-surface-hover border border-border shadow-lg flex items-center justify-center text-text-main hover:text-text-main hover:bg-surface-hover transition-all z-20 cursor-pointer"
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 w-7 h-7 rounded-full bg-surface-hover border border-border  flex items-center justify-center text-text-main hover:text-text-main hover:bg-surface-hover transition-all z-20 cursor-pointer"
         >
           <ArrowDown className="w-4 h-4" />
         </button>

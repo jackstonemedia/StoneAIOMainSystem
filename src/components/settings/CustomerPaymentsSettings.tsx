@@ -84,26 +84,26 @@ export default function CustomerPaymentsSettings() {
   const busy = openLink.isPending;
 
   return (
-    <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
+    <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
       <div className="flex items-center gap-4 px-5 py-4">
-        <div className="w-9 h-9 rounded-[8px] flex items-center justify-center shrink-0 bg-violet-400/10">
-          <CreditCard className="w-4.5 h-4.5 text-violet-400" />
+        <div className="w-9 h-9 rounded-[var(--radius-control)] flex items-center justify-center shrink-0 bg-[var(--primary-light)]">
+          <CreditCard className="w-4.5 h-4.5 text-[var(--accent-blue)]" />
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[14px] font-bold text-text-main">Customer payments (Stripe)</span>
+            <span className="text-body-lg font-semibold text-text-main">Customer payments (Stripe)</span>
             {routing && (
-              <span className={`flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+              <span className={`flex items-center gap-1 text-caption font-semibold px-2 py-0.5 rounded-full ${
                 routing.state === 'ready'
-                  ? 'text-emerald-400 bg-emerald-400/10'
-                  : 'text-amber-300 bg-amber-400/10'
+                  ? 'text-[var(--ds-success)] bg-[var(--ds-success-bg)]'
+                  : 'text-[var(--ds-warning)] bg-[var(--ds-warning-bg)]'
               }`}>
                 {routing.state === 'ready' && <CheckCircle2 className="w-2.5 h-2.5" />}
                 {STATE_LABEL[routing.state]}
               </span>
             )}
           </div>
-          <p className="text-[12px] text-text-muted mt-0.5">
+          <p className="text-caption text-text-muted mt-0.5">
             {status.isLoading
               ? 'Checking payout status…'
               : status.isError
@@ -115,7 +115,7 @@ export default function CustomerPaymentsSettings() {
                   : routing?.message}
           </p>
           {routing?.stripeAccountId && (
-            <p className="text-[11px] text-text-muted mt-1">
+            <p className="text-caption text-text-muted mt-1">
               Charges {routing.chargesEnabled ? 'enabled' : 'not enabled yet'} · Payouts{' '}
               {routing.payoutsEnabled ? 'enabled' : 'not enabled yet'}
             </p>
@@ -129,7 +129,7 @@ export default function CustomerPaymentsSettings() {
               type="button"
               disabled={busy}
               onClick={() => openLink.mutate('/api/billing/connect/onboarding-link')}
-              className="flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-[13px] font-bold shadow-md transition-all disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-2 px-5 py-2.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-[var(--radius-panel)] text-body font-semibold  transition-all disabled:opacity-50 cursor-pointer"
             >
               {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
               {routing.state === 'not_connected' ? 'Connect Stripe payouts' : 'Finish Stripe setup'}
@@ -141,7 +141,7 @@ export default function CustomerPaymentsSettings() {
                 type="button"
                 disabled={busy}
                 onClick={() => openLink.mutate('/api/billing/connect/dashboard-link')}
-                className="flex items-center gap-2 px-4 py-2.5 bg-surface hover:bg-surface-hover border border-border text-text-main rounded-xl text-[13px] font-bold transition-all disabled:opacity-50 cursor-pointer"
+                className="flex items-center gap-2 px-4 py-2.5 bg-surface  border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-text-main rounded-[var(--radius-panel)] text-body font-semibold transition-all disabled:opacity-50 cursor-pointer"
               >
                 <ExternalLink className="w-4 h-4" /> Open Stripe dashboard
               </button>
@@ -155,13 +155,13 @@ export default function CustomerPaymentsSettings() {
                   });
                   if (fresh) qc.setQueryData(['billing', 'connect', 'status'], fresh);
                 }}
-                className="flex items-center gap-2 px-4 py-2.5 bg-surface hover:bg-surface-hover border border-border text-text-main rounded-xl text-[13px] font-bold transition-all disabled:opacity-50 cursor-pointer"
+                className="flex items-center gap-2 px-4 py-2.5 bg-surface  border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-text-main rounded-[var(--radius-panel)] text-body font-semibold transition-all disabled:opacity-50 cursor-pointer"
               >
                 <RefreshCw className={`w-4 h-4 ${status.isFetching ? 'animate-spin' : ''}`} /> Refresh status
               </button>
             </>
           )}
-          <p className="w-full text-[11px] text-text-muted">
+          <p className="w-full text-caption text-text-muted">
             Stripe collects your identity and bank details on its own secure pages — Stone AIO never
             sees or holds them, and never holds your customers' payments.
           </p>

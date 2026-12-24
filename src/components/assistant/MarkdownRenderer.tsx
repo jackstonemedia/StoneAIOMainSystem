@@ -9,7 +9,7 @@ interface MarkdownRendererProps {
 
 export function MarkdownRenderer({ content }: MarkdownRendererProps) {
   return (
-    <div className="prose prose-sm max-w-none break-words text-[14px] leading-relaxed select-text text-text-main [--tw-prose-body:var(--text-main)] [--tw-prose-headings:var(--text-main)] [--tw-prose-bold:var(--text-main)] [--tw-prose-code:var(--text-main)] [--tw-prose-lead:var(--text-main)] [--tw-prose-links:var(--text-main)] [--tw-prose-bullets:var(--text-muted)] [--tw-prose-counters:var(--text-muted)] [--tw-prose-quotes:var(--text-muted)] [--tw-prose-captions:var(--text-muted)] [--tw-prose-hr:var(--border)] [--tw-prose-quote-borders:var(--border)] [--tw-prose-th-borders:var(--border)] [--tw-prose-td-borders:var(--border)]">
+    <div className="prose prose-sm max-w-none break-words text-body-lg leading-relaxed select-text text-text-main [--tw-prose-body:var(--text-main)] [--tw-prose-headings:var(--text-main)] [--tw-prose-bold:var(--text-main)] [--tw-prose-code:var(--text-main)] [--tw-prose-lead:var(--text-main)] [--tw-prose-links:var(--text-main)] [--tw-prose-bullets:var(--text-muted)] [--tw-prose-counters:var(--text-muted)] [--tw-prose-quotes:var(--text-muted)] [--tw-prose-captions:var(--text-muted)] [--tw-prose-hr:var(--border)] [--tw-prose-quote-borders:var(--border)] [--tw-prose-th-borders:var(--border)] [--tw-prose-td-borders:var(--border)]">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
@@ -27,7 +27,7 @@ export function MarkdownRenderer({ content }: MarkdownRendererProps) {
                 href={src}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 my-1 text-xs rounded bg-bg-secondary text-[var(--accent-blue)] hover:underline border border-border"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 my-1 text-xs rounded bg-surface-hover text-[var(--accent-blue)] hover:underline border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)]"
               >
                 <span>[Image: {alt || 'Attachment'}] ({domain})</span>
               </a>
@@ -46,7 +46,7 @@ export function MarkdownRenderer({ content }: MarkdownRendererProps) {
 
             if (isInline) {
               return (
-                <code className="px-1.5 py-0.5 rounded text-[13px] font-mono bg-bg-secondary text-text-main border border-border/50" {...props}>
+                <code className="px-1.5 py-0.5 rounded text-body font-mono bg-surface-hover text-text-main border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)]" {...props}>
                   {children}
                 </code>
               );
@@ -65,7 +65,7 @@ export function MarkdownRenderer({ content }: MarkdownRendererProps) {
             </a>
           ),
           table: ({ children }) => (
-            <div className="overflow-x-auto my-3 rounded-xl border border-border/80 bg-bg-card/40 shadow-xs">
+            <div className="overflow-x-auto my-3 rounded-[var(--radius-panel)] border border-border/80 bg-surface/40 ">
               <table className="min-w-full divide-y divide-border/80 text-left text-xs">
                 {children}
               </table>
@@ -75,12 +75,12 @@ export function MarkdownRenderer({ content }: MarkdownRendererProps) {
             <thead className="bg-surface sticky top-0 z-10">{children}</thead>
           ),
           th: ({ children }) => (
-            <th className="px-3.5 py-2.5 font-semibold text-text-main border-b border-border text-[12px] tracking-wide whitespace-nowrap">
+            <th className="px-3.5 py-2.5 font-semibold text-text-main border-b border-border text-caption tracking-wide whitespace-nowrap">
               {children}
             </th>
           ),
           td: ({ children }) => (
-            <td className="px-3.5 py-2.5 text-text-main/90 border-b border-border/40 text-[13px] leading-relaxed">
+            <td className="px-3.5 py-2.5 text-text-main/90 border-b border-border/40 text-body leading-relaxed">
               {children}
             </td>
           ),
@@ -111,20 +111,20 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
   };
 
   return (
-    <div className="my-3 rounded-lg overflow-hidden border border-border bg-surface text-zinc-100 font-mono text-[13px]">
-      <div className="flex items-center justify-between px-3.5 py-1.5 bg-surface text-zinc-400 text-xs border-b border-zinc-700/50">
-        <span className="uppercase tracking-wider font-semibold text-[11px]">{language}</span>
+    <div className="my-3 rounded-[var(--radius-control)] overflow-hidden border border-border bg-surface text-text-muted font-mono text-body">
+      <div className="flex items-center justify-between px-3.5 py-1.5 bg-surface  text-xs border-b border-border">
+        <span className="uppercase tracking-wider font-semibold text-caption">{language}</span>
         <button
           type="button"
           onClick={handleCopy}
           aria-label="Copy code"
-          className="flex items-center gap-1.5 px-2 py-0.5 rounded text-xs text-zinc-300 hover:text-text-main hover:bg-zinc-700/60 transition-colors"
+          className="flex items-center gap-1.5 px-2 py-0.5 rounded text-xs  hover:text-text-main  transition-colors"
         >
-          {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+          {copied ? <Check className="w-3.5 h-3.5 text-[var(--ds-success)]" /> : <Copy className="w-3.5 h-3.5" />}
           <span>{copied ? 'Copied' : 'Copy code'}</span>
         </button>
       </div>
-      <pre className="p-3.5 overflow-x-auto leading-relaxed m-0 text-zinc-100 bg-transparent">
+      <pre className="p-3.5 overflow-x-auto leading-relaxed m-0 text-text-muted bg-transparent">
         <code>{code}</code>
       </pre>
     </div>

@@ -5,9 +5,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Palette, Bell, Users, Shield, Save, Check, Building2,
-  Plug, Globe, Phone, Mail, Copy, Plus,
-  ChevronRight, RefreshCw, CheckCircle2, X, Loader2,
-  QrCode, Monitor, Trash2, ExternalLink, Unlink, CreditCard, Database,
+  Plug, Globe, Mail, Copy, Plus,
+  ChevronRight, CheckCircle2, X, Loader2,
+  QrCode, Monitor, Trash2, Unlink, CreditCard, Database,
   MessageSquare, KeyRound, Activity
 } from 'lucide-react';
 import Billing from './Billing';
@@ -24,6 +24,7 @@ import FeedbackSettings from '../components/settings/FeedbackSettings';
 import CustomerPaymentsSettings from '../components/settings/CustomerPaymentsSettings';
 import BusinessConfigSettings from '../components/settings/BusinessConfigSettings';
 import { accessFetch, type AccessStatus } from '../lib/accessApi';
+import { PageFrame } from '../components/shared';
 
 const TABS = [
   { id: 'general', label: 'General', icon: Building2 },
@@ -48,8 +49,8 @@ const INTEGRATIONS = [
     label: 'Google & Gmail',
     desc: 'Connect your Gmail account to send & receive customer emails and sync Google services',
     icon: Globe,
-    color: 'text-red-400',
-    bg: 'bg-red-400/10',
+    color: 'text-[var(--ds-danger)]',
+    bg: 'bg-[var(--ds-danger-bg)]',
     isChannelOAuth: 'gmail',
   },
 ];
@@ -256,12 +257,11 @@ export default function SettingsPage() {
     general: (
       <div className="space-y-6">
         <div>
-          <h2 className="text-[18px] font-bold text-text-main mb-0.5">General</h2>
-          <p className="text-[13px] text-text-muted">Workspace name and basic configuration.</p>
+          <p className="text-body text-text-muted">Workspace name and basic configuration.</p>
         </div>
-        <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
+        <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
           <div className="px-6 py-5 border-b border-border bg-surface-hover/20">
-            <h3 className="text-[13px] font-bold text-text-main">Workspace</h3>
+            <h3 className="text-body font-semibold text-text-main">Workspace</h3>
           </div>
           <div className="p-6 space-y-5">
             {/* No logo upload: there is no logo storage yet, and the old
@@ -270,17 +270,17 @@ export default function SettingsPage() {
                 initial avatar is the honest placeholder until storage
                 exists. */}
             <div className="flex items-center gap-5">
-              <div className="w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center text-2xl font-bold text-primary shrink-0 select-none overflow-hidden">
+              <div className="w-16 h-16 rounded-full bg-[var(--ds-selected)] flex items-center justify-center text-page font-semibold text-text-main shrink-0 select-none overflow-hidden">
                 {wsName.charAt(0)}
               </div>
             </div>
             <div>
-              <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1.5">Workspace ID</label>
+              <label className="text-caption font-semibold text-text-muted uppercase tracking-wider block mb-1.5">Workspace ID</label>
               <div className="flex items-center gap-2">
                 <input readOnly value={wsId}
-                  className="flex-1 px-3 py-2 bg-surface-hover border border-border rounded-[6px] text-[12px] text-text-muted font-mono" />
+                  className="flex-1 px-3 py-2 bg-surface-hover border border-border rounded-[var(--radius-control)] text-caption  font-mono" />
                 <button onClick={() => { navigator.clipboard?.writeText(wsId); toast('success', 'Copied!'); }}
-                  className="w-8 h-8 flex items-center justify-center rounded-[6px] border border-border text-text-muted hover:text-primary hover:border-primary/40 transition-colors">
+                  className="w-8 h-8 flex items-center justify-center rounded-[var(--radius-control)] border border-border text-text-muted hover:text-text-main hover:border-transparent transition-colors">
                   <Copy className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -296,20 +296,19 @@ export default function SettingsPage() {
     appearance: (
       <div className="space-y-6">
         <div>
-          <h2 className="text-[18px] font-bold text-text-main mb-0.5">Appearance</h2>
-          <p className="text-[13px] text-text-muted">Choose how Stone AIO looks for you.</p>
+          <p className="text-body text-text-muted">Choose how Stone AIO looks for you.</p>
         </div>
-        <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
+        <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
           <div className="px-6 py-5 border-b border-border bg-surface-hover/20">
-            <h3 className="text-[13px] font-bold text-text-main">Theme</h3>
+            <h3 className="text-body font-semibold text-text-main">Theme</h3>
           </div>
           <div className="p-6">
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               {themes.map((t: any) => (
                 <button key={t.id} onClick={() => setTheme(t.id)}
-                  className={`p-4 rounded-[10px] border-2 transition-all text-left ${theme === t.id ? 'border-primary ring-1 ring-primary/30' : 'border-border hover:border-text-muted/50'}`}>
+                  className={`p-4 rounded-[var(--radius-control)] border-2 transition-all text-left ${theme === t.id ? 'border-transparent ' : 'border-border hover:border-text-muted/50'}`}>
                   <div className="flex gap-1 mb-3">
-                    <div className="w-full h-14 rounded-[6px] overflow-hidden flex" style={{ background: t.preview.bg }}>
+                    <div className="w-full h-14 rounded-[var(--radius-control)] overflow-hidden flex" style={{ background: t.preview.bg }}>
                       <div className="w-1/4 h-full" style={{ background: t.preview.surface }} />
                       <div className="flex-1 p-2">
                         <div className="h-2 rounded-full w-3/4 mb-1.5" style={{ background: t.preview.primary, opacity: 0.7 }} />
@@ -318,10 +317,10 @@ export default function SettingsPage() {
                     </div>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[12px] font-semibold text-text-main">{t.name}</span>
+                    <span className="text-caption font-semibold text-text-main">{t.name}</span>
                     {theme === t.id && (
-                      <div className="w-4 h-4 rounded-full bg-primary flex items-center justify-center">
-                        <Check className="w-2.5 h-2.5 text-white" />
+                      <div className="w-4 h-4 rounded-full bg-[var(--ds-button-bg)] flex items-center justify-center">
+                        <Check className="w-2.5 h-2.5 text-[var(--ds-button-text)]" />
                       </div>
                     )}
                   </div>
@@ -336,8 +335,7 @@ export default function SettingsPage() {
     integrations: (
       <div className="space-y-6">
         <div>
-          <h2 className="text-[18px] font-bold text-text-main mb-0.5">Integrations</h2>
-          <p className="text-[13px] text-text-muted">Connect third-party services and email accounts to power your platform.</p>
+          <p className="text-body text-text-muted">Connect third-party services and email accounts to power your platform.</p>
         </div>
         <div className="space-y-3">
           {INTEGRATIONS.map(intg => {
@@ -349,25 +347,25 @@ export default function SettingsPage() {
             const Icon = intg.icon;
 
             return (
-              <motion.div key={intg.id} className="bg-surface border border-border rounded-[12px] overflow-hidden"
+              <motion.div key={intg.id} className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden"
                 animate={{ borderColor: isOpen ? 'var(--primary-border, rgba(82,103,125,0.5))' : 'var(--border)' }}>
                 <div
-                  className="flex items-center gap-4 px-5 py-4 cursor-pointer hover:bg-surface-hover/30 transition-colors"
+                  className="flex items-center gap-4 px-5 py-4 cursor-pointer  transition-colors"
                   onClick={() => setExpandedIntegration(isOpen ? null : intg.id)}
                 >
-                  <div className={`w-9 h-9 rounded-[8px] flex items-center justify-center shrink-0 ${intg.bg}`}>
+                  <div className={`w-9 h-9 rounded-[var(--radius-control)] flex items-center justify-center shrink-0 ${intg.bg}`}>
                     <Icon className={`w-4.5 h-4.5 ${intg.color}`} />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-[14px] font-bold text-text-main">{intg.label}</span>
+                      <span className="text-body-lg font-semibold text-text-main">{intg.label}</span>
                       {connected && (
-                        <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-400/10 px-2 py-0.5 rounded-full">
+                        <span className="flex items-center gap-1 text-caption font-semibold text-[var(--ds-success)] bg-[var(--ds-success-bg)] px-2 py-0.5 rounded-full">
                           <CheckCircle2 className="w-2.5 h-2.5" /> {activeConns.length > 0 ? `${activeConns.length} Connected` : 'Connected'}
                         </span>
                       )}
                     </div>
-                    <p className="text-[12px] text-text-muted mt-0.5">
+                    <p className="text-caption text-text-muted mt-0.5">
                       {activeConns.length > 0
                         ? `Connected as ${activeConns.map((c: any) => c.email || c.label).join(', ')}`
                         : intg.desc}
@@ -385,20 +383,20 @@ export default function SettingsPage() {
                             {/* Connected Accounts List */}
                             {activeConns.length > 0 ? (
                               <div className="space-y-2">
-                                <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider">Connected Accounts</p>
+                                <p className="text-caption font-semibold text-text-muted uppercase tracking-wider">Connected Accounts</p>
                                 {activeConns.map((conn: any) => (
-                                  <div key={conn.id} className="flex items-center justify-between p-3.5 rounded-xl border border-border/60 bg-bg shadow-sm">
+                                  <div key={conn.id} className="flex items-center justify-between p-3.5 rounded-[var(--radius-panel)] border border-border/60 bg-bg ">
                                     <div className="flex items-center gap-3">
-                                      <div className="w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]" />
+                                      <div className="w-3 h-3 rounded-full bg-[var(--ds-button-bg)] " />
                                       <div>
-                                        <div className="text-[13px] font-bold text-text-main">{conn.email || conn.label || 'Connected Account'}</div>
-                                        <div className="text-[11px] text-emerald-400 font-semibold">Connected</div>
+                                        <div className="text-body font-semibold text-text-main">{conn.email || conn.label || 'Connected Account'}</div>
+                                        <div className="text-caption text-[var(--ds-success)] font-semibold">Connected</div>
                                       </div>
                                     </div>
                                     <button
                                       onClick={() => disconnectChannel.mutate(conn.id)}
                                       disabled={disconnectChannel.isPending}
-                                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-bold border border-red-500/30 text-red-400 hover:bg-red-500/10 transition-colors"
+                                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-control)] text-caption font-semibold border border-transparent text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] transition-colors"
                                     >
                                       <Unlink className="w-3.5 h-3.5" /> Disconnect
                                     </button>
@@ -408,26 +406,26 @@ export default function SettingsPage() {
                                 <div className="pt-2">
                                   <button
                                     onClick={() => channelConnectionsApi.connectGmail()}
-                                    className="flex items-center gap-2 px-4 py-2 bg-surface hover:bg-surface-hover border border-border text-text-main rounded-lg text-[12px] font-bold transition-all shadow-sm"
+                                    className="flex items-center gap-2 px-4 py-2 bg-surface  border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-text-main rounded-[var(--radius-control)] text-caption font-semibold transition-all "
                                   >
                                     <Plus className="w-3.5 h-3.5" /> Connect Another Gmail Account
                                   </button>
                                 </div>
                               </div>
                             ) : (
-                              <div className="p-5 rounded-xl border border-border bg-bg/60 flex flex-col sm:flex-row items-center justify-between gap-4">
+                              <div className="p-5 rounded-[var(--radius-panel)] border border-border bg-bg/60 flex flex-col sm:flex-row items-center justify-between gap-4">
                                 <div className="flex items-center gap-3.5">
-                                  <div className={`w-11 h-11 rounded-xl ${intg.bg} flex items-center justify-center shrink-0`}>
+                                  <div className={`w-11 h-11 rounded-[var(--radius-panel)] ${intg.bg} flex items-center justify-center shrink-0`}>
                                     <Icon className={`w-5 h-5 ${intg.color}`} />
                                   </div>
                                   <div>
-                                    <div className="text-[14px] font-bold text-text-main">Connect your Gmail Account</div>
-                                    <div className="text-[12px] text-text-muted mt-0.5">Authorizes Stone AIO to send & receive customer emails securely.</div>
+                                    <div className="text-body-lg font-semibold text-text-main">Connect your Gmail Account</div>
+                                    <div className="text-caption text-text-muted mt-0.5">Authorizes Stone AIO to send & receive customer emails securely.</div>
                                   </div>
                                 </div>
                                 <button
                                   onClick={() => channelConnectionsApi.connectGmail()}
-                                  className="flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-[13px] font-bold shadow-md transition-all shrink-0 cursor-pointer"
+                                  className="flex items-center gap-2 px-5 py-2.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-[var(--radius-panel)] text-body font-semibold  transition-all shrink-0 cursor-pointer"
                                 >
                                   <Mail className="w-4 h-4" /> Connect Gmail
                                 </button>
@@ -453,33 +451,32 @@ export default function SettingsPage() {
     notifications: (
       <div className="space-y-6">
         <div>
-          <h2 className="text-[18px] font-bold text-text-main mb-0.5">Notifications</h2>
-          <p className="text-[13px] text-text-muted">Control which platform events create notifications.</p>
+          <p className="text-body text-text-muted">Control which platform events create notifications.</p>
         </div>
-        <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
+        <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
           <div className="px-6 py-4 border-b border-border bg-surface-hover/20 flex items-center justify-between">
-            <h3 className="text-[13px] font-bold text-text-main">In-App Notifications</h3>
+            <h3 className="text-body font-semibold text-text-main">In-App Notifications</h3>
             <button onClick={() => setNotifPrefs(p => Object.fromEntries(Object.keys(p).map(k => [k, true])))}
-              className="text-[11px] text-primary hover:opacity-80 font-semibold">Enable all</button>
+              className="text-caption text-text-main hover:opacity-80 font-semibold">Enable all</button>
           </div>
           <div className="divide-y divide-border/40">
             {NOTIF_PREFS.map(item => (
-              <div key={item.key} className="flex items-center justify-between px-6 py-4 hover:bg-surface-hover/20 transition-colors group">
+              <div key={item.key} className="flex items-center justify-between px-6 py-4  transition-colors group">
                 <div>
-                  <div className="text-[13px] font-semibold text-text-main">{item.label}</div>
-                  <div className="text-[11px] text-text-muted mt-0.5">{item.desc}</div>
+                  <div className="text-body font-semibold text-text-main">{item.label}</div>
+                  <div className="text-caption text-text-muted mt-0.5">{item.desc}</div>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer shrink-0">
                   <input type="checkbox" checked={notifPrefs[item.key] ?? true}
                     onChange={e => setNotifPrefs(p => ({ ...p, [item.key]: e.target.checked }))} className="sr-only peer" />
-                  <div className="w-9 h-5 bg-border rounded-full peer peer-checked:bg-primary peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-surface after:rounded-full after:h-4 after:w-4 after:transition-all" />
+                  <div className="w-9 h-5 bg-border rounded-full peer peer-checked:bg-[var(--ds-success)] peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-surface after:rounded-full after:h-4 after:w-4 after:transition-all" />
                 </label>
               </div>
             ))}
           </div>
           <div className="px-6 py-4 border-t border-border bg-surface-hover/20">
             <button onClick={() => saveNotifPrefs.mutate()} disabled={saveNotifPrefs.isPending}
-              className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-[6px] text-[13px] font-semibold hover:opacity-90 transition-opacity disabled:opacity-50">
+              className="flex items-center gap-2 px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 transition-opacity disabled:opacity-50">
               <Save className="w-3.5 h-3.5" /> Save Preferences
             </button>
           </div>
@@ -490,27 +487,26 @@ export default function SettingsPage() {
     team: (
       <div className="space-y-6">
         <div>
-          <h2 className="text-[18px] font-bold text-text-main mb-0.5">Team</h2>
-          <p className="text-[13px] text-text-muted">Manage workspace members and their roles.</p>
+          <p className="text-body text-text-muted">Manage workspace members and their roles.</p>
         </div>
-        <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
+        <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
           <div className="px-6 py-4 border-b border-border bg-surface-hover/20 flex items-center justify-between">
-            <h3 className="text-[13px] font-bold text-text-main">Members ({members.length})</h3>
-            <button onClick={() => setShowInviteModal(true)} className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-white rounded-[6px] text-[12px] font-semibold hover:opacity-90 transition-opacity">
+            <h3 className="text-body font-semibold text-text-main">Members ({members.length})</h3>
+            <button onClick={() => setShowInviteModal(true)} className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-caption font-semibold hover:opacity-90 transition-opacity">
               <Plus className="w-3.5 h-3.5" /> Invite Member
             </button>
           </div>
           <div className="divide-y divide-border/40">
             {members.map((m: any) => (
-              <div key={m.userId} className="flex items-center gap-4 px-6 py-4 hover:bg-surface-hover/20 transition-colors">
-                <div className="w-9 h-9 rounded-full bg-primary/20 flex items-center justify-center text-sm font-bold text-primary shrink-0">
+              <div key={m.userId} className="flex items-center gap-4 px-6 py-4  transition-colors">
+                <div className="w-9 h-9 rounded-full bg-[var(--ds-selected)] flex items-center justify-center text-sm font-semibold text-text-main shrink-0">
                   {(m.userId || '?').slice(0, 2).toUpperCase()}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-[13px] font-semibold text-text-main truncate">{m.userId}</div>
-                  <div className="text-[11px] text-text-muted">Joined {m.createdAt ? new Date(m.createdAt).toLocaleDateString() : ''}</div>
+                  <div className="text-body font-semibold text-text-main truncate">{m.userId}</div>
+                  <div className="text-caption text-text-muted">Joined {m.createdAt ? new Date(m.createdAt).toLocaleDateString() : ''}</div>
                 </div>
-                <span className="px-2 py-0.5 text-[10px] font-bold bg-primary/10 text-primary rounded-full capitalize">{m.role}</span>
+                <span className="px-2 py-0.5 text-caption font-semibold bg-[var(--ds-selected)] text-text-main rounded-full capitalize">{m.role}</span>
               </div>
             ))}
             {members.length === 0 && (
@@ -518,29 +514,29 @@ export default function SettingsPage() {
                 <div className="w-12 h-12 bg-surface-hover rounded-full flex items-center justify-center mx-auto mb-3">
                   <Users className="w-6 h-6 text-text-muted" />
                 </div>
-                <p className="text-[14px] font-semibold text-text-main mb-1">Just you for now</p>
-                <p className="text-[12px] text-text-muted">Invite team members to collaborate.</p>
+                <p className="text-body-lg font-semibold text-text-main mb-1">Just you for now</p>
+                <p className="text-caption text-text-muted">Invite team members to collaborate.</p>
               </div>
             )}
           </div>
         </div>
         {pendingInvites.length > 0 && (
-          <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
+          <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
             <div className="px-6 py-4 border-b border-border bg-surface-hover/20">
-              <h3 className="text-[13px] font-bold text-text-main">Pending invites ({pendingInvites.length})</h3>
+              <h3 className="text-body font-semibold text-text-main">Pending invites ({pendingInvites.length})</h3>
             </div>
             <div className="divide-y divide-border/40">
               {pendingInvites.map((inv: any) => (
-                <div key={inv.id} className="flex items-center gap-4 px-6 py-4 hover:bg-surface-hover/20 transition-colors">
+                <div key={inv.id} className="flex items-center gap-4 px-6 py-4  transition-colors">
                   <div className="flex-1 min-w-0">
-                    <div className="text-[13px] font-semibold text-text-main truncate">{inv.email}</div>
-                    <div className="text-[11px] text-text-muted">Expires {inv.expiresAt ? new Date(inv.expiresAt).toLocaleDateString() : ''}</div>
+                    <div className="text-body font-semibold text-text-main truncate">{inv.email}</div>
+                    <div className="text-caption text-text-muted">Expires {inv.expiresAt ? new Date(inv.expiresAt).toLocaleDateString() : ''}</div>
                   </div>
-                  <span className="px-2 py-0.5 text-[10px] font-bold bg-amber-500/10 text-amber-400 rounded-full capitalize">{inv.role}</span>
+                  <span className="px-2 py-0.5 text-caption font-semibold bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] rounded-full capitalize">{inv.role}</span>
                   <button
                     onClick={() => revokeInvite.mutate(inv.id)}
                     disabled={revokeInvite.isPending}
-                    className="px-2.5 py-1 border border-border rounded-[6px] text-[11px] font-semibold text-text-muted hover:text-red-400 hover:border-red-400/40 transition-colors"
+                    className="px-2.5 py-1 border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-caption font-semibold  hover:text-[var(--ds-danger)] hover:border-transparent transition-colors"
                   >
                     Revoke
                   </button>
@@ -555,49 +551,48 @@ export default function SettingsPage() {
     security: (
       <div className="space-y-6">
         <div>
-          <h2 className="text-[18px] font-bold text-text-main mb-0.5">Security</h2>
-          <p className="text-[13px] text-text-muted">Manage password, 2FA, and active sessions.</p>
+          <p className="text-body text-text-muted">Manage password, 2FA, and active sessions.</p>
         </div>
-        <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
+        <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
           <div className="divide-y divide-border/40">
-            <div className="flex items-center justify-between px-6 py-5 hover:bg-surface-hover/20 transition-colors">
+            <div className="flex items-center justify-between px-6 py-5  transition-colors">
               <div>
-                <div className="text-[13px] font-semibold text-text-main">Change Password</div>
-                <div className="text-[11px] text-text-muted mt-0.5">Update your account password</div>
+                <div className="text-body font-semibold text-text-main">Change Password</div>
+                <div className="text-caption text-text-muted mt-0.5">Update your account password</div>
               </div>
-              <button onClick={() => setShowPasswordModal(true)} className="px-3 py-1.5 border border-border rounded-[6px] text-[12px] font-semibold text-text-muted hover:text-text-main hover:border-primary/40 transition-colors">Change</button>
+              <button onClick={() => setShowPasswordModal(true)} className="px-3 py-1.5 border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-caption font-semibold  hover:text-text-main hover:border-transparent transition-colors">Change</button>
             </div>
-            <div className="flex items-center justify-between px-6 py-5 hover:bg-surface-hover/20 transition-colors">
+            <div className="flex items-center justify-between px-6 py-5  transition-colors">
               <div>
-                <div className="text-[13px] font-semibold text-text-main">Two-Factor Authentication {twoFAStatus?.enabled && <span className="text-[10px] font-bold text-green bg-green/10 px-2 py-0.5 rounded-full ml-1">Enabled</span>}</div>
-                <div className="text-[11px] text-text-muted mt-0.5">2FA adds an extra layer of security</div>
+                <div className="text-body font-semibold text-text-main">Two-Factor Authentication {twoFAStatus?.enabled && <span className="text-caption font-semibold text-[var(--ds-success)] bg-[var(--ds-success-bg)] px-2 py-0.5 rounded-full ml-1">Enabled</span>}</div>
+                <div className="text-caption text-text-muted mt-0.5">2FA adds an extra layer of security</div>
               </div>
               {twoFAStatus?.enabled ? (
-                <button onClick={() => { setTwoFAMode('disable'); setTwoFACode(''); setTwoFASetup(null); setShowTwoFAModal(true); }} className="px-3 py-1.5 border border-border rounded-[6px] text-[12px] font-semibold text-text-muted hover:text-text-main hover:border-primary/40 transition-colors">Disable</button>
+                <button onClick={() => { setTwoFAMode('disable'); setTwoFACode(''); setTwoFASetup(null); setShowTwoFAModal(true); }} className="px-3 py-1.5 border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-caption font-semibold  hover:text-text-main hover:border-transparent transition-colors">Disable</button>
               ) : (
-                <button onClick={() => { setTwoFAMode('enable'); apiFetch('/api/settings/2fa/setup').then(r => r.json()).then(d => { setTwoFASetup(d); setShowTwoFAModal(true); }); }} className="px-3 py-1.5 border border-border rounded-[6px] text-[12px] font-semibold text-text-muted hover:text-text-main hover:border-primary/40 transition-colors">Enable</button>
+                <button onClick={() => { setTwoFAMode('enable'); apiFetch('/api/settings/2fa/setup').then(r => r.json()).then(d => { setTwoFASetup(d); setShowTwoFAModal(true); }); }} className="px-3 py-1.5 border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-caption font-semibold  hover:text-text-main hover:border-transparent transition-colors">Enable</button>
               )}
             </div>
-            <div className="flex items-center justify-between px-6 py-5 hover:bg-surface-hover/20 transition-colors">
+            <div className="flex items-center justify-between px-6 py-5  transition-colors">
               <div>
-                <div className="text-[13px] font-semibold text-text-main">Require two-factor authentication</div>
-                <div className="text-[11px] text-text-muted mt-0.5">Every member must set up 2FA before they can use the workspace</div>
+                <div className="text-body font-semibold text-text-main">Require two-factor authentication</div>
+                <div className="text-caption text-text-muted mt-0.5">Every member must set up 2FA before they can use the workspace</div>
               </div>
               <button
                 onClick={() => toggleRequire2FA.mutate(!workspaceData?.requireTwoFactor)}
                 disabled={toggleRequire2FA.isPending}
-                className={`relative w-11 h-6 rounded-full transition-colors shrink-0 disabled:opacity-50 ${workspaceData?.requireTwoFactor ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`}
+                className={`relative w-11 h-6 rounded-full transition-colors shrink-0 disabled:opacity-50 ${workspaceData?.requireTwoFactor ? 'bg-[var(--ds-button-bg)]' : 'bg-surface-hover dark:bg-surface-hover'}`}
                 aria-label={workspaceData?.requireTwoFactor ? 'Turn off workspace 2FA requirement' : 'Require 2FA for all members'}
               >
-                <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${workspaceData?.requireTwoFactor ? 'translate-x-5' : 'translate-x-0'}`} />
+                <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-[var(--ds-button-text)] rounded-full shadow transition-transform ${workspaceData?.requireTwoFactor ? 'translate-x-5' : 'translate-x-0'}`} />
               </button>
             </div>
-            <div className="flex items-center justify-between px-6 py-5 hover:bg-surface-hover/20 transition-colors">
+            <div className="flex items-center justify-between px-6 py-5  transition-colors">
               <div>
-                <div className="text-[13px] font-semibold text-text-main">Active Sessions</div>
-                <div className="text-[11px] text-text-muted mt-0.5">Manage where you are logged in</div>
+                <div className="text-body font-semibold text-text-main">Active Sessions</div>
+                <div className="text-caption text-text-muted mt-0.5">Manage where you are logged in</div>
               </div>
-              <button onClick={() => { apiFetch('/api/settings/sessions').then(async r => { const d = await r.json().catch(() => null); if (!r.ok) { toast('error', 'Could not load sessions', d?.error || 'Sessions are unavailable'); return; } setSessions(Array.isArray(d) ? d : []); setShowSessionsModal(true); }); }} className="px-3 py-1.5 border border-border rounded-[6px] text-[12px] font-semibold text-text-muted hover:text-text-main hover:border-primary/40 transition-colors">View</button>
+              <button onClick={() => { apiFetch('/api/settings/sessions').then(async r => { const d = await r.json().catch(() => null); if (!r.ok) { toast('error', 'Could not load sessions', d?.error || 'Sessions are unavailable'); return; } setSessions(Array.isArray(d) ? d : []); setShowSessionsModal(true); }); }} className="px-3 py-1.5 border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-caption font-semibold  hover:text-text-main hover:border-transparent transition-colors">View</button>
             </div>
           </div>
         </div>
@@ -608,8 +603,8 @@ export default function SettingsPage() {
   };
 
   // ── Modals ────────────────────────────────────────────────────────────────
-  const modalBase = 'fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4';
-  const card = 'bg-surface border border-border rounded-[16px] w-full max-w-md p-6 shadow-2xl';
+  const modalBase = 'fixed inset-0 z-50 flex items-center justify-center bg-[var(--ds-overlay)]  p-4';
+  const card = 'bg-surface border border-border rounded-[var(--radius-panel)] w-full max-w-md p-6 ';
 
   return (
     <>
@@ -618,18 +613,18 @@ export default function SettingsPage() {
         <div className={modalBase} onClick={() => setShowInviteModal(false)}>
           <div className={card} onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-5">
-              <h3 className="text-[16px] font-bold text-text-main">Invite Team Member</h3>
+              <h3 className="text-body-lg font-semibold text-text-main">Invite Team Member</h3>
               <button onClick={() => setShowInviteModal(false)} className="text-text-muted hover:text-text-main"><X className="w-4 h-4" /></button>
             </div>
             <div className="space-y-4">
               <div>
-                <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1.5">Email Address</label>
+                <label className="text-caption font-semibold text-text-muted uppercase tracking-wider block mb-1.5">Email Address</label>
                 <input type="email" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder="colleague@company.com"
-                  className="w-full px-3 py-2 bg-bg border border-border rounded-[6px] text-[13px] focus:outline-none focus:border-primary" />
+                  className="w-full px-3 py-2 bg-bg border border-border rounded-[var(--radius-control)] text-body focus:outline-none focus:border-[var(--ds-focus-ring)]" />
               </div>
               <div>
-                <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1.5">Role</label>
-                <select value={inviteRole} onChange={e => setInviteRole(e.target.value)} className="w-full px-3 py-2 bg-bg border border-border rounded-[6px] text-[13px] focus:outline-none focus:border-primary">
+                <label className="text-caption font-semibold text-text-muted uppercase tracking-wider block mb-1.5">Role</label>
+                <select value={inviteRole} onChange={e => setInviteRole(e.target.value)} className="w-full px-3 py-2 bg-bg border border-border rounded-[var(--radius-control)] text-body focus:outline-none focus:border-[var(--ds-focus-ring)]">
                   <option value="member">Member</option>
                   <option value="admin">Admin</option>
                   <option value="viewer">Viewer</option>
@@ -637,9 +632,9 @@ export default function SettingsPage() {
               </div>
             </div>
             <div className="flex gap-3 mt-6">
-              <button onClick={() => setShowInviteModal(false)} className="flex-1 px-4 py-2 border border-border rounded-[8px] text-[13px] font-semibold text-text-muted hover:bg-surface-hover">Cancel</button>
+              <button onClick={() => setShowInviteModal(false)} className="flex-1 px-4 py-2 border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-body font-semibold  ">Cancel</button>
               <button onClick={() => { if (inviteEmail) inviteMember.mutate({ email: inviteEmail, role: inviteRole }); }} disabled={!inviteEmail || inviteMember.isPending}
-                className="flex-1 px-4 py-2 bg-primary text-white rounded-[8px] text-[13px] font-semibold hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2">
+                className="flex-1 px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2">
                 {inviteMember.isPending ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Sending...</> : 'Send Invite'}
               </button>
             </div>
@@ -652,29 +647,29 @@ export default function SettingsPage() {
         <div className={modalBase} onClick={() => setShowPasswordModal(false)}>
           <div className={card} onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-5">
-              <h3 className="text-[16px] font-bold text-text-main">Change Password</h3>
+              <h3 className="text-body-lg font-semibold text-text-main">Change Password</h3>
               <button onClick={() => setShowPasswordModal(false)} className="text-text-muted hover:text-text-main"><X className="w-4 h-4" /></button>
             </div>
             <div className="space-y-4">
               {(['current', 'next', 'confirm'] as const).map(k => (
                 <div key={k}>
-                  <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1.5">
+                  <label className="text-caption font-semibold text-text-muted uppercase tracking-wider block mb-1.5">
                     {k === 'current' ? 'Current Password' : k === 'next' ? 'New Password' : 'Confirm New Password'}
                   </label>
                   <input type="password" value={pwForm[k]} onChange={e => setPwForm(p => ({ ...p, [k]: e.target.value }))}
-                    className="w-full px-3 py-2 bg-bg border border-border rounded-[6px] text-[13px] focus:outline-none focus:border-primary" />
+                    className="w-full px-3 py-2 bg-bg border border-border rounded-[var(--radius-control)] text-body focus:outline-none focus:border-[var(--ds-focus-ring)]" />
                 </div>
               ))}
             </div>
             <div className="flex gap-3 mt-6">
-              <button onClick={() => setShowPasswordModal(false)} className="flex-1 px-4 py-2 border border-border rounded-[8px] text-[13px] font-semibold text-text-muted hover:bg-surface-hover">Cancel</button>
+              <button onClick={() => setShowPasswordModal(false)} className="flex-1 px-4 py-2 border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-body font-semibold  ">Cancel</button>
               <button
                 onClick={() => {
                   if (pwForm.next !== pwForm.confirm) { toast('error', 'Passwords do not match'); return; }
                   changePassword.mutate({ currentPassword: pwForm.current, newPassword: pwForm.next });
                 }}
                 disabled={!pwForm.current || !pwForm.next || changePassword.isPending}
-                className="flex-1 px-4 py-2 bg-primary text-white rounded-[8px] text-[13px] font-semibold hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2">
+                className="flex-1 px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2">
                 {changePassword.isPending ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Updating...</> : 'Update Password'}
               </button>
             </div>
@@ -687,39 +682,39 @@ export default function SettingsPage() {
         <div className={modalBase} onClick={() => setShowTwoFAModal(false)}>
           <div className={card} onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-5">
-              <h3 className="text-[16px] font-bold text-text-main">{twoFAMode === 'disable' ? 'Disable Two-Factor Auth' : 'Enable Two-Factor Auth'}</h3>
+              <h3 className="text-body-lg font-semibold text-text-main">{twoFAMode === 'disable' ? 'Disable Two-Factor Auth' : 'Enable Two-Factor Auth'}</h3>
               <button onClick={() => setShowTwoFAModal(false)} className="text-text-muted hover:text-text-main"><X className="w-4 h-4" /></button>
             </div>
             {twoFAMode === 'enable' && twoFASetup ? (
               <>
-                <p className="text-[12px] text-text-muted mb-4">Scan this QR code with your authenticator app (Google Authenticator, Authy, etc.).</p>
+                <p className="text-caption text-text-muted mb-4">Scan this QR code with your authenticator app (Google Authenticator, Authy, etc.).</p>
                 <div className="flex justify-center mb-4">
-                  <img src={twoFASetup.qrCodeUrl} alt="2FA QR Code" className="w-48 h-48 rounded-lg border border-border" />
+                  <img src={twoFASetup.qrCodeUrl} alt="2FA QR Code" className="w-48 h-48 rounded-[var(--radius-control)] border border-border" />
                 </div>
-                <p className="text-[11px] text-text-muted text-center mb-4">Manual key: <code className="font-mono text-primary">{twoFASetup.secret}</code></p>
+                <p className="text-caption text-text-muted text-center mb-4">Manual key: <code className="font-mono text-text-main">{twoFASetup.secret}</code></p>
               </>
             ) : (
-              <p className="text-[12px] text-text-muted mb-4">Enter the current code from your authenticator app to disable two-factor authentication.</p>
+              <p className="text-caption text-text-muted mb-4">Enter the current code from your authenticator app to disable two-factor authentication.</p>
             )}
             <div>
-              <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1.5">Verification Code</label>
+              <label className="text-caption font-semibold text-text-muted uppercase tracking-wider block mb-1.5">Verification Code</label>
               <input type="text" maxLength={6} value={twoFACode} onChange={e => setTwoFACode(e.target.value.replace(/\D/g, ''))}
-                placeholder="000000" className="w-full px-3 py-2 bg-bg border border-border rounded-[6px] text-[13px] font-mono tracking-widest text-center focus:outline-none focus:border-primary" />
+                placeholder="000000" className="w-full px-3 py-2 bg-bg border border-border rounded-[var(--radius-control)] text-body font-mono tracking-widest text-center focus:outline-none focus:border-[var(--ds-focus-ring)]" />
             </div>
             <div className="flex gap-3 mt-6">
-              <button onClick={() => setShowTwoFAModal(false)} className="flex-1 px-4 py-2 border border-border rounded-[8px] text-[13px] font-semibold text-text-muted hover:bg-surface-hover">Cancel</button>
+              <button onClick={() => setShowTwoFAModal(false)} className="flex-1 px-4 py-2 border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-body font-semibold  ">Cancel</button>
               {twoFAMode === 'disable' ? (
                 <button
                   onClick={() => apiFetch('/api/settings/2fa', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: twoFACode }) }).then(async r => { const d = await r.json().catch(() => null); if (r.ok && d?.success) { toast('success', '2FA disabled'); setShowTwoFAModal(false); qc.invalidateQueries({ queryKey: ['settings', '2fa-status'] }); } else toast('error', 'Could not disable 2FA', d?.error || 'Invalid code'); })}
                   disabled={twoFACode.length !== 6}
-                  className="flex-1 px-4 py-2 bg-primary text-white rounded-[8px] text-[13px] font-semibold hover:opacity-90 disabled:opacity-50">
+                  className="flex-1 px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 disabled:opacity-50">
                   Disable 2FA
                 </button>
               ) : (
                 <button
                   onClick={() => apiFetch('/api/settings/2fa/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: twoFACode }) }).then(async r => { const d = await r.json().catch(() => null); if (r.ok && d?.success) { toast('success', '2FA enabled!'); setShowTwoFAModal(false); qc.invalidateQueries({ queryKey: ['settings', '2fa-status'] }); } else toast('error', 'Invalid code', d?.error || 'Check your authenticator app and try again'); })}
                   disabled={twoFACode.length !== 6}
-                  className="flex-1 px-4 py-2 bg-primary text-white rounded-[8px] text-[13px] font-semibold hover:opacity-90 disabled:opacity-50">
+                  className="flex-1 px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 disabled:opacity-50">
                   Verify & Enable
                 </button>
               )}
@@ -733,43 +728,40 @@ export default function SettingsPage() {
         <div className={modalBase} onClick={() => setShowSessionsModal(false)}>
           <div className={card} onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-5">
-              <h3 className="text-[16px] font-bold text-text-main">Active Sessions</h3>
+              <h3 className="text-body-lg font-semibold text-text-main">Active Sessions</h3>
               <button onClick={() => setShowSessionsModal(false)} className="text-text-muted hover:text-text-main"><X className="w-4 h-4" /></button>
             </div>
             <div className="space-y-3">
               {sessions.length === 0 && (
-                <p className="text-[12px] text-text-muted text-center py-4">No active sessions found.</p>
+                <p className="text-caption text-text-muted text-center py-4">No active sessions found.</p>
               )}
               {sessions.map((s: any) => (
-                <div key={s.id} className="flex items-center gap-3 p-3 bg-bg border border-border rounded-[8px]">
+                <div key={s.id} className="flex items-center gap-3 p-3 bg-bg border border-border rounded-[var(--radius-control)]">
                   <Monitor className="w-4 h-4 text-text-muted shrink-0" />
                   <div className="flex-1 min-w-0">
-                    <div className="text-[13px] font-semibold text-text-main flex items-center gap-2">
-                      Session {String(s.id).slice(0, 8)}… {s.isCurrent && <span className="text-[10px] font-bold text-green bg-green/10 px-2 py-0.5 rounded-full">Current</span>}
+                    <div className="text-body font-semibold text-text-main flex items-center gap-2">
+                      Session {String(s.id).slice(0, 8)}… {s.isCurrent && <span className="text-caption font-semibold text-[var(--ds-success)] bg-[var(--ds-success-bg)] px-2 py-0.5 rounded-full">Current</span>}
                     </div>
-                    <div className="text-[11px] text-text-muted">{s.lastActiveAt ? `Last active ${new Date(s.lastActiveAt).toLocaleString()}` : `Status: ${s.status || 'active'}`}</div>
+                    <div className="text-caption text-text-muted">{s.lastActiveAt ? `Last active ${new Date(s.lastActiveAt).toLocaleString()}` : `Status: ${s.status || 'active'}`}</div>
                   </div>
                   {!s.isCurrent && (
-                    <button onClick={() => apiFetch(`/api/settings/sessions/${s.id}`, { method: 'DELETE' }).then(async r => { const d = await r.json().catch(() => null); if (!r.ok) { toast('error', 'Could not revoke session', d?.error || 'Failed'); return; } setSessions(p => p.filter(x => x.id !== s.id)); toast('success', 'Session revoked'); })} className="text-red hover:bg-red/10 p-1.5 rounded-lg transition-colors">
+                    <button onClick={() => apiFetch(`/api/settings/sessions/${s.id}`, { method: 'DELETE' }).then(async r => { const d = await r.json().catch(() => null); if (!r.ok) { toast('error', 'Could not revoke session', d?.error || 'Failed'); return; } setSessions(p => p.filter(x => x.id !== s.id)); toast('success', 'Session revoked'); })} className="text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] p-1.5 rounded-[var(--radius-control)] transition-colors">
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
               ))}
             </div>
-            <button onClick={() => setShowSessionsModal(false)} className="w-full mt-4 px-4 py-2 border border-border rounded-[8px] text-[13px] font-semibold text-text-muted hover:bg-surface-hover">Close</button>
+            <button onClick={() => setShowSessionsModal(false)} className="w-full mt-4 px-4 py-2 border border-border rounded-[var(--radius-control)] text-body font-semibold text-text-muted hover:bg-surface-hover">Close</button>
           </div>
         </div>
       )}
 
-      <div className="flex-1 flex overflow-hidden bg-bg">
+      <PageFrame title="Settings" count={visibleTabs.find((t) => t.id === activeTab)?.label}>
+      <div className="flex-1 flex flex-col md:flex-row overflow-hidden bg-bg min-h-0">
         {/* Left sidebar */}
-        <div className="w-[220px] shrink-0 border-r border-border bg-surface/30 flex flex-col overflow-y-auto">
-          <div className="p-4 border-b border-border">
-            <h2 className="text-[15px] font-bold text-text-main">Settings</h2>
-            <p className="text-[11px] text-text-muted mt-0.5">Manage workspace preferences</p>
-          </div>
-          <nav className="p-3 space-y-0.5">
+        <div className="md:w-[220px] shrink-0 md:border-r border-b md:border-b-0 border-[var(--sidebar-border)] bg-[var(--sidebar-bg)] flex flex-col md:overflow-y-auto">
+          <nav className="p-3 flex md:flex-col gap-0.5 overflow-x-auto md:overflow-visible">
             {visibleTabs.map(tab => {
               const Icon = tab.icon;
               return (
@@ -779,10 +771,10 @@ export default function SettingsPage() {
                     setActiveTab(tab.id);
                     setSearchParams({ tab: tab.id }, { replace: true });
                   }}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-[7px] text-[13px] transition-all text-left ${
+                  className={`md:w-full shrink-0 flex items-center gap-2.5 px-3 py-2 rounded-[var(--radius-control)] text-body transition-colors text-left whitespace-nowrap ${
                     activeTab === tab.id
-                      ? 'bg-primary/10 text-primary font-semibold border border-primary/20'
-                      : 'text-text-muted hover:bg-surface-hover hover:text-text-main'
+                      ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] font-semibold'
+                      : 'text-text-muted hover:bg-[var(--ds-button-hover)] hover:text-text-main'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
@@ -810,6 +802,7 @@ export default function SettingsPage() {
           </div>
         </div>
       </div>
+      </PageFrame>
     </>
   );
 }
