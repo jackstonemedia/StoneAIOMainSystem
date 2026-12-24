@@ -7,6 +7,8 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Check, X, Loader2, Receipt, ClipboardList } from 'lucide-react';
+import { Button, TextAreaField, TextField } from '../../components/shared';
+import { publicBtnClass } from './publicUi';
 
 interface LineItem { name: string; description?: string | null; quantity: number; unitPriceCents: number; subtotalCents: number }
 interface PublicRecord {
@@ -71,123 +73,140 @@ export default function CustomerWorkflowPage({ kind }: { kind: 'estimate' | 'inv
   };
 
   return (
-    <div className="min-h-screen bg-bg text-text-main flex items-start justify-center px-4 py-10">
-      <div className="w-full max-w-xl rounded-2xl border border-border bg-surface p-6 sm:p-8 shadow-xl">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text-main)] flex items-start sm:items-center justify-center px-4 py-8 sm:py-10">
+      <div className="w-full max-w-xl rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8 shadow-[var(--shadow-card)]">
         {!record && !error && (
-          <div className="flex items-center gap-2 text-text-muted text-sm py-10 justify-center">
+          <div className="flex items-center gap-2 text-[var(--text-muted)] text-body-lg py-10 justify-center">
             <Loader2 className="w-4 h-4 animate-spin" /> Loading…
           </div>
         )}
         {error && (
           <div className="py-8 text-center space-y-2">
-            <p className="text-[15px] font-bold">This link isn’t available</p>
-            <p className="text-[13px] text-text-muted">{error}</p>
+            <p className="text-title font-semibold">This link isn’t available</p>
+            <p className="text-body-lg text-[var(--text-muted)]">{error}</p>
           </div>
         )}
         {record && (
           <div className="space-y-5">
             <div className="space-y-1">
-              <p className="text-[11px] font-bold uppercase tracking-widest text-text-muted inline-flex items-center gap-1.5">
+              <p className="text-caption font-semibold uppercase tracking-widest text-[var(--text-muted)] inline-flex items-center gap-1.5">
                 {kind === 'estimate' ? <ClipboardList className="w-3.5 h-3.5" /> : <Receipt className="w-3.5 h-3.5" />}
                 {kind === 'estimate' ? 'Estimate' : 'Invoice'}
                 {record.businessName ? ` · ${record.businessName}` : ''}
               </p>
-              <h1 className="text-[20px] font-bold leading-tight">{record.title}</h1>
-              {record.contactName && <p className="text-[13px] text-text-muted">Prepared for {record.contactName}</p>}
+              <h1 className="text-page font-semibold leading-tight">{record.title}</h1>
+              {record.contactName && <p className="text-body-lg text-[var(--text-muted)]">Prepared for {record.contactName}</p>}
             </div>
 
-            <div className="rounded-xl border border-border/70 divide-y divide-border/50">
+            <div className="rounded-[var(--radius-panel)] border border-[var(--border)] divide-y divide-[var(--border)]">
+              {record.lineItems.length === 0 && (
+                <p className="px-4 py-3 text-body-lg text-[var(--text-muted)]">No line items on this {kind}.</p>
+              )}
               {record.lineItems.map((item, i) => (
                 <div key={i} className="flex items-start justify-between gap-4 px-4 py-3">
                   <div>
-                    <p className="text-[13px] font-semibold">{item.name}</p>
-                    <p className="text-[11px] text-text-muted">
+                    <p className="text-body-lg font-medium">{item.name}</p>
+                    <p className="text-body text-[var(--text-muted)]">
                       {item.quantity} × {money(item.unitPriceCents, record.currency)}
                       {item.description ? ` · ${item.description}` : ''}
                     </p>
                   </div>
-                  <p className="text-[13px] font-semibold">{money(item.subtotalCents, record.currency)}</p>
+                  <p className="text-body-lg font-medium shrink-0">{money(item.subtotalCents, record.currency)}</p>
                 </div>
               ))}
               {record.taxCents > 0 && (
-                <div className="flex items-center justify-between px-4 py-3 text-[13px] text-text-muted">
-                  <span>Tax</span><span>{money(record.taxCents, record.currency)}</span>
-                </div>
+                <>
+                  <div className="flex items-center justify-between px-4 py-3 text-body-lg text-[var(--text-muted)]">
+                    <span>Subtotal</span><span>{money(record.subtotalCents, record.currency)}</span>
+                  </div>
+                  <div className="flex items-center justify-between px-4 py-3 text-body-lg text-[var(--text-muted)]">
+                    <span>Tax</span><span>{money(record.taxCents, record.currency)}</span>
+                  </div>
+                </>
               )}
               <div className="flex items-center justify-between px-4 py-3">
-                <span className="text-[13px] font-bold">Total</span>
-                <span className="text-[16px] font-bold">{money(record.totalCents, record.currency)}</span>
+                <span className="text-body-lg font-semibold">Total</span>
+                <span className="text-title font-semibold">{money(record.totalCents, record.currency)}</span>
               </div>
             </div>
 
-            {record.notes && <p className="text-[13px] text-text-muted whitespace-pre-wrap">{record.notes}</p>}
+            {record.notes && <p className="text-body-lg text-[var(--text-muted)] leading-relaxed whitespace-pre-wrap">{record.notes}</p>}
 
             {kind === 'estimate' && record.status === 'sent' && (
               <div className="space-y-3">
                 {record.expiresAt && (
-                  <p className="text-[12px] text-text-muted">Expires {new Date(record.expiresAt).toLocaleDateString()}.</p>
+                  <p className="text-body text-[var(--text-muted)]">Expires {new Date(record.expiresAt).toLocaleDateString()}.</p>
                 )}
-                <input
+                <TextField
                   value={name} onChange={(e) => setName(e.target.value)}
                   placeholder="Your name"
-                  className="w-full bg-bg border border-border rounded-lg px-3 py-2 text-[13px] outline-none focus:border-primary"
+                  aria-label="Your name"
+                  autoComplete="name"
+                  className="h-11 px-3.5 text-body-lg"
                 />
-                <textarea
+                <TextAreaField
                   value={note} onChange={(e) => setNote(e.target.value)}
                   placeholder="Note (optional)"
-                  rows={2}
-                  className="w-full bg-bg border border-border rounded-lg px-3 py-2 text-[13px] outline-none focus:border-primary resize-none"
+                  aria-label="Note (optional)"
+                  rows={3}
+                  className="px-3.5 py-2.5 text-body-lg"
                 />
-                {decisionError && <p className="text-[12px] text-red-300">{decisionError}</p>}
+                {decisionError && <p role="alert" className="text-body text-[var(--ds-danger)]">{decisionError}</p>}
                 <div className="flex gap-2">
-                  <button type="button" disabled={busy} onClick={() => decide('approve')}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary text-bg text-[13px] font-bold disabled:opacity-50">
+                  <Button variant="primary" disabled={busy} onClick={() => decide('approve')}
+                    className="flex-1 h-11 px-4 text-body-lg">
                     {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Approve estimate
-                  </button>
-                  <button type="button" disabled={busy} onClick={() => decide('decline')}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg border border-border text-[13px] font-semibold disabled:opacity-50">
+                  </Button>
+                  <Button variant="secondary" disabled={busy} onClick={() => decide('decline')}
+                    className="h-11 px-4 text-body-lg">
                     <X className="w-4 h-4" /> Decline
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
             {kind === 'estimate' && record.status === 'approved' && (
-              <p className="text-[13px] text-emerald-300 bg-emerald-400/10 border border-emerald-400/30 rounded-lg px-4 py-3">
+              <p className="text-body-lg leading-relaxed text-[var(--ds-success)] bg-[var(--ds-success-bg)] rounded-[var(--radius-control)] px-4 py-3">
                 Approved — thank you. {record.businessName || 'The business'} will be in touch to schedule the work.
               </p>
             )}
             {kind === 'estimate' && record.status === 'declined' && (
-              <p className="text-[13px] text-text-muted bg-bg border border-border rounded-lg px-4 py-3">
+              <p className="text-body-lg leading-relaxed text-[var(--text-muted)] bg-[var(--bg)] border border-[var(--border)] rounded-[var(--radius-control)] px-4 py-3">
                 This estimate was declined. Contact {record.businessName || 'the business'} if anything changed.
               </p>
             )}
             {kind === 'estimate' && record.status === 'expired' && (
-              <p className="text-[13px] text-amber-300 bg-amber-400/10 border border-amber-400/30 rounded-lg px-4 py-3">
+              <p className="text-body-lg leading-relaxed text-[var(--ds-warning)] bg-[var(--ds-warning-bg)] rounded-[var(--radius-control)] px-4 py-3">
                 This estimate has expired. Contact {record.businessName || 'the business'} for an updated one.
               </p>
             )}
 
             {kind === 'invoice' && record.status === 'paid' && (
-              <p className="text-[13px] text-emerald-300 bg-emerald-400/10 border border-emerald-400/30 rounded-lg px-4 py-3">
+              <p className="text-body-lg leading-relaxed text-[var(--ds-success)] bg-[var(--ds-success-bg)] rounded-[var(--radius-control)] px-4 py-3">
                 Paid{record.paidAt ? ` on ${new Date(record.paidAt).toLocaleDateString()}` : ''} —{' '}
                 {money(record.amountPaidCents || record.totalCents, record.currency)} received. Thank you!
               </p>
             )}
             {kind === 'invoice' && record.status !== 'paid' && (
               <div className="space-y-3">
+                {(record.amountPaidCents ?? 0) > 0 && (
+                  <p className="text-body text-[var(--text-muted)]">
+                    {money(record.amountPaidCents ?? 0, record.currency)} paid so far ·{' '}
+                    {money(Math.max(record.totalCents - (record.amountPaidCents ?? 0), 0), record.currency)} remaining.
+                  </p>
+                )}
                 {record.dueDate && (
-                  <p className={`text-[12px] ${record.status === 'overdue' ? 'text-red-300 font-semibold' : 'text-text-muted'}`}>
+                  <p className={`text-body ${record.status === 'overdue' ? 'text-[var(--ds-danger)] font-semibold' : 'text-[var(--text-muted)]'}`}>
                     {record.status === 'overdue' ? 'Overdue — was due ' : 'Due '}
                     {new Date(record.dueDate).toLocaleDateString()}.
                   </p>
                 )}
                 {record.hostedInvoiceUrl ? (
                   <a href={record.hostedInvoiceUrl}
-                    className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary text-bg text-[13px] font-bold">
+                    className={`${publicBtnClass} w-full`}>
                     Pay {money(record.totalCents, record.currency)} online
                   </a>
                 ) : (
-                  <p className="text-[12px] text-text-muted">
+                  <p className="text-body text-[var(--text-muted)] leading-relaxed">
                     Online payment isn’t set up for this invoice — please contact {record.businessName || 'the business'} to arrange payment.
                   </p>
                 )}

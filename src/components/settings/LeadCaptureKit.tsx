@@ -303,7 +303,7 @@ export default function LeadCaptureKit() {
                 type="button"
                 onClick={() => installAppointmentTemplate.mutate(t)}
                 disabled={installAppointmentTemplate.isPending}
-                className="mt-2 px-3 py-1.5 bg-primary text-white rounded-[6px] text-[12px] font-semibold hover:opacity-90 disabled:opacity-50"
+                className="mt-2 px-3 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-[12px] font-semibold hover:opacity-90 disabled:opacity-50"
               >
                 Add this appointment type
               </button>
@@ -332,7 +332,7 @@ export default function LeadCaptureKit() {
         <button
           onClick={() => createSource.mutate()}
           disabled={createSource.isPending}
-          className="flex items-center justify-center gap-1.5 px-4 py-2 bg-primary text-white rounded-[6px] text-[13px] font-semibold hover:opacity-90 disabled:opacity-50"
+          className="flex items-center justify-center gap-1.5 px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-[13px] font-semibold hover:opacity-90 disabled:opacity-50"
         >
           <Plus className="w-4 h-4" /> Add source
         </button>

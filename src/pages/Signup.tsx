@@ -3,6 +3,7 @@ import { useSignUp, useClerk } from '@clerk/react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Loader2, Eye, EyeOff, AlertCircle, ArrowLeft } from 'lucide-react';
 import EnterpriseAuthLayout from '../components/layout/EnterpriseAuthLayout';
+import { Button, TextField } from '../components/shared';
 import { postAuthDestination } from '../lib/accessApi';
 import { IS_GOOGLE_SSO_ENABLED } from '../lib/clerkConfig';
 
@@ -106,52 +107,53 @@ export default function Signup() {
     return (
       <EnterpriseAuthLayout>
         <div className="w-full max-w-[380px]">
-          <button
-            type="button"
+          <Button
+            variant="link"
             onClick={() => { setStep('form'); setError(''); }}
-            className="flex items-center gap-1.5 text-[13px] text-[#555] hover:text-white transition-colors mb-8"
+            className="h-auto px-0 text-body mb-8"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Back
-          </button>
+          </Button>
 
           <div className="mb-8">
-            <h1 className="text-[26px] font-bold tracking-tight text-white mb-1.5">Check your email</h1>
-            <p className="text-[14px] text-[#737373]">
-              We sent a 6-digit code to <span className="text-white font-medium">{email}</span>
+            <h1 className="text-page font-semibold tracking-tight text-[var(--text-main)] mb-1.5">Check your email</h1>
+            <p className="text-body-lg text-[var(--text-muted)]">
+              We sent a 6-digit code to <span className="text-[var(--text-main)] font-medium">{email}</span>
             </p>
           </div>
 
           {error && (
-            <div className="flex items-start gap-2.5 p-3 mb-5 rounded-lg bg-red-950/40 border border-red-900/50">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-              <p className="text-[13px] text-red-300 leading-snug">{error}</p>
+            <div role="alert" className="flex items-start gap-2.5 p-3 mb-5 rounded-[var(--radius-control)] bg-[var(--ds-danger-bg)]">
+              <AlertCircle className="w-4 h-4 text-[var(--ds-danger)] shrink-0 mt-0.5" />
+              <p className="text-body text-[var(--ds-danger)] leading-snug">{error}</p>
             </div>
           )}
 
           <form onSubmit={handleVerify} className="space-y-4">
             <div>
-              <label htmlFor="signup-otp" className="block text-[12px] font-medium text-[#888] mb-1.5">
+              <label htmlFor="signup-otp" className="block text-caption font-medium text-[var(--text-muted)] mb-1.5">
                 Verification code
               </label>
-              <input
-                id="signup-otp"
+              <TextField
+                id="signup-otp" autoComplete="one-time-code"
                 type="text"
                 inputMode="numeric"
                 required
                 value={code}
                 onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 placeholder="000000"
-                className="w-full h-14 px-3.5 rounded-lg bg-[#141414] border border-[#2a2a2a] text-[22px] font-mono text-white text-center tracking-[0.4em] placeholder-[#333] focus:outline-none focus:border-[#444] transition-colors"
+                className="h-14 px-3.5 text-page font-mono text-center tracking-[0.4em]"
               />
             </div>
-            <button
+            <Button
+              variant="primary"
               id="signup-verify-btn"
               type="submit"
               disabled={loading || code.length !== 6}
-              className="w-full h-11 rounded-lg bg-white text-[#0a0a0a] text-[14px] font-semibold hover:bg-[#e5e5e5] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+              className="w-full h-11 text-body-lg"
             >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin text-black/60" /> : 'Verify & Continue'}
-            </button>
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Verify & Continue'}
+            </Button>
           </form>
         </div>
       </EnterpriseAuthLayout>
@@ -165,8 +167,8 @@ export default function Signup() {
 
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-[26px] font-bold tracking-tight text-white mb-1.5">Create an account</h1>
-          <p className="text-[14px] text-[#737373]">Start running the customer side of your business in one place.</p>
+          <h1 className="text-page font-semibold tracking-tight text-[var(--text-main)] mb-1.5">Create an account</h1>
+          <p className="text-body-lg text-[var(--text-muted)]">Start running the customer side of your business in one place.</p>
         </div>
 
         {/*
@@ -181,34 +183,34 @@ export default function Signup() {
         {IS_GOOGLE_SSO_ENABLED && (
           <>
           {/* Google OAuth */}
-          <button
+          <Button
+            variant="secondary"
             id="signup-google-btn"
-            type="button"
             onClick={handleGoogleSignUp}
             disabled={oauthLoading || !isLoaded}
-            className="w-full flex items-center justify-center gap-2.5 h-11 px-4 mb-5 rounded-lg border border-[#2a2a2a] bg-[#141414] hover:bg-[#1e1e1e] text-[14px] font-medium text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            className="w-full h-11 px-4 mb-5 text-body-lg"
           >
             {oauthLoading
-              ? <Loader2 className="w-4 h-4 animate-spin text-white/60" />
+              ? <Loader2 className="w-4 h-4 animate-spin" />
               : <GoogleIcon />
             }
             <span>Continue with Google</span>
-          </button>
+          </Button>
 
           {/* Divider */}
           <div className="flex items-center gap-3 mb-5">
-            <div className="flex-1 h-px bg-[#2a2a2a]" />
-            <span className="text-[11px] uppercase tracking-[0.12em] font-medium text-[#555]">or</span>
-            <div className="flex-1 h-px bg-[#2a2a2a]" />
+            <div className="flex-1 h-px bg-[var(--border)]" />
+            <span className="text-caption uppercase tracking-[0.12em] font-medium text-[var(--text-muted)]">or</span>
+            <div className="flex-1 h-px bg-[var(--border)]" />
           </div>
           </>
         )}
 
         {/* Error alert */}
         {error && (
-          <div className="flex items-start gap-2.5 p-3 mb-5 rounded-lg bg-red-950/40 border border-red-900/50">
-            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-            <p className="text-[13px] text-red-300 leading-snug">{error}</p>
+          <div role="alert" className="flex items-start gap-2.5 p-3 mb-5 rounded-[var(--radius-control)] bg-[var(--ds-danger-bg)]">
+            <AlertCircle className="w-4 h-4 text-[var(--ds-danger)] shrink-0 mt-0.5" />
+            <p className="text-body text-[var(--ds-danger)] leading-snug">{error}</p>
           </div>
         )}
 
@@ -216,87 +218,89 @@ export default function Signup() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="signup-first" className="block text-[12px] font-medium text-[#888] mb-1.5">
+              <label htmlFor="signup-first" className="block text-caption font-medium text-[var(--text-muted)] mb-1.5">
                 First name
               </label>
-              <input
-                id="signup-first"
+              <TextField
+                id="signup-first" autoComplete="given-name"
                 type="text"
                 required
                 value={firstName}
                 onChange={e => setFirstName(e.target.value)}
                 placeholder="Jane"
-                className="w-full h-11 px-3.5 rounded-lg bg-[#141414] border border-[#2a2a2a] text-[14px] text-white placeholder-[#444] focus:outline-none focus:border-[#444] transition-colors"
+                className="h-11 px-3.5 text-body-lg"
               />
             </div>
             <div>
-              <label htmlFor="signup-last" className="block text-[12px] font-medium text-[#888] mb-1.5">
+              <label htmlFor="signup-last" className="block text-caption font-medium text-[var(--text-muted)] mb-1.5">
                 Last name
               </label>
-              <input
-                id="signup-last"
+              <TextField
+                id="signup-last" autoComplete="family-name"
                 type="text"
                 required
                 value={lastName}
                 onChange={e => setLastName(e.target.value)}
                 placeholder="Doe"
-                className="w-full h-11 px-3.5 rounded-lg bg-[#141414] border border-[#2a2a2a] text-[14px] text-white placeholder-[#444] focus:outline-none focus:border-[#444] transition-colors"
+                className="h-11 px-3.5 text-body-lg"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="signup-email" className="block text-[12px] font-medium text-[#888] mb-1.5">
+            <label htmlFor="signup-email" className="block text-caption font-medium text-[var(--text-muted)] mb-1.5">
               Email address
             </label>
-            <input
-              id="signup-email"
+            <TextField
+              id="signup-email" autoComplete="email"
               type="email"
               required
               value={email}
               onChange={e => setEmail(e.target.value)}
               placeholder="you@company.com"
-              className="w-full h-11 px-3.5 rounded-lg bg-[#141414] border border-[#2a2a2a] text-[14px] text-white placeholder-[#444] focus:outline-none focus:border-[#444] transition-colors"
+              className="h-11 px-3.5 text-body-lg"
             />
           </div>
 
           <div>
-            <label htmlFor="signup-password" className="block text-[12px] font-medium text-[#888] mb-1.5">
+            <label htmlFor="signup-password" className="block text-caption font-medium text-[var(--text-muted)] mb-1.5">
               Password
             </label>
             <div className="relative">
-              <input
-                id="signup-password"
+              <TextField
+                id="signup-password" autoComplete="new-password"
                 type={showPassword ? 'text' : 'password'}
                 required
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 placeholder="Min. 8 characters"
-                className="w-full h-11 pl-3.5 pr-10 rounded-lg bg-[#141414] border border-[#2a2a2a] text-[14px] text-white placeholder-[#333] focus:outline-none focus:border-[#444] transition-colors"
+                className="h-11 pl-3.5 pr-10 text-body-lg"
               />
-              <button
-                type="button"
+              <Button
+                variant="link"
+                iconOnly
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#555] hover:text-[#999] transition-colors"
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
+                icon={showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 h-8 w-8 text-[var(--text-muted)] hover:text-[var(--text-main)] hover:no-underline"
+              />
             </div>
           </div>
 
-          <button
+          <Button
+            variant="primary"
             id="signup-submit-btn"
             type="submit"
             disabled={loading || !isLoaded}
-            className="w-full h-11 mt-1 rounded-lg bg-white text-[#0a0a0a] text-[14px] font-semibold hover:bg-[#e5e5e5] focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+            className="w-full h-11 mt-1 text-body-lg"
           >
-            {loading ? <Loader2 className="w-4 h-4 animate-spin text-black/60" /> : 'Create Account'}
-          </button>
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Create Account'}
+          </Button>
         </form>
 
-        <p className="mt-6 text-center text-[13px] text-[#555]">
+        <p className="mt-6 text-center text-body text-[var(--text-muted)]">
           Already have an account?{' '}
-          <Link to="/login" className="text-white font-medium hover:underline">Log in</Link>
+          <Link to="/login" className="text-[var(--text-main)] font-semibold underline-offset-4 hover:underline">Log in</Link>
         </p>
       </div>
     </EnterpriseAuthLayout>

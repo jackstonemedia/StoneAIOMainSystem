@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import type { PageSection } from '../../types';
 import { hasFormSection } from '../../lib/landingPageSections';
+import { Button, TextAreaField, TextField } from '../shared';
 
 export interface FormAnswers {
   name: string;
@@ -69,31 +70,32 @@ function SectionForm({
 
   if (done) {
     return (
-      <section id="lp-form" className="py-10 px-6 text-center">
-        <h2 className="text-2xl font-semibold mb-2">Thank you</h2>
-        <p className="text-text-muted">We have your details and will be in touch.</p>
+      <section id="lp-form" className="py-10 px-4 sm:px-6 text-center">
+        <h2 className="text-page font-semibold mb-2">Thank you</h2>
+        <p className="text-body-lg text-[var(--text-muted)]">We have your details and will be in touch.</p>
       </section>
     );
   }
 
-  const inputCls = 'w-full bg-bg border border-border rounded px-3 py-2 text-text-main';
+  const inputCls = 'h-11 px-3.5 text-body-lg';
   return (
-    <section id="lp-form" className="py-10 px-6">
-      <h2 className="text-2xl font-semibold text-center mb-6">{str(section.config, 'heading') || 'Get in touch'}</h2>
+    <section id="lp-form" className="py-10 px-4 sm:px-6">
+      <h2 className="text-page font-semibold text-center mb-6">{str(section.config, 'heading') || 'Get in touch'}</h2>
       <div className="max-w-md mx-auto flex flex-col gap-3">
-        <input className={inputCls} placeholder="Your name" value={answers.name} onChange={set('name')} disabled={preview} />
-        <input className={inputCls} placeholder="Email address *" type="email" value={answers.email} onChange={set('email')} disabled={preview} />
-        <input className={inputCls} placeholder="Phone (optional)" value={answers.phone} onChange={set('phone')} disabled={preview} />
-        <textarea className={inputCls} placeholder="Message (optional)" rows={3} value={answers.message} onChange={set('message')} disabled={preview} />
-        {error && <p className="text-red-500 text-sm">{error}</p>}
-        <button
-          className="px-4 py-2 rounded bg-primary text-white font-medium disabled:opacity-50"
+        <TextField className={inputCls} placeholder="Your name" aria-label="Your name" autoComplete="name" value={answers.name} onChange={set('name')} disabled={preview} />
+        <TextField className={inputCls} placeholder="Email address *" aria-label="Email address" autoComplete="email" type="email" value={answers.email} onChange={set('email')} disabled={preview} />
+        <TextField className={inputCls} placeholder="Phone (optional)" aria-label="Phone (optional)" autoComplete="tel" type="tel" value={answers.phone} onChange={set('phone')} disabled={preview} />
+        <TextAreaField className="px-3.5 py-2.5 text-body-lg" placeholder="Message (optional)" aria-label="Message (optional)" rows={3} value={answers.message} onChange={set('message')} disabled={preview} />
+        {error && <p role="alert" className="text-body text-[var(--ds-danger)]">{error}</p>}
+        <Button
+          variant="primary"
+          className="h-11 px-4 text-body-lg w-full"
           disabled={preview || sending}
           onClick={submit}
         >
           {preview ? 'Form preview' : sending ? 'Sending…' : str(section.config, 'buttonText') || 'Submit'}
-        </button>
-        {preview && <p className="text-text-muted text-xs text-center">This form is a preview — it does not submit while editing.</p>}
+        </Button>
+        {preview && <p className="text-[var(--text-muted)] text-body text-center">This form is a preview — it does not submit while editing.</p>}
       </div>
     </section>
   );
@@ -102,31 +104,31 @@ function SectionForm({
 export default function SectionRenderer({ sections, preview = false, onSubmit }: RendererProps) {
   const showFormButtons = hasFormSection(sections);
   return (
-    <div className="w-full bg-bg text-text-main">
+    <div className="w-full bg-[var(--bg)] text-[var(--text-main)]">
       {sections.map((section) => {
         switch (section.type) {
           case 'hero':
             return (
-              <section key={section.id} className="py-16 px-6 text-center">
-                <h1 className="text-4xl font-bold mb-4">{str(section.config, 'heading')}</h1>
+              <section key={section.id} className="py-14 px-4 sm:px-6 text-center">
+                <h1 className="text-[28px] leading-tight font-semibold tracking-tight mb-3">{str(section.config, 'heading')}</h1>
                 {str(section.config, 'subheading') && (
-                  <p className="text-lg text-text-muted max-w-xl mx-auto mb-8">{str(section.config, 'subheading')}</p>
+                  <p className="text-body-lg text-[var(--text-muted)] leading-relaxed max-w-xl mx-auto mb-7">{str(section.config, 'subheading')}</p>
                 )}
                 {showFormButtons && str(section.config, 'buttonText') && (
-                  <button className="px-6 py-3 rounded bg-primary text-white font-medium" onClick={scrollToForm}>
+                  <Button variant="primary" className="h-11 px-5 text-body-lg" onClick={scrollToForm}>
                     {str(section.config, 'buttonText')}
-                  </button>
+                  </Button>
                 )}
               </section>
             );
           case 'text':
             return (
-              <section key={section.id} className="py-10 px-6">
+              <section key={section.id} className="py-10 px-4 sm:px-6">
                 <div className="max-w-xl mx-auto">
                   {str(section.config, 'heading') && (
-                    <h2 className="text-2xl font-semibold mb-3">{str(section.config, 'heading')}</h2>
+                    <h2 className="text-page font-semibold mb-3">{str(section.config, 'heading')}</h2>
                   )}
-                  <p className="text-text-muted leading-relaxed whitespace-pre-wrap">{str(section.config, 'body')}</p>
+                  <p className="text-body-lg text-[var(--text-muted)] leading-relaxed whitespace-pre-wrap">{str(section.config, 'body')}</p>
                 </div>
               </section>
             );
@@ -135,18 +137,18 @@ export default function SectionRenderer({ sections, preview = false, onSubmit }:
             if (!src) {
               return preview ? (
                 <section key={section.id} className="py-10 px-6">
-                  <div className="max-w-xl mx-auto border border-dashed border-border rounded p-8 text-center text-text-muted">
+                  <div className="max-w-xl mx-auto border border-dashed border-[var(--border)] rounded-[var(--radius-panel)] p-8 text-center text-body-lg text-[var(--text-muted)]">
                     Image section — add an image URL in the editor.
                   </div>
                 </section>
               ) : null;
             }
             return (
-              <section key={section.id} className="py-10 px-6">
+              <section key={section.id} className="py-10 px-4 sm:px-6">
                 <figure className="max-w-xl mx-auto">
-                  <img src={src} alt={str(section.config, 'alt')} className="w-full rounded" />
+                  <img src={src} alt={str(section.config, 'alt')} className="w-full rounded-[var(--radius-panel)]" />
                   {str(section.config, 'caption') && (
-                    <figcaption className="text-text-muted text-sm text-center mt-2">{str(section.config, 'caption')}</figcaption>
+                    <figcaption className="text-[var(--text-muted)] text-body text-center mt-2">{str(section.config, 'caption')}</figcaption>
                   )}
                 </figure>
               </section>
@@ -156,12 +158,12 @@ export default function SectionRenderer({ sections, preview = false, onSubmit }:
             return <SectionForm key={section.id} section={section} preview={preview} onSubmit={onSubmit} />;
           case 'cta':
             return (
-              <section key={section.id} className="py-12 px-6 text-center border-t border-border">
-                <h2 className="text-2xl font-semibold mb-4">{str(section.config, 'heading')}</h2>
+              <section key={section.id} className="py-12 px-4 sm:px-6 text-center border-t border-[var(--border)]">
+                <h2 className="text-page font-semibold mb-5">{str(section.config, 'heading')}</h2>
                 {showFormButtons && str(section.config, 'buttonText') && (
-                  <button className="px-6 py-3 rounded bg-primary text-white font-medium" onClick={scrollToForm}>
+                  <Button variant="primary" className="h-11 px-5 text-body-lg" onClick={scrollToForm}>
                     {str(section.config, 'buttonText')}
-                  </button>
+                  </Button>
                 )}
               </section>
             );

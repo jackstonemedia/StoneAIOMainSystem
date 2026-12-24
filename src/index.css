@@ -346,15 +346,15 @@
 
   /* ── Logo / Brand ── */
   .stone-logo {
-    background: linear-gradient(135deg, #1C2E4A, #52677D);
-    border: 1px solid rgba(82,103,125,0.4);
-    border-radius: 10px;
+    /* Token logo mark — same solid fill as every button, all themes. */
+    background: var(--ds-button-bg);
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #D1CFC9;
+    color: var(--ds-button-text);
     font-weight: 700;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
   }
 
   /* ── Status Badges (CRM — vivid, always visible) ── */

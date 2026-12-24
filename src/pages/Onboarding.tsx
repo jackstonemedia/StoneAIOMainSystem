@@ -3,19 +3,17 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Check, Loader2 } from 'lucide-react';
 import { apiFetch } from '../lib/apiClient';
 import { channelConnectionsApi } from '../lib/api/conversations';
+import { Button, SelectField, TextField } from '../components/shared';
 
 /**
  * Onboarding, redone 2026-12-23 (Jack: "needs to just make sense").
  *
- * Four steps, each one real:
- *   1. Your business  — name, type, first goal, time zone.
- *   2. Your customers — import / add / lead capture / later.
- *   3. Your email     — connect Gmail, or skip. If Gmail OAuth is not
+ * Minimal two steps (Jack removed onboarding clutter):
+ *   1. Your business — name, type, first goal, time zone.
+ *   2. Your email    — connect Gmail, or skip. If Gmail OAuth is not
  *      configured on the server, say so plainly and make Skip the
- *      primary action — never a Connect button that dead-ends in a
+ *      way forward — never a Connect button that dead-ends in a
  *      raw "not configured" error.
- *   4. First follow-up + finish — recommended recipe, real setup
- *      checklist, then Today.
  *
  * Progress saves to the server on every step; refresh or skip resumes
  * here. A failed save never marks setup complete. Invitees/non-owners
@@ -67,7 +65,6 @@ export default function Onboarding() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [step, setStep] = useState(1);
   const [answers, setAnswers] = useState<Answers>({});
-  const [recommendedRecipe, setRecommendedRecipe] = useState('new-lead-follow-up');
   const [gmailConnected, setGmailConnected] = useState<boolean | null>(null);
   const [gmailConfigured, setGmailConfigured] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
@@ -92,9 +89,8 @@ export default function Onboarding() {
           saved.timezone = s.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
         }
         setAnswers(saved);
-        // Old 6-step progress clamps into the new 4-step flow.
+        // Old longer-flow progress clamps into the two-step flow.
         if (s.progress?.step) setStep(Math.min(Math.max(s.progress.step, 1), TOTAL_STEPS));
-        if (s.recommendedRecipeKey) setRecommendedRecipe(s.recommendedRecipeKey);
         setGmailConfigured(typeof s.gmailConfigured === 'boolean' ? s.gmailConfigured : null);
         setLoading(false);
       } catch (e: any) {
@@ -126,7 +122,6 @@ export default function Onboarding() {
     });
     if (!r.ok) throw new Error(`Save failed (${r.status})`);
     const s = await r.json();
-    if (s.recommendedRecipeKey) setRecommendedRecipe(s.recommendedRecipeKey);
     if (typeof s.gmailConfigured === 'boolean') setGmailConfigured(s.gmailConfigured);
     if (nextAnswers.timezone) {
       const cr = await apiFetch('/api/settings/config', {
@@ -206,116 +201,119 @@ export default function Onboarding() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-bg flex items-center justify-center text-text-muted gap-2 text-sm">
+      <div className="min-h-screen bg-[var(--bg)] flex items-center justify-center text-[var(--text-muted)] gap-2 text-body-lg">
         <Loader2 className="w-4 h-4 animate-spin" /> Loading setup…
       </div>
     );
   }
   if (loadError) {
     return (
-      <div className="min-h-screen bg-bg flex flex-col items-center justify-center p-4 text-center">
-        <p className="text-sm font-semibold text-text-main">Setup could not be loaded</p>
-        <p className="text-xs text-text-muted mt-1">{loadError}</p>
-        <button type="button" onClick={() => window.location.reload()}
-          className="mt-4 px-4 py-2 rounded-lg bg-primary text-white text-xs font-semibold">
+      <div className="min-h-screen bg-[var(--bg)] flex flex-col items-center justify-center p-4 text-center">
+        <p className="text-title font-semibold text-[var(--text-main)]">Setup could not be loaded</p>
+        <p className="text-body text-[var(--text-muted)] mt-1">{loadError}</p>
+        <Button variant="primary" onClick={() => window.location.reload()} className="mt-4 h-11 px-5 text-body-lg">
           Retry
-        </button>
+        </Button>
       </div>
     );
   }
 
+  // Selectable option card — neutral surface, selected = darker neutral
+  // + semibold (same language as tags); action buttons stay solid-fill.
   const choiceBtn = (active: boolean) =>
-    `w-full p-4 rounded-2xl border text-left transition-all ${
-      active ? 'border-primary/60 bg-primary/10' : 'border-border bg-surface/40 hover:border-primary/30'
+    `w-full h-auto min-h-11 p-4 rounded-[var(--radius-panel)] justify-start text-left whitespace-normal ${
+      active
+        ? 'bg-[var(--surface-hover)] text-[var(--text-main)] hover:bg-[var(--surface-hover)] outline-2 outline-[var(--text-muted)]'
+        : 'bg-[var(--surface)] text-[var(--text-main)] hover:bg-[var(--surface-hover)]'
     }`;
-  const primaryBtn =
-    'px-6 py-3 rounded-2xl font-bold text-[var(--btn-text)] bg-[var(--btn-bg)] disabled:opacity-40 disabled:cursor-not-allowed hover:opacity-90 transition-all inline-flex items-center gap-2';
-  const ghostBtn =
-    'px-5 py-3 rounded-2xl font-semibold text-text-muted border border-border hover:text-text-main disabled:opacity-50 transition-all inline-flex items-center gap-2';
 
   const header = (title: string, sub: string) => (
     <div className="mb-8">
-      <p className="text-xs font-semibold text-primary mb-2">
+      <p className="text-caption font-semibold text-[var(--text-muted)] mb-2">
         Step {step} of {TOTAL_STEPS} · {STEP_LABELS[step - 1]}
       </p>
-      <h1 className="text-3xl sm:text-4xl font-black tracking-tight mb-3">{title}</h1>
-      <p className="text-text-muted">{sub}</p>
+      <h1 className="text-page font-semibold tracking-tight mb-2">{title}</h1>
+      <p className="text-body-lg text-[var(--text-muted)] leading-relaxed">{sub}</p>
     </div>
   );
 
   const nav = (canContinue: boolean, onContinue: () => void, continueLabel = 'Continue') => (
     <div className="flex items-center justify-between mt-8">
       {step > 1 ? (
-        <button type="button" onClick={() => setStep((s) => Math.max(1, s - 1))} disabled={saving} className={ghostBtn}>
+        <Button variant="secondary" onClick={() => setStep((s) => Math.max(1, s - 1))} disabled={saving} className="h-11 px-5 text-body-lg">
           Back
-        </button>
+        </Button>
       ) : <span />}
-      <button type="button" onClick={onContinue} disabled={!canContinue || saving} className={primaryBtn}>
+      <Button variant="primary" onClick={onContinue} disabled={!canContinue || saving} className="h-11 px-5 text-body-lg">
         {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <>{continueLabel} <ArrowRight className="w-4 h-4" /></>}
-      </button>
+      </Button>
     </div>
   );
 
   return (
-    <div className="min-h-screen w-full bg-bg flex flex-col items-center p-4 sm:p-8 font-sans">
+    <div className="min-h-screen w-full bg-[var(--bg)] text-[var(--text-main)] flex flex-col items-center px-4 py-6 sm:p-8 font-sans">
       <div className="w-full max-w-2xl">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-2">
-            <div className="stone-logo w-8 h-8 text-xs">S</div>
-            <span className="text-sm font-semibold text-text-main">Stone AIO setup</span>
+            <div className="stone-logo w-8 h-8 text-caption" aria-hidden>S</div>
+            <span className="text-body-lg font-semibold">Stone AIO setup</span>
           </div>
-          <button type="button" onClick={skipAll} disabled={saving}
-            className="text-sm font-semibold text-text-muted hover:text-text-main disabled:opacity-50"
-            title="Skip for now — progress is saved and setup stays on your Today page">
+          <Button variant="link" onClick={skipAll} disabled={saving}
+            className="h-11 px-2 text-body-lg"
+            title="Skip for now — progress is saved">
             Skip setup for now
-          </button>
+          </Button>
         </div>
-        <div className="h-1.5 rounded-full bg-border overflow-hidden mb-10" aria-label={`Step ${step} of ${TOTAL_STEPS}`}>
-          <div className="h-full bg-primary transition-all duration-500" style={{ width: `${(step / TOTAL_STEPS) * 100}%` }} />
+        <div className="h-1 rounded-full bg-[var(--surface-hover)] overflow-hidden mb-8" role="progressbar" aria-valuenow={step} aria-valuemin={1} aria-valuemax={TOTAL_STEPS} aria-label={`Step ${step} of ${TOTAL_STEPS}`}>
+          <div className="h-full bg-[var(--text-main)] transition-all duration-300" style={{ width: `${(step / TOTAL_STEPS) * 100}%` }} />
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-rose-500/5 border border-rose-500/20 text-xs text-rose-400">{error}</div>
+          <div role="alert" className="mb-4 p-3 rounded-[var(--radius-control)] bg-[var(--ds-danger-bg)] text-body text-[var(--ds-danger)]">{error}</div>
         )}
 
         {step === 1 && (
           <div>
             {header('Your business', 'Thirty seconds of basics so Today, your calendar, and follow-ups speak your language.')}
-            <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-2">Business name</label>
-            <input type="text" autoFocus value={answers.businessName ?? ''}
+            <label className="block text-caption font-semibold text-[var(--text-muted)] mb-2">Business name</label>
+            <TextField type="text" autoFocus autoComplete="organization" aria-label="Business name" value={answers.businessName ?? ''}
               onChange={(e) => set({ businessName: e.target.value })}
               placeholder="e.g. Stone Plumbing"
-              className="w-full px-5 py-3.5 text-lg bg-surface/60 border border-border rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary/50 font-bold placeholder-text-muted/40 mb-6" />
-            <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-2">What kind of business?</label>
+              className="h-11 px-3.5 text-body-lg font-medium mb-6" />
+            <label className="block text-caption font-semibold text-[var(--text-muted)] mb-2">What kind of business?</label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-6">
               {BUSINESS_TYPES.map((bt) => (
-                <button key={bt.id} type="button" onClick={() => set({ businessType: bt.id })} className={choiceBtn(answers.businessType === bt.id)}>
-                  <span className="block font-bold text-sm">{bt.label}</span>
-                  <span className="block text-xs text-text-muted mt-0.5">{bt.desc}</span>
-                </button>
+                <Button key={bt.id} variant="secondary" aria-pressed={answers.businessType === bt.id} onClick={() => set({ businessType: bt.id })} className={choiceBtn(answers.businessType === bt.id)}>
+                  <span>
+                    <span className={`block text-body-lg ${answers.businessType === bt.id ? 'font-semibold' : 'font-medium'}`}>{bt.label}</span>
+                    <span className="block text-body text-[var(--text-muted)] mt-0.5">{bt.desc}</span>
+                  </span>
+                </Button>
               ))}
             </div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-2">First thing you want fixed</label>
+            <label className="block text-caption font-semibold text-[var(--text-muted)] mb-2">First thing you want fixed</label>
             <div className="flex flex-wrap gap-2 mb-6">
               {GOALS.map((g) => (
-                <button key={g.id} type="button" onClick={() => set({ goal: g.id })}
-                  className={`px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors ${
-                    answers.goal === g.id ? 'bg-primary text-white border-primary' : 'border-border text-text-muted hover:text-text-main'
+                <Button key={g.id} variant="secondary" aria-pressed={answers.goal === g.id} onClick={() => set({ goal: g.id })}
+                  className={`h-10 px-4 rounded-full text-body ${
+                    answers.goal === g.id
+                      ? 'bg-[var(--surface-hover)] text-[var(--text-main)] hover:bg-[var(--surface-hover)] font-semibold outline-2 outline-[var(--text-muted)]'
+                      : 'bg-[var(--surface)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-main)]'
                   }`}>
                   {g.label}
-                </button>
+                </Button>
               ))}
             </div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-2">Time zone</label>
-            <select value={answers.timezone ?? ''} onChange={(e) => set({ timezone: e.target.value })}
-              className="w-full px-4 py-3 bg-surface/60 border border-border rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm">
+            <label className="block text-caption font-semibold text-[var(--text-muted)] mb-2">Time zone</label>
+            <SelectField aria-label="Time zone" value={answers.timezone ?? ''} onChange={(e) => set({ timezone: e.target.value })}
+              className="h-11 px-3.5 text-body-lg">
               {[...new Set([answers.timezone, ...TIMEZONES].filter(Boolean))].map((tz) => (
                 <option key={tz} value={tz}>{String(tz).replace(/_/g, ' ')}</option>
               ))}
-            </select>
+            </SelectField>
             {nav(Boolean(answers.businessName?.trim() && answers.businessType), () => goNext())}
             {(!answers.businessName?.trim() || !answers.businessType) && (
-              <p className="text-xs text-text-muted mt-2 text-right">Add your business name and type to continue.</p>
+              <p className="text-body text-[var(--text-muted)] mt-2 text-right">Add your business name and type to continue.</p>
             )}
           </div>
         )}
@@ -325,32 +323,32 @@ export default function Onboarding() {
           <div>
             {header('Your email', 'Follow-ups, reminders, and replies go through your own Gmail — customers see your address, not ours.')}
             {gmailConnected ? (
-              <div className="p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 text-center">
-                <Check className="w-6 h-6 text-emerald-400 mx-auto mb-2" />
-                <p className="text-sm font-semibold text-text-main">Gmail is connected</p>
-                <p className="text-xs text-text-muted mt-1">You are ready to send and receive customer email.</p>
+              <div className="p-5 rounded-[var(--radius-panel)] bg-[var(--ds-success-bg)] text-center">
+                <Check className="w-6 h-6 text-[var(--ds-success)] mx-auto mb-2" />
+                <p className="text-body-lg font-semibold">Gmail is connected</p>
+                <p className="text-body text-[var(--text-muted)] mt-1">You are ready to send and receive customer email.</p>
               </div>
             ) : gmailConfigured === false ? (
-              <div className="p-5 rounded-2xl border border-border bg-surface/40">
-                <p className="font-bold text-sm mb-1">Gmail connect is not switched on yet</p>
-                <p className="text-sm text-text-muted">
+              <div className="p-5 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)]">
+                <p className="font-semibold text-body-lg mb-1">Gmail connect is not switched on yet</p>
+                <p className="text-body-lg text-[var(--text-muted)] leading-relaxed">
                   This is on us, not you — the Google connection still needs to be enabled for
                   Stone AIO. Nothing is broken in your account. Skip this step and keep setting
-                  up; when it is switched on, connect in <span className="font-semibold text-text-main">Settings → Integrations</span>.
+                  up; when it is switched on, connect in <span className="font-semibold text-[var(--text-main)]">Settings → Integrations</span>.
                   Until then Stone cannot send customer email, and email follow-ups stay off.
                 </p>
               </div>
             ) : (
-              <div className="p-5 rounded-2xl border border-border bg-surface/40">
-                <p className="font-bold text-sm mb-1">Connect Gmail</p>
-                <p className="text-sm text-text-muted mb-4">
+              <div className="p-5 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)]">
+                <p className="font-semibold text-body-lg mb-1">Connect Gmail</p>
+                <p className="text-body-lg text-[var(--text-muted)] leading-relaxed mb-4">
                   Google will ask you to approve access, then bring you back here — your setup
                   progress is saved first.
                 </p>
-                <button type="button" onClick={connectGmail} disabled={saving} className={primaryBtn}>
+                <Button variant="primary" onClick={connectGmail} disabled={saving} className="h-11 px-5 text-body-lg">
                   {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Connect Gmail'}
-                </button>
-                <p className="text-xs text-text-muted mt-3">
+                </Button>
+                <p className="text-body text-[var(--text-muted)] mt-3 leading-relaxed">
                   Prefer later? Skip — connect anytime in Settings → Integrations. Until a mailbox
                   is connected, Stone cannot send customer email.
                 </p>

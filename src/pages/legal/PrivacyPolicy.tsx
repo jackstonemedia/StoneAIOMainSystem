@@ -4,11 +4,11 @@ import React from 'react';
 import { LegalLayout } from './TermsOfService';
 
 function H({ children }: { children: React.ReactNode }) {
-  return <h2 className="text-lg font-bold pt-2">{children}</h2>;
+  return <h2 className="text-title font-semibold pt-2">{children}</h2>;
 }
 
 function P({ children }: { children: React.ReactNode }) {
-  return <p className="text-text-main/90">{children}</p>;
+  return <p>{children}</p>;
 }
 
 export default function PrivacyPolicy() {

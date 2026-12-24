@@ -11,6 +11,8 @@ import { setSelectedWorkspaceId } from '../lib/workspaceSelection';
 import { useUser } from '@clerk/react';
 import { IS_DEV_AUTH_BYPASS } from '../lib/clerkConfig';
 import { appAuthUrl } from '../lib/appHost';
+import { Button } from '../components/shared';
+import { PublicBrand, PublicHeading, PublicShell, PublicSub, publicBtnClass, publicLinkClass } from './public/publicUi';
 
 interface InviteInfo {
   email: string;
@@ -83,42 +85,42 @@ export default function InviteAcceptPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-bg text-text-main p-4">
-      <div className="bg-surface border border-border rounded-[16px] w-full max-w-md p-8 shadow-2xl text-center">
-        <div className="flex items-center justify-center gap-2.5 mb-1"><div className="stone-logo w-8 h-8 text-xs">S</div><span className="font-semibold text-sm tracking-tight">Stone AIO</span></div>
-        {state.kind === 'loading' && <p className="text-[13px] text-text-muted mt-4">Checking your invite…</p>}
+    <PublicShell>
+      <div className="text-center">
+        <PublicBrand />
+        {state.kind === 'loading' && <p className="text-body-lg text-[var(--text-muted)] mt-6">Checking your invite…</p>}
 
         {state.kind === 'error' && (
           <>
-            <p className="text-[15px] font-bold mt-4">Invite unavailable</p>
-            <p className="text-[13px] text-text-muted mt-2">{state.message}</p>
-            <Link to="/" className="btn-primary mt-6 inline-block px-4 py-2 text-[13px]">Go to Stone AIO</Link>
+            <PublicHeading>Invite unavailable</PublicHeading>
+            <PublicSub>{state.message}</PublicSub>
+            <Link to="/" className={`${publicBtnClass} mt-6 w-full`}>Go to Stone AIO</Link>
           </>
         )}
 
         {state.kind === 'invite' && (
           <>
-            <p className="text-[15px] font-bold mt-4">You've been invited to join</p>
-            <p className="text-[18px] font-black mt-1">{state.info.workspaceName}</p>
-            <p className="text-[13px] text-text-muted mt-2">
-              Invited as <span className="font-semibold text-text-main">{state.info.email}</span> · role{' '}
-              <span className="font-semibold text-text-main">{state.info.role}</span>
+            <PublicHeading>You've been invited to join</PublicHeading>
+            <p className="text-page font-semibold mt-1">{state.info.workspaceName}</p>
+            <p className="text-body-lg text-[var(--text-muted)] mt-2 leading-relaxed">
+              Invited as <span className="font-semibold text-[var(--text-main)]">{state.info.email}</span> · role{' '}
+              <span className="font-semibold text-[var(--text-main)]">{state.info.role}</span>
             </p>
-            <p className="text-[11px] text-text-muted mt-1">
+            <p className="text-body text-[var(--text-muted)] mt-1">
               Expires {new Date(state.info.expiresAt).toLocaleDateString()}
             </p>
             {!isSignedIn && (
-              <p className="text-[12px] text-amber-500 mt-4">
+              <p className="text-body text-[var(--ds-warning)] mt-4 leading-relaxed">
                 You'll need a Stone AIO account — sign up, then open this link again to join.
               </p>
             )}
-            <button onClick={handleAccept} disabled={busy || !isSignedIn} className="btn-primary mt-6 px-6 py-2.5 text-[13px] w-full disabled:opacity-50">
+            <Button variant="primary" onClick={handleAccept} disabled={busy || !isSignedIn} className="mt-6 h-11 px-5 text-body-lg w-full whitespace-normal">
               {busy ? 'Joining…' : `Accept invite & join ${state.info.workspaceName}`}
-            </button>
+            </Button>
             {!isSignedIn && (
-              <div className="mt-3 flex items-center justify-center gap-4 text-[13px] font-semibold">
-                <a href={appAuthUrl('/signup')} className="text-primary hover:opacity-80">Sign up</a>
-                <a href={appAuthUrl('/login')} className="text-primary hover:opacity-80">Log in</a>
+              <div className="mt-4 flex items-center justify-center gap-5 text-body-lg">
+                <a href={appAuthUrl('/signup')} className={publicLinkClass}>Sign up</a>
+                <a href={appAuthUrl('/login')} className={publicLinkClass}>Log in</a>
               </div>
             )}
           </>
@@ -126,30 +128,33 @@ export default function InviteAcceptPage() {
 
         {state.kind === 'needs-signin' && (
           <>
-            <p className="text-[15px] font-bold mt-4">Sign in to accept</p>
-            <p className="text-[13px] text-text-muted mt-2">
+            <PublicHeading>Sign in to accept</PublicHeading>
+            <PublicSub>
               You're not signed in. Sign in (or sign up), then open this invite link again to join.
-            </p>
-            <div className="mt-6 flex items-center justify-center gap-3"><a href={appAuthUrl('/login')} className="btn-primary inline-block px-4 py-2 text-[13px]">Log in</a><a href={appAuthUrl('/signup')} className="text-[13px] font-semibold text-primary hover:opacity-80">Sign up</a></div>
+            </PublicSub>
+            <div className="mt-6 space-y-3">
+              <a href={appAuthUrl('/login')} className={`${publicBtnClass} w-full`}>Log in</a>
+              <p className="text-body-lg"><a href={appAuthUrl('/signup')} className={publicLinkClass}>Sign up</a></p>
+            </div>
           </>
         )}
 
         {state.kind === 'already-member' && (
           <>
-            <p className="text-[15px] font-bold mt-4">You're already a member</p>
-            <p className="text-[13px] text-text-muted mt-2">This account already belongs to the workspace.</p>
-            <Link to="/dashboard" className="btn-primary mt-6 inline-block px-4 py-2 text-[13px]">Go to the workspace</Link>
+            <PublicHeading>You're already a member</PublicHeading>
+            <PublicSub>This account already belongs to the workspace.</PublicSub>
+            <Link to="/dashboard" className={`${publicBtnClass} mt-6 w-full`}>Go to the workspace</Link>
           </>
         )}
 
         {state.kind === 'accepted' && (
           <>
-            <p className="text-[15px] font-bold mt-4">Welcome aboard</p>
-            <p className="text-[13px] text-text-muted mt-2">You've joined the workspace.</p>
-            <Link to="/dashboard" className="btn-primary mt-6 inline-block px-4 py-2 text-[13px]">Open the workspace</Link>
+            <PublicHeading>Welcome aboard</PublicHeading>
+            <PublicSub>You've joined the workspace.</PublicSub>
+            <Link to="/dashboard" className={`${publicBtnClass} mt-6 w-full`}>Open the workspace</Link>
           </>
         )}
       </div>
-    </div>
+    </PublicShell>
   );
 }

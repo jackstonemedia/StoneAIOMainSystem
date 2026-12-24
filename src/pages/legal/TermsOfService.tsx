@@ -8,13 +8,24 @@ export function LegalLayout({ title, updated, children }: {
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-bg text-text-main">
-      <div className="max-w-3xl mx-auto px-6 py-12">
-        <a href="/" className="text-sm text-primary hover:underline">← Back to Stone AIO</a>
-        <h1 className="text-3xl font-bold tracking-tight mt-6 mb-2">{title}</h1>
-        <p className="text-sm text-text-muted mb-8">Last updated: {updated}</p>
-        <div className="space-y-6 text-[15px] leading-relaxed">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text-main)]">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        <div className="flex items-center justify-between gap-4">
+          <a href="/" className="flex items-center gap-2.5">
+            <span className="stone-logo w-8 h-8 text-caption" aria-hidden>S</span>
+            <span className="font-semibold text-body-lg tracking-tight">Stone AIO</span>
+          </a>
+          <a href="/" className="text-body-lg font-semibold underline-offset-4 hover:underline">Back to Stone AIO</a>
+        </div>
+        <h1 className="text-page font-semibold tracking-tight mt-8 mb-1.5">{title}</h1>
+        <p className="text-body text-[var(--text-muted)] mb-8">Last updated: {updated}</p>
+        <div className="space-y-5 text-body-lg leading-relaxed">
           {children}
+        </div>
+        <div className="mt-10 pt-5 border-t border-[var(--border)] flex items-center gap-5 text-body">
+          <a href="/terms" className="font-semibold underline-offset-4 hover:underline">Terms</a>
+          <a href="/privacy" className="font-semibold underline-offset-4 hover:underline">Privacy</a>
+          <a href="/signup" className="font-semibold underline-offset-4 hover:underline">Start free</a>
         </div>
       </div>
     </div>
@@ -22,11 +33,11 @@ export function LegalLayout({ title, updated, children }: {
 }
 
 function H({ children }: { children: React.ReactNode }) {
-  return <h2 className="text-lg font-bold pt-2">{children}</h2>;
+  return <h2 className="text-title font-semibold pt-2">{children}</h2>;
 }
 
 function P({ children }: { children: React.ReactNode }) {
-  return <p className="text-text-main/90">{children}</p>;
+  return <p>{children}</p>;
 }
 
 export default function TermsOfService() {
