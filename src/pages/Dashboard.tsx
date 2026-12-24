@@ -1,1154 +1,925 @@
-import React, { useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Users, DollarSign, Target, MessageSquare, Calendar, Mail,
-  Bot, Bell, RefreshCw, TrendingUp, TrendingDown, Clock,
-  AlertTriangle, CheckCircle2, XCircle, Send, Eye, MousePointer,
-  ChevronRight, Workflow, Activity, ArrowUpRight, ShieldAlert,
-  Inbox, UserCheck, Flame
-} from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { ChevronRight, RefreshCw } from 'lucide-react';
 import { useDashboardMetrics } from '../hooks/useDashboardMetrics';
-import { useUnreadNotificationsCount } from '../hooks/useUnreadNotificationsCount';
+import { apiFetch } from '../lib/apiClient';
+import { assistantApi } from '../lib/api/assistant';
+import { crmApi } from '../lib/api/crm';
 import { formatCurrency } from '../lib/utils';
 import type { DateRange } from '../types/dashboard';
-import { AssistantLauncher } from '../components/assistant/AssistantLauncher';
-import { AssistantApprovalsCard } from '../components/assistant/AssistantApprovalsCard';
-import { TodayQueue } from '../components/dashboard/TodayQueue';
-import NotificationPanel from '../components/ui/NotificationPanel';
+import {
+  Button, EmptyState, Field, PageFrame, SidePanel, Spinner, StatCard, Tag,
+  TextAreaField, TextField, useToast, type MenuGroup,
+} from '../components/shared';
 
-// ─── Timeframe Presets ────────────────────────────────────────────────────────
+/**
+ * Dashboard — enterprise command center (Outline 3.9, blueprint §6).
+ * One frame, one design system (Contacts standard): PageFrame with no
+ * AI header button, no section tabs duplicating the sidebar, solid
+ * borderless same-color buttons, one type scale, translucent vibrant
+ * tags. Real data only: today's money/work from GET /business/today
+ * (moneyToday section), range performance from GET /business/metrics.
+ * Every number clicks through to the records behind it; a failed
+ * section shows its own error + Retry, never a zero. The Needs-you
+ * queue ranks AI approvals, awaiting replies, due/overdue tasks,
+ * failed automations and new leads in one list; approvals are
+ * approved / edited / rejected in place with the exact copy visible
+ * (approve accepts edited args — assistant.routes approve handler).
+ */
+
 const DATE_RANGES: { label: string; value: DateRange }[] = [
-  { label: 'Today',     value: 'today' },
-  { label: 'Last 7d',   value: '7d' },
-  { label: 'Last 30d',  value: '30d' },
-  { label: 'Last 90d',  value: '90d' },
-  { label: 'This Year', value: '1y' },
+  { label: 'Today', value: 'today' },
+  { label: 'Last 7 days', value: '7d' },
+  { label: 'Last 30 days', value: '30d' },
+  { label: 'Last 90 days', value: '90d' },
+  { label: 'Last year', value: '1y' },
 ];
 
-type SectionTab = 'all' | 'crm' | 'conversations' | 'calendar' | 'email' | 'automations' | 'activity';
+interface Section {
+  status: 'ok' | 'error';
+  count: number | null;
+  items: any[];
+  [k: string]: any;
+}
+interface TodayPayload {
+  sections: Record<string, Section>;
+  timezone?: string | null;
+  timezoneSource?: 'config' | 'viewer' | null;
+  generatedAt?: string;
+}
 
-// ─── SVG Contacts Over Time Line Chart ───────────────────────────────────────
-function ContactsChart({ data }: { data: Array<{ date: string; count: number }> }) {
-  if (!data || data.length === 0) {
-    return (
-      <div className="h-44 flex items-center justify-center text-text-muted text-xs">
-        No contacts recorded in this timeframe
-      </div>
-    );
+function money(cents: number, currency: string | null | undefined): string {
+  return formatCurrency((cents || 0) / 100, { currency: currency || 'USD' });
+}
+function waitLabel(minutes: number): string {
+  if (minutes < 60) return `${Math.max(Math.round(minutes), 1)}m waiting`;
+  if (minutes < 60 * 24) return `${Math.floor(minutes / 60)}h waiting`;
+  return `${Math.floor(minutes / (60 * 24))}d waiting`;
+}
+function minutesSince(iso: string | Date): number {
+  return Math.max(0, (Date.now() - new Date(iso).getTime()) / 60_000);
+}
+function timeLabel(iso: string | Date): string {
+  return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+function dateLabel(iso: string | Date): string {
+  return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
+/** Plain-language approval summary — raw JSON is never shown. */
+export function approvalSummary(toolName: string, args: Record<string, unknown> = {}): string {
+  const s = (k: string) => (typeof args[k] === 'string' && args[k] ? String(args[k]) : null);
+  const to = s('to') || s('recipient') || s('email') || s('contactName');
+  const subject = s('subject');
+  const title = s('title') || s('name');
+  switch (toolName) {
+    case 'send_email':
+      return `Send email${to ? ` to ${to}` : ''}${subject ? ` — “${subject}”` : ''}`;
+    case 'send_message':
+    case 'send_sms':
+      return `Send message${to ? ` to ${to}` : ''}`;
+    case 'create_task':
+      return `Create task${title ? ` — “${title}”` : ''}`;
+    case 'create_contact':
+      return `Create contact${title || to ? ` — ${title || to}` : ''}`;
+    case 'create_deal':
+    case 'create_opportunity':
+      return `Create deal${title ? ` — “${title}”` : ''}`;
+    case 'create_appointment':
+    case 'book_appointment':
+      return `Book appointment${title ? ` — “${title}”` : ''}`;
+    case 'create_invoice':
+      return `Create invoice${title ? ` — “${title}”` : ''}`;
+    case 'create_estimate':
+      return `Create estimate${title ? ` — “${title}”` : ''}`;
+    case 'delete_contact':
+    case 'delete_deal':
+    case 'delete_task':
+      return `Delete ${toolName.replace('delete_', '')}${title || to ? ` — ${title || to}` : ''}`;
+    default: {
+      const human = toolName.replace(/_/g, ' ');
+      const detail = subject || title || to;
+      return `AI wants to ${human}${detail ? ` — “${detail}”` : ''}`;
+    }
   }
+}
 
-  const W = 600;
-  const H = 160;
-  const pad = { t: 16, r: 16, b: 28, l: 36 };
-
-  const values = data.map((d) => d.count);
-  const maxVal = Math.max(...values, 4);
-
-  const toX = (i: number) => pad.l + (i / Math.max(data.length - 1, 1)) * (W - pad.l - pad.r);
-  const toY = (v: number) => pad.t + (1 - v / maxVal) * (H - pad.t - pad.b);
-
-  const points = data.map((d, i) => `${toX(i)},${toY(d.count)}`).join(' ');
-  const areaPath = `M${toX(0)},${toY(0)} ${data.map((d, i) => `L${toX(i)},${toY(d.count)}`).join(' ')} L${toX(data.length - 1)},${toY(0)} Z`;
-
-  // X-axis sample labels (show up to 6 labels)
-  const step = Math.max(1, Math.floor(data.length / 5));
-  const xLabels = data
-    .map((d, i) => ({ i, label: d.date.slice(5) }))
-    .filter((_, i) => i % step === 0 || i === data.length - 1);
-
+function SectionPanel({
+  title, context, action, children, id,
+}: {
+  title: string;
+  context?: string;
+  action?: ReactNode;
+  children: ReactNode;
+  id?: string;
+}) {
   return (
-    <div className="w-full">
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full h-44">
-        {/* Horizontal grid lines */}
-        {[0, 0.5, 1].map((f, idx) => {
-          const val = Math.round(maxVal * f);
-          const y = toY(val);
-          return (
-            <g key={idx}>
-              <line x1={pad.l} x2={W - pad.r} y1={y} y2={y} stroke="currentColor" strokeOpacity={0.08} strokeWidth={1} />
-              <text x={pad.l - 6} y={y + 3.5} textAnchor="end" fontSize={9} fill="currentColor" fillOpacity={0.4} className="font-mono">
-                {val}
-              </text>
-            </g>
-          );
-        })}
+    <section
+      id={id}
+      aria-label={title}
+      className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] px-4 py-3.5 min-w-0"
+    >
+      <div className="flex items-center justify-between gap-3 mb-2">
+        <h2 className="text-body-lg font-semibold text-[var(--text-main)]">
+          {title}
+          {context && <span className="ml-2 text-caption font-normal text-[var(--text-muted)]">{context}</span>}
+        </h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
 
-        {/* X labels */}
-        {xLabels.map(({ i, label }) => (
-          <text key={i} x={toX(i)} y={H - 6} textAnchor="middle" fontSize={9} fill="currentColor" fillOpacity={0.4} className="font-mono">
-            {label}
-          </text>
-        ))}
-
-        {/* Shaded Area & Line */}
-        <path d={areaPath} fill="#6366f1" fillOpacity={0.15} />
-        <polyline points={points} fill="none" stroke="#6366f1" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
-
-        {/* Data points */}
-        {data.map((d, i) => (
-          <circle key={i} cx={toX(i)} cy={toY(d.count)} r={d.count > 0 ? 3 : 1.5} fill="#6366f1" />
-        ))}
-      </svg>
+function SectionError({ label, onRetry }: { label: string; onRetry: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-2">
+      <p className="text-body text-[var(--text-main)]">
+        {label} could not be loaded — this is an error, not zero.
+      </p>
+      <Button onClick={onRetry}>Retry</Button>
     </div>
   );
 }
 
-// ─── KPI Card ────────────────────────────────────────────────────────────────
-function KPICard({
-  label,
-  value,
-  subvalue,
-  delta,
-  icon: Icon,
-  onClick,
-  isLoading,
+function EmptyLine({ children }: { children: ReactNode }) {
+  return <p className="text-body text-[var(--text-muted)] py-2">{children}</p>;
+}
+
+/** Clickable record row — a real link, keyboard reachable. */
+function RowLink({
+  href, title, sub, right, tag,
+}: {
+  href: string;
+  title: ReactNode;
+  sub?: ReactNode;
+  right?: ReactNode;
+  tag?: string;
+}) {
+  const navigate = useNavigate();
+  return (
+    <a
+      href={href}
+      onClick={(e) => { e.preventDefault(); navigate(href); }}
+      className="flex items-center justify-between gap-3 px-2 py-2 -mx-2 rounded-[var(--radius-control)] hover:bg-[var(--surface-hover)] transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]"
+    >
+      <span className="min-w-0">
+        <span className="flex items-center gap-2 min-w-0">
+          {tag && <Tag>{tag}</Tag>}
+          <span className="text-body font-medium text-[var(--text-main)] truncate">{title}</span>
+        </span>
+        {sub && <span className="block text-caption text-[var(--text-muted)] truncate mt-0.5">{sub}</span>}
+      </span>
+      <span className="flex items-center gap-1 shrink-0">
+        {right && <span className="text-caption text-[var(--text-muted)] tabular-nums">{right}</span>}
+        <ChevronRight className="w-4 h-4 text-[var(--text-muted)]" aria-hidden />
+      </span>
+    </a>
+  );
+}
+
+function StatRow({
+  label, value, hint, href,
 }: {
   label: string;
-  value: string;
-  subvalue?: string;
-  delta?: number | null;
-  icon: React.ElementType;
-  onClick?: () => void;
-  isLoading?: boolean;
+  value: ReactNode;
+  hint?: string;
+  href: string;
 }) {
-  const isPositive = delta != null && delta > 0;
-  const isNegative = delta != null && delta < 0;
-
+  const navigate = useNavigate();
   return (
-    <div
-      onClick={onClick}
-      className={`rounded-[10px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 overflow-hidden flex flex-col justify-between p-4 transition-all duration-150 ${
-        onClick ? 'cursor-pointer hover:bg-surface/50 hover:border-primary/40' : ''
-      }`}
+    <a
+      href={href}
+      onClick={(e) => { e.preventDefault(); navigate(href); }}
+      aria-label={`${label}: ${typeof value === 'string' ? value : ''}${hint ? `, ${hint}` : ''}`}
+      className="flex items-baseline justify-between gap-3 px-2 py-1.5 -mx-2 rounded-[var(--radius-control)] hover:bg-[var(--surface-hover)] transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]"
     >
-      <div className="flex items-center justify-between mb-3">
-        <div className="w-8 h-8 rounded-lg bg-bg border border-border/60 flex items-center justify-center text-text-muted">
-          <Icon className="w-4 h-4" />
-        </div>
-        {delta != null ? (
-          <span
-            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1 ${
-              isPositive
-                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                : isNegative
-                ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                : 'bg-surface text-text-muted border border-border/50'
-            }`}
-          >
-            {isPositive ? <TrendingUp className="w-3 h-3" /> : isNegative ? <TrendingDown className="w-3 h-3" /> : null}
-            {isPositive ? `+${delta}%` : `${delta}%`}
-          </span>
-        ) : (
-          <span className="text-[10px] uppercase tracking-wider font-semibold text-text-muted bg-surface/40 px-2 py-0.5 rounded-full border border-border/40">
-            Live
-          </span>
-        )}
-      </div>
-
-      <div>
-        <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider">{label}</p>
-        {isLoading ? (
-          <div className="h-7 w-24 bg-border/40 rounded animate-pulse my-1" />
-        ) : (
-          <p className="text-2xl font-bold tracking-tight text-text-main mt-1">{value}</p>
-        )}
-        {subvalue && <p className="text-[12px] text-text-muted mt-1 truncate">{subvalue}</p>}
-      </div>
-    </div>
+      <span className="text-body text-[var(--text-muted)]">
+        {label}
+        {hint && <span className="block text-caption">{hint}</span>}
+      </span>
+      <span className="text-body-lg font-semibold text-[var(--text-main)] tabular-nums whitespace-nowrap">{value}</span>
+    </a>
   );
+}
+
+interface QueueItem {
+  key: string;
+  kind: 'Approval' | 'Reply' | 'Task' | 'Lead' | 'Automation';
+  score: number;
+  node: ReactNode;
 }
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [dateRange, setDateRange] = useState<DateRange>('30d');
-  const [activeSection, setActiveSection] = useState<SectionTab>('all');
-  const [isNotifOpen, setIsNotifOpen] = useState(false);
-  const { count: unreadCount } = useUnreadNotificationsCount();
+  const [removed, setRemoved] = useState<Set<string>>(new Set());
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [moneyPanel, setMoneyPanel] = useState<{ title: string; items: any[]; empty: string } | null>(null);
+  const [editing, setEditing] = useState<any | null>(null);
+  const [editArgs, setEditArgs] = useState<Record<string, string>>({});
+  const queueRef = useRef<HTMLDivElement>(null);
 
-  const { metrics, isLoading, isError: metricsError, refetch } = useDashboardMetrics(dateRange);
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const today = useQuery<TodayPayload>({
+    queryKey: ['business', 'today', tz],
+    queryFn: async () => {
+      const r = await apiFetch(`/api/business/today?tz=${encodeURIComponent(tz)}`);
+      if (!r.ok) throw new Error(`Request failed (${r.status})`);
+      return r.json();
+    },
+    staleTime: 60_000,
+    refetchOnWindowFocus: true,
+  });
+  const { metrics, isLoading: metricsLoading, isError: metricsError, refetch: refetchMetrics } =
+    useDashboardMetrics(dateRange);
+
+  const s = today.data?.sections;
+  const moneySec = s?.moneyToday;
+  const rangeLabel = DATE_RANGES.find((d) => d.value === dateRange)?.label ?? 'Last 30 days';
+  const todayLabel = new Date().toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  const tzLabel = (today.data?.timezone || tz).replace(/_/g, ' ');
+
+  const refreshAll = () => { today.refetch(); refetchMetrics(); };
+
+  const menuGroups: MenuGroup[] = [
+    {
+      label: 'Filter and sort',
+      items: DATE_RANGES.map((d) => ({
+        id: `range-${String(d.value)}`,
+        label: `Performance: ${d.label}`,
+        checked: dateRange === d.value,
+        onSelect: () => setDateRange(d.value),
+      })),
+    },
+    {
+      label: 'Data',
+      items: [{ id: 'refresh', label: 'Refresh dashboard', onSelect: refreshAll }],
+    },
+  ];
+
+  async function decideApproval(item: any, decision: 'approve' | 'reject', args?: Record<string, unknown>) {
+    setBusyId(item.id);
+    try {
+      if (decision === 'approve') await assistantApi.approveToolCall(item.id, args);
+      else await assistantApi.rejectToolCall(item.id);
+      setRemoved((prev) => new Set(prev).add(`approval-${item.id}`));
+      setEditing(null);
+      toast('success', decision === 'approve' ? 'Approved and done' : 'Rejected', approvalSummary(item.toolName, item.args));
+      today.refetch();
+    } catch (err) {
+      toast('error', decision === 'approve' ? 'Approval failed' : 'Reject failed',
+        err instanceof Error ? err.message : 'The action was not changed. Try again.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function completeTask(item: any) {
+    setBusyId(item.id);
+    try {
+      await crmApi.updateTask(item.id, { status: 'completed' } as any);
+      setRemoved((prev) => new Set(prev).add(`task-${item.id}`));
+      toast('success', 'Task done', item.title);
+      today.refetch();
+    } catch (err) {
+      toast('error', 'Could not complete task', err instanceof Error ? err.message : 'Try again.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function openEdit(item: any) {
+    const args = (item.args ?? {}) as Record<string, unknown>;
+    const fields: Record<string, string> = {};
+    for (const [k, v] of Object.entries(args)) {
+      if (typeof v === 'string' || typeof v === 'number') fields[k] = String(v);
+    }
+    setEditArgs(fields);
+    setEditing(item);
+  }
+
+  function approveEdited() {
+    if (!editing) return;
+    const original = (editing.args ?? {}) as Record<string, unknown>;
+    const merged: Record<string, unknown> = { ...original };
+    for (const [k, v] of Object.entries(editArgs)) {
+      merged[k] = typeof original[k] === 'number' && v.trim() !== '' && !Number.isNaN(Number(v)) ? Number(v) : v;
+    }
+    decideApproval(editing, 'approve', merged);
+  }
+
+  // ── Needs-you queue: one ranked list, each fact once ──────────────────
+  const queue: QueueItem[] = useMemo(() => {
+    if (!s) return [];
+    const items: QueueItem[] = [];
+    const ok = (k: string) => s[k]?.status === 'ok';
+
+    if (ok('approvals')) {
+      for (const a of s.approvals.items) {
+        const key = `approval-${a.id}`;
+        if (removed.has(key)) continue;
+        const args = (a.args ?? {}) as Record<string, unknown>;
+        const exactCopy = ['body', 'message', 'content', 'text']
+          .map((k) => (typeof args[k] === 'string' ? String(args[k]) : null))
+          .find(Boolean);
+        items.push({
+          key, kind: 'Approval',
+          score: minutesSince(a.createdAt) + 12 * 60 + (a.risk === 'send' || a.risk === 'destructive' ? 6 * 60 : 0),
+          node: (
+            <div className="px-2 py-2 -mx-2">
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 sm:gap-3">
+                <span className="min-w-0">
+                  <span className="flex items-center gap-2 min-w-0">
+                    <Tag>Approval</Tag>
+                    <span className="text-body font-medium text-[var(--text-main)] truncate">
+                      {approvalSummary(a.toolName, args)}
+                    </span>
+                  </span>
+                  <span className="block text-caption text-[var(--text-muted)] mt-0.5">
+                    {a.risk} risk · {waitLabel(minutesSince(a.createdAt))}
+                  </span>
+                </span>
+                <span className="flex items-center gap-1.5 shrink-0">
+                  <Button variant="primary" loading={busyId === a.id} onClick={() => decideApproval(a, 'approve')}>
+                    Approve
+                  </Button>
+                  <Button loading={busyId === a.id} onClick={() => openEdit(a)}>Edit</Button>
+                  <Button variant="danger" loading={busyId === a.id} onClick={() => decideApproval(a, 'reject')}>
+                    Reject
+                  </Button>
+                </span>
+              </div>
+              {exactCopy && (
+                <p className="mt-2 text-body text-[var(--text-main)] whitespace-pre-wrap bg-[var(--bg)] border border-[var(--border)] rounded-[var(--radius-control)] px-3 py-2">
+                  {exactCopy}
+                </p>
+              )}
+            </div>
+          ),
+        });
+      }
+    }
+    if (ok('awaitingReply')) {
+      for (const i of s.awaitingReply.items) {
+        items.push({
+          key: `reply-${i.source}-${i.id}`, kind: 'Reply', score: i.waitMinutes ?? minutesSince(i.waitingSince),
+          node: (
+            <RowLink
+              href={i.link || '/conversations'} tag="Reply"
+              title={i.contactName}
+              sub={i.snippet || i.subject || 'Waiting for your reply'}
+              right={waitLabel(i.waitMinutes ?? minutesSince(i.waitingSince))}
+            />
+          ),
+        });
+      }
+    }
+    if (ok('tasksDue')) {
+      for (const t of s.tasksDue.items) {
+        const key = `task-${t.id}`;
+        if (removed.has(key)) continue;
+        items.push({
+          key, kind: 'Task',
+          score: minutesSince(t.dueDate) + (t.overdue ? 6 * 60 : 0),
+          node: (
+            <div className="flex items-center justify-between gap-3 px-2 py-2 -mx-2">
+              <span className="min-w-0">
+                <span className="flex items-center gap-2 min-w-0">
+                  <Tag>Task</Tag>
+                  <a
+                    href={t.contactId ? `/crm/contacts/${t.contactId}` : '/crm/tasks'}
+                    onClick={(e) => { e.preventDefault(); navigate(t.contactId ? `/crm/contacts/${t.contactId}` : '/crm/tasks'); }}
+                    className="text-body font-medium text-[var(--text-main)] truncate hover:underline focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)] rounded-[var(--radius-control)]"
+                  >
+                    {t.title}
+                  </a>
+                </span>
+                <span className="block text-caption text-[var(--text-muted)] mt-0.5 truncate">
+                  {[t.contactName, t.dealTitle].filter(Boolean).join(' · ')}
+                  {t.overdue ? ' · Overdue' : ' · Due today'}
+                </span>
+              </span>
+              <Button loading={busyId === t.id} onClick={() => completeTask(t)}>Done</Button>
+            </div>
+          ),
+        });
+      }
+    }
+    if (ok('recipeHealth')) {
+      for (const e of s.recipeHealth.items) {
+        items.push({
+          key: `automation-${e.id}`, kind: 'Automation', score: minutesSince(e.enrolledAt),
+          node: (
+            <RowLink
+              href={e.link || '/email-marketing/automations'} tag="Automation"
+              title={`${e.automationName} needs attention`}
+              sub={e.error}
+              right={waitLabel(minutesSince(e.enrolledAt))}
+            />
+          ),
+        });
+      }
+    }
+    if (ok('captureHealth')) {
+      for (const lead of s.captureHealth.items.slice(0, 3)) {
+        items.push({
+          key: `lead-${lead.id}`, kind: 'Lead', score: minutesSince(lead.capturedAt),
+          node: (
+            <RowLink
+              href={lead.href || lead.link || '/conversations'} tag="Lead"
+              title={lead.contactName}
+              sub={[lead.contactEmail, lead.sourceLabel].filter(Boolean).join(' · ')}
+              right={`${dateLabel(lead.capturedAt)} ${timeLabel(lead.capturedAt)}`}
+            />
+          ),
+        });
+      }
+    }
+    return items.sort((a, b) => b.score - a.score);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s, removed, busyId]);
+
+  const queueTotal = s
+    ? ['approvals', 'awaitingReply', 'tasksDue', 'recipeHealth']
+        .reduce((sum, k) => sum + (s[k]?.status === 'ok' ? (s[k].count ?? 0) : 0), 0)
+      + (s.captureHealth?.status === 'ok' ? Math.min(s.captureHealth.count ?? 0, 3) : 0)
+      - removed.size
+    : null;
+  const queueErrors = s
+    ? ['approvals', 'awaitingReply', 'tasksDue', 'recipeHealth', 'captureHealth']
+        .filter((k) => s[k]?.status === 'error')
+    : [];
 
   const headline = metrics?.headline;
   const crm = metrics?.crm;
-  const conversations = metrics?.conversations;
-  const calendar = metrics?.calendar;
-  const emailMarketing = metrics?.emailMarketing;
+  const email = metrics?.emailMarketing;
   const automations = metrics?.automations;
-  const activityFeed = metrics?.activityFeed || [];
+  const activity = metrics?.activityFeed ?? [];
+  const appointments = s?.appointmentsToday;
+  const dealsNext = s?.dealsNeedingNextStep;
+
+  const delta = (pct: number | null | undefined) =>
+    pct == null ? 'no previous-period comparison' : `${pct > 0 ? '+' : ''}${pct}% vs previous period`;
 
   return (
-    <div className="flex flex-col h-full w-full relative bg-bg text-text-main font-sans overflow-hidden">
-      {/* Background glass overlay */}
+    <PageFrame
+      title="Dashboard"
+      count={`${todayLabel} · ${tzLabel}`}
+      mainAction={(
+        <Button
+          icon={<RefreshCw className={`w-4 h-4 ${today.isFetching ? 'animate-spin' : ''}`} aria-hidden />}
+          onClick={refreshAll}
+        >
+          Refresh
+        </Button>
+      )}
+      menuGroups={menuGroups}
+    >
+      <div className="flex-1 overflow-y-auto min-h-0">
+        <div className="px-3 sm:px-4 py-4 space-y-4 max-w-[1600px] mx-auto w-full">
 
-      {/* ── Top Header Bar ── */}
-      <div
-        className="w-full flex items-center justify-between px-6 py-3 shrink-0 border-b z-10 sticky top-0 shadow-sm"
-        style={{
-          background: 'var(--sidebar-bg)',
-          borderColor: 'var(--sidebar-border)',
-          color: 'var(--sidebar-text-main)',
-        }}
-      >
-        {/* Left: AI Assistant & Notification Bell */}
-        <div className="flex items-center gap-4">
-          <AssistantLauncher surface="dashboard" label="Ask Stone AI" />
+          {/* ── Today: money + work ─────────────────────────────────── */}
+          {today.isLoading ? (
+            <div className="flex items-center gap-2 text-body text-[var(--text-muted)] py-6" role="status">
+              <Spinner /> Loading today…
+            </div>
+          ) : today.isError ? (
+            <SectionPanel title="Today">
+              <SectionError label="Today's money and work" onRetry={() => today.refetch()} />
+            </SectionPanel>
+          ) : moneySec?.status === 'error' ? (
+            <SectionPanel title="Today">
+              <SectionError label="Today's money" onRetry={() => today.refetch()} />
+            </SectionPanel>
+          ) : moneySec && (
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3" aria-label="Today's money and work">
+              <StatCard
+                label="Collected today"
+                value={money(moneySec.collectedTodayCents, moneySec.currency)}
+                hint={`${moneySec.collectedTodayCount} invoice${moneySec.collectedTodayCount === 1 ? '' : 's'} paid`}
+                onClick={() => setMoneyPanel({
+                  title: 'Collected today', items: moneySec.collectedItems ?? [],
+                  empty: 'No invoices paid today yet.',
+                })}
+              />
+              <StatCard
+                label="Owed to you"
+                value={money(moneySec.owedCents, moneySec.currency)}
+                hint={`${moneySec.owedCount} unpaid${moneySec.overdueCents > 0 ? ` · ${money(moneySec.overdueCents, moneySec.currency)} overdue` : ''}`}
+                onClick={() => setMoneyPanel({
+                  title: 'Owed to you', items: moneySec.owedItems ?? [],
+                  empty: 'Nothing owed — every sent invoice is paid.',
+                })}
+              />
+              <StatCard
+                label="Estimates awaiting decision"
+                value={money(moneySec.estimatesAwaitingCents, moneySec.currency)}
+                hint={`${moneySec.estimatesAwaitingCount} sent, not decided`}
+                onClick={() => setMoneyPanel({
+                  title: 'Estimates awaiting decision', items: moneySec.estimateItems ?? [],
+                  empty: 'No estimates waiting on a customer decision.',
+                })}
+              />
+              <StatCard
+                label="Jobs today"
+                value={String(moneySec.jobsTodayCount)}
+                hint={moneySec.nextJobAt ? `next at ${timeLabel(moneySec.nextJobAt)}` : 'none scheduled'}
+                onClick={() => setMoneyPanel({
+                  title: 'Jobs today', items: moneySec.jobItems ?? [],
+                  empty: 'No jobs scheduled today.',
+                })}
+              />
+              <StatCard
+                label="Waiting on you"
+                value={queueTotal == null ? '—' : String(Math.max(queueTotal, 0))}
+                hint="approvals, replies, tasks, failures, new leads"
+                onClick={() => queueRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              />
+            </div>
+          )}
+          {moneySec?.status === 'ok' && (moneySec.currencies?.length ?? 0) > 1 && (
+            <p className="text-caption text-[var(--text-muted)]">
+              Money totals mix currencies ({moneySec.currencies.join(', ')}) and are shown in USD — open a card to see each record.
+            </p>
+          )}
 
-          <div className="h-5 w-[1px] bg-border/60" />
-
-          <button
-            onClick={() => setIsNotifOpen(true)}
-            className="p-1.5 rounded-lg hover:bg-surface/50 text-text-muted hover:text-white transition-colors relative"
-            title="Notifications"
-          >
-            <Bell className="w-4 h-4" />
-            {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full text-[9px] font-black flex items-center justify-center bg-primary text-white border-2 border-[var(--sidebar-bg)]">
-                {unreadCount}
-              </span>
-            )}
-          </button>
-        </div>
-
-        {/* Center: Section Navigation Filter */}
-        <div className="hidden md:flex items-center gap-1 bg-surface/30 border border-border/50 rounded-lg p-0.5">
-          {[
-            { id: 'all', label: 'Overview' },
-            { id: 'crm', label: 'CRM & Pipeline' },
-            { id: 'conversations', label: 'Conversations' },
-            { id: 'calendar', label: 'Calendar' },
-            { id: 'email', label: 'Email Marketing' },
-            { id: 'automations', label: 'Automations' },
-            { id: 'activity', label: 'Activity' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveSection(tab.id as SectionTab)}
-              className={`px-3 py-1 rounded-md text-[11px] font-semibold transition-all ${
-                activeSection === tab.id
-                  ? 'bg-primary text-white shadow-xs'
-                  : 'text-text-muted hover:text-text-main hover:bg-surface/50'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Right: Timeframe Selector & Refresh */}
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-0.5 bg-surface/40 border border-border/50 rounded-lg p-0.5">
-            {DATE_RANGES.map((dr) => (
-              <button
-                key={dr.label}
-                onClick={() => setDateRange(dr.value)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${
-                  dateRange === dr.value
-                    ? 'bg-primary text-white shadow-xs'
-                    : 'text-text-muted hover:text-text-main'
-                }`}
+          {/* ── Needs you + Schedule ────────────────────────────────── */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div ref={queueRef} className="lg:col-span-7 min-w-0 scroll-mt-4">
+              <SectionPanel
+                title="Needs you"
+                context={queueTotal != null && queueTotal > 0 ? `${queueTotal} · ranked, approvals and overdue first` : undefined}
+                action={<Button onClick={() => navigate('/conversations')}>Open Inbox</Button>}
               >
-                {dr.label}
-              </button>
-            ))}
-          </div>
-
-          <button
-            onClick={() => refetch()}
-            className="p-1.5 rounded-lg border border-border/60 hover:bg-surface/60 text-text-muted hover:text-text-main transition-colors"
-            title="Refresh metrics"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
-      </div>
-
-      {/* ── Scrollable Dashboard Content ── */}
-      <div className="flex-1 overflow-y-auto w-full bg-bg px-6 py-6 space-y-7">
-
-        {/* Today queue first (Phase 2 Slice 3): next actions before metrics. */}
-        <TodayQueue />
-
-        {metricsError && (
-          <div className="rounded-[10px] border border-rose-500/20 bg-rose-500/5 p-4 flex items-center justify-between gap-3">
-            <span className="text-xs text-rose-400 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              {metrics
-                ? 'Period metrics could not be refreshed — showing the last loaded numbers.'
-                : 'Period metrics could not be loaded. Your numbers are not zero — this request failed.'}
-            </span>
-            <button type="button" onClick={() => refetch()} className="text-xs font-semibold text-primary hover:underline shrink-0">
-              Retry
-            </button>
-          </div>
-        )}
-
-        {(!metricsError || metrics) && (<>
-
-        {/* ═════════════════════════════════════════════════════════════════════
-            1. TOP ROW: 5 HEADLINE NUMBERS (Change vs Previous Period)
-        ═════════════════════════════════════════════════════════════════════ */}
-        <div>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-text-muted">
-              Performance Headlines (vs Previous Period)
-            </h2>
-            <span className="text-[11px] text-text-muted">Direct verified telemetry</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-            {/* New contacts / leads */}
-            <KPICard
-              label="New Contacts / Leads"
-              value={headline?.newContacts?.count != null ? headline.newContacts.count.toLocaleString() : '0'}
-              subvalue={`${headline?.newContacts?.total?.toLocaleString() ?? 0} total leads in CRM`}
-              delta={headline?.newContacts?.changePct}
-              icon={Users}
-              isLoading={isLoading}
-              onClick={() => navigate('/crm/contacts')}
-            />
-
-            {/* Open opportunities */}
-            <KPICard
-              label="Open Opportunities"
-              value={headline?.openOpportunities?.count != null ? `${headline.openOpportunities.count} deals` : '0 deals'}
-              subvalue={formatCurrency(headline?.openOpportunities?.value || 0) + ' active pipeline'}
-              delta={null}
-              icon={Target}
-              isLoading={isLoading}
-              onClick={() => navigate('/crm/opportunities')}
-            />
-
-            {/* Won deals */}
-            <KPICard
-              label="Won Deals"
-              value={formatCurrency(headline?.wonDeals?.value || 0)}
-              subvalue={`${headline?.wonDeals?.count ?? 0} won this period (${formatCurrency(headline?.wonDeals?.allTimeValue || 0)} all-time)`}
-              delta={headline?.wonDeals?.changePct}
-              icon={DollarSign}
-              isLoading={isLoading}
-              onClick={() => navigate('/crm/opportunities')}
-            />
-
-            {/* Unread conversations */}
-            <KPICard
-              label="Unread Conversations"
-              value={headline?.unreadConversations?.count != null ? `${headline.unreadConversations.count} unread` : '0 unread'}
-              subvalue={`${headline?.unreadConversations?.openThreads ?? 0} open customer threads`}
-              delta={null}
-              icon={MessageSquare}
-              isLoading={isLoading}
-              onClick={() => navigate('/conversations')}
-            />
-
-            {/* Appointments booked */}
-            <KPICard
-              label="Appointments Booked"
-              value={headline?.upcomingAppointments?.count != null ? `${headline.upcomingAppointments.count} upcoming` : '0 upcoming'}
-              subvalue={`${calendar?.todayAppointmentsCount ?? 0} booked today`}
-              delta={null}
-              icon={Calendar}
-              isLoading={isLoading}
-              onClick={() => navigate('/calendar')}
-            />
-          </div>
-        </div>
-
-        {/* Assistant Approvals Card (Stage S8) */}
-        <AssistantApprovalsCard />
-
-        {/* ═════════════════════════════════════════════════════════════════════
-            2. CRM / PIPELINE SECTION
-        ═════════════════════════════════════════════════════════════════════ */}
-        {(activeSection === 'all' || activeSection === 'crm') && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-border/50 pb-2">
-              <div className="flex items-center gap-2">
-                <Target className="w-4 h-4 text-primary" />
-                <h2 className="text-[15px] font-semibold tracking-tight text-text-main">CRM & Pipeline</h2>
-              </div>
-              <button
-                onClick={() => navigate('/crm/opportunities')}
-                className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
-              >
-                Go to Opportunities <ChevronRight className="w-3.5 h-3.5" />
-              </button>
+                {today.isLoading ? (
+                  <EmptyLine>Loading…</EmptyLine>
+                ) : today.isError ? (
+                  <SectionError label="Needs you" onRetry={() => today.refetch()} />
+                ) : (
+                  <>
+                    {queueErrors.length > 0 && (
+                      <SectionError label="Part of this queue" onRetry={() => today.refetch()} />
+                    )}
+                    {queue.length === 0 && queueErrors.length === 0 ? (
+                      <EmptyLine>Nothing needs you right now.</EmptyLine>
+                    ) : (
+                      <div className="divide-y divide-[var(--border)]">
+                        {queue.slice(0, 8).map((item) => <div key={item.key}>{item.node}</div>)}
+                      </div>
+                    )}
+                    {queueTotal != null && queueTotal > queue.slice(0, 8).length && (
+                      <p className="text-caption text-[var(--text-muted)] pt-2">
+                        Showing {Math.min(queue.length, 8)} of {queueTotal}.{' '}
+                        <a href="/conversations" onClick={(e) => { e.preventDefault(); navigate('/conversations'); }} className="font-medium text-[var(--text-main)] hover:underline">Inbox</a>
+                        {' · '}
+                        <a href="/crm/tasks" onClick={(e) => { e.preventDefault(); navigate('/crm/tasks'); }} className="font-medium text-[var(--text-main)] hover:underline">Tasks</a>
+                        {' · '}
+                        <a href="/assistant" onClick={(e) => { e.preventDefault(); navigate('/assistant'); }} className="font-medium text-[var(--text-main)] hover:underline">Approvals</a>
+                      </p>
+                    )}
+                  </>
+                )}
+              </SectionPanel>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-              {/* Pipeline by Stage (Funnel / Bar) */}
-              <div className="rounded-[10px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 p-5 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <h3 className="text-sm font-semibold text-text-main">Pipeline by Stage</h3>
-                    <span className="text-[11px] font-mono text-text-muted">
-                      {crm?.pipelineStages?.reduce((acc, s) => acc + s.count, 0) || 0} Deals
-                    </span>
+            <div className="lg:col-span-5 min-w-0">
+              <SectionPanel
+                title="Today's schedule"
+                context={appointments?.status === 'ok' && metrics?.calendar
+                  ? `${metrics.calendar.thisWeekAppointmentsCount} this week` : undefined}
+                action={<Button onClick={() => navigate('/business/calendar')}>Open Calendar</Button>}
+              >
+                {today.isLoading ? (
+                  <EmptyLine>Loading…</EmptyLine>
+                ) : appointments?.status === 'error' ? (
+                  <SectionError label="Schedule" onRetry={() => today.refetch()} />
+                ) : !appointments || appointments.count === 0 ? (
+                  <EmptyLine>Nothing booked today.</EmptyLine>
+                ) : (
+                  <div className="divide-y divide-[var(--border)]">
+                    {appointments.items.map((a: any) => (
+                      <RowLink
+                        key={a.id}
+                        href={a.contactId ? `/crm/contacts/${a.contactId}` : '/business/calendar'}
+                        title={a.title}
+                        sub={a.contactName || a.status}
+                        right={timeLabel(a.startTime)}
+                      />
+                    ))}
                   </div>
-                  <p className="text-[11px] text-text-muted mb-4">Deal count and dollar value per pipeline stage</p>
+                )}
+              </SectionPanel>
+            </div>
+          </div>
 
-                  <div className="space-y-3">
-                    {(!crm?.pipelineStages || crm.pipelineStages.length === 0) ? (
-                      <p className="text-xs text-text-muted py-6 text-center">No active pipeline stages found</p>
-                    ) : (
-                      crm.pipelineStages.map((stage) => {
-                        const totalPipeline = crm.pipelineStages.reduce((sum, s) => sum + (s.value || 0), 0) || 1;
-                        const pct = Math.min(100, Math.round(((stage.value || 0) / totalPipeline) * 100));
+          {/* ── Pipeline + Email performance ────────────────────────── */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div className="lg:col-span-7 min-w-0">
+              <SectionPanel
+                title="Pipeline"
+                context={rangeLabel}
+                action={<Button onClick={() => navigate('/crm/opportunities')}>Open Deals</Button>}
+              >
+                {metricsLoading ? (
+                  <EmptyLine>Loading…</EmptyLine>
+                ) : metricsError ? (
+                  <SectionError label="Pipeline" onRetry={() => refetchMetrics()} />
+                ) : !crm || !headline ? (
+                  <EmptyLine>No pipeline data yet.</EmptyLine>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <StatCard
+                        label="Open pipeline"
+                        value={formatCurrency(headline.openOpportunities.value)}
+                        hint={`${headline.openOpportunities.count} open deals`}
+                        onClick={() => navigate('/crm/opportunities')}
+                      />
+                      <StatCard
+                        label={`Won · ${rangeLabel.toLowerCase()}`}
+                        value={formatCurrency(headline.wonDeals.value)}
+                        hint={`${headline.wonDeals.count} deals · ${delta(headline.wonDeals.changePct)}`}
+                        onClick={() => navigate('/crm/opportunities')}
+                      />
+                      <StatCard
+                        label={`New contacts · ${rangeLabel.toLowerCase()}`}
+                        value={String(headline.newContacts.count)}
+                        hint={`${headline.newContacts.total} total · ${delta(headline.newContacts.changePct)}`}
+                        onClick={() => navigate('/crm/contacts')}
+                      />
+                    </div>
+                    <div className="mt-2 divide-y divide-[var(--border)]">
+                      {crm.pipelineStages.map((stage) => {
+                        const total = crm.pipelineStages.reduce((sum, x) => sum + x.value, 0) || 1;
                         return (
-                          <div key={stage.name} className="space-y-1">
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="font-medium text-text-main flex items-center gap-1.5">
-                                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: stage.color }} />
-                                {stage.name} ({stage.count})
-                              </span>
-                              <span className="font-mono font-semibold text-text-muted">
-                                {formatCurrency(stage.value)}
-                              </span>
-                            </div>
-                            <div className="h-1.5 bg-bg/80 border border-border/40 rounded-full overflow-hidden">
-                              <div
-                                className="h-full rounded-full transition-all duration-500"
-                                style={{ width: `${Math.max(pct, stage.count > 0 ? 8 : 0)}%`, backgroundColor: stage.color }}
-                              />
-                            </div>
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-                </div>
-
-                {/* Win Rate Card */}
-                <div className="mt-5 pt-4 border-t border-border/40 flex items-center justify-between bg-surface/40 p-3 rounded-lg">
-                  <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted">Win Rate</span>
-                    <p className="text-xs text-text-muted mt-0.5">
-                      {crm?.wonDealsCount || 0} won ÷ {(crm?.wonDealsCount || 0) + (crm?.lostDealsCount || 0)} closed
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-xl font-bold font-mono text-emerald-400">
-                      {crm?.winRate != null ? `${crm.winRate}%` : 'No closed deals yet'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Lead Source Breakdown */}
-              <div className="rounded-[10px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 p-5 flex flex-col justify-between">
-                <div>
-                  <h3 className="text-sm font-semibold text-text-main mb-1">Lead Source Breakdown</h3>
-                  <p className="text-[11px] text-text-muted mb-4">Origins of new incoming contacts</p>
-
-                  <div className="space-y-3">
-                    {(!crm?.leadSources || crm.leadSources.length === 0) ? (
-                      <p className="text-xs text-text-muted py-6 text-center">No lead sources recorded yet</p>
-                    ) : (
-                      crm.leadSources.map((src) => (
-                        <div key={src.source} className="space-y-1">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-medium text-text-main capitalize">{src.source}</span>
-                            <span className="font-mono text-text-muted">{src.count} ({src.percentage}%)</span>
-                          </div>
-                          <div className="h-1.5 bg-bg/80 border border-border/40 rounded-full overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-primary transition-all duration-500"
-                              style={{ width: `${src.percentage}%` }}
+                          <a
+                            key={stage.name}
+                            href="/crm/opportunities"
+                            onClick={(e) => { e.preventDefault(); navigate('/crm/opportunities'); }}
+                            aria-label={`${stage.name}: ${stage.count} deals, ${formatCurrency(stage.value)}`}
+                            className="flex items-center gap-3 px-2 py-2 -mx-2 rounded-[var(--radius-control)] hover:bg-[var(--surface-hover)] transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]"
+                          >
+                            <span
+                              aria-hidden
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{ backgroundColor: stage.color }}
                             />
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-
-                <div className="mt-5 pt-3 border-t border-border/40 text-right">
-                  <button
-                    onClick={() => navigate('/crm/contacts')}
-                    className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"
-                  >
-                    View all contacts <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Stale Deals (Action Driver) */}
-              <div className="rounded-[10px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 p-5 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <div className="flex items-center gap-1.5">
-                      <Flame className="w-4 h-4 text-amber-400" />
-                      <h3 className="text-sm font-semibold text-text-main">Stale Deals (&gt;14 Days Idle)</h3>
+                            <span className="text-body font-medium text-[var(--text-main)] w-36 truncate">{stage.name}</span>
+                            <span aria-hidden className="flex-1 h-1.5 rounded-full bg-[var(--bg)] overflow-hidden hidden sm:block">
+                              <span
+                                className="block h-full rounded-full bg-[var(--text-muted)]"
+                                style={{ width: `${Math.max(2, (stage.value / total) * 100)}%` }}
+                              />
+                            </span>
+                            <span className="text-caption text-[var(--text-muted)] tabular-nums whitespace-nowrap">
+                              {stage.count} deals
+                            </span>
+                            <span className="text-body font-semibold text-[var(--text-main)] tabular-nums whitespace-nowrap">
+                              {formatCurrency(stage.value)}
+                            </span>
+                          </a>
+                        );
+                      })}
                     </div>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                      {crm?.staleDeals?.count ?? 0} at risk
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-text-muted mb-4">
-                    Open opportunities with no stage change in 14+ days
-                  </p>
-
-                  <div className="space-y-2">
-                    {(!crm?.staleDeals?.topStale || crm.staleDeals.topStale.length === 0) ? (
-                      <div className="p-6 text-center text-text-muted text-xs bg-surface/20 rounded-lg border border-border/30">
-                        <UserCheck className="w-6 h-6 mx-auto mb-1 text-emerald-400 opacity-80" />
-                        No stale deals — nothing open has been idle for 14+ days.
+                    <p className="text-caption text-[var(--text-muted)] pt-2">
+                      {crm.winRate == null
+                        ? 'Win rate: no closed deals yet.'
+                        : `Win rate ${crm.winRate}% (${crm.wonDealsCount} won, ${crm.lostDealsCount} lost).`}
+                    </p>
+                    {dealsNext?.status === 'error' ? (
+                      <SectionError label="Deals needing a next step" onRetry={() => today.refetch()} />
+                    ) : dealsNext && (dealsNext.count ?? 0) > 0 && (
+                      <div className="mt-2">
+                        <h3 className="text-body font-semibold text-[var(--text-main)]">
+                          Deals needing a next step
+                          <span className="ml-2 text-caption font-normal text-[var(--text-muted)]">{dealsNext.count}</span>
+                        </h3>
+                        <div className="divide-y divide-[var(--border)]">
+                          {dealsNext.items.map((d: any) => (
+                            <RowLink
+                              key={d.id} href={d.link} title={d.title}
+                              sub={`${d.stage}${d.contactName ? ` · ${d.contactName}` : ''} · ${d.staleDays}d idle`}
+                              right={d.amount ? formatCurrency(d.amount) : undefined}
+                            />
+                          ))}
+                        </div>
                       </div>
-                    ) : (
-                      crm.staleDeals.topStale.map((deal) => (
-                        <div
-                          key={deal.id}
-                          onClick={() => navigate(`/crm/opportunities/${deal.id}`)}
-                          className="p-2.5 rounded-lg bg-surface/40 hover:bg-surface/70 border border-border/40 cursor-pointer transition-all flex items-center justify-between"
-                        >
-                          <div className="min-w-0 pr-2">
-                            <p className="text-xs font-semibold text-text-main truncate">{deal.name}</p>
-                            <p className="text-[11px] text-text-muted truncate">
-                              {deal.contactName ? `${deal.contactName} • ` : ''}{deal.stage}
-                            </p>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <span className="text-xs font-mono font-bold text-amber-400">
-                              {formatCurrency(deal.amount || 0)}
-                            </span>
-                            <p className="text-[10px] font-mono text-text-muted">{deal.daysStale}d idle</p>
-                          </div>
-                        </div>
-                      ))
                     )}
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-border/40 flex items-center justify-between text-xs text-text-muted">
-                  <span>Total value idle:</span>
-                  <span className="font-bold font-mono text-text-main">
-                    {formatCurrency(crm?.staleDeals?.value || 0)}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* New Contacts Over Time Line Chart */}
-            <div className="rounded-[10px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 p-5">
-              <div className="flex items-center justify-between mb-2">
-                <div>
-                  <h3 className="text-sm font-semibold text-text-main">New Contacts Over Time</h3>
-                  <p className="text-[11px] text-text-muted">Actual contact creation volume across current period</p>
-                </div>
-                <span className="text-xs font-mono font-bold text-primary">
-                  {headline?.newContacts?.count ?? 0} Total in Window
-                </span>
-              </div>
-              <ContactsChart data={crm?.contactsOverTime || []} />
-            </div>
-          </div>
-        )}
-
-        {/* ═════════════════════════════════════════════════════════════════════
-            3. CONVERSATIONS SECTION
-        ═════════════════════════════════════════════════════════════════════ */}
-        {(activeSection === 'all' || activeSection === 'conversations') && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-border/50 pb-2">
-              <div className="flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-primary" />
-                <h2 className="text-[15px] font-semibold tracking-tight text-text-main">Conversations</h2>
-              </div>
-              <button
-                onClick={() => navigate('/conversations')}
-                className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
-              >
-                Go to Inbox <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-              {/* Unread & Volume Stats */}
-              <div className="rounded-[10px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 p-5 space-y-4">
-                <h3 className="text-sm font-semibold text-text-main">Thread Status & Volume</h3>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3 bg-surface/40 rounded-lg border border-border/40">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Unread Messages</span>
-                    <p className="text-2xl font-bold text-text-main mt-1 font-mono">
-                      {conversations?.unreadCount ?? 0}
-                    </p>
-                  </div>
-                  <div className="p-3 bg-surface/40 rounded-lg border border-border/40">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Open Threads</span>
-                    <p className="text-2xl font-bold text-text-main mt-1 font-mono">
-                      {conversations?.openThreads ?? 0}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-3 bg-surface/40 rounded-lg border border-border/40 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-text-muted flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-primary" />
-                      Avg First-Response Time
-                    </span>
-                    <span className="font-bold font-mono text-text-main">
-                      {conversations?.avgFirstResponseMinutes != null
-                        ? conversations.avgFirstResponseMinutes < 60
-                          ? `${conversations.avgFirstResponseMinutes} mins`
-                          : `${Math.floor(conversations.avgFirstResponseMinutes / 60)}h ${conversations.avgFirstResponseMinutes % 60}m`
-                        : 'No replies yet'}
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-text-muted">Calculated strictly from inbound-to-outbound message timestamps</p>
-                </div>
-              </div>
-
-              {/* Messages Sent vs Received */}
-              <div className="rounded-[10px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 p-5 space-y-3.5">
-                <h3 className="text-sm font-semibold text-text-main">Messages Sent vs Received</h3>
-                <p className="text-[11px] text-text-muted">Email sent and received in this period</p>
-
-                <div className="space-y-3 pt-1">
-                  {/* Email */}
-                  <div className="p-3 bg-surface/40 rounded-lg border border-border/40 space-y-2">
-                    <div className="flex items-center justify-between text-xs font-medium">
-                      <span className="flex items-center gap-1.5 text-text-main">
-                        <Mail className="w-3.5 h-3.5 text-blue-400" /> Email Messages
-                      </span>
-                      <span className="text-text-muted font-mono">
-                        {(conversations?.messages?.emailSent ?? 0) + (conversations?.messages?.emailReceived ?? 0)} total
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-[11px] text-text-muted font-mono">
-                      <span>Sent: <strong className="text-text-main">{conversations?.messages?.emailSent ?? 0}</strong></span>
-                      <span>Received: <strong className="text-text-main">{conversations?.messages?.emailReceived ?? 0}</strong></span>
-                    </div>
-                  </div>
-
-                </div>
-              </div>
-
-              {/* Conversations Awaiting Your Reply */}
-              <div className="rounded-[10px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 p-5 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <h3 className="text-sm font-semibold text-text-main">Awaiting Your Reply</h3>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
-                      {conversations?.awaitingReply?.count ?? 0} pending
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-text-muted mb-3">Open threads where the customer sent the last message</p>
-
-                  <div className="space-y-2">
-                    {(!conversations?.awaitingReply?.items || conversations.awaitingReply.items.length === 0) ? (
-                      <p className="text-xs text-text-muted py-6 text-center">
-                        No customer messages are waiting for your reply.
+                    {crm.staleDeals.count > 0 && (
+                      <p className="text-caption text-[var(--text-muted)] pt-2">
+                        {crm.staleDeals.count} stale deals (14+ days idle) worth {formatCurrency(crm.staleDeals.value)} —{' '}
+                        <a href="/crm/opportunities" onClick={(e) => { e.preventDefault(); navigate('/crm/opportunities'); }} className="font-medium text-[var(--text-main)] hover:underline">
+                          open Deals
+                        </a>.
                       </p>
-                    ) : (
-                      conversations.awaitingReply.items.map((thread) => (
-                        <div
-                          key={thread.id}
-                          onClick={() => navigate('/conversations')}
-                          className="p-2.5 rounded-lg bg-surface/40 hover:bg-surface/70 border border-border/40 cursor-pointer transition-all"
-                        >
-                          <div className="flex items-center justify-between text-xs font-semibold text-text-main mb-0.5">
-                            <span className="truncate max-w-[160px]">{thread.contactName}</span>
-                            <span className="text-[10px] font-mono text-text-muted">
-                              {new Date(thread.lastMessageAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-text-muted truncate">{thread.snippet || thread.subject}</p>
-                        </div>
-                      ))
                     )}
-                  </div>
-                </div>
-
-                <div className="mt-3 pt-2 text-right">
-                  <button
-                    onClick={() => navigate('/conversations')}
-                    className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"
-                  >
-                    Open Conversations <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
+                  </>
+                )}
+              </SectionPanel>
             </div>
-          </div>
-        )}
 
-        {/* ═════════════════════════════════════════════════════════════════════
-            4. CALENDAR SECTION
-        ═════════════════════════════════════════════════════════════════════ */}
-        {(activeSection === 'all' || activeSection === 'calendar') && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-border/50 pb-2">
-              <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-primary" />
-                <h2 className="text-[15px] font-semibold tracking-tight text-text-main">Calendar & Bookings</h2>
-              </div>
-              <button
-                onClick={() => navigate('/calendar')}
-                className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
+            <div className="lg:col-span-5 min-w-0">
+              <SectionPanel
+                title="Email performance"
+                context={rangeLabel}
+                action={<Button onClick={() => navigate('/email-marketing/campaigns')}>Open Email</Button>}
               >
-                Go to Calendar <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-              {/* Today's & This Week's Appointments */}
-              <div className="rounded-[10px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 p-5 space-y-4">
-                <h3 className="text-sm font-semibold text-text-main">Appointments Schedule</h3>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3 bg-surface/40 rounded-lg border border-border/40">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Today</span>
-                    <p className="text-2xl font-bold text-text-main mt-1 font-mono">
-                      {calendar?.todayAppointmentsCount ?? 0}
-                    </p>
-                  </div>
-                  <div className="p-3 bg-surface/40 rounded-lg border border-border/40">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">This Week</span>
-                    <p className="text-2xl font-bold text-text-main mt-1 font-mono">
-                      {calendar?.thisWeekAppointmentsCount ?? 0}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Status Breakdown: Booked vs Completed vs Cancelled */}
-                <div className="p-3 bg-surface/40 rounded-lg border border-border/40 space-y-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Status Breakdown</span>
-                  <div className="flex items-center justify-between text-xs pt-1 font-mono">
-                    <span className="text-emerald-400">Booked: <strong>{calendar?.statusBreakdown?.booked ?? 0}</strong></span>
-                    <span className="text-blue-400">Completed: <strong>{calendar?.statusBreakdown?.completed ?? 0}</strong></span>
-                    <span className="text-rose-400">Cancelled: <strong>{calendar?.statusBreakdown?.cancelled ?? 0}</strong></span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Next 5 Upcoming Appointments (Clickable List) */}
-              <div className="lg:col-span-2 rounded-[10px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 p-5">
-                <div className="flex items-center justify-between mb-3">
+                {metricsLoading ? (
+                  <EmptyLine>Loading…</EmptyLine>
+                ) : metricsError ? (
+                  <SectionError label="Email performance" onRetry={() => refetchMetrics()} />
+                ) : !email || email.sent === 0 ? (
                   <div>
-                    <h3 className="text-sm font-semibold text-text-main">Next Upcoming Appointments</h3>
-                    <p className="text-[11px] text-text-muted">Click any appointment to open in Calendar</p>
+                    <EmptyLine>No campaign email sent in this range.</EmptyLine>
+                    <Button onClick={() => navigate('/email-marketing/campaigns/new')}>Create campaign</Button>
                   </div>
-                  <button
-                    onClick={() => navigate('/calendar')}
-                    className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
-                  >
-                    View all <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <div className="space-y-2">
-                  {(!calendar?.upcomingAppointments || calendar.upcomingAppointments.length === 0) ? (
-                    <p className="text-xs text-text-muted py-6 text-center">
-                      No upcoming appointments scheduled.
-                    </p>
-                  ) : (
-                    calendar.upcomingAppointments.map((appt) => (
-                      <div
-                        key={appt.id}
-                        onClick={() => navigate('/calendar')}
-                        className="p-3 rounded-lg bg-surface/40 hover:bg-surface/70 border border-border/40 cursor-pointer transition-all flex items-center justify-between"
-                      >
-                        <div className="min-w-0 pr-4">
-                          <p className="text-xs font-semibold text-text-main truncate">{appt.title}</p>
-                          <p className="text-[11px] text-text-muted truncate">
-                            {appt.contactName ? `${appt.contactName} (${appt.contactEmail || ''})` : appt.type}
-                          </p>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <span className="text-xs font-mono font-medium text-text-main block">
-                            {new Date(appt.startTime).toLocaleString([], {
-                              month: 'short',
-                              day: 'numeric',
-                              hour: 'numeric',
-                              minute: '2-digit',
-                            })}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                            {appt.status}
-                          </span>
-                        </div>
+                ) : (
+                  <>
+                    <StatRow label="Sent" value={String(email.sent)} href="/email-marketing/campaigns" />
+                    <StatRow label="Delivered" value={String(email.delivered)} href="/email-marketing/campaigns" />
+                    <StatRow
+                      label="Open rate" value={`${email.openRate}%`}
+                      hint={`${email.uniqueOpens} unique opens of ${email.delivered} delivered`}
+                      href="/email-marketing/campaigns"
+                    />
+                    <StatRow
+                      label="Click rate" value={`${email.clickRate}%`}
+                      hint={`${email.uniqueClicks} unique clicks of ${email.delivered} delivered`}
+                      href="/email-marketing/campaigns"
+                    />
+                    <StatRow label="Bounces" value={String(email.bounces)} href="/email-marketing/campaigns" />
+                    <StatRow label="Unsubscribes" value={String(email.unsubscribes)} href="/email-marketing/audience" />
+                    <StatRow
+                      label="List growth"
+                      value={`${email.listGrowth.netGrowth > 0 ? '+' : ''}${email.listGrowth.netGrowth}`}
+                      hint={`${email.listGrowth.newSubscribers} new, ${email.listGrowth.unsubscribes} unsubscribed`}
+                      href="/email-marketing/audience"
+                    />
+                    {email.lastCampaign && (
+                      <div className="mt-2 pt-2 border-t border-[var(--border)]">
+                        <RowLink
+                          href="/email-marketing/campaigns"
+                          title={email.lastCampaign.name}
+                          sub={`Last campaign · sent ${dateLabel(email.lastCampaign.sentAt)} · ${email.lastCampaign.totalRecipients} recipients`}
+                          right={`${email.lastCampaign.openRate}% opens`}
+                        />
                       </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ═════════════════════════════════════════════════════════════════════
-            5. EMAIL MARKETING SECTION (Prominent Room)
-        ═════════════════════════════════════════════════════════════════════ */}
-        {(activeSection === 'all' || activeSection === 'email') && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-border/50 pb-2">
-              <div className="flex items-center gap-2">
-                <Mail className="w-4 h-4 text-primary" />
-                <h2 className="text-[15px] font-semibold tracking-tight text-text-main">Email Marketing & Outreach</h2>
-              </div>
-              <button
-                onClick={() => navigate('/email-marketing/campaigns')}
-                className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
-              >
-                Go to Campaigns <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            {/* Top Metrics Row */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              <div className="p-3.5 rounded-lg bg-surface/30 border border-border/50 shadow-luxury">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted flex items-center gap-1">
-                  <Send className="w-3 h-3 text-primary" /> Sent
-                </span>
-                <p className="text-xl font-bold font-mono text-text-main mt-1">
-                  {emailMarketing?.sent?.toLocaleString() ?? 0}
-                </p>
-              </div>
-
-              <div className="p-3.5 rounded-lg bg-surface/30 border border-border/50 shadow-luxury">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-400" /> Delivered
-                </span>
-                <p className="text-xl font-bold font-mono text-text-main mt-1">
-                  {emailMarketing?.delivered?.toLocaleString() ?? 0}
-                </p>
-              </div>
-
-              <div className="p-3.5 rounded-lg bg-surface/30 border border-border/50 shadow-luxury">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted flex items-center gap-1">
-                  <Eye className="w-3 h-3 text-blue-400" /> Unique Opens
-                </span>
-                <p className="text-xl font-bold font-mono text-text-main mt-1">
-                  {emailMarketing?.uniqueOpens?.toLocaleString() ?? 0}
-                  <span className="text-[11px] font-normal text-text-muted ml-1 font-sans">
-                    ({emailMarketing?.openRate ?? 0}%)
-                  </span>
-                </p>
-              </div>
-
-              <div className="p-3.5 rounded-lg bg-surface/30 border border-border/50 shadow-luxury">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted flex items-center gap-1">
-                  <MousePointer className="w-3 h-3 text-text-muted" /> Unique Clicks
-                </span>
-                <p className="text-xl font-bold font-mono text-text-main mt-1">
-                  {emailMarketing?.uniqueClicks?.toLocaleString() ?? 0}
-                  <span className="text-[11px] font-normal text-text-muted ml-1 font-sans">
-                    ({emailMarketing?.clickRate ?? 0}%)
-                  </span>
-                </p>
-              </div>
-
-              <div className="p-3.5 rounded-lg bg-surface/30 border border-border/50 shadow-luxury">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted flex items-center gap-1">
-                  <AlertTriangle className="w-3 h-3 text-amber-400" /> Bounces
-                </span>
-                <p className="text-xl font-bold font-mono text-text-main mt-1">
-                  {emailMarketing?.bounces?.toLocaleString() ?? 0}
-                </p>
-              </div>
-
-              <div className="p-3.5 rounded-lg bg-surface/30 border border-border/50 shadow-luxury">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted flex items-center gap-1">
-                  <XCircle className="w-3 h-3 text-rose-400" /> Unsubscribed
-                </span>
-                <p className="text-xl font-bold font-mono text-text-main mt-1">
-                  {emailMarketing?.unsubscribes?.toLocaleString() ?? 0}
-                </p>
-              </div>
-            </div>
-
-            {/* Last Campaign Card & List Growth */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              {/* Last Campaign Performance */}
-              <div className="rounded-[10px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 p-5 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <h3 className="text-sm font-semibold text-text-main">Last Dispatched Campaign</h3>
-                    {emailMarketing?.lastCampaign && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                        Dispatched
-                      </span>
                     )}
-                  </div>
-
-                  {!emailMarketing?.lastCampaign ? (
-                    <div className="py-8 text-center text-xs text-text-muted">
-                      No sent email campaigns recorded yet.
-                    </div>
-                  ) : (
-                    <div className="space-y-3 pt-1">
-                      <div>
-                        <p className="text-base font-bold text-text-main">{emailMarketing.lastCampaign.name}</p>
-                        <p className="text-xs text-text-muted mt-0.5">{emailMarketing.lastCampaign.subject}</p>
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-2.5 pt-2">
-                        <div className="p-2.5 bg-surface/40 rounded-lg border border-border/40">
-                          <span className="text-[10px] text-text-muted block">Recipients</span>
-                          <span className="text-sm font-bold font-mono text-text-main">
-                            {emailMarketing.lastCampaign.totalRecipients.toLocaleString()}
-                          </span>
-                        </div>
-                        <div className="p-2.5 bg-surface/40 rounded-lg border border-border/40">
-                          <span className="text-[10px] text-text-muted block">Open Rate</span>
-                          <span className="text-sm font-bold font-mono text-emerald-400">
-                            {emailMarketing.lastCampaign.openRate}%
-                          </span>
-                        </div>
-                        <div className="p-2.5 bg-surface/40 rounded-lg border border-border/40">
-                          <span className="text-[10px] text-text-muted block">Click Rate</span>
-                          <span className="text-sm font-bold font-mono text-text-main">
-                            {emailMarketing.lastCampaign.clickRate}%
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-border/40 text-right">
-                  <button
-                    onClick={() => navigate('/email-marketing/campaigns')}
-                    className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"
-                  >
-                    View campaign analytics <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              {/* List Growth Card */}
-              <div className="rounded-[10px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 p-5 flex flex-col justify-between">
-                <div>
-                  <h3 className="text-sm font-semibold text-text-main mb-1">List Growth</h3>
-                  <p className="text-[11px] text-text-muted mb-4">New audience subscribers minus unsubscribes</p>
-
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="p-3 bg-surface/40 rounded-lg border border-border/40">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">New Leads</span>
-                      <p className="text-xl font-bold font-mono text-emerald-400 mt-1">
-                        +{emailMarketing?.listGrowth?.newSubscribers ?? 0}
-                      </p>
-                    </div>
-                    <div className="p-3 bg-surface/40 rounded-lg border border-border/40">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Unsubscribes</span>
-                      <p className="text-xl font-bold font-mono text-rose-400 mt-1">
-                        -{emailMarketing?.listGrowth?.unsubscribes ?? 0}
-                      </p>
-                    </div>
-                    <div className="p-3 bg-surface/40 rounded-lg border border-border/40">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Net Growth</span>
-                      <p className="text-xl font-bold font-mono text-primary mt-1">
-                        {(emailMarketing?.listGrowth?.netGrowth ?? 0) >= 0 ? '+' : ''}
-                        {emailMarketing?.listGrowth?.netGrowth ?? 0}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-border/40 text-right">
-                  <button
-                    onClick={() => navigate('/email-marketing/contacts')}
-                    className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"
-                  >
-                    Manage audience lists <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
+                  </>
+                )}
+              </SectionPanel>
             </div>
           </div>
-        )}
 
-        {/* ═════════════════════════════════════════════════════════════════════
-            6. AUTOMATIONS SECTION (Active & Failures Tracked for Trust)
-        ═════════════════════════════════════════════ */}
-        {(activeSection === 'all' || activeSection === 'automations') && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-border/50 pb-2">
-              <div className="flex items-center gap-2">
-                <Workflow className="w-4 h-4 text-primary" />
-                <h2 className="text-[15px] font-semibold tracking-tight text-text-main">Automations & Workflows</h2>
+          {/* ── Activity ────────────────────────────────────────────── */}
+          <SectionPanel title="Recent activity" context={rangeLabel}>
+            {metricsLoading ? (
+              <EmptyLine>Loading…</EmptyLine>
+            ) : metricsError ? (
+              <SectionError label="Activity" onRetry={() => refetchMetrics()} />
+            ) : activity.length === 0 ? (
+              <EmptyLine>No activity in this range yet.</EmptyLine>
+            ) : (
+              <div className="divide-y divide-[var(--border)]">
+                {activity.slice(0, 10).map((event) => (
+                  <RowLink
+                    key={event.id} href={event.link} title={event.title} sub={event.subtitle}
+                    right={`${dateLabel(event.timestamp)} ${timeLabel(event.timestamp)}`}
+                  />
+                ))}
               </div>
-              <button
-                onClick={() => navigate('/automations')}
-                className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
-              >
-                Go to Automations <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-              {/* Active & Executions Summary */}
-              <div className="rounded-[10px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 p-5 space-y-4">
-                <h3 className="text-sm font-semibold text-text-main">Workflow Telemetry</h3>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3 bg-surface/40 rounded-lg border border-border/40">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Active Workflows</span>
-                    <p className="text-2xl font-bold text-text-main mt-1 font-mono">
-                      {automations?.activeWorkflows ?? 0}
-                    </p>
-                  </div>
-                  <div className="p-3 bg-surface/40 rounded-lg border border-border/40">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Success Rate</span>
-                    <p className="text-2xl font-bold text-emerald-400 mt-1 font-mono">
-                      {automations?.successRate != null ? `${automations.successRate}%` : 'No runs yet'}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-3 bg-surface/40 rounded-lg border border-border/40 flex items-center justify-between text-xs font-mono">
-                  <span className="text-emerald-400">Succeeded: <strong>{automations?.succeededRuns ?? 0}</strong></span>
-                  <span className="text-rose-400">Failed: <strong>{automations?.failedRuns ?? 0}</strong></span>
-                  <span className="text-text-muted">Total: <strong>{automations?.totalRuns ?? 0}</strong></span>
-                </div>
-              </div>
-
-              {/* Recent Failed Runs (Visibility Drives Trust) */}
-              <div className="lg:col-span-2 rounded-[10px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 p-5 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <div className="flex items-center gap-1.5">
-                      <ShieldAlert className="w-4 h-4 text-rose-400" />
-                      <h3 className="text-sm font-semibold text-text-main">Recent Failed Automation Runs</h3>
-                    </div>
-                    <span className="text-[11px] font-mono text-text-muted">Direct links to run logs</span>
-                  </div>
-                  <p className="text-[11px] text-text-muted mb-3">
-                    Failures are fully visible so you can inspect and resolve execution errors instantly
-                  </p>
-
-                  <div className="space-y-2">
-                    {(!automations?.recentFailedRuns || automations.recentFailedRuns.length === 0) ? (
-                      <div className="p-6 text-center text-text-muted text-xs bg-surface/20 rounded-lg border border-border/30">
-                        <CheckCircle2 className="w-6 h-6 mx-auto mb-1 text-emerald-400 opacity-80" />
-                        {(automations?.totalRuns ?? 0) === 0
-                          ? 'No workflow runs in this period yet.'
-                          : 'No failed workflow runs in this period.'}
-                      </div>
-                    ) : (
-                      automations.recentFailedRuns.map((run) => (
-                        <div
-                          key={run.id}
-                          onClick={() => navigate('/automations')}
-                          className="p-3 rounded-lg bg-rose-500/5 hover:bg-rose-500/10 border border-rose-500/20 cursor-pointer transition-all flex items-center justify-between"
-                        >
-                          <div className="min-w-0 pr-3">
-                            <p className="text-xs font-semibold text-text-main truncate">{run.workflowName}</p>
-                            <p className="text-[11px] text-rose-400 truncate mt-0.5">{run.error}</p>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <span className="text-[10px] font-mono text-text-muted block">
-                              {new Date(run.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                            </span>
-                            <span className="text-[10px] text-primary flex items-center gap-0.5 mt-0.5">
-                              Inspect <ArrowUpRight className="w-3 h-3" />
-                            </span>
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-
-                <div className="mt-3 pt-2 text-right">
-                  <button
-                    onClick={() => navigate('/automations')}
-                    className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"
-                  >
-                    Open Automation Builder <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ═════════════════════════════════════════════════════════════════════
-            7. ACTIVITY FEED SECTION (Chronological Union of Real Events)
-        ═════════════════════════════════════════════ */}
-        {(activeSection === 'all' || activeSection === 'activity') && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-border/50 pb-2">
-              <div className="flex items-center gap-2">
-                <Activity className="w-4 h-4 text-primary" />
-                <h2 className="text-[15px] font-semibold tracking-tight text-text-main">Workspace Activity Feed</h2>
-              </div>
-              <span className="text-xs text-text-muted font-mono">{activityFeed.length} Recent Events</span>
-            </div>
-
-            <div className="rounded-[10px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 divide-y divide-border/30 overflow-hidden">
-              {activityFeed.length === 0 ? (
-                <div className="p-8 text-center text-text-muted text-xs">
-                  No workspace activity recorded yet.
-                </div>
-              ) : (
-                activityFeed.map((event) => {
-                  let Icon = Activity;
-                  let iconColor = 'text-primary';
-                  let iconBg = 'bg-primary/10';
-
-                  if (event.type === 'contact_created') {
-                    Icon = Users;
-                    iconColor = 'text-blue-400';
-                    iconBg = 'bg-blue-500/10';
-                  } else if (event.type === 'deal_won') {
-                    Icon = DollarSign;
-                    iconColor = 'text-emerald-400';
-                    iconBg = 'bg-emerald-500/10';
-                  } else if (event.type === 'appointment_booked') {
-                    Icon = Calendar;
-                    iconColor = 'text-purple-400';
-                    iconBg = 'bg-purple-500/10';
-                  } else if (event.type === 'campaign_sent') {
-                    Icon = Mail;
-                    iconColor = 'text-indigo-400';
-                    iconBg = 'bg-indigo-500/10';
-                  } else if (event.type === 'workflow_failed') {
-                    Icon = AlertTriangle;
-                    iconColor = 'text-rose-400';
-                    iconBg = 'bg-rose-500/10';
-                  }
-
-                  return (
-                    <div
-                      key={event.id}
-                      onClick={() => navigate(event.link)}
-                      className="p-3.5 hover:bg-surface-hover/60 cursor-pointer transition-colors flex items-center justify-between"
-                    >
-                      <div className="flex items-center gap-3 min-w-0 pr-4">
-                        <div className={`w-8 h-8 rounded-lg ${iconBg} ${iconColor} flex items-center justify-center shrink-0`}>
-                          <Icon className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-text-main">{event.title}</p>
-                          <p className="text-[11px] text-text-muted truncate">{event.subtitle}</p>
-                        </div>
-                      </div>
-
-                      <div className="text-right shrink-0 flex items-center gap-2">
-                        <span className="text-[10px] font-mono text-text-muted">
-                          {new Date(event.timestamp).toLocaleDateString([], {
-                            month: 'short',
-                            day: 'numeric',
-                            hour: 'numeric',
-                            minute: '2-digit',
-                          })}
-                        </span>
-                        <ChevronRight className="w-3.5 h-3.5 text-text-muted" />
-                      </div>
-                    </div>
-                  );
-                })
+            )}
+            <div className="flex flex-wrap gap-x-5 gap-y-1 pt-3 mt-1 border-t border-[var(--border)]">
+              {automations && (
+                <a
+                  href="/email-marketing/automations"
+                  onClick={(e) => { e.preventDefault(); navigate('/email-marketing/automations'); }}
+                  className="text-caption text-[var(--text-muted)] hover:text-[var(--text-main)] hover:underline"
+                >
+                  Automations: {automations.activeWorkflows} active
+                  {automations.successRate != null ? ` · ${automations.successRate}% success` : ''}
+                  {automations.failedRuns > 0 ? ` · ${automations.failedRuns} failed runs` : ''}
+                </a>
+              )}
+              {s?.captureHealth?.status === 'ok' && (
+                <a
+                  href="/settings?tab=capture"
+                  onClick={(e) => { e.preventDefault(); navigate('/settings?tab=capture'); }}
+                  className="text-caption text-[var(--text-muted)] hover:text-[var(--text-main)] hover:underline"
+                >
+                  Lead capture: {s.captureHealth.sourcesEnabled ?? 0} of {s.captureHealth.sourcesTotal ?? 0} sources on
+                  {' · '}{s.captureHealth.count ?? 0} leads in 7 days
+                </a>
+              )}
+              {metrics?.conversations && (
+                <a
+                  href="/conversations"
+                  onClick={(e) => { e.preventDefault(); navigate('/conversations'); }}
+                  className="text-caption text-[var(--text-muted)] hover:text-[var(--text-main)] hover:underline"
+                >
+                  Inbox: {metrics.conversations.unreadCount} unread · {metrics.conversations.openThreads} open
+                  {metrics.conversations.avgFirstResponseMinutes != null
+                    ? ` · first reply in ${metrics.conversations.avgFirstResponseMinutes}m on average` : ''}
+                </a>
               )}
             </div>
-          </div>
-        )}
+          </SectionPanel>
 
-        </>)}
+          <p className="text-caption text-[var(--text-muted)] pb-2">
+            Today sections always show today ({tzLabel}); pipeline, email and activity follow the
+            performance range in Menu. Numbers are live records — nothing here is estimated.
+          </p>
+        </div>
       </div>
 
-      {/* Notifications Panel */}
-      <NotificationPanel isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} />
-    </div>
+      {/* ── Money records panel ─────────────────────────────────────── */}
+      <SidePanel
+        open={!!moneyPanel}
+        title={moneyPanel?.title ?? ''}
+        onClose={() => setMoneyPanel(null)}
+      >
+        {!moneyPanel || moneyPanel.items.length === 0 ? (
+          <EmptyState title={moneyPanel?.empty ?? 'Nothing here.'} className="py-10" />
+        ) : (
+          <div className="divide-y divide-[var(--border)]">
+            {moneyPanel.items.map((item: any) => (
+              <RowLink
+                key={item.id} href={item.link} title={item.title}
+                sub={[
+                  item.contactName,
+                  item.overdue ? 'Overdue' : null,
+                  item.dueDate ? `due ${dateLabel(item.dueDate)}` : null,
+                  item.paidAt ? `paid ${dateLabel(item.paidAt)}` : null,
+                  item.sentAt ? `sent ${dateLabel(item.sentAt)}` : null,
+                  item.scheduledStart ? timeLabel(item.scheduledStart) : null,
+                  item.status && item.scheduledStart ? item.status.replace(/_/g, ' ') : null,
+                ].filter(Boolean).join(' · ')}
+                right={item.amountCents != null ? money(item.amountCents, moneySec?.currency) : undefined}
+              />
+            ))}
+          </div>
+        )}
+        <p className="text-caption text-[var(--text-muted)] pt-3">
+          Showing up to 5 records; each opens its deal or contact. There is no Sales list page yet.
+        </p>
+      </SidePanel>
+
+      {/* ── Approval edit panel ─────────────────────────────────────── */}
+      <SidePanel
+        open={!!editing}
+        title="Edit before approving"
+        onClose={() => setEditing(null)}
+        footer={editing && (
+          <>
+            <Button variant="danger" loading={busyId === editing.id} onClick={() => decideApproval(editing, 'reject')}>
+              Reject
+            </Button>
+            <Button variant="primary" loading={busyId === editing.id} onClick={approveEdited}>
+              Approve edited
+            </Button>
+          </>
+        )}
+      >
+        {editing && (
+          <div className="space-y-3">
+            <p className="text-body text-[var(--text-main)]">
+              {approvalSummary(editing.toolName, editing.args)}
+            </p>
+            <p className="text-caption text-[var(--text-muted)]">
+              {editing.risk} risk · {waitLabel(minutesSince(editing.createdAt))}. Nothing runs until you approve.
+            </p>
+            {Object.entries(editArgs).map(([key, value]) => {
+              const long = ['body', 'message', 'content', 'text', 'description', 'notes'].includes(key) || value.length > 90;
+              const label = key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
+              return (
+                <Field key={key} label={label}>
+                  {long ? (
+                    <TextAreaField
+                      value={value} rows={8} aria-label={label}
+                      onChange={(e) => setEditArgs((prev) => ({ ...prev, [key]: e.target.value }))}
+                    />
+                  ) : (
+                    <TextField
+                      value={value} aria-label={label}
+                      onChange={(e) => setEditArgs((prev) => ({ ...prev, [key]: e.target.value }))}
+                    />
+                  )}
+                </Field>
+              );
+            })}
+            {Object.entries((editing.args ?? {}) as Record<string, unknown>)
+              .filter(([, v]) => typeof v !== 'string' && typeof v !== 'number')
+              .map(([key, v]) => (
+                <p key={key} className="text-caption text-[var(--text-muted)]">
+                  {key}: {Array.isArray(v) ? v.join(', ') : String(v)} (not editable here)
+                </p>
+              ))}
+          </div>
+        )}
+      </SidePanel>
+    </PageFrame>
   );
 }
