@@ -15,14 +15,14 @@ function copilotError(res: any, err: any) {
 
 router.post('/draft', async (req, res) => {
   try {
-    const { conversationId } = req.body;
+    const { conversationId, source } = req.body;
     const workspaceId = req.workspaceId;
 
     if (!conversationId) {
       return res.status(400).json({ error: 'conversationId is required' });
     }
 
-    const draft = await conversationCopilotService.generateDraftReply(conversationId, workspaceId);
+    const draft = await conversationCopilotService.generateDraftReply(conversationId, workspaceId, source === 'live' ? 'live' : 'legacy');
     res.json({ draft });
   } catch (err: any) {
     console.error('[ConversationCopilot] draft error:', err);
@@ -32,14 +32,14 @@ router.post('/draft', async (req, res) => {
 
 router.post('/summarize', async (req, res) => {
   try {
-    const { conversationId } = req.body;
+    const { conversationId, source } = req.body;
     const workspaceId = req.workspaceId;
 
     if (!conversationId) {
       return res.status(400).json({ error: 'conversationId is required' });
     }
 
-    const summary = await conversationCopilotService.summarizeConversation(conversationId, workspaceId);
+    const summary = await conversationCopilotService.summarizeConversation(conversationId, workspaceId, source === 'live' ? 'live' : 'legacy');
     res.json({ summary });
   } catch (err: any) {
     console.error('[ConversationCopilot] summarize error:', err);
@@ -49,14 +49,14 @@ router.post('/summarize', async (req, res) => {
 
 router.post('/action-items', async (req, res) => {
   try {
-    const { conversationId } = req.body;
+    const { conversationId, source } = req.body;
     const workspaceId = req.workspaceId;
 
     if (!conversationId) {
       return res.status(400).json({ error: 'conversationId is required' });
     }
 
-    const actionItems = await conversationCopilotService.extractActionItems(conversationId, workspaceId);
+    const actionItems = await conversationCopilotService.extractActionItems(conversationId, workspaceId, source === 'live' ? 'live' : 'legacy');
     res.json({ actionItems });
   } catch (err: any) {
     console.error('[ConversationCopilot] action-items error:', err);

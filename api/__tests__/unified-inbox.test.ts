@@ -80,6 +80,7 @@ const dispatchCtl = vi.hoisted(() => ({
 const fakeDb = vi.hoisted(() => {
   const db = {
     conversation: {
+      findFirst: async ({ where }: any) => state.legacy.find((r) => r.id === where.id && r.workspaceId === where.workspaceId) ?? null,
       findUnique: async ({ where, include }: any) => {
         const row = state.legacy.find((r) => r.id === where.id) ?? null;
         if (!row) return null;
@@ -105,6 +106,7 @@ const fakeDb = vi.hoisted(() => {
         state.legacyMessages.filter((m) => m.conversationId === where.conversationId),
     },
     inboxConversation: {
+      findFirst: async ({ where }: any) => state.live.find((r) => r.id === where.id && r.workspaceId === where.workspaceId) ?? null,
       findUnique: async ({ where }: any) => state.live.find((r) => r.id === where.id) ?? null,
       updateMany: async ({ where, data }: any) => {
         let n = 0;
@@ -155,6 +157,7 @@ import {
   getUnifiedThread,
   sendUnifiedReply,
   markUnifiedRead,
+  markUnifiedUnread,
   getUnifiedUnread,
 } from '../services/inbox/unified-inbox.service';
 
@@ -284,7 +287,7 @@ describe('unified inbox (complete-platform item 2)', () => {
   it('live reply goes through the inbox path, never the legacy dispatcher', async () => {
     const msg = await sendUnifiedReply('ws1', 'live', 'live-1', 'Hi Alice!', 'u1');
     expect(liveCtl.createMessage).toHaveBeenCalledWith('ws1', 'live-1', {
-      senderType: 'agent', senderId: 'u1', content: 'Hi Alice!',
+      senderType: 'agent', senderId: 'u1', content: 'Hi Alice!', private: false,
     });
     expect(dispatchCtl.calls).toHaveLength(0);
     expect(legacyCtl.send).not.toHaveBeenCalled();
@@ -297,6 +300,45 @@ describe('unified inbox (complete-platform item 2)', () => {
     expect(state.live.find((r) => r.id === 'live-1')!.unreadCount).toBe(1);
     await markUnifiedRead('ws1', 'live', 'live-1');
     expect(state.live.find((r) => r.id === 'live-1')!.unreadCount).toBe(0);
+  });
+
+  it('channel filter: email excludes live chat and SMS, live_chat excludes legacy', async () => {
+    const email = await listUnifiedThreads('ws1', { channel: 'email' });
+    expect(email.threads.map((t) => t.id)).toEqual(['leg-1']); // gmail in, sms + live out
+    const live = await listUnifiedThreads('ws1', { channel: 'live_chat' });
+    expect(live.threads.map((t) => t.id)).toEqual(['live-1']);
+  });
+
+  it('row enrichment: tags, waiting-since, priority from real store data', async () => {
+    state.legacy[0].contact.tagsJson = JSON.stringify(['VIP', 'Repeat']);
+    state.legacy[0].messages = [{ body: 'What does the Plus plan cost?', direction: 'inbound', createdAt: T('2026-11-19T10:00:00Z') }];
+    state.live[0].priority = 'high';
+    state.live[0].labels = [{ label: { name: 'New lead' } }];
+    const { threads } = await listUnifiedThreads('ws1');
+    const leg = threads.find((t) => t.id === 'leg-1')!;
+    expect(leg.tags).toEqual(['VIP', 'Repeat']);
+    expect(new Date(leg.waitingSince!).toISOString()).toBe('2026-11-19T10:00:00.000Z');
+    const live = threads.find((t) => t.id === 'live-1')!;
+    expect(live.tags).toEqual(['New lead']);
+    expect(live.priority).toBe('high');
+  });
+
+  it('private note: live records private, legacy refuses instead of dispatching', async () => {
+    await sendUnifiedReply('ws1', 'live', 'live-1', 'Internal only', 'u1', { private: true });
+    expect(liveCtl.createMessage).toHaveBeenCalledWith('ws1', 'live-1', {
+      senderType: 'agent', senderId: 'u1', content: 'Internal only', private: true,
+    });
+    await expect(sendUnifiedReply('ws1', 'legacy', 'leg-1', 'Internal only', 'u1', { private: true }))
+      .rejects.toThrow(/Private notes are not available on email/);
+    expect(legacyCtl.send).not.toHaveBeenCalled();
+    expect(dispatchCtl.calls).toHaveLength(0);
+  });
+
+  it('mark-unread flags at least 1 without inventing a count, workspace-scoped', async () => {
+    await markUnifiedRead('ws1', 'legacy', 'leg-1');
+    await markUnifiedUnread('ws1', 'legacy', 'leg-1');
+    expect(state.legacy.find((r) => r.id === 'leg-1')!.unreadCount).toBe(1);
+    await expect(markUnifiedUnread('ws2', 'legacy', 'leg-1')).rejects.toThrow(/not found/i);
   });
 
   it('unread total sums both stores', async () => {

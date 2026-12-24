@@ -106,6 +106,11 @@ const DS_ENFORCED_PAGES = [
   'src/pages/sales/SalesCreatePanel.tsx',
   'src/pages/sales/salesShared.ts',
   'src/pages/sales/SalesQuickActions.tsx',
+  'src/pages/conversations/ConversationsLayout.tsx',
+  'src/pages/conversations/components/UnifiedInbox.tsx',
+  'src/pages/conversations/components/InboxContextPanel.tsx',
+  'src/pages/conversations/components/NewEmailConversationModal.tsx',
+  'src/pages/conversations/components/inboxShared.tsx',
   // OpportunitiesPage not enforced yet: grouped drag-and-drop list table
   // is a raw <table> by necessity; stage colors are user data.
 ];
