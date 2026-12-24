@@ -1,578 +1,1002 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { 
-  Search, Plus, Filter, Download,
-  Settings, ChevronDown, Check, Edit2, Trash2, List as ListIcon, X,
-  Table2, LayoutGrid, Columns, Eye, EyeOff
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  ArrowUpDown,
+  Check,
+  Columns,
+  Download,
+  Edit2,
+  Eye,
+  EyeOff,
+  LayoutGrid,
+  ListChecks,
+  Plus,
+  Table2,
+  Trash2,
+  X,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { FilterCondition, ViewMode } from '../../store/useSmartListStore';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  BoardCard,
+  Button,
+  Checkbox,
+  ConfirmDialog,
+  DataTable,
+  EmptyState,
+  Field,
+  PageFrame,
+  SearchInput,
+  SelectField,
+  SidePanel,
+  SkeletonRows,
+  Spinner,
+  Tag,
+  TextField,
+  useToast,
+  type MenuGroup,
+  type TableColumn,
+} from '../../components/shared';
+import type { FilterCondition, ViewMode } from '../../store/useSmartListStore';
 import { apiFetch } from '../../lib/apiClient';
-import { HeaderPortal } from '../../components/layout/HeaderPortal';
 
-const FIELDS    = ['name', 'email', 'phone', 'businessName', 'tags', 'created'];
+/**
+ * Smart Lists — migrated to the shared PageFrame standard (Jack
+ * 2026-12-23): count only on the left (no AI button, no duplicate
+ * tabs), Search / + Create Smart List / Menu on the right, no bottom
+ * bar. Long lists reveal more rows as you scroll; select-all covers
+ * every list matching the search, not just the rows on screen.
+ * Create/edit still opens the conditions-builder panel; a row still
+ * opens Contacts filtered to that list.
+ */
+
+const FIELDS = ['name', 'email', 'phone', 'businessName', 'tags', 'created'];
 const OPERATORS = ['contains', 'equals', 'is not empty', 'starts with'];
 
+/** Columns a smart list can show on Contacts (per-list setting, in the panel). */
 const ALL_COLUMNS = ['Contact name', 'Phone', 'Email', 'Business name', 'Created (EDT)', 'Last activity (EDT)', 'Tags'];
+const DEFAULT_COLUMNS = ['Contact name', 'Phone', 'Email', 'Business name', 'Created (EDT)', 'Tags'];
 
-const VIEW_OPTIONS: { value: ViewMode; label: string; Icon: any }[] = [
-  { value: 'table',  label: 'Table',  Icon: Table2 },
-  { value: 'card',   label: 'Cards',  Icon: LayoutGrid },
+/** Columns of this page's own table (Menu → Manage columns). */
+const PAGE_COLUMNS = [
+  { key: 'filters', label: 'Active Filters' },
+  { key: 'contacts', label: 'Contacts' },
+  { key: 'created', label: 'Created' },
+  { key: 'author', label: 'Author' },
+] as const;
+type PageColumnKey = (typeof PAGE_COLUMNS)[number]['key'];
+
+const VIEW_OPTIONS: { value: ViewMode; label: string; Icon: typeof Table2 }[] = [
+  { value: 'table', label: 'Table', Icon: Table2 },
+  { value: 'card', label: 'Cards', Icon: LayoutGrid },
   { value: 'kanban', label: 'Kanban', Icon: Columns },
 ];
 
+const PAGE_SIZE = 50;
+
+interface SmartListRow {
+  id: string;
+  name: string;
+  filtersJson?: unknown;
+  columnsJson?: unknown;
+  matchMode?: string;
+  viewMode?: string;
+  contactCount?: number;
+  _count?: { items?: number };
+  createdAt?: string;
+  author?: string;
+}
+
+type PageView = 'table' | 'cards';
+type SortKey = 'name' | 'createdAt';
+
+const parseJsonArray = (value: unknown): any[] => {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+};
+
+const activeConditions = (list: SmartListRow): FilterCondition[] =>
+  parseJsonArray(list.filtersJson).filter(
+    (f: any) => f && (String(f.value ?? '').trim() !== '' || f.operator === 'is not empty'),
+  );
+
+const tagValues = (list: SmartListRow): string[] =>
+  activeConditions(list)
+    .filter((c) => c.field === 'tags' && String(c.value ?? '').trim() !== '')
+    .map((c) => String(c.value).trim());
+
+const contactCount = (list: SmartListRow) => list.contactCount ?? list._count?.items ?? 0;
+
+const sectionLabel = 'block mb-2 text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]';
+
 export default function SmartLists() {
   const qc = useQueryClient();
+  const navigate = useNavigate();
+  const { toast } = useToast();
 
-  // New list form state
-  const [newName, setNewName]         = useState('');
-  const [newViewMode, setNewViewMode] = useState<ViewMode>('table');
-
-  const { data: lists = [], isLoading } = useQuery<any[]>({
+  const { data: lists = [], isLoading } = useQuery<SmartListRow[]>({
     queryKey: ['smartlists'],
-    queryFn: () => apiFetch('/api/crm/smart-lists').then(r => r.ok ? r.json() : []),
+    queryFn: () => apiFetch('/api/crm/smart-lists').then((r) => (r.ok ? r.json() : [])),
   });
 
   const { data: workspaceTags = [] } = useQuery<any[]>({
     queryKey: ['tags'],
-    queryFn: () => apiFetch('/api/crm/tags').then(r => r.ok ? r.json() : []),
+    queryFn: () => apiFetch('/api/crm/tags').then((r) => (r.ok ? r.json() : [])),
   });
+
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['smartlists'] });
+    qc.invalidateQueries({ queryKey: ['smart-lists'] });
+  };
 
   const createList = useMutation({
     mutationFn: async (data: any) => {
-      const r = await apiFetch('/api/crm/smart-lists', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
-      if (!r.ok) throw new Error();
+      const r = await apiFetch('/api/crm/smart-lists', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!r.ok) throw new Error('Create failed');
       return r.json();
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['smartlists'] });
-      qc.invalidateQueries({ queryKey: ['smart-lists'] });
-    },
+    onSuccess: invalidate,
   });
 
   const updateList = useMutation({
     mutationFn: async (data: { id: string; payload: any }) => {
-      const r = await apiFetch(`/api/crm/smart-lists/${data.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data.payload) });
-      if (!r.ok) throw new Error();
+      const r = await apiFetch(`/api/crm/smart-lists/${data.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data.payload),
+      });
+      if (!r.ok) throw new Error('Update failed');
       return r.json();
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['smartlists'] });
-      qc.invalidateQueries({ queryKey: ['smart-lists'] });
-    },
+    onSuccess: invalidate,
   });
 
   const deleteList = useMutation({
     mutationFn: async (id: string) => {
       const r = await apiFetch(`/api/crm/smart-lists/${id}`, { method: 'DELETE' });
-      if (!r.ok) throw new Error();
+      if (!r.ok) throw new Error('Delete failed');
       return r.json();
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['smartlists'] });
-      qc.invalidateQueries({ queryKey: ['smart-lists'] });
-    },
+    onSuccess: invalidate,
   });
 
-  const [selected, setSelected]   = useState<Set<string>>(new Set());
+  // Page state
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState('');
+  const [pageView, setPageView] = useState<PageView>('table');
+  const [sort, setSort] = useState<{ key: SortKey; direction: 'asc' | 'desc' } | null>(null);
+  const [visiblePageCols, setVisiblePageCols] = useState<Set<PageColumnKey>>(
+    new Set(PAGE_COLUMNS.map((c) => c.key)),
+  );
+  const [columnsPanelOpen, setColumnsPanelOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<string[] | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  // Create/edit panel state
   const [panelOpen, setPanelOpen] = useState(false);
-  const [newMatchMode, setNewMatchMode] = useState<'all' | 'any'>('all');
-  const [newColumns, setNewColumns] = useState<Set<string>>(new Set(['Contact name', 'Phone', 'Email', 'Business name', 'Created (EDT)', 'Tags']));
   const [editingListId, setEditingListId] = useState<string | null>(null);
-  const [conditions, setConditions]   = useState<FilterCondition[]>([
+  const [newName, setNewName] = useState('');
+  const [newViewMode, setNewViewMode] = useState<ViewMode>('table');
+  const [newMatchMode, setNewMatchMode] = useState<'all' | 'any'>('all');
+  const [newColumns, setNewColumns] = useState<Set<string>>(new Set(DEFAULT_COLUMNS));
+  const [conditions, setConditions] = useState<FilterCondition[]>([
     { id: '1', field: 'name', operator: 'contains', value: '' },
   ]);
 
-  const toggleSelect = (id: string) => {
-    setSelected(prev => {
+  const processedLists = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = q
+      ? lists.filter((l) => String(l?.name || '').toLowerCase().includes(q))
+      : [...lists];
+    if (sort) {
+      const dir = sort.direction === 'asc' ? 1 : -1;
+      filtered.sort((a, b) => {
+        if (sort.key === 'name') return dir * String(a.name || '').localeCompare(String(b.name || ''));
+        return dir * (new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime());
+      });
+    }
+    return filtered;
+  }, [lists, searchQuery, sort]);
+
+  const visibleLists = processedLists.slice(0, visibleCount);
+  const hasMore = visibleCount < processedLists.length;
+
+  // Infinite scroll: reveal the next page of rows as the sentinel nears.
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [searchQuery, sort, pageView]);
+
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !hasMore || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) setVisibleCount((n) => n + PAGE_SIZE);
+      },
+      { rootMargin: '400px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasMore, visibleCount, pageView]);
+
+  const toggleSelect = (id: string) =>
+    setSelected((prev) => {
       const s = new Set(prev);
-      if (s.has(id)) { s.delete(id); } else { s.add(id); }
+      if (s.has(id)) s.delete(id);
+      else s.add(id);
       return s;
     });
-  };
 
-  const toggleAll = () => {
-    if (selected.size === lists.length) setSelected(new Set());
-    else setSelected(new Set(lists.map(l => l.id)));
-  };
+  const allFilteredSelected =
+    processedLists.length > 0 && processedLists.every((l) => selected.has(l.id));
+  const selectAllState: 'all' | 'some' | 'none' = allFilteredSelected
+    ? 'all'
+    : processedLists.some((l) => selected.has(l.id))
+      ? 'some'
+      : 'none';
 
-  const addCondition = () => {
-    setConditions(prev => [...prev, { id: Date.now().toString(), field: 'name', operator: 'contains', value: '' }]);
-  };
-
-  const removeCondition = (id: string) => {
-    setConditions(prev => prev.filter(c => c.id !== id));
-  };
-
-  const updateCondition = (id: string, key: keyof FilterCondition, val: string) => {
-    setConditions(prev => prev.map(c => c.id === id ? { ...c, [key]: val } : c));
-  };
+  /** Select-all covers every list matching the search, not just visible rows. */
+  const toggleAllFiltered = () =>
+    setSelected((prev) => {
+      const s = new Set(prev);
+      if (allFilteredSelected) processedLists.forEach((l) => s.delete(l.id));
+      else processedLists.forEach((l) => s.add(l.id));
+      return s;
+    });
 
   const resetPanel = () => {
     setNewName('');
     setNewViewMode('table');
     setNewMatchMode('all');
-    setNewColumns(new Set(['Contact name', 'Phone', 'Email', 'Business name', 'Created (EDT)', 'Tags']));
+    setNewColumns(new Set(DEFAULT_COLUMNS));
     setConditions([{ id: '1', field: 'name', operator: 'contains', value: '' }]);
     setEditingListId(null);
   };
 
-  const handleSubmit = () => {
+  const openCreate = () => {
+    resetPanel();
+    setPanelOpen(true);
+  };
+
+  const openEdit = (list: SmartListRow) => {
+    setEditingListId(list.id);
+    setNewName(list.name || '');
+    const rules = parseJsonArray(list.filtersJson);
+    setConditions(
+      rules.length > 0
+        ? rules.map((c: any, i: number) => ({
+            id: String(c?.id || `cond-${i}`),
+            field: String(c?.field || 'name'),
+            operator: String(c?.operator || 'contains'),
+            value: String(c?.value ?? ''),
+          }))
+        : [{ id: '1', field: 'name', operator: 'contains', value: '' }],
+    );
+    setNewMatchMode(list.matchMode === 'any' ? 'any' : 'all');
+    setNewViewMode(
+      list.viewMode === 'card' || list.viewMode === 'kanban' ? list.viewMode : 'table',
+    );
+    const cols = parseJsonArray(list.columnsJson).filter((c) => typeof c === 'string');
+    setNewColumns(new Set(cols.length > 0 ? cols : DEFAULT_COLUMNS));
+    setPanelOpen(true);
+  };
+
+  const addCondition = () =>
+    setConditions((prev) => [
+      ...prev,
+      { id: Date.now().toString(), field: 'name', operator: 'contains', value: '' },
+    ]);
+
+  const removeCondition = (id: string) =>
+    setConditions((prev) => prev.filter((c) => c.id !== id));
+
+  const updateCondition = (id: string, key: keyof FilterCondition, val: string) =>
+    setConditions((prev) => prev.map((c) => (c.id === id ? { ...c, [key]: val } : c)));
+
+  const handleSubmit = async () => {
     if (!newName.trim()) return;
-    
     const payload = {
       name: newName.trim(),
-      filters: conditions.filter(c => c.value.trim() !== '' || c.operator === 'is not empty'),
+      filters: conditions.filter((c) => c.value.trim() !== '' || c.operator === 'is not empty'),
       matchMode: newMatchMode,
       viewMode: newViewMode,
       columns: Array.from(newColumns),
     };
-
-    if (editingListId) {
-      updateList.mutate({ id: editingListId, payload });
-    } else {
-      createList.mutate(payload);
+    try {
+      if (editingListId) await updateList.mutateAsync({ id: editingListId, payload });
+      else await createList.mutateAsync(payload);
+      resetPanel();
+      setPanelOpen(false);
+    } catch {
+      toast('error', editingListId ? 'Could not save smart list' : 'Could not create smart list');
     }
-    
-    resetPanel();
-    setPanelOpen(false);
   };
 
-  const processedLists = React.useMemo(() => {
-    if (!searchQuery) return lists;
-    const q = searchQuery.toLowerCase();
-    return lists.filter(l => String(l?.name || '').toLowerCase().includes(q));
-  }, [lists, searchQuery]);
+  const handleExport = () => {
+    const rows = selected.size > 0 ? lists.filter((l) => selected.has(l.id)) : processedLists;
+    if (rows.length === 0) return;
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csv = [
+      ['Name', 'Active filters', 'Contacts', 'Created', 'Author', 'View mode', 'Match mode'].join(','),
+      ...rows.map((l) =>
+        [
+          esc(l.name),
+          activeConditions(l).length,
+          contactCount(l),
+          esc(l.createdAt ? new Date(l.createdAt).toLocaleDateString() : ''),
+          esc(l.author || ''),
+          esc(l.viewMode || 'table'),
+          esc(l.matchMode || 'all'),
+        ].join(','),
+      ),
+    ].join('\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `stone_smart_lists_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast('success', 'Export complete', `Exported ${rows.length} smart list${rows.length === 1 ? '' : 's'} to CSV`);
+  };
 
+  const handleDelete = async () => {
+    if (!pendingDelete || pendingDelete.length === 0) return;
+    setDeleting(true);
+    const results = await Promise.allSettled(pendingDelete.map((id) => deleteList.mutateAsync(id)));
+    const failed = results.filter((r) => r.status === 'rejected').length;
+    const done = pendingDelete.length - failed;
+    setSelected((prev) => {
+      const s = new Set(prev);
+      pendingDelete.forEach((id) => s.delete(id));
+      return s;
+    });
+    setPendingDelete(null);
+    setDeleting(false);
+    if (done > 0) toast('success', `Deleted ${done} smart list${done === 1 ? '' : 's'}`);
+    if (failed > 0) toast('error', `Could not delete ${failed} smart list${failed === 1 ? '' : 's'}`);
+  };
 
+  const sortOptions: { label: string; key: SortKey; direction: 'asc' | 'desc' }[] = [
+    { label: 'Name (A–Z)', key: 'name', direction: 'asc' },
+    { label: 'Name (Z–A)', key: 'name', direction: 'desc' },
+    { label: 'Newest first', key: 'createdAt', direction: 'desc' },
+    { label: 'Oldest first', key: 'createdAt', direction: 'asc' },
+  ];
 
-  if (isLoading) {
-    return (
-      <div className="flex flex-col h-full w-full relative bg-bg">
-        <div className="px-6 flex items-center justify-between border-b border-border bg-surface h-[73px] shrink-0">
-          <div className="skeleton h-7 w-40 rounded-full" />
-          <div className="skeleton h-8 w-32 rounded-lg" />
-        </div>
-        <div className="flex-1 p-8 grid grid-cols-3 gap-4 auto-rows-max">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="bg-surface border border-border rounded-xl p-5 space-y-3">
-              <div className="skeleton h-4 w-32 rounded" />
-              <div className="skeleton h-3 w-48 rounded" />
-              <div className="flex gap-2 pt-1">
-                <div className="skeleton h-5 w-16 rounded-full" />
-                <div className="skeleton h-5 w-12 rounded-full" />
-              </div>
-            </div>
-          ))}
-        </div>
+  const menuGroups: MenuGroup[] = [
+    {
+      label: 'View',
+      items: [
+        {
+          id: 'view-table',
+          label: 'Table',
+          icon: <Table2 className="w-4 h-4" aria-hidden />,
+          checked: pageView === 'table',
+          onSelect: () => setPageView('table'),
+        },
+        {
+          id: 'view-cards',
+          label: 'Cards',
+          icon: <LayoutGrid className="w-4 h-4" aria-hidden />,
+          checked: pageView === 'cards',
+          onSelect: () => setPageView('cards'),
+        },
+      ],
+    },
+    {
+      label: 'Filter and sort',
+      items: [
+        ...sortOptions.map((opt) => ({
+          id: `sort-${opt.key}-${opt.direction}`,
+          label: opt.label,
+          icon: <ArrowUpDown className="w-4 h-4" aria-hidden />,
+          checked: sort?.key === opt.key && sort.direction === opt.direction,
+          onSelect: () => setSort({ key: opt.key, direction: opt.direction }),
+        })),
+        ...(sort ? [{ id: 'sort-clear', label: 'Clear sort', onSelect: () => setSort(null) }] : []),
+      ],
+    },
+    {
+      label: 'Data',
+      items: [
+        {
+          id: 'export',
+          label: selected.size > 0 ? 'Export selected' : 'Export',
+          icon: <Download className="w-4 h-4" aria-hidden />,
+          hint: selected.size > 0 ? `${selected.size}` : undefined,
+          disabled: selected.size === 0 && processedLists.length === 0,
+          onSelect: handleExport,
+        },
+        {
+          id: 'select-all',
+          label: allFilteredSelected ? 'Deselect all matching' : 'Select all matching',
+          icon: <ListChecks className="w-4 h-4" aria-hidden />,
+          hint: processedLists.length > 0 ? `${processedLists.length}` : undefined,
+          disabled: processedLists.length === 0,
+          onSelect: toggleAllFiltered,
+        },
+        {
+          id: 'delete-selected',
+          label: 'Delete selected',
+          icon: <Trash2 className="w-4 h-4" aria-hidden />,
+          hint: selected.size > 0 ? `${selected.size}` : undefined,
+          danger: true,
+          disabled: selected.size === 0,
+          onSelect: () => setPendingDelete(Array.from(selected)),
+        },
+      ],
+    },
+    {
+      label: 'Setup',
+      items: [
+        {
+          id: 'manage-columns',
+          label: 'Manage columns',
+          icon: <Columns className="w-4 h-4" aria-hidden />,
+          onSelect: () => setColumnsPanelOpen(true),
+        },
+      ],
+    },
+  ];
+
+  const banner =
+    selected.size > 0 ? (
+      <div className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 border-b border-[var(--border)] bg-[var(--surface)] flex-wrap">
+        <span className="text-body font-semibold text-[var(--text-main)] tabular-nums">
+          {selected.size.toLocaleString()} selected
+        </span>
+        {!allFilteredSelected && processedLists.length > selected.size && (
+          <Button variant="quiet" onClick={toggleAllFiltered}>
+            Select all {processedLists.length.toLocaleString()} matching
+          </Button>
+        )}
+        {allFilteredSelected && (
+          <span className="text-caption text-[var(--text-muted)]">All matching smart lists selected</span>
+        )}
+        <Button variant="quiet" onClick={() => setSelected(new Set())}>
+          Clear
+        </Button>
+        <span className="flex-1" />
+        <Button variant="secondary" icon={<Download className="w-4 h-4" aria-hidden />} onClick={handleExport}>
+          Export
+        </Button>
+        <Button
+          variant="danger"
+          icon={<Trash2 className="w-4 h-4" aria-hidden />}
+          onClick={() => setPendingDelete(Array.from(selected))}
+        >
+          Delete
+        </Button>
       </div>
-    );
-  }
+    ) : undefined;
+
+  const sortHeader = (key: SortKey) => ({
+    sortable: true,
+    sortDirection: sort?.key === key ? sort.direction : null,
+    onSort: () =>
+      setSort({ key, direction: sort?.key === key && sort.direction === 'desc' ? 'asc' : 'desc' }),
+  });
+
+  const rowActions = (list: SmartListRow) => (
+    <span className="flex items-center justify-end gap-1">
+      <Button
+        variant="quiet"
+        iconOnly
+        aria-label={`Edit ${list.name}`}
+        icon={<Edit2 className="w-4 h-4" aria-hidden />}
+        onClick={(e) => {
+          e.stopPropagation();
+          openEdit(list);
+        }}
+      />
+      <Button
+        variant="quiet"
+        iconOnly
+        aria-label={`Delete ${list.name}`}
+        icon={<Trash2 className="w-4 h-4" aria-hidden />}
+        onClick={(e) => {
+          e.stopPropagation();
+          setPendingDelete([list.id]);
+        }}
+      />
+    </span>
+  );
+
+  const columns: TableColumn<SmartListRow>[] = [
+    {
+      key: 'name',
+      label: 'List Name',
+      ...sortHeader('name'),
+      render: (l) => (
+        <Link
+          to={`/crm/contacts?smartList=${l.id}`}
+          onClick={(e) => e.stopPropagation()}
+          className="font-medium text-[var(--text-main)] hover:underline whitespace-nowrap"
+        >
+          {l.name}
+        </Link>
+      ),
+    },
+    ...(visiblePageCols.has('filters')
+      ? [
+          {
+            key: 'filters',
+            label: 'Active Filters',
+            hideBelow: 'md' as const,
+            render: (l: SmartListRow) => {
+              const count = activeConditions(l).length;
+              const tags = tagValues(l);
+              return (
+                <span className="flex items-center gap-1.5 flex-wrap">
+                  <span className="tabular-nums whitespace-nowrap">
+                    {count} condition{count === 1 ? '' : 's'}
+                  </span>
+                  {tags.slice(0, 2).map((tag) => (
+                    <Tag key={tag}>{tag}</Tag>
+                  ))}
+                  {tags.length > 2 && <Tag>{`+${tags.length - 2}`}</Tag>}
+                </span>
+              );
+            },
+          } as TableColumn<SmartListRow>,
+        ]
+      : []),
+    ...(visiblePageCols.has('contacts')
+      ? [
+          {
+            key: 'contacts',
+            label: 'Contacts',
+            render: (l: SmartListRow) => <span className="tabular-nums">{contactCount(l).toLocaleString()}</span>,
+          } as TableColumn<SmartListRow>,
+        ]
+      : []),
+    ...(visiblePageCols.has('created')
+      ? [
+          {
+            key: 'created',
+            label: 'Created',
+            hideBelow: 'lg' as const,
+            ...sortHeader('createdAt'),
+            render: (l: SmartListRow) => (
+              <span className="text-caption text-[var(--text-muted)] whitespace-nowrap">
+                {l.createdAt ? new Date(l.createdAt).toLocaleDateString() : '—'}
+              </span>
+            ),
+          } as TableColumn<SmartListRow>,
+        ]
+      : []),
+    ...(visiblePageCols.has('author')
+      ? [
+          {
+            key: 'author',
+            label: 'Author',
+            hideBelow: 'lg' as const,
+            render: (l: SmartListRow) => <span className="whitespace-nowrap">{l.author || '—'}</span>,
+          } as TableColumn<SmartListRow>,
+        ]
+      : []),
+    {
+      key: 'actions',
+      label: 'Actions',
+      align: 'right',
+      render: (l) => rowActions(l),
+    },
+  ];
+
+  const sentinel = (
+    <div
+      ref={sentinelRef}
+      className="py-3 flex items-center justify-center gap-2 text-caption text-[var(--text-muted)]"
+    >
+      {hasMore ? (
+        <>
+          <Spinner /> Loading more…
+        </>
+      ) : processedLists.length > PAGE_SIZE ? (
+        <span className="tabular-nums">Showing all {processedLists.length.toLocaleString()} smart lists</span>
+      ) : null}
+    </div>
+  );
 
   return (
-    <div className="flex flex-col h-full w-full relative bg-bg overflow-hidden">
-      {/* Frosted overlay */}
-      
-
-      {/* Header Bar Portal */}
-      <HeaderPortal>
-        <div className="flex items-center gap-3">
-          <div className="relative shadow-sm rounded-full flex items-center mr-2">
-            <Search className="w-4 h-4 absolute left-3 text-text-muted" />
-            <input 
-              type="text" 
-              placeholder="Search Smart Lists"
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              className="pl-9 pr-4 py-1.5 w-[220px] border border-border bg-surface-hover text-text-main rounded-full text-[13px] hover:border-primary/50 focus:outline-none focus:border-primary transition-all placeholder:text-text-muted"
-            />
-          </div>
-          <button onClick={() => { resetPanel(); setPanelOpen(true); }} className="btn-secondary">
-            <Plus className="w-4 h-4" /> Create Smart List
-          </button>
-        </div>
-      </HeaderPortal>
-
-      {/* Table Content inside Frosted Glass Panel */}
-      <div className="flex-1 overflow-auto w-full bg-bg relative z-10 flex flex-col">
-        {lists.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center p-12 text-center text-text-muted">
-            <h3 className="text-[17px] font-bold text-text-main mb-2">No smart lists created</h3>
-            <p className="text-[13px] text-text-muted max-w-sm mb-6 leading-relaxed">
-              Create filtered segments of contacts that update dynamically in real time.
-            </p>
-            <button
-              onClick={() => { resetPanel(); setPanelOpen(true); }}
-              className="px-5 py-2.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-[13px] font-bold shadow-sm transition-all"
-            >
-              + Create Smart List
-            </button>
-          </div>
-        ) : (
-          <table className="w-full text-left">
-            <thead className="sticky top-0 z-10 border-b border-border/50 bg-surface/80 backdrop-blur-md shadow-sm">
-              <tr>
-                <th className="w-12 p-3 text-center">
-                  <button onClick={toggleAll} className="w-4 h-4 border border-border rounded flex items-center justify-center transition-colors bg-bg hover:border-primary text-primary">
-                    {selected.size === lists.length && lists.length > 0 ? <Check className="w-3 h-3" strokeWidth={3} /> : null}
-                  </button>
-                </th>
-                <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted">
-                  <div className="flex items-center justify-between">List Name <ChevronDown className="w-3.5 h-3.5 opacity-40 hover:opacity-100 cursor-pointer transition-opacity" /></div>
-                </th>
-                <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted">Active Filters</th>
-                <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted">Contacts</th>
-                <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted">Created</th>
-                <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted">Author</th>
-                <th className="w-20 p-3 text-[13px] font-semibold whitespace-nowrap text-center text-text-muted">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {processedLists.map((l) => {
-                const filtersJsonStr = typeof l.filtersJson === 'string' ? l.filtersJson : JSON.stringify(l.filtersJson || '[]');
-                const parsedFilters = (() => { try { return JSON.parse(filtersJsonStr); } catch { return []; } })();
-                const activeFilters = parsedFilters.filter((f: any) => f && (f.value || f.operator === 'is not empty')).length;
-                return (
-                  <tr key={l.id} className={`border-b border-border/50 transition-colors ${selected.has(l.id) ? 'bg-primary/5' : 'hover:bg-surface-hover/50'}`}>
-                    <td className="p-3 text-center">
-                      <button onClick={() => toggleSelect(l.id)} className={`w-4 h-4 border rounded flex items-center justify-center transition-colors ${selected.has(l.id) ? 'bg-primary border-primary text-bg' : 'border-border bg-bg hover:border-primary text-transparent'}`}>
-                        <Check className="w-3 h-3" strokeWidth={3} />
-                      </button>
-                    </td>
-                    <td className="p-3">
-                      <Link
-                        to={`/crm/contacts?smartList=${l.id}`}
-                        className="text-[13px] font-semibold text-text-main hover:text-primary transition-colors hover:underline flex items-center gap-1.5"
-                      >
-                        {l.name}
-                      </Link>
-                    </td>
-                    <td className="p-3">
-                      <span className="px-2.5 py-1 rounded-[6px] text-[12px] font-bold shadow-sm border border-border bg-surface text-text-main">
-                        {activeFilters} condition{activeFilters !== 1 ? 's' : ''}
+    <PageFrame
+      count={
+        <>
+          {processedLists.length.toLocaleString()}
+          <span className="hidden sm:inline"> smart list{processedLists.length === 1 ? '' : 's'}</span>
+        </>
+      }
+      search={
+        <SearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search"
+          ariaLabel="Search Smart Lists"
+          className="w-[96px] sm:w-[220px]"
+        />
+      }
+      mainAction={
+        <Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={openCreate}>
+          <span className="hidden sm:inline">Create Smart List</span>
+          <span className="sm:hidden">Create</span>
+        </Button>
+      }
+      menuGroups={menuGroups}
+      banner={banner}
+    >
+      {isLoading ? (
+        <SkeletonRows />
+      ) : lists.length === 0 ? (
+        <EmptyState
+          title="No smart lists"
+          description="Create filtered segments of contacts that update dynamically in real time."
+          action={
+            <Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={openCreate}>
+              Create Smart List
+            </Button>
+          }
+        />
+      ) : processedLists.length === 0 ? (
+        <EmptyState
+          title="No smart lists match your search."
+          action={
+            <Button variant="secondary" onClick={() => setSearchQuery('')}>
+              Clear search
+            </Button>
+          }
+        />
+      ) : pageView === 'table' ? (
+        <DataTable
+          ariaLabel="Smart Lists"
+          columns={columns}
+          rows={visibleLists}
+          rowKey={(l) => l.id}
+          selectedIds={selected}
+          onToggleRow={toggleSelect}
+          onToggleAll={toggleAllFiltered}
+          selectAllState={selectAllState}
+          onRowClick={(l) => navigate(`/crm/contacts?smartList=${l.id}`)}
+          footer={sentinel}
+        />
+      ) : (
+        <div className="flex-1 overflow-auto min-h-0 p-3 sm:p-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 content-start">
+            {visibleLists.map((l) => {
+              const count = activeConditions(l).length;
+              const tags = tagValues(l);
+              return (
+                <BoardCard
+                  key={l.id}
+                  title={l.name}
+                  selected={selected.has(l.id)}
+                  onClick={() => navigate(`/crm/contacts?smartList=${l.id}`)}
+                  meta={
+                    <span className="block">
+                      <span className="tabular-nums">
+                        {count} condition{count === 1 ? '' : 's'} · {contactCount(l).toLocaleString()} contacts
+                        {l.createdAt ? ` · ${new Date(l.createdAt).toLocaleDateString()}` : ''}
                       </span>
-                    </td>
-                    <td className="p-3">
-                      <span className="px-2.5 py-1 rounded-[6px] text-[12px] font-bold shadow-sm border border-border bg-surface text-text-main">
-                        {l.contactCount ?? l._count?.items ?? 0}
-                      </span>
-                    </td>
-                    <td className="p-3 text-[13px] font-medium text-text-muted">{l.createdAt ? new Date(l.createdAt).toLocaleDateString() : '—'}</td>
-                    <td className="p-3 text-[13px] font-medium text-text-main">{l.author || 'Jack Stone'}</td>
-                    <td className="p-3 text-center">
-                      <div className="flex items-center justify-center gap-2">
-                        <button 
-                          onClick={() => { 
-                            setEditingListId(l.id); 
-                            setNewName(l.name);
-                            const parsedRules = typeof l.filtersJson === 'string' ? JSON.parse(l.filtersJson || '[]') : (l.filtersJson || []);
-                            if (parsedRules.length > 0) setConditions(parsedRules);
-                            setNewMatchMode((l.matchMode as 'all' | 'any') || 'all');
-                            setNewViewMode((l.viewMode as any) || 'table');
-                            try {
-                              const cols = typeof l.columnsJson === 'string' ? JSON.parse(l.columnsJson || '[]') : (l.columnsJson || []);
-                              if (cols.length > 0) setNewColumns(new Set(cols));
-                            } catch { /* ignore — best-effort */ }
-                            setPanelOpen(true);
-                          }} 
-                          className="p-1 text-text-muted hover:text-primary transition-colors"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => { deleteList.mutate(l.id); setSelected(prev => { const s = new Set(prev); s.delete(l.id); return s; }); }}
-                          className="p-1 text-text-muted hover:text-red-400 transition-colors"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-      </div>
-
-      {/* Footer Paginator matching CRM standard */}
-      <div 
-        className="pr-8 pl-8 py-4 border-t flex items-center justify-between text-[13px] shrink-0 z-20 sticky bottom-0 shadow-[0_-4px_16px_rgba(0,0,0,0.1)]"
-        style={{ 
-          background: 'var(--sidebar-bg)', 
-          borderColor: 'var(--sidebar-border)',
-          color: 'var(--sidebar-text-main)',
-          '--text-main': '#ffffff',
-          '--text-muted': '#94a3b8',
-          '--border': 'rgba(255,255,255,0.15)',
-          '--surface': 'rgba(255,255,255,0.1)',
-          '--surface-hover': 'rgba(255,255,255,0.16)',
-          '--bg': 'var(--sidebar-bg)',
-          '--btn-bg': 'var(--primary)',
-          '--btn-hover': 'var(--primary-hover)',
-          '--btn-text': '#ffffff',
-          '--btn-border': 'transparent'
-        } as React.CSSProperties}
-      >
-        <div className="flex items-center gap-2">
-          <span className="text-[13px] font-medium text-text-muted">
-            {processedLists.length} Smart Lists
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 font-semibold">
-          <button
-            onClick={() => { resetPanel(); setPanelOpen(true); }}
-            className="btn-primary"
-          >
-            <Plus className="w-4 h-4" /> Create Smart List
-          </button>
-        </div>
-      </div>
-
-      {/* Slide-over Form Panel */}
-      <AnimatePresence>
-        {panelOpen && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setPanelOpen(false)}
-              className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40"
-            />
-            <motion.div
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 26, stiffness: 220 }}
-              className="fixed right-0 top-0 bottom-0 w-[420px] bg-surface border-l border-border z-50 flex flex-col shadow-2xl"
-            >
-              {/* Slide-over Header */}
-              <div className="p-6 border-b border-border flex items-center justify-between">
-                <div>
-                  <h2 className="text-[16px] font-bold text-text-main">
-                    {editingListId ? 'Edit Smart List' : 'Create Smart List'}
-                  </h2>
-                  <p className="text-[12px] text-text-muted mt-0.5">Filter contacts by real-time dynamic conditions.</p>
-                </div>
-                <button onClick={() => setPanelOpen(false)} className="text-text-muted hover:text-text-main transition-colors">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* Slide-over Body */}
-              <div className="flex-1 overflow-y-auto p-6 space-y-5">
-                {/* Name */}
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider">List Name</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. VIP Clients, Hot Leads Q4…"
-                    value={newName}
-                    onChange={e => setNewName(e.target.value)}
-                    className="w-full px-3 py-2 bg-surface-hover border border-border rounded-[8px] text-[13px] text-text-main focus:outline-none focus:border-primary transition-all placeholder:text-text-muted"
-                  />
-
-                  {/* Quick tag presets */}
-                  {workspaceTags.length > 0 && !editingListId && (
-                    <div className="pt-2">
-                      <p className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-1.5">Auto-populate from existing Tag:</p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {workspaceTags.map((tag: any, idx: number) => {
-                          const tagName = typeof tag === 'string' ? tag : String(tag?.name || '');
-                          if (!tagName) return null;
-                          const isSelected = conditions.some(c => 
-                            c.field === 'tags' && 
-                            String(c?.value || '').trim().toLowerCase() === tagName.trim().toLowerCase()
-                          );
-                          return (
-                            <button
-                              key={tag?.id || `${tagName}-${idx}`}
-                              type="button"
-                              onClick={() => {
-                                setNewName(tagName);
-                                setConditions([
-                                  { id: Date.now().toString(), field: 'tags', operator: 'contains', value: tagName }
-                                ]);
-                              }}
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all flex items-center gap-1.5 ${
-                                isSelected
-                                  ? 'bg-primary/20 text-primary border-primary'
-                                  : 'bg-surface-hover text-text-muted border-border hover:border-primary/50 hover:text-text-main'
-                              }`}
-                            >
-                              <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-                              {tagName}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* ── Match Mode ── */}
-                <div className="pt-2">
-                  <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider mb-2">Match Mode</p>
-                  <div className="flex gap-2">
-                    {(['all', 'any'] as const).map(m => (
-                      <button
-                        key={m}
-                        onClick={() => setNewMatchMode(m)}
-                        className={`flex-1 py-1.5 rounded-lg text-[12px] font-semibold border transition-all ${
-                          newMatchMode === m
-                            ? 'bg-primary text-white border-primary'
-                            : 'bg-surface-hover text-text-muted border-border hover:border-primary/50 hover:text-text-main'
-                        }`}
-                      >
-                        {m === 'all' ? 'Match All' : 'Match Any'}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* ── View Mode ── */}
-                <div className="pt-1">
-                  <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider mb-2">Display View</p>
-                  <div className="grid grid-cols-3 gap-2">
-                    {VIEW_OPTIONS.map(({ value, label, Icon }) => (
-                      <button
-                        key={value}
-                        onClick={() => setNewViewMode(value)}
-                        className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border text-center transition-all ${
-                          newViewMode === value
-                            ? 'border-primary bg-primary/5 text-primary'
-                            : 'border-border bg-surface-hover text-text-muted hover:border-primary/40 hover:text-text-main'
-                        }`}
-                      >
-                        <Icon className="w-5 h-5" />
-                        <span className="text-[11px] font-bold">{label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* ── Column Visibility ── */}
-                <div className="pt-1">
-                  <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider mb-2">Visible Columns</p>
-                  <div className="space-y-1">
-                    {ALL_COLUMNS.map(col => (
-                      <button
-                        key={col}
-                        onClick={() => setNewColumns(prev => {
-                          const s = new Set(prev);
-                          if (s.has(col)) { s.delete(col); } else { s.add(col); }
-                          return s;
-                        })}
-                        className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-surface-hover transition-colors group border border-transparent hover:border-border cursor-pointer outline-none"
-                      >
-                        <span className="text-[13px] font-medium text-text-main">{col}</span>
-                        {newColumns.has(col)
-                          ? <Eye className="w-3.5 h-3.5 text-primary" />
-                          : <EyeOff className="w-3.5 h-3.5 text-text-muted" />}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Filter Conditions */}
-                <div className="pt-2">
-                  <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider mb-2 block">Filter Conditions</label>
-                  {conditions.length === 0 && (
-                    <div className="p-3 bg-surface-hover/50 border border-border/50 rounded-lg text-center mb-3">
-                      <p className="text-[12px] text-text-muted">No conditions. Add one below to filter contacts.</p>
-                    </div>
-                  )}
-                  <datalist id="tag-suggestions">
-                    {workspaceTags.map((t: any, idx: number) => {
-                      const name = typeof t === 'string' ? t : String(t?.name || '');
-                      return name ? <option key={t?.id || `${name}-${idx}`} value={name} /> : null;
-                    })}
-                  </datalist>
-                  <div className="space-y-2 mb-3">
-                    {conditions.map((cond, idx) => (
-                      <div key={cond.id} className="flex items-center gap-1.5 group">
-                        <span className="text-[10px] font-bold text-text-muted w-8 text-right shrink-0">
-                          {idx === 0 ? 'IF' : newMatchMode === 'all' ? 'AND' : 'OR'}
+                      {tags.length > 0 && (
+                        <span className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+                          {tags.slice(0, 3).map((tag) => (
+                            <Tag key={tag}>{tag}</Tag>
+                          ))}
+                          {tags.length > 3 && <Tag>{`+${tags.length - 3}`}</Tag>}
                         </span>
-                        <select
-                          value={cond.field}
-                          onChange={e => updateCondition(cond.id, 'field', e.target.value)}
-                          className="bg-surface-hover border border-border text-text-main text-[11px] rounded-[6px] px-2 py-1.5 outline-none focus:border-primary w-[100px] shrink-0"
-                        >
-                          {FIELDS.map(f => <option key={f} value={f}>{f.charAt(0).toUpperCase() + f.slice(1)}</option>)}
-                        </select>
-                        <select
-                          value={cond.operator}
-                          onChange={e => updateCondition(cond.id, 'operator', e.target.value)}
-                          className="bg-surface-hover border border-border text-text-main text-[11px] rounded-[6px] px-2 py-1.5 outline-none focus:border-primary w-[96px] shrink-0"
-                        >
-                          {OPERATORS.map(op => <option key={op} value={op}>{op.charAt(0).toUpperCase() + op.slice(1)}</option>)}
-                        </select>
-                        {cond.operator !== 'is not empty' && (
-                          <input
-                            type="text"
-                            placeholder={cond.field === 'tags' ? 'Tag name (or pick below)…' : 'Value…'}
-                            list={cond.field === 'tags' ? 'tag-suggestions' : undefined}
-                            value={cond.value || ''}
-                            onChange={e => updateCondition(cond.id, 'value', e.target.value)}
-                            className="flex-1 bg-surface-hover border border-border text-text-main text-[11px] rounded-[6px] px-2 py-1.5 outline-none focus:border-primary min-w-0 placeholder:text-text-muted"
-                          />
-                        )}
-                        <button
-                          onClick={() => removeCondition(cond.id)}
-                          className="w-6 h-6 flex items-center justify-center rounded text-text-muted hover:text-red-400 hover:bg-red-400/10 transition-colors opacity-0 group-hover:opacity-100"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                  <button
-                    onClick={addCondition}
-                    className="w-full py-2 border-2 border-dashed border-border rounded-lg text-[12px] font-semibold text-primary hover:bg-primary/5 flex items-center justify-center gap-2 transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Add condition
-                  </button>
-                </div>
+                      )}
+                    </span>
+                  }
+                  footer={
+                    <>
+                      <Checkbox
+                        checked={selected.has(l.id)}
+                        onChange={() => toggleSelect(l.id)}
+                        ariaLabel={`Select ${l.name}`}
+                      />
+                      <span className="flex-1" />
+                      {rowActions(l)}
+                    </>
+                  }
+                />
+              );
+            })}
+          </div>
+          {sentinel}
+        </div>
+      )}
 
-                {/* Preview Info */}
-                {newName && conditions.some(c => c.value || c.operator === 'is not empty') && (
-                  <div className="pt-2">
-                    <div className="p-3.5 rounded-[8px] bg-primary/5 border border-primary/20">
-                      <p className="text-[12px] font-semibold text-primary mb-1">Preview mode</p>
-                      <p className="text-[11.5px] text-text-main leading-relaxed">
-                        This list will securely capture and update any contacts where <strong className="text-primary">{newMatchMode === 'all' ? 'all' : 'any'}</strong> of the {conditions.filter(c => c.value || c.operator === 'is not empty').length} defined condition(s) are met.
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
+      {/* Manage columns (this page's table) */}
+      <SidePanel open={columnsPanelOpen} title="Manage columns" onClose={() => setColumnsPanelOpen(false)}>
+        <p className="text-body text-[var(--text-muted)] mb-3">Columns shown in table view.</p>
+        <div>
+          {PAGE_COLUMNS.map((col) => (
+            <Button
+              key={col.key}
+              variant="quiet"
+              aria-pressed={visiblePageCols.has(col.key)}
+              onClick={() =>
+                setVisiblePageCols((prev) => {
+                  const s = new Set(prev);
+                  if (s.has(col.key)) s.delete(col.key);
+                  else s.add(col.key);
+                  return s;
+                })
+              }
+              className="w-full justify-between px-2.5 text-[var(--text-main)]"
+            >
+              <span>{col.label}</span>
+              {visiblePageCols.has(col.key) ? (
+                <Eye className="w-4 h-4" aria-hidden />
+              ) : (
+                <EyeOff className="w-4 h-4 text-[var(--text-muted)]" aria-hidden />
+              )}
+            </Button>
+          ))}
+        </div>
+      </SidePanel>
 
-              {/* Panel Footer */}
-              <div className="p-6 border-t border-border flex justify-end gap-3 bg-surface-hover/50 shrink-0">
-                <button
-                  onClick={() => { setPanelOpen(false); resetPanel(); }}
-                  className="px-4 py-2 rounded-[8px] text-[13px] font-semibold text-text-main border border-border hover:bg-surface-hover transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSubmit}
-                  disabled={!newName.trim()}
-                  className="px-5 py-2 text-white rounded-[8px] text-[13px] font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                  style={{ backgroundColor: 'var(--primary)' }}
-                >
-                  Create List
-                </button>
-              </div>
-            </motion.div>
+      {/* Create / edit panel — conditions builder */}
+      <SidePanel
+        open={panelOpen}
+        title={editingListId ? 'Edit Smart List' : 'Create Smart List'}
+        width={420}
+        onClose={() => setPanelOpen(false)}
+        footer={
+          <>
+            <Button
+              variant="quiet"
+              onClick={() => {
+                setPanelOpen(false);
+                resetPanel();
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!newName.trim()}
+              loading={createList.isPending || updateList.isPending}
+              onClick={handleSubmit}
+            >
+              {editingListId ? 'Save changes' : 'Create List'}
+            </Button>
           </>
-        )}
-      </AnimatePresence>
-    </div>
+        }
+      >
+        <div className="space-y-5">
+          <p className="text-body text-[var(--text-muted)]">
+            Filter contacts by real-time dynamic conditions.
+          </p>
+
+          <div>
+            <Field label="List Name">
+              <TextField
+                type="text"
+                placeholder="e.g. VIP Clients, Hot Leads Q4…"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+              />
+            </Field>
+
+            {workspaceTags.length > 0 && !editingListId && (
+              <div className="pt-3">
+                <p className={sectionLabel}>Auto-populate from existing Tag</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {workspaceTags.map((tag: any, idx: number) => {
+                    const tagName = typeof tag === 'string' ? tag : String(tag?.name || '');
+                    if (!tagName) return null;
+                    const isSelected = conditions.some(
+                      (c) =>
+                        c.field === 'tags' &&
+                        String(c?.value || '').trim().toLowerCase() === tagName.trim().toLowerCase(),
+                    );
+                    return (
+                      <Tag
+                        key={tag?.id || `${tagName}-${idx}`}
+                        selected={isSelected}
+                        onClick={() => {
+                          setNewName(tagName);
+                          setConditions([
+                            { id: Date.now().toString(), field: 'tags', operator: 'contains', value: tagName },
+                          ]);
+                        }}
+                      >
+                        {tagName}
+                      </Tag>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <p className={sectionLabel}>Match Mode</p>
+            <div className="flex gap-2">
+              {(['all', 'any'] as const).map((m) => (
+                <Button
+                  key={m}
+                  variant={newMatchMode === m ? 'primary' : 'secondary'}
+                  aria-pressed={newMatchMode === m}
+                  icon={newMatchMode === m ? <Check className="w-4 h-4" aria-hidden /> : undefined}
+                  onClick={() => setNewMatchMode(m)}
+                  className="flex-1"
+                >
+                  {m === 'all' ? 'Match All' : 'Match Any'}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className={sectionLabel}>Display View</p>
+            <div className="grid grid-cols-3 gap-2">
+              {VIEW_OPTIONS.map(({ value, label, Icon }) => (
+                <Button
+                  key={value}
+                  variant={newViewMode === value ? 'primary' : 'secondary'}
+                  aria-pressed={newViewMode === value}
+                  icon={<Icon className="w-5 h-5" aria-hidden />}
+                  onClick={() => setNewViewMode(value)}
+                  className="h-auto flex-col gap-1.5 py-3"
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className={sectionLabel}>Visible Columns</p>
+            <div>
+              {ALL_COLUMNS.map((col) => (
+                <Button
+                  key={col}
+                  variant="quiet"
+                  aria-pressed={newColumns.has(col)}
+                  onClick={() =>
+                    setNewColumns((prev) => {
+                      const s = new Set(prev);
+                      if (s.has(col)) s.delete(col);
+                      else s.add(col);
+                      return s;
+                    })
+                  }
+                  className="w-full justify-between px-2.5 text-[var(--text-main)]"
+                >
+                  <span>{col}</span>
+                  {newColumns.has(col) ? (
+                    <Eye className="w-4 h-4" aria-hidden />
+                  ) : (
+                    <EyeOff className="w-4 h-4 text-[var(--text-muted)]" aria-hidden />
+                  )}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className={sectionLabel}>Filter Conditions</p>
+            {conditions.length === 0 && (
+              <div className="p-3 bg-[var(--surface-hover)] border border-[var(--border)] rounded-[var(--radius-panel)] text-center mb-3">
+                <p className="text-body text-[var(--text-muted)]">
+                  No conditions. Add one below to filter contacts.
+                </p>
+              </div>
+            )}
+            <datalist id="tag-suggestions">
+              {workspaceTags.map((t: any, idx: number) => {
+                const name = typeof t === 'string' ? t : String(t?.name || '');
+                return name ? <option key={t?.id || `${name}-${idx}`} value={name} /> : null;
+              })}
+            </datalist>
+            <div className="space-y-2 mb-3">
+              {conditions.map((cond, idx) => (
+                <div key={cond.id} className="flex items-center gap-1.5">
+                  <span className="text-caption font-semibold text-[var(--text-muted)] w-8 text-right shrink-0">
+                    {idx === 0 ? 'IF' : newMatchMode === 'all' ? 'AND' : 'OR'}
+                  </span>
+                  <div className="w-[104px] shrink-0">
+                    <SelectField
+                      aria-label="Condition field"
+                      value={cond.field}
+                      onChange={(e) => updateCondition(cond.id, 'field', e.target.value)}
+                    >
+                      {FIELDS.map((f) => (
+                        <option key={f} value={f}>
+                          {f.charAt(0).toUpperCase() + f.slice(1)}
+                        </option>
+                      ))}
+                    </SelectField>
+                  </div>
+                  <div className="w-[104px] shrink-0">
+                    <SelectField
+                      aria-label="Condition operator"
+                      value={cond.operator}
+                      onChange={(e) => updateCondition(cond.id, 'operator', e.target.value)}
+                    >
+                      {OPERATORS.map((op) => (
+                        <option key={op} value={op}>
+                          {op.charAt(0).toUpperCase() + op.slice(1)}
+                        </option>
+                      ))}
+                    </SelectField>
+                  </div>
+                  {cond.operator !== 'is not empty' && (
+                    <div className="flex-1 min-w-0">
+                      <TextField
+                        type="text"
+                        aria-label="Condition value"
+                        placeholder={cond.field === 'tags' ? 'Tag name…' : 'Value…'}
+                        list={cond.field === 'tags' ? 'tag-suggestions' : undefined}
+                        value={cond.value || ''}
+                        onChange={(e) => updateCondition(cond.id, 'value', e.target.value)}
+                      />
+                    </div>
+                  )}
+                  <Button
+                    variant="quiet"
+                    iconOnly
+                    aria-label="Remove condition"
+                    icon={<X className="w-4 h-4" aria-hidden />}
+                    onClick={() => removeCondition(cond.id)}
+                  />
+                </div>
+              ))}
+            </div>
+            <Button
+              variant="secondary"
+              icon={<Plus className="w-4 h-4" aria-hidden />}
+              onClick={addCondition}
+              className="w-full"
+            >
+              Add condition
+            </Button>
+          </div>
+
+          {newName && conditions.some((c) => c.value || c.operator === 'is not empty') && (
+            <div className="p-3.5 rounded-[var(--radius-panel)] bg-[var(--surface-hover)] border border-[var(--border)]">
+              <p className="text-body font-semibold text-[var(--text-main)] mb-1">Preview mode</p>
+              <p className="text-body text-[var(--text-muted)]">
+                This list will securely capture and update any contacts where{' '}
+                <strong className="text-[var(--text-main)]">{newMatchMode === 'all' ? 'all' : 'any'}</strong> of
+                the {conditions.filter((c) => c.value || c.operator === 'is not empty').length} defined
+                condition(s) are met.
+              </p>
+            </div>
+          )}
+        </div>
+      </SidePanel>
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title={
+          pendingDelete && pendingDelete.length > 1
+            ? `Delete ${pendingDelete.length} smart lists?`
+            : 'Delete smart list?'
+        }
+        body="The list and its filter conditions are removed. Contacts in the list are not deleted."
+        confirmLabel="Delete"
+        danger
+        loading={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
+    </PageFrame>
   );
 }

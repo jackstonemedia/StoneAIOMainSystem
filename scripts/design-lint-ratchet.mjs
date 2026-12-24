@@ -22,6 +22,10 @@ const ENFORCED = new Set([
   'src/pages/crm/Contacts.tsx',
   'src/pages/crm/components/NewContactSlideOver.tsx',
   'src/pages/crm/components/ImportContactsModal.tsx',
+  'src/pages/crm/Companies.tsx',
+  'src/pages/crm/CrmTasks.tsx',
+  'src/pages/crm/Documents.tsx',
+  'src/pages/crm/SmartLists.tsx',
 ]);
 
 const RAW = /<(button|input|select|textarea|table)[\s>]/g;

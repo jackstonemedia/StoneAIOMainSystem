@@ -1,8 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, FileText, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, Plus, FileText, Trash2, X } from 'lucide-react';
 import { NotionEditor } from '../../components/editor/NotionEditor';
-import { HeaderPortal } from '../../components/layout/HeaderPortal';
+import {
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  LoadingState,
+  PageFrame,
+  SearchInput,
+  TextField,
+  type MenuGroup,
+} from '../../components/shared';
+import { apiFetch } from '../../lib/apiClient';
 
 interface Document {
   id: string;
@@ -13,33 +23,34 @@ interface Document {
   updatedAt: string;
 }
 
-async function throwOnError(res: Response) {
-  if (res.ok) return res;
-  const body = await res.json().catch(() => null);
-  throw new Error(body?.error || res.statusText || `Request failed (${res.status})`);
-}
-
 export default function Documents() {
   const queryClient = useQueryClient();
   const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '');
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
 
   // Fetch documents list
-  const { data: documents = [], isLoading, isError, error: listError } = useQuery<Document[]>({
+  const { data: documents = [], isLoading, isError, error: listError, refetch: refetchDocuments } = useQuery<Document[]>({
     queryKey: ['crm', 'documents'],
     queryFn: async () => {
-      const res = await throwOnError(await fetch('/api/crm/documents'));
+      const res = await apiFetch('/api/crm/documents');
       return res.json();
     }
   });
 
   // Fetch single document content
-  const { data: selectedDoc } = useQuery({
+  const {
+    data: selectedDoc,
+    isLoading: isDetailLoading,
+    isError: isDetailError,
+    error: detailError,
+    refetch: refetchDetail,
+  } = useQuery<Document | null>({
     queryKey: ['crm', 'documents', selectedDocId],
     queryFn: async () => {
       if (!selectedDocId) return null;
-      const res = await throwOnError(await fetch(`/api/crm/documents/${selectedDocId}`));
+      const res = await apiFetch(`/api/crm/documents/${selectedDocId}`);
       return res.json();
     },
     enabled: !!selectedDocId
@@ -47,11 +58,11 @@ export default function Documents() {
 
   const createDoc = useMutation({
     mutationFn: async () => {
-      const res = await throwOnError(await fetch('/api/crm/documents', {
+      const res = await apiFetch('/api/crm/documents', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: 'Untitled Document', content: '' })
-      }));
+      });
       return res.json();
     },
     onSuccess: (newDoc) => {
@@ -65,11 +76,11 @@ export default function Documents() {
 
   const updateDoc = useMutation({
     mutationFn: async (data: { id: string; title: string; content: string }) => {
-      const res = await throwOnError(await fetch(`/api/crm/documents/${data.id}`, {
+      const res = await apiFetch(`/api/crm/documents/${data.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
-      }));
+      });
       return res.json();
     },
     onSuccess: () => {
@@ -81,7 +92,7 @@ export default function Documents() {
 
   const deleteDoc = useMutation({
     mutationFn: async (id: string) => {
-      await throwOnError(await fetch(`/api/crm/documents/${id}`, { method: 'DELETE' }));
+      await apiFetch(`/api/crm/documents/${id}`, { method: 'DELETE' });
     },
     onSuccess: (_, deletedId) => {
       setSaveError(null);
@@ -114,137 +125,235 @@ export default function Documents() {
 
   const filteredDocs = documents.filter(d => d.title.toLowerCase().includes(searchQuery.toLowerCase()));
 
+  const menuGroups: MenuGroup[] = [
+    {
+      label: 'Data',
+      items: [
+        {
+          id: 'delete-document',
+          label: 'Delete document',
+          icon: <Trash2 className="w-4 h-4" aria-hidden />,
+          danger: true,
+          disabled: !selectedDocId,
+          onSelect: () => {
+            if (!selectedDocId) return;
+            const doc = documents.find(d => d.id === selectedDocId);
+            setDeleteTarget({ id: selectedDocId, title: localTitle || doc?.title || 'Untitled Document' });
+          },
+        },
+        {
+          id: 'clear-search',
+          label: 'Clear search',
+          icon: <X className="w-4 h-4" aria-hidden />,
+          disabled: !searchQuery,
+          onSelect: () => setSearchQuery(''),
+        },
+      ],
+    },
+  ];
+
   return (
-    <div className="flex flex-col h-full w-full relative bg-bg overflow-hidden">
-      {/* Frosted overlay */}
-      
-
-      {/* Top Header Portal matching CRM standard */}
-      <HeaderPortal>
-        <div className="flex items-center gap-3">
-          <div className="relative shadow-sm rounded-full flex items-center mr-2">
-            <Search className="w-4 h-4 absolute left-3 text-text-muted" />
-            <input
-              type="text"
-              placeholder="Search documents..."
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              className="pl-9 pr-4 py-1.5 w-[220px] border border-border bg-surface-hover text-text-main rounded-full text-[13px] hover:border-primary/50 focus:outline-none focus:border-primary transition-all placeholder:text-text-muted"
-            />
+    <PageFrame
+      count={
+        <>
+          {documents.length.toLocaleString()}
+          <span className="hidden sm:inline"> document{documents.length === 1 ? '' : 's'}</span>
+        </>
+      }
+      search={
+        <SearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search"
+          ariaLabel="Search Documents"
+          className="w-[110px] sm:w-[220px]"
+        />
+      }
+      mainAction={
+        <Button
+          variant="primary"
+          icon={<Plus className="w-4 h-4" aria-hidden />}
+          loading={createDoc.isPending}
+          onClick={() => createDoc.mutate()}
+        >
+          <span className="hidden sm:inline">New Document</span>
+          <span className="sm:hidden">New</span>
+        </Button>
+      }
+      menuGroups={menuGroups}
+      banner={
+        saveError ? (
+          <div
+            role="alert"
+            className="shrink-0 border-b border-[color-mix(in_srgb,var(--ds-danger)_40%,transparent)] bg-[var(--ds-danger-bg)] px-4 py-2 text-body text-[var(--ds-danger)]"
+          >
+            Couldn&apos;t save: {saveError}
           </div>
-
-          <button onClick={() => createDoc.mutate()} disabled={createDoc.isPending} className="btn-secondary">
-            <Plus className="w-4 h-4" /> New Document
-          </button>
-        </div>
-      </HeaderPortal>
-
-      {/* Main 2-Panel Content inside Frosted Glass Panel */}
-      <div className="flex-1 overflow-hidden w-full bg-bg relative z-10 flex min-h-0">
-        {/* Sidebar */}
-        <div className="w-[280px] flex-shrink-0 bg-surface/80 border-r border-border/60 flex flex-col h-full backdrop-blur-md">
-          <div className="p-4 border-b border-border/50 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <h2 className="text-[13px] font-bold text-text-main">All Documents</h2>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-hover text-text-muted border border-border/40">
-                {documents.length}
-              </span>
-            </div>
-            <button 
-              onClick={() => createDoc.mutate()}
-              disabled={createDoc.isPending}
-              className="p-1.5 hover:bg-surface-hover rounded-lg text-text-muted hover:text-text-main transition-colors"
-              title="Create Document"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="flex-1 overflow-y-auto px-2 py-3 space-y-1">
+        ) : undefined
+      }
+    >
+      <div className="flex-1 flex min-h-0 w-full bg-[var(--bg)]">
+        {/* Document list — one pane at a time under md */}
+        <div
+          className={`${selectedDocId ? 'hidden md:flex' : 'flex'} w-full md:w-[280px] shrink-0 bg-[var(--surface)] md:border-r border-[var(--border)] flex-col min-h-0`}
+        >
+          <div className="flex-1 overflow-y-auto px-2 py-3 space-y-1 min-h-0">
             {isLoading ? (
-              <div className="p-4 text-[13px] text-text-muted text-center">Loading...</div>
+              <LoadingState label="Loading documents…" />
             ) : isError ? (
-              <div className="p-4 text-[13px] text-red-400 text-center">Couldn&apos;t load documents: {listError instanceof Error ? listError.message : 'Request failed'}</div>
+              <EmptyState
+                title="Couldn't load documents"
+                description={listError instanceof Error ? listError.message : 'Request failed'}
+                action={
+                  <Button variant="secondary" onClick={() => refetchDocuments()}>
+                    Retry
+                  </Button>
+                }
+                className="px-4 py-10"
+              />
             ) : filteredDocs.length === 0 ? (
-              <div className="p-6 text-center">
-                <p className="text-[13px] font-semibold text-text-main">{searchQuery ? 'No documents match your search' : 'No documents yet'}</p>
-                <p className="mt-1 text-[12px] text-text-muted">{searchQuery ? 'Try a different search.' : 'Documents hold notes, proposals, and files you can link to contacts, companies, and deals.'}</p>
-                {searchQuery ? (
-                  <button onClick={() => setSearchQuery('')} className="btn-secondary mt-3">Clear search</button>
-                ) : (
-                  <button onClick={() => createDoc.mutate()} disabled={createDoc.isPending} className="btn-primary mt-3"><Plus className="w-4 h-4" /> New Document</button>
-                )}
-              </div>
+              searchQuery ? (
+                <EmptyState
+                  title="No documents match your search"
+                  description="Try a different search."
+                  action={
+                    <Button variant="secondary" onClick={() => setSearchQuery('')}>
+                      Clear search
+                    </Button>
+                  }
+                  className="px-4 py-10"
+                />
+              ) : (
+                <EmptyState
+                  title="No documents yet"
+                  description="Documents you create will appear here."
+                  action={
+                    <Button
+                      variant="primary"
+                      icon={<Plus className="w-4 h-4" aria-hidden />}
+                      loading={createDoc.isPending}
+                      onClick={() => createDoc.mutate()}
+                    >
+                      New Document
+                    </Button>
+                  }
+                  className="px-4 py-10"
+                />
+              )
             ) : (
-              filteredDocs.map(doc => (
-                <div 
-                  key={doc.id}
-                  onClick={() => setSelectedDocId(doc.id)}
-                  className={`flex items-center justify-between group px-3 py-2.5 rounded-lg cursor-pointer text-[13px] transition-colors ${
-                    selectedDocId === doc.id ? 'bg-primary/15 text-primary font-bold shadow-xs' : 'text-text-main hover:bg-surface-hover/70'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 truncate">
-                    <FileText className={`w-4 h-4 flex-shrink-0 ${selectedDocId === doc.id ? 'text-primary' : 'text-text-muted'}`} />
-                    <span className="truncate">{doc.title || 'Untitled Document'}</span>
+              filteredDocs.map(doc => {
+                const selected = selectedDocId === doc.id;
+                return (
+                  <div key={doc.id} className="flex items-center gap-1">
+                    <Button
+                      variant="quiet"
+                      aria-current={selected || undefined}
+                      onClick={() => setSelectedDocId(doc.id)}
+                      className={`flex-1 min-w-0 h-auto min-h-[var(--ds-control-h)] justify-start px-3 py-2 text-left ${
+                        selected
+                          ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] font-semibold'
+                          : 'bg-transparent text-[var(--text-main)] hover:bg-[var(--surface-hover)]'
+                      }`}
+                    >
+                      <FileText
+                        className={`w-4 h-4 shrink-0 ${selected ? 'text-[var(--ds-button-text)]' : 'text-[var(--text-muted)]'}`}
+                        aria-hidden
+                      />
+                      <span className="truncate">{doc.title || 'Untitled Document'}</span>
+                    </Button>
+                    <Button
+                      variant="quiet"
+                      iconOnly
+                      aria-label={`Delete ${doc.title || 'Untitled Document'}`}
+                      title="Delete document"
+                      onClick={() => setDeleteTarget({ id: doc.id, title: doc.title || 'Untitled Document' })}
+                      className="bg-transparent text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ds-danger)] focus-visible:text-[var(--ds-danger)]"
+                      icon={<Trash2 className="w-4 h-4" aria-hidden />}
+                    />
                   </div>
-                  <button 
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (confirm('Delete this document?')) deleteDoc.mutate(doc.id);
-                    }}
-                    className="opacity-0 group-hover:opacity-100 p-1 text-text-muted hover:text-red-400 transition-all rounded"
-                    title="Delete document"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>
 
-        {/* Main Canvas Editor */}
-        <div className="flex-1 overflow-y-auto bg-surface/30 backdrop-blur-sm h-full">
-          {saveError && (
-            <div className="mx-6 mt-4 rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-2 text-[13px] text-red-300">
-              Couldn&apos;t save: {saveError}
-            </div>
-          )}
-          {selectedDocId && selectedDoc ? (
-            <div className="max-w-[900px] mx-auto py-12 px-8 md:px-16 pb-32 min-h-full">
-              <input 
-                type="text"
-                value={localTitle}
-                onChange={e => setLocalTitle(e.target.value)}
-                placeholder="Document Title"
-                className="w-full text-3xl font-bold bg-transparent border-0 outline-none focus:ring-0 text-text-main placeholder:text-text-muted/30 mb-8 p-0"
-              />
-              <div className="documents-editor-container">
-                <NotionEditor 
-                  content={localContent}
-                  onChange={(html) => setLocalContent(html)}
-                  placeholder="Press '/' for commands, or start typing..."
-                  minHeight="min-h-[500px]"
-                />
-              </div>
-            </div>
-          ) : (
-            <div className="h-full flex flex-col items-center justify-center text-text-muted space-y-4">
-              <div className="w-16 h-16 rounded-2xl bg-surface flex items-center justify-center border border-border shadow-sm">
-                <FileText className="w-8 h-8 text-text-muted/50" />
-              </div>
-              <p className="text-[14px] font-medium text-text-main">Select a document or create a new one</p>
-              <button 
-                onClick={() => createDoc.mutate()}
-                className="btn-primary"
+        {/* Editor pane */}
+        <div
+          className={`${selectedDocId ? 'flex' : 'hidden md:flex'} flex-1 min-w-0 flex-col bg-[var(--bg)] min-h-0`}
+        >
+          {selectedDocId && (
+            <div className="md:hidden shrink-0 px-3 pt-3">
+              <Button
+                variant="quiet"
+                icon={<ArrowLeft className="w-4 h-4" aria-hidden />}
+                onClick={() => setSelectedDocId(null)}
               >
-                <Plus className="w-4 h-4" /> Create Document
-              </button>
+                Back to documents
+              </Button>
             </div>
           )}
+          <div className="flex-1 overflow-y-auto min-h-0">
+            {selectedDocId && isDetailError ? (
+              <EmptyState
+                title="Couldn't load this document"
+                description={detailError instanceof Error ? detailError.message : 'Request failed'}
+                action={
+                  <Button variant="secondary" onClick={() => refetchDetail()}>
+                    Retry
+                  </Button>
+                }
+              />
+            ) : selectedDocId && (isDetailLoading || !selectedDoc) ? (
+              <LoadingState label="Loading document…" />
+            ) : selectedDocId && selectedDoc ? (
+              <div className="max-w-[900px] mx-auto py-8 md:py-12 px-5 sm:px-8 md:px-16 pb-32 min-h-full">
+                <TextField
+                  type="text"
+                  value={localTitle}
+                  onChange={e => setLocalTitle(e.target.value)}
+                  placeholder="Document Title"
+                  aria-label="Document title"
+                  className="h-auto border-0 bg-transparent px-0 py-0 text-3xl font-bold text-[var(--text-main)] placeholder:text-[var(--text-muted)] mb-8 focus:border-transparent focus:shadow-none"
+                />
+                <div className="documents-editor-container">
+                  <NotionEditor
+                    content={localContent}
+                    onChange={(html) => setLocalContent(html)}
+                    placeholder="Start typing…"
+                    minHeight="min-h-[500px]"
+                  />
+                </div>
+              </div>
+            ) : (
+              <EmptyState
+                title="Select a document or create a new one"
+                description="Choose a document from the list, or use New Document above."
+                className="h-full"
+              />
+            )}
+          </div>
         </div>
       </div>
-    </div>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        danger
+        title="Delete this document?"
+        body={
+          deleteTarget
+            ? `“${deleteTarget.title}” will be permanently deleted. This cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete document"
+        loading={deleteDoc.isPending}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          deleteDoc.mutate(deleteTarget.id, {
+            onSettled: () => setDeleteTarget(null),
+          });
+        }}
+      />
+    </PageFrame>
   );
 }

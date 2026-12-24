@@ -1,17 +1,46 @@
-import React, { useState, useMemo } from 'react';
-import { 
-  Search, Filter, Plus, Download,
-  Settings, ChevronDown, Check, Edit2, Trash2, X,
-  Building2, Globe, MapPin, Users, DollarSign, CheckSquare, Eye, EyeOff
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowUpDown,
+  Download,
+  Eye,
+  EyeOff,
+  Filter,
+  Globe,
+  MapPin,
+  Plus,
+  Settings,
+  Trash2,
+  X,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
-import { ConfirmDelete } from '../../components/ui/ConfirmDelete';
-import { apiFetch } from '../../lib/apiClient';
-import { HeaderPortal } from '../../components/layout/HeaderPortal';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import {
+  Button,
+  ConfirmDialog,
+  DataTable,
+  EmptyState,
+  Field,
+  PageFrame,
+  SearchInput,
+  SelectField,
+  SkeletonRows,
+  Tag,
+  TextAreaField,
+  TextField,
+  useToast,
+  type MenuGroup,
+  type TableColumn,
+} from '../../components/shared';
 import { SlideOverPanel } from '../../components/ui/SlideOverPanel';
-import { useToast } from '../../components/ui/Toast';
+import { apiFetch } from '../../lib/apiClient';
+
+/**
+ * Companies — migrated to the Contacts proof standard: shared PageFrame
+ * with count only on the left (no assistant), Search / Add Company / Menu
+ * on the right, no bottom bar or pagination (infinite scroll over a
+ * growing slice), select-all covers every filtered company, shared
+ * DataTable / Button / fields / Tag throughout.
+ */
 
 interface Company {
   id: string;
@@ -28,6 +57,21 @@ interface Company {
 }
 
 const ALL_COLUMNS = ['Company Name', 'Website / Domain', 'Industry', 'Headquarters', 'Employees', 'Revenue', 'Description'];
+const PAGE_SIZE = 50;
+
+type Panel = 'filter' | 'manage' | 'new_company' | null;
+type SortField = 'name' | 'createdAt' | 'industry' | 'location';
+
+const emptyCompany = {
+  name: '',
+  website: '',
+  industry: '',
+  employees: '',
+  location: '',
+  description: '',
+  revenue: '',
+  logoUrl: '',
+};
 
 export default function Companies() {
   const qc = useQueryClient();
@@ -37,55 +81,40 @@ export default function Companies() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [visibleCols, setVisibleCols] = useState<Set<string>>(new Set(ALL_COLUMNS));
-  const [activeTab, setActiveTab] = useState('all');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   // Slide-over panel state
-  const [panelOpen, setPanelOpen] = useState<'filter' | 'manage' | 'new_company' | 'smartlist' | null>(null);
+  const [panelOpen, setPanelOpen] = useState<Panel>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   // Sorting & Filtering
-  const [sortDropdownOpen, setSortDropdownOpen] = useState(false);
-  const [sortConfig, setSortConfig] = useState<{ field: keyof Company; direction: 'asc' | 'desc' } | null>(null);
-  const [filters, setFilters] = useState<{ field: string; operator: string; value: string }[]>([]);
+  const [sortConfig, setSortConfig] = useState<{ field: SortField; direction: 'asc' | 'desc' } | null>(null);
+  const [filters, setFilters] = useState<{ id: string; field: string; operator: string; value: string }[]>([]);
   const [filterMatchMode, setFilterMatchMode] = useState<'all' | 'any'>('all');
-
-  // Pagination
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
-  const [pageSizeDropdownOpen, setPageSizeDropdownOpen] = useState(false);
 
   // Custom Industries state
   const [customIndustries, setCustomIndustries] = useState<string[]>([
     'SaaS', 'E-commerce', 'Healthcare', 'Finance', 'Education', 'Real Estate',
     'Manufacturing', 'Consulting', 'Media & Entertainment', 'Retail', 'Logistics',
-    'Legal', 'Cybersecurity', 'AI & Data', 'Other'
+    'Legal', 'Cybersecurity', 'AI & Data', 'Other',
   ]);
   const [newIndustryInput, setNewIndustryInput] = useState('');
   const [showNewIndustryInput, setShowNewIndustryInput] = useState(false);
 
   // Form State
-  const [newCompany, setNewCompany] = useState({
-    name: '',
-    website: '',
-    industry: '',
-    employees: '',
-    location: '',
-    description: '',
-    revenue: '',
-    logoUrl: ''
-  });
+  const [newCompany, setNewCompany] = useState(emptyCompany);
 
   const { data: companies = [], isLoading } = useQuery<Company[]>({
     queryKey: ['companies'],
-    queryFn: () => apiFetch('/api/crm/companies').then(r => (r.ok ? r.json() : []))
+    queryFn: () => apiFetch('/api/crm/companies').then((r) => (r.ok ? r.json() : [])),
   });
 
   const createCompany = useMutation({
-    mutationFn: async (data: any) => {
+    mutationFn: async (data: typeof emptyCompany) => {
       const r = await apiFetch('/api/crm/companies', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data)
+        body: JSON.stringify(data),
       });
       if (!r.ok) {
         const text = await r.text();
@@ -97,48 +126,51 @@ export default function Companies() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['companies'] });
-      setNewCompany({ name: '', website: '', industry: '', employees: '', location: '', description: '', revenue: '', logoUrl: '' });
+      setNewCompany(emptyCompany);
       setPanelOpen(null);
       toast('success', 'Company created successfully');
     },
-    onError: (err: any) => toast('error', err.message || 'Failed to create company')
+    onError: (err: Error) => toast('error', err.message || 'Failed to create company'),
   });
 
   const deleteCompanyMutation = useMutation({
     mutationFn: async (id: string) => {
       const r = await apiFetch(`/api/crm/companies/${id}`, { method: 'DELETE' });
-      if (!r.ok) throw new Error('Failed to delete account');
+      if (!r.ok) throw new Error('Failed to delete company');
       return r.json();
     },
-    onSuccess: () => {
+    onSuccess: (_data, id) => {
       qc.invalidateQueries({ queryKey: ['companies'] });
+      setSelected((prev) => {
+        const s = new Set(prev);
+        s.delete(id);
+        return s;
+      });
       toast('success', 'Company removed');
-    }
+    },
+    onError: (err: Error) => toast('error', err.message || 'Failed to delete company'),
   });
 
   // Filter & Sort Logic
   const processedCompanies = useMemo(() => {
     let result = [...companies];
 
-    // Search query
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
-      result = result.filter(c => {
-        return (
+      result = result.filter(
+        (c) =>
           (c.name || '').toLowerCase().includes(q) ||
           (c.industry || '').toLowerCase().includes(q) ||
           (c.location || '').toLowerCase().includes(q) ||
-          (c.website || '').toLowerCase().includes(q)
-        );
-      });
+          (c.website || '').toLowerCase().includes(q),
+      );
     }
 
-    // Custom multi-rule filters
     if (filters.length > 0) {
-      result = result.filter(c => {
-        const matches = filters.map(f => {
+      result = result.filter((c) => {
+        const matches = filters.map((f) => {
           if (!f.value && f.operator !== 'not_empty') return true;
-          const val = String((c as any)[f.field] || '').toLowerCase();
+          const val = String((c as unknown as Record<string, unknown>)[f.field] || '').toLowerCase();
           const target = f.value.toLowerCase().trim();
           if (f.operator === 'contains') return val.includes(target);
           if (f.operator === 'equals') return val === target;
@@ -146,17 +178,15 @@ export default function Companies() {
           if (f.operator === 'not_empty') return val.trim().length > 0;
           return true;
         });
-
         return filterMatchMode === 'all' ? matches.every(Boolean) : matches.some(Boolean);
       });
     }
 
-    // Sorting
     if (sortConfig) {
       result.sort((a, b) => {
-        if (sortConfig.field === 'createdAt' || sortConfig.field === 'updatedAt') {
-          const tA = new Date(a[sortConfig.field] || 0).getTime();
-          const tB = new Date(b[sortConfig.field] || 0).getTime();
+        if (sortConfig.field === 'createdAt') {
+          const tA = new Date(a.createdAt || 0).getTime();
+          const tB = new Date(b.createdAt || 0).getTime();
           return sortConfig.direction === 'asc' ? tA - tB : tB - tA;
         }
         const valA = String(a[sortConfig.field] || '').toLowerCase();
@@ -168,748 +198,715 @@ export default function Companies() {
     return result;
   }, [companies, searchQuery, filters, filterMatchMode, sortConfig]);
 
-  const totalPages = Math.max(1, Math.ceil(processedCompanies.length / pageSize));
-  const paginatedCompanies = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return processedCompanies.slice(start, start + pageSize);
-  }, [processedCompanies, page, pageSize]);
+  // Infinite scroll: render a growing slice; reset when the view changes.
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [searchQuery, filters, filterMatchMode, sortConfig]);
 
-  const toggleSelect = (id: string) => {
-    setSelected(prev => {
+  const visibleCompanies = processedCompanies.slice(0, visibleCount);
+  const hasMore = visibleCount < processedCompanies.length;
+
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !hasMore || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((n) => Math.min(n + PAGE_SIZE, processedCompanies.length));
+        }
+      },
+      { rootMargin: '400px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+    // visibleCount dep re-arms the observer after each growth so a sentinel
+    // still on screen (short list) keeps loading instead of stalling.
+  }, [hasMore, visibleCount, processedCompanies.length]);
+
+  const toggleSelect = (id: string) =>
+    setSelected((prev) => {
       const s = new Set(prev);
-      if (s.has(id)) { s.delete(id); } else { s.add(id); }
+      if (s.has(id)) s.delete(id);
+      else s.add(id);
       return s;
     });
-  };
 
-  const toggleAll = () => {
-    if (selected.size === paginatedCompanies.length && paginatedCompanies.length > 0) setSelected(new Set());
-    else setSelected(new Set(paginatedCompanies.map(c => c.id)));
-  };
+  // Select-all covers every filtered company, not only the rendered slice.
+  const allFilteredSelected =
+    processedCompanies.length > 0 && processedCompanies.every((c) => selected.has(c.id));
+  const selectAllState: 'all' | 'some' | 'none' = allFilteredSelected
+    ? 'all'
+    : selected.size > 0
+      ? 'some'
+      : 'none';
+  const selectAllFiltered = () =>
+    setSelected((prev) => new Set([...prev, ...processedCompanies.map((c) => c.id)]));
 
   const handleExportCSV = () => {
-    const rows = selected.size > 0 ? processedCompanies.filter(c => selected.has(c.id)) : processedCompanies;
+    const rows = selected.size > 0 ? processedCompanies.filter((c) => selected.has(c.id)) : processedCompanies;
     const headers = ['Name', 'Website', 'Industry', 'Employees', 'Revenue', 'Location', 'Description'];
     const csvContent = [
       headers.join(','),
-      ...rows.map(c => `"${c.name || ''}","${c.website || ''}","${c.industry || ''}","${c.employees || ''}","${c.revenue || ''}","${c.location || ''}","${(c.description || '').replace(/"/g, '""')}"`)
+      ...rows.map(
+        (c) =>
+          `"${c.name || ''}","${c.website || ''}","${c.industry || ''}","${c.employees || ''}","${c.revenue || ''}","${c.location || ''}","${(c.description || '').replace(/"/g, '""')}"`,
+      ),
     ].join('\n');
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `stone_crm_accounts_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `stone_crm_companies_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast('success', 'Export Complete', `Exported ${rows.length} accounts`);
+    URL.revokeObjectURL(url);
+    toast('success', 'Export Complete', `Exported ${rows.length} companies`);
   };
 
+  const sortItems: { label: string; field: SortField; direction: 'asc' | 'desc' }[] = [
+    { label: 'Name (A–Z)', field: 'name', direction: 'asc' },
+    { label: 'Name (Z–A)', field: 'name', direction: 'desc' },
+    { label: 'Newest first', field: 'createdAt', direction: 'desc' },
+    { label: 'Oldest first', field: 'createdAt', direction: 'asc' },
+    { label: 'Industry (A–Z)', field: 'industry', direction: 'asc' },
+    { label: 'Location (A–Z)', field: 'location', direction: 'asc' },
+  ];
+
+  const menuGroups: MenuGroup[] = [
+    {
+      label: 'Filter and sort',
+      items: [
+        {
+          id: 'filters',
+          label: 'Advanced filters',
+          icon: <Filter className="w-4 h-4" aria-hidden />,
+          hint: filters.length > 0 ? `${filters.length} on` : undefined,
+          onSelect: () => setPanelOpen('filter'),
+        },
+        ...sortItems.map((opt) => ({
+          id: `sort-${opt.field}-${opt.direction}`,
+          label: opt.label,
+          icon: <ArrowUpDown className="w-4 h-4" aria-hidden />,
+          checked: sortConfig?.field === opt.field && sortConfig.direction === opt.direction,
+          onSelect: () => setSortConfig({ field: opt.field, direction: opt.direction }),
+        })),
+        ...(sortConfig
+          ? [{ id: 'sort-clear', label: 'Clear sort', onSelect: () => setSortConfig(null) }]
+          : []),
+      ],
+    },
+    {
+      label: 'Data',
+      items: [
+        {
+          id: 'export',
+          label: 'Export',
+          icon: <Download className="w-4 h-4" aria-hidden />,
+          disabled: processedCompanies.length === 0,
+          onSelect: handleExportCSV,
+        },
+      ],
+    },
+    {
+      label: 'Setup',
+      items: [
+        {
+          id: 'fields',
+          label: 'Manage fields',
+          icon: <Settings className="w-4 h-4" aria-hidden />,
+          onSelect: () => setPanelOpen('manage'),
+        },
+      ],
+    },
+  ];
+
+  const sortHeader = (field: SortField) => ({
+    sortable: true,
+    sortDirection: sortConfig?.field === field ? sortConfig.direction : null,
+    onSort: () =>
+      setSortConfig({
+        field,
+        direction:
+          sortConfig?.field === field ? (sortConfig.direction === 'asc' ? 'desc' : 'asc') : 'asc',
+      }),
+  });
+
+  const dash = <span className="text-caption text-[var(--text-muted)]">—</span>;
+
+  const columns: TableColumn<Company>[] = [
+    ...(visibleCols.has('Company Name')
+      ? [
+          {
+            key: 'name',
+            label: 'Company Name',
+            ...sortHeader('name'),
+            render: (c: Company) => (
+              <span className="font-medium whitespace-nowrap truncate max-w-[180px] sm:max-w-none block">{c.name}</span>
+            ),
+          } as TableColumn<Company>,
+        ]
+      : []),
+    ...(visibleCols.has('Website / Domain')
+      ? [
+          {
+            key: 'website',
+            label: 'Website / Domain',
+            hideBelow: 'md' as const,
+            render: (c: Company) =>
+              c.website ? (
+                <a
+                  href={c.website.startsWith('http') ? c.website : `https://${c.website}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="text-body font-medium text-[var(--text-main)] hover:underline flex items-center gap-1.5"
+                >
+                  <Globe className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden />
+                  <span className="truncate max-w-[160px]">{c.website.replace(/^https?:\/\//, '')}</span>
+                </a>
+              ) : (
+                dash
+              ),
+          } as TableColumn<Company>,
+        ]
+      : []),
+    ...(visibleCols.has('Industry')
+      ? [
+          {
+            key: 'industry',
+            label: 'Industry',
+            hideBelow: 'sm' as const,
+            ...sortHeader('industry'),
+            render: (c: Company) => (c.industry ? <Tag>{c.industry}</Tag> : dash),
+          } as TableColumn<Company>,
+        ]
+      : []),
+    ...(visibleCols.has('Headquarters')
+      ? [
+          {
+            key: 'location',
+            label: 'Headquarters',
+            hideBelow: 'lg' as const,
+            ...sortHeader('location'),
+            render: (c: Company) =>
+              c.location ? (
+                <span className="flex items-center gap-1.5 text-[var(--text-muted)] whitespace-nowrap">
+                  <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden />
+                  <span>{c.location}</span>
+                </span>
+              ) : (
+                dash
+              ),
+          } as TableColumn<Company>,
+        ]
+      : []),
+    ...(visibleCols.has('Employees')
+      ? [
+          {
+            key: 'employees',
+            label: 'Employees',
+            hideBelow: 'md' as const,
+            render: (c: Company) => (
+              <span className="whitespace-nowrap tabular-nums">{c.employees || dash}</span>
+            ),
+          } as TableColumn<Company>,
+        ]
+      : []),
+    ...(visibleCols.has('Revenue')
+      ? [
+          {
+            key: 'revenue',
+            label: 'Revenue',
+            hideBelow: 'sm' as const,
+            render: (c: Company) => (
+              <span className="font-medium whitespace-nowrap tabular-nums">{c.revenue || dash}</span>
+            ),
+          } as TableColumn<Company>,
+        ]
+      : []),
+    ...(visibleCols.has('Description')
+      ? [
+          {
+            key: 'description',
+            label: 'Description',
+            hideBelow: 'lg' as const,
+            render: (c: Company) => (
+              <span className="block text-caption text-[var(--text-muted)] max-w-[200px] truncate">
+                {c.description || '—'}
+              </span>
+            ),
+          } as TableColumn<Company>,
+        ]
+      : []),
+    {
+      key: 'actions',
+      label: 'Actions',
+      align: 'right',
+      render: (c: Company) => (
+        <span className="flex items-center justify-end">
+          <Button
+            variant="quiet"
+            iconOnly
+            aria-label={`Delete ${c.name}`}
+            title="Delete company"
+            icon={<Trash2 className="w-4 h-4" aria-hidden />}
+            onClick={(e) => {
+              e.stopPropagation();
+              setDeleteTarget({ id: c.id, name: c.name });
+            }}
+          />
+        </span>
+      ),
+    },
+  ];
+
+  const banner =
+    selected.size > 0 ? (
+      <div className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 border-b border-[var(--border)] bg-[var(--surface)] flex-wrap">
+        <span className="text-body font-semibold text-[var(--text-main)] tabular-nums">
+          {selected.size.toLocaleString()} selected
+        </span>
+        {!allFilteredSelected && processedCompanies.length > 0 && (
+          <Button variant="quiet" onClick={selectAllFiltered}>
+            Select all {processedCompanies.length.toLocaleString()} matching
+          </Button>
+        )}
+        {allFilteredSelected && (
+          <span className="text-caption text-[var(--text-muted)]">All matching companies selected</span>
+        )}
+        <Button variant="quiet" onClick={() => setSelected(new Set())}>
+          Clear
+        </Button>
+        <span className="flex-1" />
+        <Button
+          variant="secondary"
+          icon={<Download className="w-4 h-4" aria-hidden />}
+          onClick={handleExportCSV}
+        >
+          Export
+        </Button>
+      </div>
+    ) : undefined;
+
+  const panelTitle =
+    panelOpen === 'filter'
+      ? 'Advanced Company Filters'
+      : panelOpen === 'manage'
+        ? 'Manage fields'
+        : 'Create New Company';
+
+  const columnToggles = (
+    <div>
+      {ALL_COLUMNS.map((col) => (
+        <Button
+          key={col}
+          variant="quiet"
+          aria-pressed={visibleCols.has(col)}
+          onClick={() =>
+            setVisibleCols((prev) => {
+              const s = new Set(prev);
+              if (s.has(col)) s.delete(col);
+              else s.add(col);
+              return s;
+            })
+          }
+          className="w-full justify-between px-2.5 text-[var(--text-main)]"
+        >
+          <span>{col}</span>
+          {visibleCols.has(col) ? (
+            <Eye className="w-4 h-4" aria-hidden />
+          ) : (
+            <EyeOff className="w-4 h-4 text-[var(--text-muted)]" aria-hidden />
+          )}
+        </Button>
+      ))}
+    </div>
+  );
+
   return (
-    <div className="flex flex-col h-full w-full relative bg-bg overflow-hidden">
-      {/* Full-tab frosted glass overlay */}
-      
-
-      {/* Header Bar Portal matching Contacts design */}
-      <HeaderPortal>
-        <div className="flex items-center gap-3">
-          <div className="relative shadow-sm rounded-full flex items-center mr-2">
-            <Search className="w-4 h-4 absolute left-3 text-text-muted" />
-            <input
-              type="text"
-              placeholder="Search Companies"
-              value={searchQuery}
-              onChange={e => {
-                setSearchQuery(e.target.value);
-                setPage(1);
-              }}
-              className="pl-9 pr-4 py-1.5 w-[220px] border border-border bg-surface-hover text-text-main rounded-full text-[13px] hover:border-primary/50 focus:outline-none focus:border-primary transition-all placeholder:text-text-muted"
-            />
-          </div>
-
-          <button onClick={() => setPanelOpen('new_company')} className="btn-secondary">
-            <Plus className="w-4 h-4" /> Add Company
-          </button>
-
-          <div className="w-[1px] h-5 bg-border mx-1" />
-
-          <button onClick={() => setPanelOpen('filter')} className="btn-secondary">
-            <Filter className="w-4 h-4" /> Advanced filters
-          </button>
-
-          <div className="relative">
-            <button onClick={() => setSortDropdownOpen(!sortDropdownOpen)} className="btn-secondary">
-              <ChevronDown className="w-4 h-4" /> Sort
-            </button>
-
-            <AnimatePresence>
-              {sortDropdownOpen && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setSortDropdownOpen(false)} />
-                  <motion.div
-                    initial={{ opacity: 0, y: -5 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -5 }}
-                    className="absolute left-0 top-full mt-2 w-[200px] bg-surface border border-border shadow-luxury rounded-xl overflow-hidden py-1 z-50 ring-1 ring-white/5"
-                  >
-                    {[
-                      { label: 'Name (A-Z)', field: 'name', dir: 'asc' },
-                      { label: 'Name (Z-A)', field: 'name', dir: 'desc' },
-                      { label: 'Newest First', field: 'createdAt', dir: 'desc' },
-                      { label: 'Oldest First', field: 'createdAt', dir: 'asc' },
-                      { label: 'Industry (A-Z)', field: 'industry', dir: 'asc' },
-                      { label: 'Location (A-Z)', field: 'location', dir: 'asc' }
-                    ].map((opt, i) => (
-                      <button
-                        key={i}
-                        onClick={() => {
-                          setSortConfig({ field: opt.field as keyof Company, direction: opt.dir as 'asc' | 'desc' });
-                          setSortDropdownOpen(false);
-                        }}
-                        className="w-full flex items-center px-4 py-2 text-[13px] font-medium text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                    {sortConfig && (
-                      <div className="border-t border-border mt-1 pt-1">
-                        <button
-                          onClick={() => {
-                            setSortConfig(null);
-                            setSortDropdownOpen(false);
-                          }}
-                          className="w-full flex items-center px-4 py-2 text-[13px] font-medium text-red-400 hover:bg-surface-hover transition-colors"
-                        >
-                          Clear Sort
-                        </button>
-                      </div>
-                    )}
-                  </motion.div>
-                </>
-              )}
-            </AnimatePresence>
-          </div>
-        </div>
-      </HeaderPortal>
-
-      {/* Main Table Content inside Frosted Glass Panel */}
+    <PageFrame
+      count={
+        <>
+          {processedCompanies.length.toLocaleString()}
+          <span className="hidden sm:inline"> compan{processedCompanies.length === 1 ? 'y' : 'ies'}</span>
+        </>
+      }
+      search={
+        <SearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search"
+          ariaLabel="Search Companies"
+          className="w-[96px] sm:w-[220px]"
+        />
+      }
+      mainAction={
+        <Button
+          variant="primary"
+          icon={<Plus className="w-4 h-4" aria-hidden />}
+          onClick={() => setPanelOpen('new_company')}
+        >
+          <span className="hidden sm:inline">Add Company</span>
+          <span className="sm:hidden">Add</span>
+        </Button>
+      }
+      menuGroups={menuGroups}
+      banner={banner}
+    >
       {isLoading ? (
-        <div className="flex-1 flex items-center justify-center">
-          <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-        </div>
+        <SkeletonRows />
+      ) : processedCompanies.length === 0 ? (
+        searchQuery ? (
+          <EmptyState
+            title="No companies match your search."
+            action={
+              <Button variant="secondary" onClick={() => setSearchQuery('')}>
+                Clear search
+              </Button>
+            }
+          />
+        ) : filters.length > 0 ? (
+          <EmptyState
+            title="No companies in this view."
+            action={
+              <Button variant="secondary" onClick={() => setFilters([])}>
+                Clear filters
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            title="No companies"
+            action={
+              <Button
+                variant="primary"
+                icon={<Plus className="w-4 h-4" aria-hidden />}
+                onClick={() => setPanelOpen('new_company')}
+              >
+                Add Company
+              </Button>
+            }
+          />
+        )
       ) : (
-        <div className="flex-1 overflow-auto w-full bg-bg relative z-10 flex flex-col">
-          <table className="w-full text-left">
-            <thead className="sticky top-0 z-10 border-b border-border/50 bg-surface/80 backdrop-blur-md shadow-sm">
-              <tr>
-                <th className="w-12 p-3 text-center">
-                  <button
-                    onClick={toggleAll}
-                    className="w-4 h-4 border border-border rounded flex items-center justify-center transition-colors bg-bg hover:border-primary text-primary"
-                  >
-                    {selected.size === paginatedCompanies.length && paginatedCompanies.length > 0 ? (
-                      <Check className="w-3 h-3" strokeWidth={3} />
-                    ) : null}
-                  </button>
-                </th>
-
-                {visibleCols.has('Company Name') && (
-                  <th className="p-3 text-[13px] font-bold text-text-muted whitespace-nowrap">
-                    Company Name
-                  </th>
-                )}
-                {visibleCols.has('Website / Domain') && (
-                  <th className="p-3 text-[13px] font-bold text-text-muted whitespace-nowrap">Website / Domain</th>
-                )}
-                {visibleCols.has('Industry') && (
-                  <th className="p-3 text-[13px] font-bold text-text-muted whitespace-nowrap">Industry</th>
-                )}
-                {visibleCols.has('Headquarters') && (
-                  <th className="p-3 text-[13px] font-bold text-text-muted whitespace-nowrap">Headquarters</th>
-                )}
-                {visibleCols.has('Employees') && (
-                  <th className="p-3 text-[13px] font-bold text-text-muted whitespace-nowrap">Employees</th>
-                )}
-                {visibleCols.has('Revenue') && (
-                  <th className="p-3 text-[13px] font-bold text-text-muted whitespace-nowrap">Revenue</th>
-                )}
-                {visibleCols.has('Description') && (
-                  <th className="p-3 text-[13px] font-bold text-text-muted whitespace-nowrap">Description</th>
-                )}
-                <th className="w-20 p-3 text-[13px] font-bold text-center text-text-muted whitespace-nowrap">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paginatedCompanies.length === 0 ? null : (
-                paginatedCompanies.map(company => (
-                  <tr
-                    key={company.id}
-                    onClick={() => navigate(`/crm/companies/${company.id}`)}
-                    className={`border-b border-border/50 transition-colors cursor-pointer ${
-                      selected.has(company.id) ? 'bg-primary/10' : 'hover:bg-surface-hover/50'
-                    }`}
-                  >
-                    <td className="p-3 text-center" onClick={e => e.stopPropagation()}>
-                      <button
-                        onClick={() => toggleSelect(company.id)}
-                        className={`w-4 h-4 border rounded flex items-center justify-center transition-colors ${
-                          selected.has(company.id)
-                            ? 'bg-primary border-primary text-white'
-                            : 'border-border bg-bg hover:border-primary text-transparent'
-                        }`}
-                      >
-                        <Check className="w-3 h-3" strokeWidth={3} />
-                      </button>
-                    </td>
-
-                    {visibleCols.has('Company Name') && (
-                      <td className="p-3">
-                        <div className="flex items-center gap-3">
-                          <span className="text-[13px] font-bold text-text-main hover:text-primary transition-colors">
-                            {company.name}
-                          </span>
-                        </div>
-                      </td>
-                    )}
-
-                    {visibleCols.has('Website / Domain') && (
-                      <td className="p-3">
-                        {company.website ? (
-                          <a
-                            href={company.website.startsWith('http') ? company.website : `https://${company.website}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={e => e.stopPropagation()}
-                            className="text-[13px] font-medium text-[var(--accent-blue)] hover:underline flex items-center gap-1.5"
-                          >
-                            <Globe className="w-3.5 h-3.5 shrink-0" />
-                            <span className="truncate max-w-[160px]">{company.website.replace(/^https?:\/\//, '')}</span>
-                          </a>
-                        ) : (
-                          <span className="text-[12px] text-text-muted opacity-40">—</span>
-                        )}
-                      </td>
-                    )}
-
-                    {visibleCols.has('Industry') && (
-                      <td className="p-3">
-                        {company.industry ? (
-                          <span className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-surface-hover border border-border text-text-main">
-                            {company.industry}
-                          </span>
-                        ) : (
-                          <span className="text-[12px] text-text-muted opacity-40">—</span>
-                        )}
-                      </td>
-                    )}
-
-                    {visibleCols.has('Headquarters') && (
-                      <td className="p-3 text-[13px] font-medium text-text-main">
-                        {company.location ? (
-                          <div className="flex items-center gap-1.5 text-text-muted">
-                            <MapPin className="w-3.5 h-3.5 shrink-0 text-text-muted" />
-                            <span>{company.location}</span>
-                          </div>
-                        ) : (
-                          <span className="text-[12px] text-text-muted opacity-40">—</span>
-                        )}
-                      </td>
-                    )}
-
-                    {visibleCols.has('Employees') && (
-                      <td className="p-3 text-[13px] font-semibold text-text-main">
-                        {company.employees || '—'}
-                      </td>
-                    )}
-
-                    {visibleCols.has('Revenue') && (
-                      <td className="p-3 text-[13px] font-bold text-emerald-400">
-                        {company.revenue || '—'}
-                      </td>
-                    )}
-
-                    {visibleCols.has('Description') && (
-                      <td className="p-3 text-[12px] text-text-muted max-w-[200px] truncate">
-                        {company.description || '—'}
-                      </td>
-                    )}
-
-                    <td className="p-3 text-center" onClick={e => e.stopPropagation()}>
-                      <div className="flex items-center justify-center gap-2">
-                        <button
-                          onClick={() => setDeleteTarget({ id: company.id, name: company.name })}
-                          className="p-1 text-text-muted hover:text-red-400 hover:bg-red-400/10 rounded transition-colors"
-                          title="Delete account"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          ariaLabel="Companies"
+          columns={columns}
+          rows={visibleCompanies}
+          rowKey={(c) => c.id}
+          selectedIds={selected}
+          onToggleRow={toggleSelect}
+          onToggleAll={() => (selected.size > 0 ? setSelected(new Set()) : selectAllFiltered())}
+          selectAllState={selectAllState}
+          onRowClick={(c) => navigate(`/crm/companies/${c.id}`)}
+          footer={
+            <div
+              ref={sentinelRef}
+              className="py-3 flex items-center justify-center text-caption text-[var(--text-muted)]"
+            >
+              {hasMore ? (
+                <span className="tabular-nums">
+                  Showing {visibleCompanies.length.toLocaleString()} of{' '}
+                  {processedCompanies.length.toLocaleString()}
+                </span>
+              ) : processedCompanies.length > PAGE_SIZE ? (
+                <span className="tabular-nums">
+                  Showing all {processedCompanies.length.toLocaleString()} companies
+                </span>
+              ) : null}
+            </div>
+          }
+        />
       )}
 
-      {/* Footer Paginator matching Contacts design */}
-      <div
-        className="pr-8 pl-8 py-4 border-t flex items-center justify-between text-[13px] shrink-0 z-20 sticky bottom-0 shadow-[0_-4px_16px_rgba(0,0,0,0.1)]"
-        style={{
-          background: 'var(--sidebar-bg)',
-          borderColor: 'var(--sidebar-border)',
-          color: 'var(--sidebar-text-main)',
-          '--text-main': '#ffffff',
-          '--text-muted': '#94a3b8',
-          '--border': 'rgba(255,255,255,0.15)',
-          '--surface': 'rgba(255,255,255,0.1)',
-          '--surface-hover': 'rgba(255,255,255,0.16)',
-          '--bg': 'var(--sidebar-bg)',
-          '--btn-bg': 'var(--primary)',
-          '--btn-hover': 'var(--primary-hover)',
-          '--btn-text': '#ffffff',
-          '--btn-border': 'transparent',
-        } as React.CSSProperties}
-      >
-        {/* Left: Manage fields & Export */}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setPanelOpen('manage')}
-            className="btn-secondary flex items-center gap-1.5"
-          >
-            <Settings className="w-4 h-4" /> Manage fields
-          </button>
-          <button 
-            onClick={handleExportCSV} 
-            className="btn-secondary flex items-center gap-1.5"
-          >
-            <Download className="w-4 h-4" /> Export
-          </button>
-        </div>
-
-        {/* Right: Rows per page & Pagination buttons */}
-        <div className="flex items-center gap-4">
-          {/* Rows per page */}
-          <div className="relative">
-            <button
-              onClick={() => setPageSizeDropdownOpen(!pageSizeDropdownOpen)}
-              className="flex items-center gap-1.5 border border-border rounded-lg px-2.5 py-1.5 cursor-pointer font-semibold hover:border-primary/50 transition-colors bg-bg text-text-main text-[12px]"
-            >
-              <span>{pageSize} / page</span>
-              <ChevronDown className="w-3.5 h-3.5 text-text-muted" />
-            </button>
-
-            {pageSizeDropdownOpen && (
-              <>
-                <div className="fixed inset-0 z-20" onClick={() => setPageSizeDropdownOpen(false)} />
-                <div className="absolute bottom-full mb-1 right-0 w-32 bg-surface border border-border rounded-lg shadow-xl py-1 z-30">
-                  {[10, 20, 30, 50].map(sz => (
-                    <button
-                      key={sz}
-                      onClick={() => {
-                        setPageSize(sz);
-                        setPage(1);
-                        setPageSizeDropdownOpen(false);
-                      }}
-                      className={`w-full text-left px-3 py-1.5 text-[12px] flex items-center justify-between ${
-                        pageSize === sz ? 'bg-primary/10 text-primary font-bold' : 'text-text-main hover:bg-surface-hover'
-                      }`}
-                    >
-                      <span>{sz} accounts</span>
-                      {pageSize === sz && <Check className="w-3.5 h-3.5 text-primary" />}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-
-          {/* Pagination buttons */}
-          <div className="flex items-center gap-1.5 font-semibold">
-            <button
-              disabled={page <= 1}
-              onClick={() => setPage(p => Math.max(1, p - 1))}
-              className="px-2.5 py-1 rounded-[6px] border border-border text-[12px] font-medium text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              Prev
-            </button>
-
-            {Array.from({ length: totalPages }, (_, i) => i + 1)
-              .filter(p => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
-              .reduce((acc: (number | string)[], p, idx, arr) => {
-                if (idx > 0 && p - (arr[idx - 1] as number) > 1) {
-                  acc.push('...');
-                }
-                acc.push(p);
-                return acc;
-              }, [])
-              .map((p, idx) => (
-                typeof p === 'number' ? (
-                  <button
-                    key={idx}
-                    onClick={() => setPage(p)}
-                    className={`min-w-[28px] h-7 px-2 rounded-[6px] text-[12px] font-bold transition-all ${
-                      page === p
-                        ? 'bg-primary text-white shadow-sm'
-                        : 'border border-border text-text-muted hover:text-text-main hover:bg-surface-hover'
-                    }`}
-                  >
-                    {p}
-                  </button>
-                ) : (
-                  <span key={idx} className="px-1 text-[12px] text-text-muted">...</span>
-                )
-              ))
-            }
-
-            <button
-              disabled={page >= totalPages}
-              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-              className="px-2.5 py-1 rounded-[6px] border border-border text-[12px] font-medium text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* ── SlideOver Panels (New Company, Filter, Manage Columns) ── */}
-      <AnimatePresence>
-        {panelOpen && (
+      <SlideOverPanel
+        isOpen={panelOpen !== null}
+        title={panelTitle}
+        onClose={() => setPanelOpen(null)}
+        footer={
           <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/30 z-40 backdrop-blur-[2px]"
-              onClick={() => setPanelOpen(null)}
-            />
-            <motion.div
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed right-0 top-0 bottom-0 w-[440px] bg-surface shadow-2xl z-50 flex flex-col border-l border-border"
+            <Button variant="quiet" onClick={() => setPanelOpen(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              loading={panelOpen === 'new_company' && createCompany.isPending}
+              onClick={() => {
+                if (panelOpen === 'new_company') {
+                  if (!newCompany.name.trim()) {
+                    toast('error', 'Company name is required');
+                    return;
+                  }
+                  createCompany.mutate(newCompany);
+                } else {
+                  setPanelOpen(null);
+                }
+              }}
             >
-              <div className="px-6 py-5 flex items-center justify-between border-b border-border bg-surface-hover/50">
-                <h2 className="text-[16px] font-bold text-text-main">
-                  {panelOpen === 'filter' ? 'Advanced Company Filters' : panelOpen === 'manage' ? 'Manage Columns' : 'Create New Company'}
-                </h2>
-                <button
-                  onClick={() => setPanelOpen(null)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-text-muted hover:bg-surface-hover hover:text-text-main transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="p-6 flex-1 overflow-auto bg-surface space-y-5">
-                {/* ── Create New Company Form ── */}
-                {panelOpen === 'new_company' && (
-                  <div className="space-y-4">
-                    <div className="space-y-1.5">
-                      <label className="text-[12px] font-bold text-text-main">
-                        Company Name <span className="text-red-400">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Acme Corporation"
-                        value={newCompany.name}
-                        onChange={e => setNewCompany({ ...newCompany, name: e.target.value })}
-                        className="w-full px-3 py-2 bg-surface-hover border border-border rounded-[8px] text-[13px] text-text-main focus:outline-none focus:border-primary font-medium"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-[12px] font-bold text-text-main">Website / Domain</label>
-                      <input
-                        type="text"
-                        placeholder="https://acme.com"
-                        value={newCompany.website}
-                        onChange={e => setNewCompany({ ...newCompany, website: e.target.value })}
-                        className="w-full px-3 py-2 bg-surface-hover border border-border rounded-[8px] text-[13px] text-text-main focus:outline-none focus:border-primary font-medium"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-[12px] font-bold text-text-main">Headquarters / Location</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. San Francisco, CA"
-                        value={newCompany.location}
-                        onChange={e => setNewCompany({ ...newCompany, location: e.target.value })}
-                        className="w-full px-3 py-2 bg-surface-hover border border-border rounded-[8px] text-[13px] text-text-main focus:outline-none focus:border-primary font-medium"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <label className="text-[12px] font-bold text-text-main">Industry</label>
-                        {!showNewIndustryInput && (
-                          <button
-                            type="button"
-                            onClick={() => setShowNewIndustryInput(true)}
-                            className="text-[11px] font-bold text-primary hover:underline"
-                          >
-                            + Custom Industry
-                          </button>
-                        )}
-                      </div>
-
-                      {showNewIndustryInput ? (
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="text"
-                            placeholder="New industry name..."
-                            value={newIndustryInput}
-                            onChange={e => setNewIndustryInput(e.target.value)}
-                            className="flex-1 px-3 py-1.5 bg-surface-hover border border-border rounded-[6px] text-[12px] text-text-main focus:outline-none focus:border-primary"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const trim = newIndustryInput.trim();
-                              if (trim && !customIndustries.includes(trim)) {
-                                setCustomIndustries([...customIndustries, trim]);
-                                setNewCompany({ ...newCompany, industry: trim });
-                              }
-                              setNewIndustryInput('');
-                              setShowNewIndustryInput(false);
-                            }}
-                            className="px-3 py-1.5 bg-primary text-white text-[12px] font-bold rounded-[6px]"
-                          >
-                            Add
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setShowNewIndustryInput(false)}
-                            className="p-1 text-text-muted hover:text-text-main"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-                        </div>
-                      ) : (
-                        <select
-                          value={newCompany.industry}
-                          onChange={e => setNewCompany({ ...newCompany, industry: e.target.value })}
-                          className="w-full px-3 py-2 bg-surface-hover border border-border rounded-[8px] text-[13px] text-text-main focus:outline-none focus:border-primary font-medium"
-                        >
-                          <option value="">— Select Industry —</option>
-                          {customIndustries.map(i => (
-                            <option key={i} value={i}>{i}</option>
-                          ))}
-                        </select>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3.5">
-                      <div className="space-y-1.5">
-                        <label className="text-[12px] font-bold text-text-main">No. of Employees</label>
-                        <select
-                          value={newCompany.employees}
-                          onChange={e => setNewCompany({ ...newCompany, employees: e.target.value })}
-                          className="w-full px-3 py-2 bg-surface-hover border border-border rounded-[8px] text-[13px] text-text-main focus:outline-none focus:border-primary font-medium"
-                        >
-                          <option value="">— Select Size —</option>
-                          {['1–10', '11–50', '51–200', '201–500', '501–1,000', '1,000+'].map(s => (
-                            <option key={s} value={s}>{s}</option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-[12px] font-bold text-text-main">Annual Revenue</label>
-                        <select
-                          value={newCompany.revenue}
-                          onChange={e => setNewCompany({ ...newCompany, revenue: e.target.value })}
-                          className="w-full px-3 py-2 bg-surface-hover border border-border rounded-[8px] text-[13px] text-text-main focus:outline-none focus:border-primary font-medium"
-                        >
-                          <option value="">— Select Revenue —</option>
-                          {['< $1M', '$1M–$5M', '$5M–$20M', '$20M–$50M', '$50M+'].map(r => (
-                            <option key={r} value={r}>{r}</option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-[12px] font-bold text-text-main">Description / About</label>
-                      <textarea
-                        placeholder="Company mission, business model, or notes..."
-                        value={newCompany.description}
-                        onChange={e => setNewCompany({ ...newCompany, description: e.target.value })}
-                        className="w-full px-3 py-2 bg-surface-hover border border-border rounded-[8px] text-[13px] text-text-main focus:outline-none focus:border-primary min-h-[80px] resize-y"
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {/* ── Advanced Filters ── */}
-                {panelOpen === 'filter' && (
-                  <div className="space-y-5">
-                    <div>
-                      <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider mb-2">Match Mode</p>
-                      <div className="flex gap-2">
-                        {(['all', 'any'] as const).map(m => (
-                          <button
-                            key={m}
-                            type="button"
-                            onClick={() => setFilterMatchMode(m)}
-                            className={`flex-1 py-1.5 rounded-lg text-[12px] font-bold border transition-all ${
-                              filterMatchMode === m
-                                ? 'bg-primary text-white border-primary'
-                                : 'bg-surface-hover text-text-muted border-border'
-                            }`}
-                          >
-                            {m === 'all' ? 'Match All (AND)' : 'Match Any (OR)'}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="space-y-3">
-                      <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider">Filter Rules</p>
-                      {filters.map((f, i) => (
-                        <div key={i} className="flex items-center gap-2">
-                          <select
-                            value={f.field}
-                            onChange={e =>
-                              setFilters(prev => prev.map((x, idx) => (idx === i ? { ...x, field: e.target.value } : x)))
-                            }
-                            className="bg-surface-hover border border-border text-text-main text-[12px] rounded-[6px] px-2 py-1.5 outline-none focus:border-primary"
-                          >
-                            <option value="name">Name</option>
-                            <option value="industry">Industry</option>
-                            <option value="location">Location</option>
-                            <option value="website">Website</option>
-                            <option value="employees">Employees</option>
-                            <option value="revenue">Revenue</option>
-                          </select>
-
-                          <select
-                            value={f.operator}
-                            onChange={e =>
-                              setFilters(prev => prev.map((x, idx) => (idx === i ? { ...x, operator: e.target.value } : x)))
-                            }
-                            className="bg-surface-hover border border-border text-text-main text-[12px] rounded-[6px] px-2 py-1.5 outline-none focus:border-primary"
-                          >
-                            <option value="contains">Contains</option>
-                            <option value="equals">Equals</option>
-                            <option value="starts_with">Starts with</option>
-                            <option value="not_empty">Not empty</option>
-                          </select>
-
-                          {f.operator !== 'not_empty' && (
-                            <input
-                              type="text"
-                              placeholder="Value..."
-                              value={f.value}
-                              onChange={e =>
-                                setFilters(prev => prev.map((x, idx) => (idx === i ? { ...x, value: e.target.value } : x)))
-                              }
-                              className="flex-1 bg-surface-hover border border-border text-text-main text-[12px] rounded-[6px] px-2 py-1.5 outline-none focus:border-primary min-w-0"
-                            />
-                          )}
-
-                          <button
-                            onClick={() => setFilters(prev => prev.filter((_, idx) => idx !== i))}
-                            className="p-1 text-text-muted hover:text-red-400"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-                        </div>
-                      ))}
-
-                      <button
-                        type="button"
-                        onClick={() => setFilters(prev => [...prev, { field: 'name', operator: 'contains', value: '' }])}
-                        className="w-full py-2 border-2 border-dashed border-border rounded-lg text-[12px] font-bold text-primary hover:bg-primary/5 flex items-center justify-center gap-1.5 transition-colors"
-                      >
-                        <Plus className="w-3.5 h-3.5" /> Add Condition
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* ── Manage Columns ── */}
-                {panelOpen === 'manage' && (
-                  <div className="space-y-3">
-                    <p className="text-[12px] text-text-muted">Toggle columns visible in the accounts table:</p>
-                    <div className="space-y-1.5">
-                      {ALL_COLUMNS.map(col => (
-                        <button
-                          key={col}
-                          type="button"
-                          onClick={() => {
-                            setVisibleCols(prev => {
-                              const s = new Set(prev);
-                              if (s.has(col)) { s.delete(col); } else { s.add(col); }
-                              return s;
-                            });
-                          }}
-                          className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-border bg-surface hover:bg-surface-hover transition-colors"
-                        >
-                          <span className="text-[13px] font-semibold text-text-main">{col}</span>
-                          {visibleCols.has(col) ? (
-                            <Eye className="w-4 h-4 text-primary" />
-                          ) : (
-                            <EyeOff className="w-4 h-4 text-text-muted" />
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* SlideOver Footer */}
-              <div className="p-5 border-t border-border flex justify-end gap-3 bg-surface-hover/30 shrink-0">
-                <button
-                  onClick={() => setPanelOpen(null)}
-                  className="px-4 py-2 rounded-lg text-[13px] font-semibold text-text-main border border-border hover:bg-surface-hover"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={() => {
-                    if (panelOpen === 'new_company') {
-                      if (!newCompany.name.trim()) {
-                        toast('error', 'Company name is required');
-                        return;
-                      }
-                      createCompany.mutate(newCompany);
-                    } else {
-                      setPanelOpen(null);
-                    }
-                  }}
-                  className="px-4 py-2 rounded-lg text-[13px] font-bold bg-primary text-white shadow-sm hover:opacity-90 disabled:opacity-50"
-                >
-                  {panelOpen === 'new_company' ? 'Create Company' : 'Apply'}
-                </button>
-              </div>
-            </motion.div>
+              {panelOpen === 'new_company' ? 'Create Company' : 'Apply'}
+            </Button>
           </>
-        )}
-      </AnimatePresence>
+        }
+      >
+        {panelOpen === 'new_company' && (
+          <div className="space-y-4">
+            <Field label="Company Name *">
+              <TextField
+                placeholder="e.g. Acme Corporation"
+                value={newCompany.name}
+                onChange={(e) => setNewCompany({ ...newCompany, name: e.target.value })}
+              />
+            </Field>
 
-      {/* Delete confirmation */}
-      <AnimatePresence>
-        {deleteTarget && (
-          <ConfirmDelete
-            isOpen={true}
-            title={deleteTarget.name}
-            onConfirm={() => {
-              deleteCompanyMutation.mutate(deleteTarget.id);
-              if (selected.has(deleteTarget.id)) toggleSelect(deleteTarget.id);
-              setDeleteTarget(null);
-            }}
-            onClose={() => setDeleteTarget(null)}
-            isLoading={deleteCompanyMutation.isPending}
-          />
+            <Field label="Website / Domain">
+              <TextField
+                placeholder="https://acme.com"
+                value={newCompany.website}
+                onChange={(e) => setNewCompany({ ...newCompany, website: e.target.value })}
+              />
+            </Field>
+
+            <Field label="Headquarters / Location">
+              <TextField
+                placeholder="e.g. San Francisco, CA"
+                value={newCompany.location}
+                onChange={(e) => setNewCompany({ ...newCompany, location: e.target.value })}
+              />
+            </Field>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-caption font-medium text-[var(--text-muted)]">Industry</span>
+                {!showNewIndustryInput && (
+                  <Button variant="quiet" className="h-6 px-2" onClick={() => setShowNewIndustryInput(true)}>
+                    + Custom Industry
+                  </Button>
+                )}
+              </div>
+              {showNewIndustryInput ? (
+                <div className="flex items-center gap-2">
+                  <TextField
+                    placeholder="New industry name..."
+                    aria-label="New industry name"
+                    value={newIndustryInput}
+                    onChange={(e) => setNewIndustryInput(e.target.value)}
+                    className="flex-1 min-w-0"
+                  />
+                  <Button
+                    variant="primary"
+                    onClick={() => {
+                      const trim = newIndustryInput.trim();
+                      if (trim && !customIndustries.includes(trim)) {
+                        setCustomIndustries([...customIndustries, trim]);
+                        setNewCompany({ ...newCompany, industry: trim });
+                      }
+                      setNewIndustryInput('');
+                      setShowNewIndustryInput(false);
+                    }}
+                  >
+                    Add
+                  </Button>
+                  <Button
+                    variant="quiet"
+                    iconOnly
+                    aria-label="Cancel custom industry"
+                    icon={<X className="w-4 h-4" aria-hidden />}
+                    onClick={() => setShowNewIndustryInput(false)}
+                  />
+                </div>
+              ) : (
+                <SelectField
+                  aria-label="Industry"
+                  value={newCompany.industry}
+                  onChange={(e) => setNewCompany({ ...newCompany, industry: e.target.value })}
+                >
+                  <option value="">— Select Industry —</option>
+                  {customIndustries.map((i) => (
+                    <option key={i} value={i}>
+                      {i}
+                    </option>
+                  ))}
+                </SelectField>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3.5">
+              <Field label="No. of Employees">
+                <SelectField
+                  value={newCompany.employees}
+                  onChange={(e) => setNewCompany({ ...newCompany, employees: e.target.value })}
+                >
+                  <option value="">— Select Size —</option>
+                  {['1–10', '11–50', '51–200', '201–500', '501–1,000', '1,000+'].map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </SelectField>
+              </Field>
+
+              <Field label="Annual Revenue">
+                <SelectField
+                  value={newCompany.revenue}
+                  onChange={(e) => setNewCompany({ ...newCompany, revenue: e.target.value })}
+                >
+                  <option value="">— Select Revenue —</option>
+                  {['< $1M', '$1M–$5M', '$5M–$20M', '$20M–$50M', '$50M+'].map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </SelectField>
+              </Field>
+            </div>
+
+            <Field label="Description / About">
+              <TextAreaField
+                placeholder="Company mission, business model, or notes..."
+                value={newCompany.description}
+                onChange={(e) => setNewCompany({ ...newCompany, description: e.target.value })}
+                className="min-h-[80px]"
+              />
+            </Field>
+          </div>
         )}
-      </AnimatePresence>
-    </div>
+
+        {panelOpen === 'filter' && (
+          <div className="space-y-6">
+            <div>
+              <h3 className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)] mb-2">
+                Match mode
+              </h3>
+              <div className="flex gap-2">
+                {(['all', 'any'] as const).map((m) => (
+                  <Button
+                    key={m}
+                    variant={filterMatchMode === m ? 'primary' : 'secondary'}
+                    aria-pressed={filterMatchMode === m}
+                    className="flex-1"
+                    onClick={() => setFilterMatchMode(m)}
+                  >
+                    {m === 'all' ? 'Match All (AND)' : 'Match Any (OR)'}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <h3 className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)] mb-2">
+                Filter conditions
+              </h3>
+              {filters.length === 0 && (
+                <p className="text-body text-[var(--text-muted)] mb-3">
+                  No conditions. Add one below to filter companies.
+                </p>
+              )}
+              <div className="space-y-2 mb-3">
+                {filters.map((f, i) => (
+                  <div key={f.id} className="flex items-center gap-1.5">
+                    <SelectField
+                      aria-label="Filter field"
+                      value={f.field}
+                      onChange={(e) =>
+                        setFilters((prev) =>
+                          prev.map((x, idx) => (idx === i ? { ...x, field: e.target.value } : x)),
+                        )
+                      }
+                      className="w-[104px]"
+                    >
+                      <option value="name">Name</option>
+                      <option value="industry">Industry</option>
+                      <option value="location">Location</option>
+                      <option value="website">Website</option>
+                      <option value="employees">Employees</option>
+                      <option value="revenue">Revenue</option>
+                    </SelectField>
+                    <SelectField
+                      aria-label="Filter operator"
+                      value={f.operator}
+                      onChange={(e) =>
+                        setFilters((prev) =>
+                          prev.map((x, idx) => (idx === i ? { ...x, operator: e.target.value } : x)),
+                        )
+                      }
+                      className="w-[104px]"
+                    >
+                      <option value="contains">Contains</option>
+                      <option value="equals">Equals</option>
+                      <option value="starts_with">Starts with</option>
+                      <option value="not_empty">Not empty</option>
+                    </SelectField>
+                    {f.operator !== 'not_empty' && (
+                      <TextField
+                        placeholder="Value…"
+                        aria-label="Filter value"
+                        value={f.value}
+                        onChange={(e) =>
+                          setFilters((prev) =>
+                            prev.map((x, idx) => (idx === i ? { ...x, value: e.target.value } : x)),
+                          )
+                        }
+                        className="flex-1 min-w-0"
+                      />
+                    )}
+                    <Button
+                      variant="quiet"
+                      iconOnly
+                      aria-label="Remove condition"
+                      className="h-7 w-7 shrink-0"
+                      icon={<X className="w-3.5 h-3.5" aria-hidden />}
+                      onClick={() => setFilters((prev) => prev.filter((_, idx) => idx !== i))}
+                    />
+                  </div>
+                ))}
+              </div>
+              <Button
+                variant="secondary"
+                className="w-full"
+                icon={<Plus className="w-4 h-4" aria-hidden />}
+                onClick={() =>
+                  setFilters((prev) => [
+                    ...prev,
+                    { id: Date.now().toString(), field: 'name', operator: 'contains', value: '' },
+                  ])
+                }
+              >
+                Add condition
+              </Button>
+              {filters.length > 0 && (
+                <Button variant="quiet" className="mt-2" onClick={() => setFilters([])}>
+                  Clear all conditions
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {panelOpen === 'manage' && (
+          <div>
+            <p className="text-body text-[var(--text-muted)] mb-2">Choose which columns show in the table.</p>
+            {columnToggles}
+          </div>
+        )}
+      </SlideOverPanel>
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        danger
+        title={deleteTarget ? `Delete ${deleteTarget.name}?` : 'Delete company?'}
+        body="This cannot be undone. This company will be permanently removed from your workspace."
+        confirmLabel="Delete company"
+        loading={deleteCompanyMutation.isPending}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          deleteCompanyMutation.mutate(deleteTarget.id);
+          setDeleteTarget(null);
+        }}
+      />
+    </PageFrame>
   );
 }
