@@ -4,6 +4,14 @@
  * Public: /api/public/customer-workflows/* (token links, mounted
  * before resolveWorkspace; the token is the only credential and is
  * sha256-hashed at rest).
+ *
+ * Sales decoupling (2026-12-23): creates need no deal — contactId /
+ * companyId / dealId / estimateId / jobId are all optional (validated
+ * workspace-scoped in the service). Lists accept search, status,
+ * sort, direction, page, limit, companyId (+estimateId/jobId where
+ * relevant) and then return {items,total,page,limit,totalPages,
+ * totals}; the legacy deal-panel call (dealId/contactId only, +status
+ * for jobs) still returns a plain array. Invalid query values 400.
  */
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
@@ -21,12 +29,16 @@ const lineItem = z.object({
 
 const createEstimateSchema = {
   body: z.object({
-    dealId: z.string().min(1),
+    dealId: z.string().min(1).nullish(),
+    contactId: z.string().min(1).nullish(),
+    companyId: z.string().min(1).nullish(),
     title: z.string().max(300).optional(),
     notes: z.string().max(5000).nullish(),
     taxRateBps: z.number().int().min(0).max(10_000).optional(),
+    currency: z.string().length(3).nullish(),
     expiresAt: z.string().datetime().nullish(),
     lineItems: z.array(lineItem).min(1).max(100).optional(),
+    amountCents: z.number().int().positive().max(100_000_000).optional(),
   }),
 };
 
@@ -69,11 +81,14 @@ const createJobTaskSchema = {
 const createInvoiceSchema = {
   body: z.object({
     dealId: z.string().nullish(),
+    contactId: z.string().min(1).nullish(),
+    companyId: z.string().min(1).nullish(),
     estimateId: z.string().nullish(),
     jobId: z.string().nullish(),
     title: z.string().max(300).optional(),
     notes: z.string().max(5000).nullish(),
     taxRateBps: z.number().int().min(0).max(10_000).optional(),
+    currency: z.string().length(3).nullish(),
     dueDate: z.string().datetime().nullish(),
     lineItems: z.array(lineItem).min(1).max(100).optional(),
     amountCents: z.number().int().positive().max(100_000_000).optional(),
@@ -100,10 +115,26 @@ const user = (req: Request) => (req as unknown as { userId?: string }).userId ||
 const q = (req: Request, key: string) =>
   typeof req.query[key] === 'string' ? (req.query[key] as string) : undefined;
 
+/** Sales list query: only known keys reach the service. */
+const listQuery = (req: Request) => ({
+  dealId: q(req, 'dealId'),
+  contactId: q(req, 'contactId'),
+  companyId: q(req, 'companyId'),
+  estimateId: q(req, 'estimateId'),
+  jobId: q(req, 'jobId'),
+  status: q(req, 'status'),
+  search: q(req, 'search'),
+  sort: q(req, 'sort'),
+  direction: q(req, 'direction'),
+  page: q(req, 'page'),
+  limit: q(req, 'limit'),
+  envelope: q(req, 'envelope'),
+});
+
 const router = Router();
 
 router.get('/estimates', async (req, res) => {
-  try { res.json(await svc.listEstimates(ws(req), { dealId: q(req, 'dealId'), contactId: q(req, 'contactId') })); }
+  try { res.json(await svc.listEstimates(ws(req), listQuery(req))); }
   catch (e) { sendErr(res, e); }
 });
 router.post('/estimates', validate(createEstimateSchema), async (req, res) => {
@@ -116,7 +147,7 @@ router.post('/estimates/:id/send', async (req, res) => {
 });
 
 router.get('/jobs', async (req, res) => {
-  try { res.json(await svc.listJobs(ws(req), { dealId: q(req, 'dealId'), contactId: q(req, 'contactId'), status: q(req, 'status') })); }
+  try { res.json(await svc.listJobs(ws(req), listQuery(req))); }
   catch (e) { sendErr(res, e); }
 });
 router.post('/jobs', validate(createJobSchema), async (req, res) => {
@@ -133,7 +164,7 @@ router.post('/jobs/:id/tasks', validate(createJobTaskSchema), async (req, res) =
 });
 
 router.get('/invoices', async (req, res) => {
-  try { res.json(await svc.listInvoices(ws(req), { dealId: q(req, 'dealId'), contactId: q(req, 'contactId') })); }
+  try { res.json(await svc.listInvoices(ws(req), listQuery(req))); }
   catch (e) { sendErr(res, e); }
 });
 router.post('/invoices', validate(createInvoiceSchema), async (req, res) => {

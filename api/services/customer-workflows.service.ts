@@ -22,6 +22,15 @@
  * and an honest warning. There is no platform-account fallback:
  * Stone must never be merchant of record for a tenant's revenue.
  * Without a connected Gmail, sends fail honestly (422), record draft.
+ *
+ * Sales decoupling (2026-12-23, Step 5A/5B-list): no record needs a
+ * deal. Estimates/invoices/jobs create from a contact, a company, a
+ * deal, an estimate/job, or standalone with line items; every supplied
+ * association id is workspace-validated (cross-workspace = 404).
+ * List APIs accept search/status/sort/direction/page/limit and return
+ * an envelope {items,total,page,limit,totalPages,totals} — except the
+ * legacy deal-panel call (only dealId/contactId, +status for jobs),
+ * which keeps returning the plain array it always has.
  */
 import crypto from 'crypto';
 import { db } from '../../infrastructure/database/client.js';
@@ -113,14 +122,29 @@ export function hashPublicToken(raw: string): string {
   return crypto.createHash('sha256').update(raw).digest('hex');
 }
 
-/** Strip token hashes; derive overdue/expired display status. */
+/** Customer display names from joined relations (list columns). */
+function customerNames(row: Row) {
+  const contactName = row.contact
+    ? `${row.contact.firstName ?? ''} ${row.contact.lastName ?? ''}`.trim() || null
+    : null;
+  const companyName = row.company?.name ?? null;
+  return {
+    contactName,
+    companyName,
+    customerName: contactName || companyName || null,
+    dealTitle: row.deal?.title ?? null,
+  };
+}
+
+/** Strip token hashes + raw relation rows; derive overdue/expired. */
 export function presentEstimate(row: Row, now = new Date()): Row {
   if (!row) return row;
-  const { publicTokenHash: _h, ...rest } = row;
+  const { publicTokenHash: _h, contact: _c, company: _co, deal: _d, ...rest } = row;
   const expired =
     rest.status === 'sent' && rest.expiresAt && new Date(rest.expiresAt) < now;
   return {
     ...rest,
+    ...customerNames(row),
     lineItems: safeParse(rest.lineItemsJson, []),
     displayStatus: expired ? 'expired' : rest.status,
   };
@@ -128,7 +152,7 @@ export function presentEstimate(row: Row, now = new Date()): Row {
 
 export function presentInvoice(row: Row, now = new Date(), routing?: PaymentRouting): Row {
   if (!row) return row;
-  const { publicTokenHash: _h, ...rest } = row;
+  const { publicTokenHash: _h, contact: _c, company: _co, deal: _d, ...rest } = row;
   const overdue =
     rest.status === 'sent' && rest.dueDate && new Date(rest.dueDate) < now;
   // A pay link is only ever surfaced for an invoice that lives on the
@@ -137,6 +161,7 @@ export function presentInvoice(row: Row, now = new Date(), routing?: PaymentRout
   const payLinkSafe = Boolean(rest.stripeAccountId && rest.hostedInvoiceUrl);
   return {
     ...rest,
+    ...customerNames(row),
     hostedInvoiceUrl: payLinkSafe ? rest.hostedInvoiceUrl : null,
     invoicePdfUrl: payLinkSafe ? (rest.invoicePdfUrl ?? null) : null,
     lineItems: safeParse(rest.lineItemsJson, []),
@@ -148,7 +173,8 @@ export function presentInvoice(row: Row, now = new Date(), routing?: PaymentRout
 
 export function presentJob(row: Row): Row {
   if (!row) return row;
-  return { ...row, assigneeIds: safeParse(row.assigneeIdsJson, []) };
+  const { contact: _c, company: _co, deal: _d, ...rest } = row;
+  return { ...rest, ...customerNames(row), assigneeIds: safeParse(row.assigneeIdsJson, []) };
 }
 
 function safeParse<T>(json: unknown, fallback: T): T {
@@ -191,6 +217,194 @@ async function validateAssignees(workspaceId: string, assigneeIds: string[]) {
   if (bad.length) {
     throw new CustomerWorkflowError(400, 'INVALID_ASSIGNEE', 'An assignee is not a member of this workspace.');
   }
+}
+
+
+/**
+ * Resolve the customer for a create-from-anywhere call. Explicit
+ * contact/company win over deal-derived ones; a contact's company
+ * fills an unset company. Every resulting id is workspace-validated,
+ * so a cross-workspace association 404s instead of leaking.
+ */
+async function resolveCustomer(
+  workspaceId: string,
+  input: { deal?: Row | null; contactId?: string | null; companyId?: string | null },
+) {
+  const contactId = input.contactId ?? input.deal?.contactId ?? null;
+  const contact = contactId
+    ? await validateOptional('contact', workspaceId, contactId, 'Contact')
+    : null;
+  const companyId = input.companyId ?? input.deal?.companyId ?? contact?.companyId ?? null;
+  const company = companyId
+    ? await validateOptional('company', workspaceId, companyId, 'Company')
+    : null;
+  return { contact, company, contactId, companyId };
+}
+
+function customerLabel(contact: Row | null, company: Row | null): string | null {
+  if (contact) return `${contact.firstName ?? ''} ${contact.lastName ?? ''}`.trim() || null;
+  return company?.name ?? null;
+}
+
+/** Explicit currency > source currency > workspace default > USD. */
+async function resolveCurrency(
+  workspaceId: string,
+  explicit?: string | null,
+  source?: string | null,
+): Promise<string> {
+  if (explicit) {
+    const code = explicit.trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(code)) {
+      throw new CustomerWorkflowError(400, 'INVALID_CURRENCY', 'Currency must be a 3-letter code like USD.');
+    }
+    return code;
+  }
+  if (source) return source;
+  const config = await getWorkspaceConfig(workspaceId).catch(() => null);
+  return config?.currency || 'USD';
+}
+
+// ── Sales list engine (search/filter/sort/totals/pagination) ────────────────
+
+export interface SalesListQuery {
+  dealId?: string;
+  contactId?: string;
+  companyId?: string;
+  estimateId?: string;
+  jobId?: string;
+  status?: string;
+  search?: string;
+  sort?: string;
+  direction?: string;
+  page?: number | string;
+  limit?: number | string;
+  envelope?: boolean | string;
+}
+
+export interface SalesListEnvelope {
+  items: Row[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  totals: Row;
+}
+
+const LIST_INCLUDE = { contact: true, company: true, deal: true };
+const ENVELOPE_KEYS = ['companyId', 'estimateId', 'jobId', 'search', 'sort', 'direction', 'page', 'limit', 'envelope'] as const;
+
+function invalidQuery(message: string) {
+  return new CustomerWorkflowError(400, 'INVALID_QUERY', message);
+}
+
+function parseListQuery(
+  filter: SalesListQuery,
+  spec: { statuses: string[]; sorts: string[]; statusIsLegacy?: boolean },
+) {
+  const envelope =
+    filter.envelope === true || filter.envelope === '1' || filter.envelope === 'true' ||
+    ENVELOPE_KEYS.some((k) => filter[k] !== undefined && filter[k] !== '') ||
+    (filter.status !== undefined && filter.status !== '' && !spec.statusIsLegacy);
+  if (filter.status && !spec.statuses.includes(filter.status)) {
+    throw invalidQuery(`status must be one of: ${spec.statuses.join(', ')}.`);
+  }
+  const sort = filter.sort || 'createdAt';
+  if (!spec.sorts.includes(sort)) {
+    throw invalidQuery(`sort must be one of: ${spec.sorts.join(', ')}.`);
+  }
+  const direction = filter.direction || (sort === 'createdAt' ? 'desc' : 'asc');
+  if (direction !== 'asc' && direction !== 'desc') {
+    throw invalidQuery('direction must be asc or desc.');
+  }
+  const page = filter.page === undefined ? 1 : Number(filter.page);
+  const limit = filter.limit === undefined ? 50 : Number(filter.limit);
+  if (!Number.isInteger(page) || page < 1) throw invalidQuery('page must be a positive integer.');
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+    throw invalidQuery('limit must be an integer between 1 and 200.');
+  }
+  return {
+    envelope,
+    sort,
+    direction: direction as 'asc' | 'desc',
+    page,
+    limit,
+    status: filter.status || undefined,
+    search: filter.search?.trim().toLowerCase() || undefined,
+  };
+}
+
+function sortValue(row: Row, key: string): number | string | null {
+  const v = row[key];
+  if (v === null || v === undefined) return null;
+  if (v instanceof Date) return v.getTime();
+  if (typeof v === 'string' && /At$|Date$|Start$|End$/.test(key)) {
+    const t = Date.parse(v);
+    return Number.isNaN(t) ? v : t;
+  }
+  return v as number | string;
+}
+
+/** Filter (derived status + search), sort, paginate presented rows. */
+function applyListQuery(
+  presented: Row[],
+  q: ReturnType<typeof parseListQuery>,
+  totalsForRows: (rows: Row[]) => Row,
+): Row[] | SalesListEnvelope {
+  let rows = presented;
+  // Status filters match the DISPLAY status: an expired estimate is
+  // under 'expired', not 'sent'; an overdue invoice under 'overdue'.
+  if (q.status) rows = rows.filter((r) => (r.displayStatus ?? r.status) === q.status);
+  if (q.search) {
+    rows = rows.filter((r) =>
+      [r.title, r.customerName, r.contactName, r.companyName, r.dealTitle, r.contactEmail]
+        .some((v) => typeof v === 'string' && v.toLowerCase().includes(q.search as string)),
+    );
+  }
+  const dir = q.direction === 'desc' ? -1 : 1;
+  rows = [...rows].sort((a, b) => {
+    const av = sortValue(a, q.sort);
+    const bv = sortValue(b, q.sort);
+    if (av === null && bv !== null) return 1; // nulls last either direction
+    if (bv === null && av !== null) return -1;
+    if (av !== null && bv !== null && av !== bv) {
+      return (typeof av === 'string' ? av.localeCompare(String(bv)) : Number(av) - Number(bv)) * dir;
+    }
+    const byCreated = Number(sortValue(b, 'createdAt') ?? 0) - Number(sortValue(a, 'createdAt') ?? 0);
+    return byCreated !== 0 ? byCreated : String(a.id).localeCompare(String(b.id));
+  });
+  if (!q.envelope) return rows;
+  const total = rows.length;
+  const start = (q.page - 1) * q.limit;
+  return {
+    items: rows.slice(start, start + q.limit),
+    total,
+    page: q.page,
+    limit: q.limit,
+    totalPages: Math.max(1, Math.ceil(total / q.limit)),
+    totals: totalsForRows(rows),
+  };
+}
+
+/** contactEmail rides along only so search can match it; never returned. */
+function stripSearchFields(result: Row[] | SalesListEnvelope): Row[] | SalesListEnvelope {
+  const rows = Array.isArray(result) ? result : result.items;
+  for (const r of rows) delete r.contactEmail;
+  return result;
+}
+
+function associationWhere(
+  workspaceId: string,
+  filter: SalesListQuery,
+  extra: Array<'estimateId' | 'jobId'> = [],
+) {
+  return {
+    workspaceId,
+    ...(filter.dealId ? { dealId: filter.dealId } : {}),
+    ...(filter.contactId ? { contactId: filter.contactId } : {}),
+    ...(filter.companyId ? { companyId: filter.companyId } : {}),
+    ...(extra.includes('estimateId') && filter.estimateId ? { estimateId: filter.estimateId } : {}),
+    ...(extra.includes('jobId') && filter.jobId ? { jobId: filter.jobId } : {}),
+  };
 }
 
 /** Timeline/history: deal activity log + contact event (existing sources). */
@@ -339,25 +553,40 @@ export async function createEstimate(
   workspaceId: string,
   userId: string,
   input: {
-    dealId: string;
+    dealId?: string | null;
+    contactId?: string | null;
+    companyId?: string | null;
     title?: string;
     notes?: string | null;
     taxRateBps?: number;
+    currency?: string | null;
     expiresAt?: string | null;
     lineItems?: LineItemInput[];
+    amountCents?: number;
   },
 ) {
-  const deal = await getDeal(workspaceId, input.dealId);
-  const items = await lineItemsForDeal(deal, input.lineItems);
+  const deal = input.dealId ? await getDeal(workspaceId, input.dealId) : null;
+  const { contact, company, contactId, companyId } = await resolveCustomer(workspaceId, {
+    deal, contactId: input.contactId, companyId: input.companyId,
+  });
+  let items: LineItemSnapshot[];
+  if (input.lineItems?.length) items = snapshotLineItems(input.lineItems);
+  else if (input.amountCents) {
+    items = snapshotLineItems([{ name: input.title?.trim() || deal?.title || 'Services', unitPriceCents: input.amountCents }]);
+  } else if (deal) items = await lineItemsForDeal(deal);
+  else {
+    throw new CustomerWorkflowError(
+      400, 'NO_LINE_ITEMS',
+      'Add line items (or amountCents) — an estimate without a deal has nothing to copy amounts from.',
+    );
+  }
   const taxRateBps = input.taxRateBps ?? 0;
   const totals = totalsFor(items, taxRateBps);
-  const title = input.title?.trim() || `Estimate — ${deal.title}`;
-  const currency = deal.currency || 'USD';
+  const label = deal?.title || customerLabel(contact, company);
+  const title = input.title?.trim() || (label ? `Estimate — ${label}` : 'Estimate');
+  const currency = await resolveCurrency(workspaceId, input.currency, deal?.currency);
   const documentId = await createCanonicalDocument({
-    workspaceId,
-    contactId: deal.contactId,
-    companyId: deal.companyId,
-    dealId: deal.id,
+    workspaceId, contactId, companyId, dealId: deal?.id ?? null,
     title,
     content: documentBody(title, items, totals.totalCents, currency, input.notes),
     createdBy: userId,
@@ -365,9 +594,9 @@ export async function createEstimate(
   const row = await prisma.estimate.create({
     data: {
       workspaceId,
-      dealId: deal.id,
-      contactId: deal.contactId ?? null,
-      companyId: deal.companyId ?? null,
+      dealId: deal?.id ?? null,
+      contactId,
+      companyId,
       documentId,
       title,
       status: 'draft',
@@ -381,24 +610,44 @@ export async function createEstimate(
     },
   });
   await recordHistory({
-    workspaceId, dealId: deal.id, contactId: deal.contactId,
+    workspaceId, dealId: deal?.id ?? null, contactId,
     type: 'estimate', title: `Estimate created: ${title}`,
     description: `Total ${formatMoney(totals.totalCents, currency)} (draft)`,
     userId, metadata: { estimateId: row.id },
   });
-  return presentEstimate(row);
+  return presentEstimate({ ...row, contact, company, deal });
 }
 
-export async function listEstimates(workspaceId: string, filter: { dealId?: string; contactId?: string } = {}) {
+export async function listEstimates(
+  workspaceId: string,
+  filter: SalesListQuery = {},
+): Promise<Row[] | SalesListEnvelope> {
+  const q = parseListQuery(filter, {
+    statuses: ['draft', 'sent', 'approved', 'declined', 'expired'],
+    sorts: ['createdAt', 'updatedAt', 'totalCents', 'expiresAt', 'title'],
+  });
   const rows = await prisma.estimate.findMany({
-    where: {
-      workspaceId,
-      ...(filter.dealId ? { dealId: filter.dealId } : {}),
-      ...(filter.contactId ? { contactId: filter.contactId } : {}),
-    },
+    where: associationWhere(workspaceId, filter),
+    include: LIST_INCLUDE,
     orderBy: { createdAt: 'desc' },
   });
-  return rows.map((r: Row) => presentEstimate(r));
+  const now = new Date();
+  const presented = rows.map((r: Row) => ({
+    ...presentEstimate(r, now),
+    contactEmail: r.contact?.email ?? null,
+  }));
+  return stripSearchFields(applyListQuery(presented, q, (filtered) => ({
+    count: filtered.length,
+    totalCents: filtered.reduce((sum, r) => sum + (r.totalCents || 0), 0),
+    awaitingCents: filtered
+      .filter((r) => r.displayStatus === 'sent')
+      .reduce((sum, r) => sum + (r.totalCents || 0), 0),
+    awaitingCount: filtered.filter((r) => r.displayStatus === 'sent').length,
+    approvedCents: filtered
+      .filter((r) => r.status === 'approved')
+      .reduce((sum, r) => sum + (r.totalCents || 0), 0),
+    currencies: [...new Set(filtered.map((r) => r.currency || 'USD'))],
+  })));
 }
 
 async function getEstimate(workspaceId: string, id: string) {
@@ -521,7 +770,7 @@ export async function decidePublicEstimate(
     type: 'estimate_decision',
     title: `Estimate ${decision}: ${estimate.title}`,
     body: `${formatMoney(estimate.totalCents, estimate.currency)} — ${input.name?.trim() || 'customer'} ${decision} it.`,
-    link: `/crm/opportunities/${estimate.dealId}`,
+    link: estimate.dealId ? `/crm/opportunities/${estimate.dealId}` : '/crm/opportunities',
     dedupeKey: `estimate_decision:${estimate.id}`,
   });
   if (decision === 'approved') {
@@ -573,10 +822,9 @@ export async function createJob(
   },
 ) {
   const deal = input.dealId ? await getDeal(workspaceId, input.dealId) : null;
-  const contactId = input.contactId ?? deal?.contactId ?? null;
-  const companyId = input.companyId ?? deal?.companyId ?? null;
-  await validateOptional('contact', workspaceId, contactId, 'Contact');
-  await validateOptional('company', workspaceId, companyId, 'Company');
+  const { contact, company, contactId, companyId } = await resolveCustomer(workspaceId, {
+    deal, contactId: input.contactId, companyId: input.companyId,
+  });
   await validateOptional('estimate', workspaceId, input.estimateId, 'Estimate');
   await validateOptional('appointment', workspaceId, input.appointmentId, 'Appointment');
   const assigneeIds = input.assigneeIds ?? [];
@@ -604,31 +852,47 @@ export async function createJob(
     userId, metadata: { jobId: row.id },
   });
   await emitTrigger(workspaceId, 'job.created', { jobId: row.id, dealId: row.dealId, contactId: row.contactId, title: row.title });
-  return presentJob(row);
+  return presentJob({ ...row, contact, company, deal });
 }
 
-export async function listJobs(workspaceId: string, filter: { dealId?: string; contactId?: string; status?: string } = {}) {
+export async function listJobs(
+  workspaceId: string,
+  filter: SalesListQuery = {},
+): Promise<Row[] | SalesListEnvelope> {
+  const q = parseListQuery(filter, {
+    statuses: ['scheduled', 'in_progress', 'completed', 'cancelled'],
+    sorts: ['createdAt', 'updatedAt', 'scheduledStart', 'title'],
+    statusIsLegacy: true,
+  });
   const rows = await prisma.serviceJob.findMany({
-    where: {
-      workspaceId,
-      ...(filter.dealId ? { dealId: filter.dealId } : {}),
-      ...(filter.contactId ? { contactId: filter.contactId } : {}),
-      ...(filter.status ? { status: filter.status } : {}),
-    },
+    where: associationWhere(workspaceId, filter, ['estimateId']),
+    include: LIST_INCLUDE,
     orderBy: { createdAt: 'desc' },
   });
-  const jobs = [];
-  for (const row of rows) {
-    const tasks = await prisma.task.findMany({
+  const presented = rows.map((r: Row) => ({
+    ...presentJob(r),
+    contactEmail: r.contact?.email ?? null,
+  }));
+  const result = applyListQuery(presented, q, (filtered) => ({
+    count: filtered.length,
+    byStatus: Object.fromEntries(
+      ['scheduled', 'in_progress', 'completed', 'cancelled'].map((st) => [
+        st, filtered.filter((r) => r.status === st).length,
+      ]),
+    ),
+  }));
+  // Tasks/appointment join only for the rows actually returned.
+  const pageRows = Array.isArray(result) ? result : result.items;
+  for (const row of pageRows) {
+    row.tasks = await prisma.task.findMany({
       where: { workspaceId, jobId: row.id },
       orderBy: { createdAt: 'asc' },
     });
-    const appointment = row.appointmentId
+    row.appointment = row.appointmentId
       ? await prisma.appointment.findFirst({ where: { id: row.appointmentId, workspaceId } })
       : null;
-    jobs.push({ ...presentJob(row), tasks, appointment });
   }
-  return jobs;
+  return stripSearchFields(result);
 }
 
 async function getJob(workspaceId: string, id: string) {
@@ -719,49 +983,58 @@ export async function createInvoice(
   userId: string,
   input: {
     dealId?: string | null;
+    contactId?: string | null;
+    companyId?: string | null;
     estimateId?: string | null;
     jobId?: string | null;
     title?: string;
     notes?: string | null;
     taxRateBps?: number;
+    currency?: string | null;
     dueDate?: string | null;
     lineItems?: LineItemInput[];
     amountCents?: number;
   },
 ) {
-  let deal: Row | null = null;
-  let estimate: Row | null = null;
-  let job: Row | null = null;
-  if (input.estimateId) {
-    const est = await getEstimate(workspaceId, input.estimateId);
-    estimate = est;
-    deal = await getDeal(workspaceId, est.dealId);
-  } else if (input.jobId) {
-    const jb = await getJob(workspaceId, input.jobId);
-    job = jb;
-    if (jb.dealId) deal = await getDeal(workspaceId, jb.dealId);
-    if (jb.estimateId) estimate = await getEstimate(workspaceId, jb.estimateId);
-  } else if (input.dealId) {
-    deal = await getDeal(workspaceId, input.dealId);
-  } else {
-    throw new CustomerWorkflowError(400, 'NO_SOURCE', 'Create an invoice from a deal, estimate, or job.');
-  }
-  if (input.jobId && !job) job = await getJob(workspaceId, input.jobId);
+  // Every supplied source/association is workspace-validated; none is
+  // required. A deal is derived from the estimate/job only when that
+  // record actually has one (estimates/jobs may be deal-less).
+  const estimate = input.estimateId ? await getEstimate(workspaceId, input.estimateId) : null;
+  const job = input.jobId ? await getJob(workspaceId, input.jobId) : null;
+  const deal = input.dealId
+    ? await getDeal(workspaceId, input.dealId)
+    : estimate?.dealId
+      ? await getDeal(workspaceId, estimate.dealId)
+      : job?.dealId
+        ? await getDeal(workspaceId, job.dealId)
+        : null;
+  const { contact, company, contactId, companyId } = await resolveCustomer(workspaceId, {
+    deal,
+    contactId: input.contactId ?? job?.contactId ?? estimate?.contactId ?? null,
+    companyId: input.companyId ?? job?.companyId ?? estimate?.companyId ?? null,
+  });
 
   let items: LineItemSnapshot[];
   if (input.lineItems?.length) items = snapshotLineItems(input.lineItems);
   else if (input.amountCents) {
-    items = snapshotLineItems([{ name: input.title || deal?.title || 'Services', unitPriceCents: input.amountCents }]);
+    items = snapshotLineItems([{ name: input.title?.trim() || deal?.title || job?.title || 'Services', unitPriceCents: input.amountCents }]);
   } else if (estimate) items = safeParse(estimate.lineItemsJson, []);
   else if (deal) items = await lineItemsForDeal(deal);
-  else throw new CustomerWorkflowError(400, 'NO_LINE_ITEMS', 'This job has no estimate or deal line items; pass lineItems.');
+  else {
+    throw new CustomerWorkflowError(
+      400, 'NO_LINE_ITEMS',
+      'Add line items (or amountCents) — an invoice without a deal, estimate, or job has nothing to copy amounts from.',
+    );
+  }
+  if (!items.length) {
+    throw new CustomerWorkflowError(400, 'NO_LINE_ITEMS', 'This invoice has no line items; pass lineItems or amountCents.');
+  }
 
   const taxRateBps = input.taxRateBps ?? estimate?.taxRateBps ?? 0;
   const totals = totalsFor(items, taxRateBps);
-  const title = input.title?.trim() || `Invoice — ${deal?.title || job?.title || 'Services'}`;
-  const currency = estimate?.currency || deal?.currency || 'USD';
-  const contactId = deal?.contactId ?? job?.contactId ?? estimate?.contactId ?? null;
-  const companyId = deal?.companyId ?? job?.companyId ?? estimate?.companyId ?? null;
+  const label = deal?.title || job?.title || customerLabel(contact, company);
+  const title = input.title?.trim() || (label ? `Invoice — ${label}` : 'Invoice');
+  const currency = await resolveCurrency(workspaceId, input.currency, estimate?.currency || deal?.currency);
   const documentId = await createCanonicalDocument({
     workspaceId, contactId, companyId, dealId: deal?.id ?? null,
     title, content: documentBody(title, items, totals.totalCents, currency, input.notes),
@@ -793,20 +1066,56 @@ export async function createInvoice(
     description: `Total ${formatMoney(totals.totalCents, currency)} (draft)`,
     userId, metadata: { customerInvoiceId: row.id },
   });
-  return presentInvoice(row, new Date(), await getPaymentRouting(workspaceId));
+  return presentInvoice(
+    { ...row, contact, company, deal },
+    new Date(),
+    await getPaymentRouting(workspaceId),
+  );
 }
 
-export async function listInvoices(workspaceId: string, filter: { dealId?: string; contactId?: string } = {}) {
+export async function listInvoices(
+  workspaceId: string,
+  filter: SalesListQuery = {},
+): Promise<Row[] | SalesListEnvelope> {
+  const q = parseListQuery(filter, {
+    statuses: ['draft', 'sent', 'paid', 'void', 'failed', 'overdue'],
+    sorts: ['createdAt', 'updatedAt', 'totalCents', 'dueDate', 'title'],
+  });
   const rows = await prisma.customerInvoice.findMany({
-    where: {
-      workspaceId,
-      ...(filter.dealId ? { dealId: filter.dealId } : {}),
-      ...(filter.contactId ? { contactId: filter.contactId } : {}),
-    },
+    where: associationWhere(workspaceId, filter, ['estimateId', 'jobId']),
+    include: LIST_INCLUDE,
     orderBy: { createdAt: 'desc' },
   });
   const routing = await getPaymentRouting(workspaceId);
-  return rows.map((r: Row) => presentInvoice(r, new Date(), routing));
+  const now = new Date();
+  const presented = rows.map((r: Row) => ({
+    ...presentInvoice(r, now, routing),
+    contactEmail: r.contact?.email ?? null,
+  }));
+  return stripSearchFields(applyListQuery(presented, q, (filtered) => {
+    const outstanding = filtered.filter((r) => r.status === 'sent' || r.status === 'failed');
+    const overdue = filtered.filter((r) => r.displayStatus === 'overdue');
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    return {
+      count: filtered.length,
+      totalCents: filtered.reduce((sum, r) => sum + (r.totalCents || 0), 0),
+      outstandingCents: outstanding.reduce(
+        (sum, r) => sum + Math.max(0, (r.totalCents || 0) - (r.amountPaidCents || 0)), 0,
+      ),
+      outstandingCount: outstanding.length,
+      overdueCents: overdue.reduce(
+        (sum, r) => sum + Math.max(0, (r.totalCents || 0) - (r.amountPaidCents || 0)), 0,
+      ),
+      overdueCount: overdue.length,
+      paidCents: filtered
+        .filter((r) => r.status === 'paid')
+        .reduce((sum, r) => sum + (r.amountPaidCents || r.totalCents || 0), 0),
+      paidThisMonthCents: filtered
+        .filter((r) => r.status === 'paid' && r.paidAt && new Date(r.paidAt) >= monthStart)
+        .reduce((sum, r) => sum + (r.amountPaidCents || r.totalCents || 0), 0),
+      currencies: [...new Set(filtered.map((r) => r.currency || 'USD'))],
+    };
+  }));
 }
 
 async function getInvoice(workspaceId: string, id: string) {
