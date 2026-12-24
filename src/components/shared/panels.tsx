@@ -158,7 +158,7 @@ export function StatCard({
   );
 }
 
-/** Tag — fully round translucent highlight pill, no outline (Jack 2026-12-23). */
+/** Tag — fully round neutral grey pill (Jack 2026-12-23: no colored tags). */
 export function Tag({
   children,
   tone = 'neutral',
@@ -171,7 +171,7 @@ export function Tag({
   children: ReactNode;
   tone?: 'neutral' | 'success' | 'warning' | 'danger';
   onClick?: () => void;
-  /** Stronger translucent highlight (e.g. chosen in a tag picker). */
+  /** Chosen in a tag picker: darker neutral fill + semibold. */
   selected?: boolean;
   onRemove?: () => void;
   removeLabel?: string;
@@ -179,14 +179,14 @@ export function Tag({
 }) {
   const toneClass = {
     neutral: selected
-      ? 'bg-[var(--ds-tag-bg-strong)] text-[var(--ds-tag-text)] font-semibold'
-      : 'bg-[var(--ds-tag-bg)] text-[var(--ds-tag-text)]',
-    success: 'bg-[color-mix(in_srgb,var(--ds-success)_18%,transparent)] text-[var(--ds-success)]',
-    warning: 'bg-[color-mix(in_srgb,var(--ds-warning)_18%,transparent)] text-[var(--ds-warning)]',
-    danger: 'bg-[color-mix(in_srgb,var(--ds-danger)_18%,transparent)] text-[var(--ds-danger)]',
+      ? 'bg-[var(--border)] text-[var(--text-main)] border-[var(--border)] font-semibold'
+      : 'bg-[var(--surface-hover)] text-[var(--text-muted)] border-[var(--border)]',
+    success: 'bg-[var(--ds-success-bg)] text-[var(--ds-success)] border-[color-mix(in_srgb,var(--ds-success)_35%,transparent)]',
+    warning: 'bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] border-[color-mix(in_srgb,var(--ds-warning)_35%,transparent)]',
+    danger: 'bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] border-[color-mix(in_srgb,var(--ds-danger)_35%,transparent)]',
   }[tone];
   const cls = cn(
-    'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-caption font-medium whitespace-nowrap',
+    'inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-caption font-medium whitespace-nowrap',
     toneClass,
   );
   return (

@@ -128,9 +128,9 @@ describe('PageFrame', () => {
     expect(screen.getByRole('tab', { name: 'Overview' })).toBeTruthy();
     expect(screen.getByText(/12 contacts/)).toBeTruthy();
     expect(screen.getByText(/\$4,200 pipeline/)).toBeTruthy();
-    // Frame swap standard: bar wears former backdrop, backdrop former bar.
-    expect(document.querySelector('.bg-\\[var\\(--ds-frame-bar\\)\\]')).toBeTruthy();
-    expect(document.querySelector('.bg-\\[var\\(--ds-frame-backdrop\\)\\]')).toBeTruthy();
+    // Frame standard: top bar = sidebar color, backdrop unchanged (--bg).
+    expect(document.querySelector('.bg-\\[var\\(--sidebar-bg\\)\\]')).toBeTruthy();
+    expect(document.querySelector('.bg-\\[var\\(--bg\\)\\]')).toBeTruthy();
     vi.unstubAllGlobals();
   });
 
@@ -227,7 +227,7 @@ describe('EmptyState + Tag', () => {
     expect(screen.getByRole('button', { name: 'Add Contact' })).toBeTruthy();
   });
 
-  it('tag is a translucent highlight pill with no outline; selected is stronger', () => {
+  it('tag is a neutral grey pill (no colored tags); selected is darker neutral', () => {
     const { container } = render(
       <div>
         <Tag>VIP</Tag>
@@ -237,9 +237,10 @@ describe('EmptyState + Tag', () => {
     const [plain, selected] = [...container.querySelectorAll('span')].filter((el) =>
       el.className.includes('rounded-full'),
     );
-    expect(plain.className).toContain('bg-[var(--ds-tag-bg)]');
-    expect(plain.className).not.toContain('border');
-    expect(selected.className).toContain('bg-[var(--ds-tag-bg-strong)]');
+    expect(plain.className).toContain('bg-[var(--surface-hover)]');
+    expect(plain.className).toContain('text-[var(--text-muted)]');
+    expect(plain.className).not.toContain('--ds-tag');
+    expect(selected.className).toContain('bg-[var(--border)]');
     expect(screen.getByRole('button', { name: 'Lead' }).getAttribute('aria-pressed')).toBe('true');
   });
 

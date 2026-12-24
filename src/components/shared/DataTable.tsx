@@ -52,7 +52,7 @@ export function DataTable<Row>({
   return (
     <div className="flex-1 overflow-auto min-h-0">
       <table aria-label={ariaLabel} className="w-full border-collapse text-left">
-        <thead className="sticky top-0 z-10 bg-[var(--ds-frame-bar)] shadow-[0_1px_0_var(--ds-frame-border)]">
+        <thead className="sticky top-0 z-10 bg-[var(--surface)] shadow-[0_1px_0_var(--border)]">
           <tr>
             {selectable && (
               <th scope="col" className="w-11 pl-4 pr-1 py-2.5">
@@ -108,11 +108,11 @@ export function DataTable<Row>({
                 key={id}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 className={cn(
-                  'border-b border-[var(--ds-frame-border)] transition-colors duration-100',
+                  'border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)] transition-colors duration-100',
                   onRowClick && 'cursor-pointer',
                   selected
                     ? 'bg-[var(--ds-selected)] shadow-[inset_2px_0_0_var(--text-main)]'
-                    : 'hover:bg-[var(--ds-row-hover)]',
+                    : 'hover:bg-[var(--surface-hover)]',
                 )}
               >
                 {selectable && (

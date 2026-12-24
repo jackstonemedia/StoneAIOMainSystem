@@ -687,7 +687,7 @@ export default function Contacts() {
     selected.size > 0 || hasPendingEdits ? (
       <div className="shrink-0">
         {hasPendingEdits && (
-          <div className="flex items-center gap-2 px-3 sm:px-4 py-2 border-b border-[var(--ds-frame-border)] bg-[var(--ds-frame-bar)]">
+          <div className="flex items-center gap-2 px-3 sm:px-4 py-2 border-b border-[var(--border)] bg-[var(--surface)]">
             <span className="text-body text-[var(--text-muted)] mr-1">
               {Object.keys(pendingEdits).length} unsaved change{Object.keys(pendingEdits).length === 1 ? '' : 's'}
             </span>
@@ -706,7 +706,7 @@ export default function Contacts() {
           </div>
         )}
         {selected.size > 0 && (
-          <div className="flex items-center gap-2 px-3 sm:px-4 py-2 border-b border-[var(--ds-frame-border)] bg-[var(--ds-frame-bar)] flex-wrap">
+          <div className="flex items-center gap-2 px-3 sm:px-4 py-2 border-b border-[var(--border)] bg-[var(--surface)] flex-wrap">
             <span className="text-body font-semibold text-[var(--text-main)] tabular-nums">
               {selected.size.toLocaleString()} selected
             </span>

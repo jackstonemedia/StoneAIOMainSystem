@@ -71,7 +71,7 @@ export function Menu({
           aria-label={label}
           className={cn(
             'absolute top-full mt-1.5 z-50 min-w-[236px] max-w-[calc(100vw-24px)] py-1.5',
-            'bg-[var(--ds-frame-backdrop)] border border-[var(--ds-frame-border)] rounded-[var(--radius-panel)]',
+            'bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)]',
             'shadow-[var(--shadow-luxury)] animate-fade-in',
             align === 'right' ? 'right-0' : 'left-0',
           )}
@@ -98,7 +98,7 @@ export function Menu({
                     // No one-item-different-color (Jack 2026-12-23):
                     // danger reads from its label + weight, same neutral
                     // text/hover as every other item.
-                    'text-[var(--text-main)] hover:bg-[var(--ds-row-hover)]',
+                    'text-[var(--text-main)] hover:bg-[var(--surface-hover)]',
                     item.danger && 'font-semibold',
                   )}
                 >
