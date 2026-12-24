@@ -74,14 +74,9 @@
     --ds-warning: #F59E0B; --ds-warning-bg: rgba(245,158,11,0.12);
     --ds-selected: rgba(232,234,237,0.10); --ds-overlay: rgba(0,0,0,0.55);
     --ds-focus-ring: rgba(232,234,237,0.45);
-    /* Frame swap (Jack 2026-12-23): top bar = former backdrop (--bg),
-       content backdrop = former top-bar surface. Solid borderless buttons,
-       translucent highlight tags. */
-    --ds-frame-bar: #191B1F; --ds-frame-backdrop: #22252A;
+    /* Solid borderless buttons (Jack 2026-12-23), one fill every variant,
+       visible on the sidebar-colored top bar. Backdrop/tags unchanged. */
     --ds-button-bg: #2C3037; --ds-button-hover: #343943; --ds-button-text: #F4F5F7;
-    --ds-row-hover: #272B31; --ds-frame-border: rgba(180,185,194,0.14);
-    --ds-tag-bg: rgba(180,185,194,0.16); --ds-tag-bg-strong: rgba(180,185,194,0.30);
-    --ds-tag-text: #E8EAED;
     --shadow-luxury: 0 1px 3px rgba(0,0,0,0.45), 0 4px 12px rgba(0,0,0,0.35), 0 16px 40px rgba(0,0,0,0.28);
     --shadow-interactive: 0 4px 16px rgba(0,0,0,0.35), 0 2px 6px rgba(0,0,0,0.32);
     --shadow-card: 0 1px 2px rgba(0,0,0,0.42), 0 4px 16px rgba(0,0,0,0.28);
@@ -136,11 +131,7 @@
     --ds-warning: #F59E0B; --ds-warning-bg: rgba(245,158,11,0.14);
     --ds-selected: rgba(79,127,170,0.22); --ds-overlay: rgba(0,0,0,0.55);
     --ds-focus-ring: rgba(79,127,170,0.65);
-    --ds-frame-bar: #1B1D22; --ds-frame-backdrop: #16191D;
     --ds-button-bg: #2C3036; --ds-button-hover: #363C44; --ds-button-text: #FFFFFF;
-    --ds-row-hover: #1E2228; --ds-frame-border: rgba(166,173,180,0.14);
-    --ds-tag-bg: rgba(79,127,170,0.24); --ds-tag-bg-strong: rgba(79,127,170,0.42);
-    --ds-tag-text: #DCE8F2;
 
     --shadow-luxury:      0 1px 3px rgba(0,0,0,0.45), 0 4px 12px rgba(0,0,0,0.35), 0 16px 40px rgba(0,0,0,0.28);
     --shadow-interactive: 0 4px 16px rgba(40,54,77,0.30), 0 2px 6px rgba(0,0,0,0.32);
@@ -169,11 +160,8 @@
     --ds-warning: #B45309; --ds-warning-bg: rgba(180,83,9,0.08);
     --ds-selected: rgba(43,47,54,0.08); --ds-overlay: rgba(25,27,31,0.45);
     --ds-focus-ring: rgba(43,47,54,0.40);
-    --ds-frame-bar: #F1F2F4; --ds-frame-backdrop: #FFFFFF;
-    --ds-button-bg: #E1E4E9; --ds-button-hover: #D5D9DF; --ds-button-text: #22252A;
-    --ds-row-hover: #F4F5F7; --ds-frame-border: rgba(90,97,108,0.16);
-    --ds-tag-bg: rgba(90,97,108,0.13); --ds-tag-bg-strong: rgba(90,97,108,0.24);
-    --ds-tag-text: #3A4049;
+    /* Darker than sidebar #E4E7EB so solid buttons read on the top bar. */
+    --ds-button-bg: #D3D8DF; --ds-button-hover: #C6CCD5; --ds-button-text: #22252A;
     --shadow-luxury: 0 1px 3px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.06), 0 16px 40px rgba(0,0,0,0.04);
     --shadow-interactive: 0 4px 16px rgba(0,0,0,0.10), 0 2px 6px rgba(0,0,0,0.06);
     --shadow-card: 0 1px 2px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.05);

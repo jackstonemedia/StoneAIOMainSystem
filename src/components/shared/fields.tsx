@@ -6,7 +6,7 @@ import { cn } from '../../lib/utils';
 
 const controlClass =
   'w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-control)] border border-[var(--border)] ' +
-  'bg-[var(--ds-frame-backdrop)] text-[var(--text-main)] text-[length:var(--text-body)] leading-[18px] placeholder:text-[var(--text-muted)] ' +
+  'bg-[var(--bg)] text-[var(--text-main)] text-[length:var(--text-body)] leading-[18px] placeholder:text-[var(--text-muted)] ' +
   'outline-none transition-colors duration-100 ' +
   'focus:border-[var(--primary)] focus:shadow-[0_0_0_3px_var(--glow-color)] ' +
   'disabled:opacity-45 disabled:cursor-not-allowed';
