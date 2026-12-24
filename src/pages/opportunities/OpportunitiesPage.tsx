@@ -1843,23 +1843,13 @@ function KanbanCard({
                     </span>
                   )}
                   {cardConfig.showContact && deal.contact && (
-                    <span className="flex items-center gap-1.5 mt-1 text-caption text-[var(--text-muted)]">
+                    <span className="flex items-center gap-1.5 mt-2.5 text-caption text-[var(--text-muted)]">
                       <span className="w-5 h-5 rounded-full bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] font-semibold text-caption flex items-center justify-center shrink-0">
                         {deal.contact.firstName[0]}
                       </span>
                       <span className="truncate">
                         {deal.contact.firstName} {deal.contact.lastName || ''}
                       </span>
-                    </span>
-                  )}
-                  {cardConfig.showTags && deal.tags.length > 0 && (
-                    <span className="flex flex-wrap items-center gap-1 mt-1.5">
-                      {deal.tags.slice(0, 3).map((tag) => (
-                        <Tag key={tag}>{tag}</Tag>
-                      ))}
-                      {deal.tags.length > 3 && (
-                        <span className="text-caption text-[var(--text-muted)]">+{deal.tags.length - 3}</span>
-                      )}
                     </span>
                   )}
                   {cardConfig.showCustomFields &&
@@ -1886,6 +1876,18 @@ function KanbanCard({
               }
               footer={
                 <>
+                  {cardConfig.showTags && deal.tags.length > 0 ? (
+                    <span className="flex flex-wrap items-center gap-1 min-w-0">
+                      {deal.tags.slice(0, 3).map((tag) => (
+                        <Tag key={tag}>{tag}</Tag>
+                      ))}
+                      {deal.tags.length > 3 && (
+                        <span className="text-caption text-[var(--text-muted)]">+{deal.tags.length - 3}</span>
+                      )}
+                    </span>
+                  ) : (
+                    <span aria-hidden />
+                  )}
                   {cardConfig.showDaysInStage && (
                     <span
                       className={`ml-auto inline-flex items-center gap-1.5 text-caption ${

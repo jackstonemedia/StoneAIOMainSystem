@@ -25,6 +25,12 @@ describe('CRM pages on the Contacts standard', () => {
     expect(src).not.toMatch(/ownerId\[0\]/);
     expect(src).not.toContain('>Owner</th>');
     expect(src).toContain('ml-auto inline-flex items-center gap-1.5');
+    // Tag bottom-left in footer, contact equally spaced (mt-2.5 above, footer mt-2.5 below)
+    expect(src).toContain('flex flex-wrap items-center gap-1 min-w-0');
+    expect(src).toContain('flex items-center gap-1.5 mt-2.5 text-caption');
+    const panels = readFileSync(join(process.cwd(), 'src/components/shared/panels.tsx'), 'utf8');
+    expect(panels).toContain('border-[var(--ds-card-border)]');
+    expect(panels).toContain('mt-2.5 flex items-center justify-between gap-2');
     const modal = readFileSync(join(process.cwd(), 'src/pages/opportunities/components/CustomizeCardModal.tsx'), 'utf8');
     expect(modal).not.toContain('Owner Avatar');
   });
