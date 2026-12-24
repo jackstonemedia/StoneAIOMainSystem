@@ -10,11 +10,13 @@
  * always wins, so picking a list in the editor switches both the display
  * and the send to that list.
  *
- * When no direct recipients apply, the count is the selected smart list's
- * count, exactly as before.
+ * Phase 0: the count is NEVER 'All'. An empty or unchosen audience is not
+ * "everyone" — the send blocks. Only a selected smart list contributes its
+ * count; a list/segment audience (or none) returns null = not counted in
+ * the editor, and the server-resolved count at send/schedule is the truth.
  */
 
-export type AudienceCount = { count: number | 'All'; isDirect: boolean };
+export type AudienceCount = { count: number | null; isDirect: boolean };
 
 export function getDirectRecipientCount(campaign: unknown): number {
   const recipients = (campaign as any)?.recipients;
@@ -31,8 +33,11 @@ export function deriveAudienceCount(
   if (directCount > 0 && !hasAudienceId) {
     return { count: directCount, isDirect: true };
   }
-  return {
-    count: selectedSmartList?.contactCount ?? selectedSmartList?._count?.items ?? 'All',
-    isDirect: false,
-  };
+  if (audience.smartListId) {
+    return {
+      count: selectedSmartList?.contactCount ?? selectedSmartList?._count?.items ?? null,
+      isDirect: false,
+    };
+  }
+  return { count: null, isDirect: false };
 }

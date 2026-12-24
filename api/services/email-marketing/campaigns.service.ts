@@ -15,6 +15,58 @@ import { evaluateSegment } from './audience.service.js';
 import { coldSendContext } from './cold-outreach.service.js';
 import { EMAIL_AND_AUTOMATION_PLAN } from '../billing/plans.js';
 
+// ── Phase 0 safety: empty audience + scheduled blocked reason ───────────────
+
+/** Thrown when a campaign's chosen audience resolves to nobody. Phase 0:
+ * an empty audience NEVER falls back to all contacts — the send/schedule
+ * is blocked with this plain reason and nobody is emailed. */
+export class EmptyAudienceError extends Error {
+  code = 'EMPTY_AUDIENCE';
+  constructor(message = 'This campaign\'s audience is empty — nobody would receive it. Pick a list, segment, or smart list with contacts who have email addresses, then try again. No one was emailed.') {
+    super(message);
+    this.name = 'EmptyAudienceError';
+  }
+}
+
+export function emptyAudienceMessage(campaign: { listId?: string | null; segmentId?: string | null; smartListId?: string | null }): string {
+  if (campaign.smartListId) return 'The smart list chosen for this campaign has no contacts with email addresses, so nobody would receive it. Add contacts to the smart list or choose a different audience. No one was emailed.';
+  if (campaign.listId) return 'The list chosen for this campaign has no subscribed contacts, so nobody would receive it. Add contacts to the list or choose a different audience. No one was emailed.';
+  if (campaign.segmentId) return 'The segment chosen for this campaign matches no contacts, so nobody would receive it. Adjust the segment or choose a different audience. No one was emailed.';
+  return 'No audience is chosen for this campaign, so nobody would receive it. Pick a list, segment, or smart list first. No one was emailed.';
+}
+
+/** Blocked reason for a due-but-unsent scheduled campaign, persisted in the
+ * existing multiDayProgress JSON (merged, never clobbering plan data) so the
+ * API/list can surface WHY instead of staying SCHEDULED silently. */
+export function campaignBlockedReason(campaign: any): string | null {
+  const v = campaign?.multiDayProgress?.blockedReason;
+  return typeof v === 'string' && v.trim() ? v : null;
+}
+
+async function recordScheduledBlocked(workspaceId: string, campaignId: string, reason: string) {
+  const campaign = await db.campaign.findFirst({
+    where: { id: campaignId, workspaceId },
+    select: { multiDayProgress: true },
+  }).catch(() => null);
+  const prev = (campaign?.multiDayProgress && typeof campaign.multiDayProgress === 'object')
+    ? campaign.multiDayProgress as Record<string, any> : {};
+  await db.campaign.updateMany({
+    where: { id: campaignId, workspaceId },
+    data: { multiDayProgress: { ...prev, blockedReason: reason, blockedAt: new Date().toISOString() } },
+  }).catch(() => {});
+}
+
+async function clearScheduledBlocked(workspaceId: string, campaign: any) {
+  if (!campaignBlockedReason(campaign)) return;
+  const prev = { ...(campaign.multiDayProgress as Record<string, any>) };
+  delete prev.blockedReason;
+  delete prev.blockedAt;
+  await db.campaign.updateMany({
+    where: { id: campaign.id, workspaceId },
+    data: { multiDayProgress: prev },
+  }).catch(() => {});
+}
+
 // ── Template CRUD ─────────────────────────────────────────────────────────────
 
 export async function createTemplate(
@@ -122,12 +174,8 @@ export async function resumeAndCompleteSending(workspaceId: string, campaignId: 
   });
 
   if (recipients.length === 0) {
-    const contactIds = await resolveRecipientContactIds(
-      workspaceId,
-      campaign.listId,
-      campaign.segmentId,
-      (campaign as any).smartListId
-    );
+    const contactIds = await resolveCampaignRecipientContactIds(workspaceId, campaign);
+    if (contactIds.length === 0) throw new EmptyAudienceError(emptyAudienceMessage(campaign as any));
 
     for (const contactId of contactIds) {
       const r = await db.campaignRecipient.create({
@@ -196,11 +244,9 @@ export async function getCampaigns(workspaceId: string) {
     try {
       await resumeAndCompleteSending(workspaceId, c.id);
     } catch (e) {
+      // Phase 0: a failed resume is NOT a sent campaign. Leave it SENDING
+      // (visible, retryable) instead of inventing a SENT state.
       console.error(`[getCampaigns] Auto-recovery error for campaign ${c.id}:`, e);
-      await db.campaign.updateMany({
-        where: { id: c.id, workspaceId },
-        data: { status: CampaignStatus.SENT, sentAtUtc: c.sentAtUtc || new Date() },
-      });
     }
   }
 
@@ -258,26 +304,42 @@ export async function getCampaigns(workspaceId: string) {
     }
   }
 
+  const bouncedMap: Record<string, number> = {};
+  const repliedMap: Record<string, number> = {};
   for (const ev of eventStats) {
-    if (ev.eventType === 'SENT' && ev.campaignId) {
+    if (!ev.campaignId) continue;
+    if (ev.eventType === 'SENT') {
       sentMap[ev.campaignId] = Math.max(sentMap[ev.campaignId] || 0, ev._count._all);
+    } else if (ev.eventType === 'BOUNCED') {
+      bouncedMap[ev.campaignId] = (bouncedMap[ev.campaignId] || 0) + ev._count._all;
+    } else if (ev.eventType === 'REPLIED') {
+      repliedMap[ev.campaignId] = (repliedMap[ev.campaignId] || 0) + ev._count._all;
     }
   }
 
   return campaigns.map(c => {
-    const totalRecipients = c._count?.recipients ?? 0;
-    const sentCount = sentMap[c.id] || (c.status === 'SENT' ? totalRecipients : 0);
+    // Phase 0 honest stats: sent is only recipients/events that actually
+    // sent (pending/held never count, SENT status alone proves nothing);
+    // delivered is the sent-minus-bounced estimate — Gmail gives no
+    // delivery receipt, so it is labeled, never invented from opens.
+    const sentCount = sentMap[c.id] || 0;
+    const bounced = bouncedMap[c.id] || 0;
+    const deliveredEstimate = Math.max(0, sentCount - bounced);
     const uniqueOpens = uniqueOpensMap[c.id] || 0;
     const uniqueClicks = uniqueClicksMap[c.id] || 0;
-    const baseCount = sentCount > 0 ? sentCount : totalRecipients;
-    const openRate = baseCount > 0 ? uniqueOpens / baseCount : 0;
-    const clickRate = baseCount > 0 ? uniqueClicks / baseCount : 0;
+    const openRate = deliveredEstimate > 0 ? uniqueOpens / deliveredEstimate : 0;
+    const clickRate = deliveredEstimate > 0 ? uniqueClicks / deliveredEstimate : 0;
 
     return {
       ...c,
+      blockedReason: campaignBlockedReason(c),
       stats: {
         sent: sentCount,
-        delivered: sentCount,
+        bounced,
+        replied: repliedMap[c.id] || 0,
+        delivered: deliveredEstimate,
+        deliveredEstimate,
+        deliveredNote: 'Estimate: sent minus bounced. Gmail does not confirm delivery.',
         uniqueOpens,
         uniqueClicks,
         openRate: Number(openRate.toFixed(4)),
@@ -288,10 +350,11 @@ export async function getCampaigns(workspaceId: string) {
 }
 
 export async function getCampaign(workspaceId: string, campaignId: string) {
-  return db.campaign.findFirst({
+  const campaign = await db.campaign.findFirst({
     where: { id: campaignId, workspaceId },
     include: { recipients: { select: { id: true, status: true, variant: true } } },
   });
+  return campaign ? { ...campaign, blockedReason: campaignBlockedReason(campaign) } : campaign;
 }
 
 export async function updateCampaign(
@@ -367,14 +430,18 @@ async function resolveRecipientContactIds(
   segmentId: string | null | undefined,
   smartListId: string | null | undefined
 ): Promise<string[]> {
+  // Phase 0: the chosen audience is exact. A list/segment/smart list that
+  // resolves to zero returns zero — it NEVER falls back to all contacts,
+  // and no audience chosen also means zero. Callers block the send with
+  // EmptyAudienceError. (Direct-recipient drafts are handled by
+  // resolveCampaignRecipientContactIds before this is reached.)
   const targetSmartListId = smartListId || (listId ? await checkSmartListId(workspaceId, listId) : null);
 
   if (targetSmartListId) {
     const { getSmartListContacts } = await import('../crm.service.js');
     const res = await getSmartListContacts(targetSmartListId, workspaceId, 1, 100000);
-    if (res && res.contacts && res.contacts.length > 0) {
-      return res.contacts.filter((c: any) => c.email && c.email.includes('@')).map((c: any) => c.id);
-    }
+    const contacts = res?.contacts ?? [];
+    return contacts.filter((c: any) => c.email && c.email.includes('@')).map((c: any) => c.id);
   }
 
   if (listId) {
@@ -386,26 +453,18 @@ async function resolveRecipientContactIds(
       },
       select: { contactId: true },
     });
-    if (memberships.length > 0) return memberships.map(m => m.contactId);
+    return memberships.map(m => m.contactId);
   }
 
   if (segmentId) {
     const segment = await db.segment.findFirst({
       where: { id: segmentId, workspaceId },
     });
-    if (segment) {
-      const segContactIds = await evaluateSegment(workspaceId, segment.filterDefinition as any);
-      if (segContactIds.length > 0) return segContactIds;
-    }
+    if (!segment) return [];
+    return evaluateSegment(workspaceId, segment.filterDefinition as any);
   }
 
-  // Fallback: resolve all contacts in the workspace with valid email addresses
-  const allContacts = await db.contact.findMany({
-    where: { workspaceId, email: { not: null } },
-    select: { id: true, email: true },
-  });
-
-  return allContacts.filter(c => c.email && c.email.trim() && c.email.includes('@')).map(c => c.id);
+  return [];
 }
 
 /**
@@ -414,7 +473,7 @@ async function resolveRecipientContactIds(
  * A campaign with direct CampaignRecipient rows and no list / segment /
  * smartList audience — e.g. a CRM bulk-email draft, built from the contacts
  * the user selected — sends to exactly those contacts, never the
- * all-contacts fallback in resolveRecipientContactIds. A set audience
+ * anyone else (Phase 0 removed the all-contacts fallback). A set audience
  * always wins over direct rows: picking a list in the editor changes the
  * audience, and the direct rows stop being the resolution.
  *
@@ -475,6 +534,11 @@ export async function getCampaignOutreachPlan(workspaceId: string, campaignId: s
     campaignId,
     recipientCount: contactIds.length,
     capacity,
+    // Phase 0: rotation and Stone's per-mailbox daily cap are explicit in
+    // the API, never silent — sends rotate least-used-first across the
+    // listed inboxes, each capped at its dailySendLimit (default 40/day).
+    mailboxRotation: 'least-used-first',
+    defaultDailySendLimit: 40,
     plan,
   };
 }
@@ -516,8 +580,15 @@ export async function sendCampaign(
 
   // Resolve the audience BEFORE the SENT-clear below deletes the direct
   // recipient rows: a re-send must go to the same contacts the draft was
-  // built for, not the all-contacts fallback.
+  // built for, never anyone else.
   const contactIds = await resolveCampaignRecipientContactIds(workspaceId, campaign);
+
+  // Phase 0: empty audience blocks BEFORE any state change — status stays
+  // as-is, no recipient rows are created or cleared, nobody is emailed.
+  if (contactIds.length === 0) {
+    throw new EmptyAudienceError(emptyAudienceMessage(campaign as any));
+  }
+  await clearScheduledBlocked(workspaceId, campaign);
 
   // If already SENT, clear old recipient records to execute a fresh send
   if (campaign.status === CampaignStatus.SENT) {
@@ -537,15 +608,6 @@ export async function sendCampaign(
     where: { campaignId, kind: 'scheduled' },
     data: { status: 'sending' },
   });
-
-  if (contactIds.length === 0) {
-    // No recipients — mark as SENT immediately
-    await db.campaign.updateMany({
-      where: { id: campaignId, workspaceId },
-      data: { status: CampaignStatus.SENT, sentAtUtc: new Date() },
-    });
-    return { queued: 0 };
-  }
 
   // The resolved list is the single source of truth: drop any rows the
   // draft already carries (e.g. a bulk-email draft's direct rows) before
@@ -764,8 +826,11 @@ export async function processScheduledCampaigns() {
         await sendCampaign(campaign.workspaceId, campaign.id);
       } catch (err) {
         // e.g. postal address removed after scheduling — that campaign
-        // stays SCHEDULED and blocked; the rest still process.
-        console.error(`[ScheduledCampaigns] Campaign ${campaign.id} blocked:`, err instanceof Error ? err.message : err);
+        // stays SCHEDULED and blocked; the rest still process. Phase 0:
+        // the reason is persisted and surfaced, never silent.
+        const reason = err instanceof Error ? err.message : String(err);
+        console.error(`[ScheduledCampaigns] Campaign ${campaign.id} blocked:`, reason);
+        await recordScheduledBlocked(campaign.workspaceId, campaign.id, reason);
       }
     }
 
@@ -807,10 +872,26 @@ export async function scheduleCampaign(
   scheduledAtUtc: Date
 ) {
   await validateMailingAddress(workspaceId);
-  return db.campaign.updateMany({
+  const campaign = await db.campaign.findFirst({
+    where: { id: campaignId, workspaceId },
+  });
+  if (!campaign) throw new Error('Campaign not found');
+  if (campaign.status !== CampaignStatus.DRAFT) {
+    throw new Error(`Only a draft campaign can be scheduled — this campaign is ${campaign.status}.`);
+  }
+  await assertOwnAudienceRefs(workspaceId, campaign as any);
+  // Phase 0: an empty audience blocks scheduling too, with the same plain
+  // reason — never schedule a campaign that would email everyone or no one.
+  const contactIds = await resolveCampaignRecipientContactIds(workspaceId, campaign);
+  if (contactIds.length === 0) {
+    throw new EmptyAudienceError(emptyAudienceMessage(campaign as any));
+  }
+  await clearScheduledBlocked(workspaceId, campaign);
+  const result = await db.campaign.updateMany({
     where: { id: campaignId, workspaceId, status: CampaignStatus.DRAFT },
     data: { status: CampaignStatus.SCHEDULED, scheduledAtUtc },
   });
+  return { ...result, recipientCount: contactIds.length, scheduledAtUtc };
 }
 
 export async function cancelCampaign(workspaceId: string, campaignId: string) {
@@ -962,14 +1043,13 @@ export async function getCampaignAnalytics(workspaceId: string, campaignId: stri
     sentEvents,
     recipientCount,
     sentRecipients,
-    deliveredEvents,
     totalOpens,
     uniqueOpens,
     totalClicks,
     uniqueClicks,
     hardBounces,
     softBounces,
-    complaints,
+    repliedEvents,
     unsubscribes,
     allRecipients,
     allEvents,
@@ -977,14 +1057,13 @@ export async function getCampaignAnalytics(workspaceId: string, campaignId: stri
     db.emailEvent.count({ where: { workspaceId, campaignId, eventType: 'SENT' } }),
     db.campaignRecipient.count({ where: { campaignId } }),
     db.campaignRecipient.count({ where: { campaignId, status: 'SENT' } }),
-    db.emailEvent.count({ where: { workspaceId, campaignId, eventType: 'DELIVERED' } }),
     db.emailEvent.count({ where: { workspaceId, campaignId, eventType: 'OPENED' } }),
     db.emailEvent.groupBy({ by: ['contactId'], where: { workspaceId, campaignId, eventType: 'OPENED' } }).then(r => r.length),
     db.emailEvent.count({ where: { workspaceId, campaignId, eventType: 'CLICKED' } }),
     db.emailEvent.groupBy({ by: ['contactId'], where: { workspaceId, campaignId, eventType: 'CLICKED' } }).then(r => r.length),
     db.emailEvent.count({ where: { workspaceId, campaignId, eventType: 'BOUNCED', linkUrl: 'hard' } }),
     db.emailEvent.count({ where: { workspaceId, campaignId, eventType: 'BOUNCED', linkUrl: 'soft' } }),
-    db.emailEvent.count({ where: { workspaceId, campaignId, eventType: 'COMPLAINED' } }),
+    db.emailEvent.groupBy({ by: ['contactId'], where: { workspaceId, campaignId, eventType: 'REPLIED' } }).then(r => r.length),
     db.emailEvent.count({ where: { workspaceId, campaignId, eventType: 'UNSUBSCRIBED' } }),
     db.campaignRecipient.findMany({
       where: { campaignId },
@@ -996,11 +1075,18 @@ export async function getCampaignAnalytics(workspaceId: string, campaignId: stri
     }),
   ]);
 
-  const sent = Math.max(sentEvents, sentRecipients, recipientCount);
-  const delivered = Math.max(deliveredEvents, sentRecipients, sentEvents, uniqueOpens, uniqueClicks);
+  // Phase 0 honest metrics. Sent = recipients/events that actually sent
+  // (pending/held/failed rows in recipientCount never count). Gmail gives
+  // no delivery receipt and DELIVERED events are never created, so
+  // delivered is ONLY the sent-minus-bounced estimate, labeled as such —
+  // never max()-invented from opens/clicks. Complaints are not reported
+  // by Gmail at all: null, not a fake zero.
+  const sent = Math.max(sentEvents, sentRecipients);
+  const bounced = hardBounces + softBounces;
+  const delivered = Math.max(0, sent - bounced);
 
-  const openRate = delivered > 0 ? (uniqueOpens / delivered) : (sent > 0 ? (uniqueOpens / sent) : 0);
-  const clickRate = delivered > 0 ? (uniqueClicks / delivered) : (sent > 0 ? (uniqueClicks / sent) : 0);
+  const openRate = delivered > 0 ? (uniqueOpens / delivered) : 0;
+  const clickRate = delivered > 0 ? (uniqueClicks / delivered) : 0;
   const clickToOpenRate = uniqueOpens > 0 ? (uniqueClicks / uniqueOpens) : 0;
 
   // A/B Test Variant Metrics Breakdown
@@ -1017,10 +1103,8 @@ export async function getCampaignAnalytics(workspaceId: string, campaignId: stri
     const recipientsB = allRecipients.filter(r => r.variant === 'B');
     const heldRecipients = allRecipients.filter(r => r.status === 'HOLD');
 
-    const sentA = recipientsA.filter(r => r.status === 'SENT').length || recipientsA.length;
-    const sentB = recipientsB.filter(r => r.status === 'SENT').length || recipientsB.length;
-    const deliveredA = sentA;
-    const deliveredB = sentB;
+    const sentA = recipientsA.filter(r => r.status === 'SENT').length;
+    const sentB = recipientsB.filter(r => r.status === 'SENT').length;
 
     const uniqueOpensA = recipientsA.filter(r => openedContactIds.has(r.contactId)).length;
     const uniqueOpensB = recipientsB.filter(r => openedContactIds.has(r.contactId)).length;
@@ -1036,6 +1120,8 @@ export async function getCampaignAnalytics(workspaceId: string, campaignId: stri
     const bouncesB = recipientsB.filter(r => bouncedContactIds.has(r.contactId)).length;
     const unsubscribesA = recipientsA.filter(r => unsubscribedContactIds.has(r.contactId)).length;
     const unsubscribesB = recipientsB.filter(r => unsubscribedContactIds.has(r.contactId)).length;
+    const deliveredA = Math.max(0, sentA - bouncesA);
+    const deliveredB = Math.max(0, sentB - bouncesB);
 
     const openRateA = deliveredA > 0 ? uniqueOpensA / deliveredA : 0;
     const openRateB = deliveredB > 0 ? uniqueOpensB / deliveredB : 0;
@@ -1141,14 +1227,20 @@ export async function getCampaignAnalytics(workspaceId: string, campaignId: stri
     campaign,
     metrics: {
       sent,
+      recipients: recipientCount,
+      bounced,
       delivered,
+      deliveredEstimate: delivered,
+      deliveredNote: 'Estimate: sent minus bounced. Gmail does not confirm delivery.',
       totalOpens,
       uniqueOpens,
       totalClicks,
       uniqueClicks,
       hardBounces,
       softBounces,
-      complaints,
+      replied: repliedEvents,
+      complaints: null,
+      complaintsNote: 'Not reported by Gmail.',
       unsubscribes,
       openRate: Number(openRate.toFixed(4)),
       clickRate: Number(clickRate.toFixed(4)),
@@ -1188,7 +1280,9 @@ export async function triggerScheduledCampaigns(): Promise<void> {
     try {
       await sendCampaign(c.workspaceId, c.id);
     } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
       console.error(`[CampaignCron] Failed to send campaign ${c.id}:`, err);
+      await recordScheduledBlocked(c.workspaceId, c.id, reason);
     }
   }
 }

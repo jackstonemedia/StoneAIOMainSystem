@@ -116,7 +116,8 @@ export default function CampaignAnalytics() {
     clickToOpenRate: 0,
     bouncesHard: 0,
     bouncesSoft: 0,
-    complaints: 0,
+    complaints: null,
+    replied: 0,
     unsubscribes: 0,
   };
 
@@ -439,10 +440,10 @@ export default function CampaignAnalytics() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {/* Total Delivered */}
           <div className="bg-surface/40 border border-border/50 rounded-xl p-5 backdrop-blur-md shadow-card space-y-2">
-            <span className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Delivered</span>
+            <span className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Delivered (estimate)</span>
             <div className="text-2xl font-bold text-text-main">{m.delivered.toLocaleString()}</div>
             <div className="text-[11px] text-text-muted flex items-center gap-1">
-              Out of <span className="font-semibold text-text-main">{m.sent.toLocaleString()}</span> total sent
+              Sent minus bounced — Gmail does not confirm delivery. Out of <span className="font-semibold text-text-main">{m.sent.toLocaleString()}</span> total sent
             </div>
           </div>
 
@@ -469,7 +470,9 @@ export default function CampaignAnalytics() {
             <span className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Unsubscribes</span>
             <div className="text-2xl font-bold text-text-main">{m.unsubscribes.toLocaleString()}</div>
             <div className="text-[11px] text-text-muted flex items-center gap-1">
-              Bounces: <span className="font-semibold text-text-main">{(m.bouncesHard || 0) + (m.bouncesSoft || 0)}</span>
+              Bounces: <span className="font-semibold text-text-main">{(m.hardBounces ?? m.bouncesHard ?? 0) + (m.softBounces ?? m.bouncesSoft ?? 0)}</span>
+              {' · '}Replied: <span className="font-semibold text-text-main">{m.replied ?? 0}</span>
+              {' · '}Complaints: not reported by Gmail
             </div>
           </div>
         </div>
@@ -484,7 +487,7 @@ export default function CampaignAnalytics() {
             {/* Delivery Progress Bar */}
             <div>
               <div className="flex justify-between text-xs font-semibold mb-1.5">
-                <span className="text-text-muted">Delivery Rate</span>
+                <span className="text-text-muted">Delivered estimate (sent − bounced)</span>
                 <span className="text-text-main">{m.sent > 0 ? pct(m.delivered / m.sent) : '0.0%'}</span>
               </div>
               <div className="w-full bg-surface-hover rounded-full h-2.5 overflow-hidden">
@@ -797,7 +800,7 @@ export default function CampaignAnalytics() {
             <tbody>
               {pagedSent.rows.map((c: any) => {
                 const isSelected = c.id === activeCampaignId;
-                const delivered = isSelected ? m.delivered : (c.stats?.delivered ?? c._count?.recipients ?? 0);
+                const delivered = isSelected ? m.delivered : (c.stats?.delivered ?? 0); // estimate: sent − bounced, never recipient total
                 const uniqueOpens = isSelected ? m.uniqueOpens : (c.stats?.uniqueOpens ?? 0);
                 const openRate = isSelected ? m.openRate : (c.stats?.openRate ?? 0);
                 const clickRate = isSelected ? m.clickRate : (c.stats?.clickRate ?? 0);

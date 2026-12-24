@@ -20,6 +20,7 @@ interface Campaign {
   blockJson?: any;
   abTestConfig?: any;
   scheduledAtUtc?: string | null;
+  blockedReason?: string | null;
   sentAtUtc?: string | null;
   createdAt: string;
   updatedAt: string;
@@ -710,10 +711,17 @@ export default function CampaignsList() {
                       </td>
 
                       {/* Date */}
-                      <td className="p-3 text-[11px] font-medium whitespace-nowrap text-text-muted opacity-60">
-                        {campaign.status === 'SENT' ? fmtDate(campaign.sentAtUtc) :
-                         campaign.status === 'SCHEDULED' ? fmtDate(campaign.scheduledAtUtc) :
-                         fmtDate(campaign.createdAt)}
+                      <td className="p-3 text-[11px] font-medium text-text-muted">
+                        <span className="whitespace-nowrap opacity-60">
+                          {campaign.status === 'SENT' ? fmtDate(campaign.sentAtUtc) :
+                           campaign.status === 'SCHEDULED' ? fmtDate(campaign.scheduledAtUtc) :
+                           fmtDate(campaign.createdAt)}
+                        </span>
+                        {campaign.status === 'SCHEDULED' && campaign.blockedReason && (
+                          <div className="mt-1 max-w-[260px] whitespace-normal text-amber-400">
+                            Blocked: {campaign.blockedReason}
+                          </div>
+                        )}
                       </td>
 
                       {/* Actions */}
