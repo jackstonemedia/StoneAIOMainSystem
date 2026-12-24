@@ -1,8 +1,8 @@
 {
-  "rawElements": 1485,
-  "hardcodedColors": 2104,
-  "total": 3589,
-  "filesWithViolations": 144,
-  "scannedFiles": 231,
+  "rawElements": 1194,
+  "hardcodedColors": 724,
+  "total": 1918,
+  "filesWithViolations": 119,
+  "scannedFiles": 212,
   "note": "May only go down. See scripts/design-lint-ratchet.mjs."
 }
