@@ -318,12 +318,13 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
           borderColor: 'var(--sidebar-border)',
         }}
       >
-        {/* ── Header — aligns with CRM tabs row ── */}
+        {/* ── Header — same height + divider as PageFrame top bar, so
+            the horizontal line is seamless across sidebar and page
+            (Jack 2026-12-23 alignment fix). ── */}
         <div
-          className={`h-[57px] border-b shrink-0 flex items-center transition-all ${
+          className={`h-[var(--ds-topbar-h)] border-b border-[var(--border)] shrink-0 flex items-center transition-all ${
             collapsed ? 'justify-center px-0' : 'px-4 justify-between'
           }`}
-          style={{ borderColor: 'var(--sidebar-border)' }}
         >
           {!collapsed && (
             <div className="flex items-center gap-2.5 min-w-0">

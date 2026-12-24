@@ -12,7 +12,7 @@
     "db:migrate": "prisma migrate deploy",
     "preview": "vite preview",
     "clean": "rm -rf dist",
-    "lint": "eslint src --ext .ts,.tsx --report-unused-disable-directives --max-warnings 1123",
+    "lint": "eslint src --ext .ts,.tsx --report-unused-disable-directives --max-warnings 1119",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:backup": "bash scripts/db-backup.sh",

@@ -72,8 +72,8 @@ export default function AppShell() {
           >
           {/* Mobile Header */}
           <div
-            className="md:hidden h-[52px] flex items-center px-4 justify-between shrink-0 absolute top-0 left-0 right-0 z-40 border-b"
-            style={{ background: 'var(--sidebar-bg)', borderColor: 'var(--sidebar-border)' }}
+            className="md:hidden h-[var(--ds-topbar-h)] flex items-center px-4 justify-between shrink-0 absolute top-0 left-0 right-0 z-40 border-b border-[var(--border)]"
+            style={{ background: 'var(--sidebar-bg)' }}
           >
             <div className="flex items-center gap-2">
               <img
@@ -107,7 +107,7 @@ export default function AppShell() {
 
           {/* Main Content */}
           <main
-            className="flex-1 flex flex-col overflow-hidden pt-[52px] md:pt-0"
+            className="flex-1 flex flex-col overflow-hidden pt-[var(--ds-topbar-h)] md:pt-0"
             style={{ background: 'var(--bg)' }}
           >
             {!location.pathname.startsWith('/crm') &&

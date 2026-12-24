@@ -62,7 +62,6 @@ interface Contact {
   updatedAt: string;
   tags: string[];
   color: string;
-  totalEmailsReceived?: number;
 }
 
 interface DuplicateGroup {
@@ -585,15 +584,8 @@ export default function Contacts() {
             label: 'Contact name',
             ...sortHeader('name'),
             render: (c: Contact) => (
-              <span className="flex items-center gap-2 min-w-0">
-                <span className="font-medium whitespace-nowrap truncate max-w-[180px] sm:max-w-none">
-                  {c.name ?? 'Unknown'}
-                </span>
-                {(c.totalEmailsReceived || 0) > 0 && (
-                  <Tag title={`Contacted ${c.totalEmailsReceived} time${c.totalEmailsReceived !== 1 ? 's' : ''}`}>
-                    {c.totalEmailsReceived}x
-                  </Tag>
-                )}
+              <span className="font-medium whitespace-nowrap truncate max-w-[180px] sm:max-w-none block">
+                {c.name ?? 'Unknown'}
               </span>
             ),
           } as TableColumn<Contact>,
