@@ -6,7 +6,7 @@ import { cn } from '../../lib/utils';
 
 const controlClass =
   'w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-control)] border border-[var(--border)] ' +
-  'bg-[var(--bg)] text-[var(--text-main)] text-[length:var(--text-body)] leading-[18px] placeholder:text-[var(--text-muted)] ' +
+  'bg-[var(--ds-frame-backdrop)] text-[var(--text-main)] text-[length:var(--text-body)] leading-[18px] placeholder:text-[var(--text-muted)] ' +
   'outline-none transition-colors duration-100 ' +
   'focus:border-[var(--primary)] focus:shadow-[0_0_0_3px_var(--glow-color)] ' +
   'disabled:opacity-45 disabled:cursor-not-allowed';
@@ -98,14 +98,14 @@ export function SearchInput({
         aria-label={ariaLabel ?? placeholder}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className={cn(controlClass, 'pl-8', value ? 'pr-8' : 'pr-3', 'bg-[var(--surface)] [&::-webkit-search-cancel-button]:hidden')}
+        className={cn(controlClass, 'pl-8', value ? 'pr-8' : 'pr-3', 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent placeholder:text-[var(--text-muted)] [&::-webkit-search-cancel-button]:hidden')}
       />
       {value && (
         <button
           type="button"
           aria-label="Clear search"
           onClick={() => onChange('')}
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-[var(--radius-control)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-hover)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-[var(--radius-control)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--ds-button-hover)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]"
         >
           <X className="w-3.5 h-3.5" aria-hidden />
         </button>
@@ -141,7 +141,7 @@ export function Checkbox({
         'w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 cursor-pointer transition-colors duration-100',
         'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)]',
         filled
-          ? 'bg-[var(--surface-hover)] border-[var(--text-muted)] text-[var(--text-main)]'
+          ? 'bg-[var(--ds-button-bg)] border-transparent text-[var(--ds-button-text)]'
           : 'bg-transparent border-[var(--border)] text-transparent hover:border-[var(--text-muted)]',
       )}
     >

@@ -39,7 +39,7 @@ describe('shared Button', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('all variants share one neutral surface/text/border (no filled accent)', () => {
+  it('all variants share one solid borderless fill (Jack: no outline, no different color)', () => {
     const { container } = render(
       <div>
         <Button variant="primary">Primary</Button>
@@ -50,10 +50,11 @@ describe('shared Button', () => {
     );
     const classes = [...container.querySelectorAll('button')].map((b) => b.className);
     for (const cls of classes) {
-      expect(cls).toContain('bg-[var(--surface)]');
-      expect(cls).toContain('text-[var(--text-main)]');
-      expect(cls).toContain('border-[var(--border)]');
-      expect(cls).toContain('hover:bg-[var(--surface-hover)]');
+      expect(cls).toContain('bg-[var(--ds-button-bg)]');
+      expect(cls).toContain('text-[var(--ds-button-text)]');
+      expect(cls).toContain('border-transparent');
+      expect(cls).not.toContain('border-[var(--border)]');
+      expect(cls).toContain('hover:bg-[var(--ds-button-hover)]');
       expect(cls).not.toContain('--btn-bg');
       expect(cls).not.toContain('--ds-danger');
       expect(cls).toContain('text-[length:var(--text-body)]');
@@ -127,6 +128,9 @@ describe('PageFrame', () => {
     expect(screen.getByRole('tab', { name: 'Overview' })).toBeTruthy();
     expect(screen.getByText(/12 contacts/)).toBeTruthy();
     expect(screen.getByText(/\$4,200 pipeline/)).toBeTruthy();
+    // Frame swap standard: bar wears former backdrop, backdrop former bar.
+    expect(document.querySelector('.bg-\\[var\\(--ds-frame-bar\\)\\]')).toBeTruthy();
+    expect(document.querySelector('.bg-\\[var\\(--ds-frame-backdrop\\)\\]')).toBeTruthy();
     vi.unstubAllGlobals();
   });
 
@@ -221,6 +225,22 @@ describe('EmptyState + Tag', () => {
     render(<EmptyState title="No contacts" action={<Button variant="primary">Add Contact</Button>} />);
     expect(screen.getByText('No contacts')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add Contact' })).toBeTruthy();
+  });
+
+  it('tag is a translucent highlight pill with no outline; selected is stronger', () => {
+    const { container } = render(
+      <div>
+        <Tag>VIP</Tag>
+        <Tag selected onClick={() => {}}>Lead</Tag>
+      </div>,
+    );
+    const [plain, selected] = [...container.querySelectorAll('span')].filter((el) =>
+      el.className.includes('rounded-full'),
+    );
+    expect(plain.className).toContain('bg-[var(--ds-tag-bg)]');
+    expect(plain.className).not.toContain('border');
+    expect(selected.className).toContain('bg-[var(--ds-tag-bg-strong)]');
+    expect(screen.getByRole('button', { name: 'Lead' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('tag remove fires without selecting', () => {

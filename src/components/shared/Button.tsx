@@ -5,9 +5,10 @@ import { cn } from '../../lib/utils';
 /**
  * The one Button (Outline Step 2.3). Jack rule 2026-12-23: no
  * one-button-different-color. Every variant renders the same neutral
- * surface/text/border in every theme; hierarchy comes from placement,
- * label, and font weight only (primary/danger semibold), never a filled
- * accent. Hover is the same subtle surface-hover for all. Height/
+ * solid fill/text in every theme with NO outline/border (Jack
+ * 2026-12-23); hierarchy comes from placement, label, and font weight
+ * only (primary/danger semibold), never a different-colored button.
+ * Hover is the same subtle solid shift for all. Height/
  * radius/type come from the design values in index.css (Step 2.2).
  */
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
@@ -21,7 +22,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const NEUTRAL =
-  'bg-[var(--surface)] text-[var(--text-main)] border-[var(--border)] hover:bg-[var(--surface-hover)]';
+  'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent hover:bg-[var(--ds-button-hover)]';
 const variantClass: Record<ButtonVariant, string> = {
   primary: `${NEUTRAL} font-semibold`,
   secondary: `${NEUTRAL} font-medium`,
@@ -40,7 +41,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading}
       className={cn(
         'inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap select-none',
-        'h-[var(--ds-control-h)] rounded-[var(--radius-control)] border text-[length:var(--text-body)] leading-[18px]',
+        'h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent text-[length:var(--text-body)] leading-[18px]',
         iconOnly ? 'w-[var(--ds-control-h)] px-0' : 'px-3',
         'transition-colors duration-100 cursor-pointer',
         'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)]',

@@ -142,12 +142,14 @@ export function StatCard({
       {hint && <p className="mt-0.5 text-caption text-[var(--text-muted)]">{hint}</p>}
     </>
   );
-  const cls = 'block w-full text-left bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] px-4 py-3.5';
+  const cls = onClick
+    ? 'block w-full text-left bg-[var(--ds-button-bg)] border border-transparent rounded-[var(--radius-panel)] px-4 py-3.5'
+    : 'block w-full text-left bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] px-4 py-3.5';
   return onClick ? (
     <button
       type="button"
       onClick={onClick}
-      className={cn(cls, 'cursor-pointer hover:bg-[var(--surface-hover)] transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]')}
+      className={cn(cls, 'cursor-pointer hover:bg-[var(--ds-button-hover)] transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]')}
     >
       {inner}
     </button>
@@ -156,11 +158,12 @@ export function StatCard({
   );
 }
 
-/** Tag — fully round (Outline Step 2.2). */
+/** Tag — fully round translucent highlight pill, no outline (Jack 2026-12-23). */
 export function Tag({
   children,
   tone = 'neutral',
   onClick,
+  selected,
   onRemove,
   removeLabel,
   title,
@@ -168,18 +171,22 @@ export function Tag({
   children: ReactNode;
   tone?: 'neutral' | 'success' | 'warning' | 'danger';
   onClick?: () => void;
+  /** Stronger translucent highlight (e.g. chosen in a tag picker). */
+  selected?: boolean;
   onRemove?: () => void;
   removeLabel?: string;
   title?: string;
 }) {
   const toneClass = {
-    neutral: 'bg-[var(--surface-hover)] text-[var(--text-muted)] border-[var(--border)]',
-    success: 'bg-[var(--ds-success-bg)] text-[var(--ds-success)] border-[color-mix(in_srgb,var(--ds-success)_35%,transparent)]',
-    warning: 'bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] border-[color-mix(in_srgb,var(--ds-warning)_35%,transparent)]',
-    danger: 'bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] border-[color-mix(in_srgb,var(--ds-danger)_35%,transparent)]',
+    neutral: selected
+      ? 'bg-[var(--ds-tag-bg-strong)] text-[var(--ds-tag-text)] font-semibold'
+      : 'bg-[var(--ds-tag-bg)] text-[var(--ds-tag-text)]',
+    success: 'bg-[color-mix(in_srgb,var(--ds-success)_18%,transparent)] text-[var(--ds-success)]',
+    warning: 'bg-[color-mix(in_srgb,var(--ds-warning)_18%,transparent)] text-[var(--ds-warning)]',
+    danger: 'bg-[color-mix(in_srgb,var(--ds-danger)_18%,transparent)] text-[var(--ds-danger)]',
   }[tone];
   const cls = cn(
-    'inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-caption font-medium whitespace-nowrap',
+    'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-caption font-medium whitespace-nowrap',
     toneClass,
   );
   return (
@@ -187,6 +194,7 @@ export function Tag({
       {onClick ? (
         <button
           type="button"
+          aria-pressed={selected}
           onClick={onClick}
           className="cursor-pointer hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)] rounded-full"
         >
