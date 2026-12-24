@@ -70,7 +70,7 @@ export function DataTable<Row>({
                 scope="col"
                 aria-sort={col.sortDirection ? (col.sortDirection === 'asc' ? 'ascending' : 'descending') : undefined}
                 className={cn(
-                  'px-3 py-2.5 text-caption font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-[var(--text-muted)]',
+                  'px-3 py-2.5 text-[length:var(--text-caption)] leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-[var(--text-muted)]',
                   i === 0 && !selectable && 'pl-4',
                   i === columns.length - 1 && 'pr-4',
                   col.align === 'right' && 'text-right',
@@ -124,7 +124,7 @@ export function DataTable<Row>({
                   <td
                     key={col.key}
                     className={cn(
-                      'px-3 py-2.5 text-body text-[var(--text-main)] align-middle',
+                      'px-3 py-2.5 text-[length:var(--text-body)] leading-[18px] text-[var(--text-main)] align-middle',
                       i === 0 && !selectable && 'pl-4',
                       i === columns.length - 1 && 'pr-4',
                       col.align === 'right' && 'text-right',
