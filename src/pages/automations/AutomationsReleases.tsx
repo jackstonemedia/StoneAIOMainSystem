@@ -1,21 +1,55 @@
-import { useState } from 'react';
-import { GitMerge, Plus, Github, Info, Loader2, Play } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Plus, Github } from 'lucide-react';
 import { useReleases, useCreateRelease, usePushToGit } from '../../hooks/useReleases';
+import { useInfiniteWindow } from '../../hooks/useInfiniteWindow';
 import { useToast } from '../../components/ui/Toast';
+import {
+  PageFrame,
+  Button,
+  SearchInput,
+  TextField,
+  DataTable,
+  Tag,
+  EmptyState,
+  LoadingState,
+  type TableColumn,
+} from '../../components/shared';
+import type { Release } from '../../hooks/useReleases';
 
+/**
+ * Automations Releases on the Contacts standard (Jack 2026-12-23):
+ * PageFrame (count left, no AI button, Search + Create Release + Menu
+ * right — Push to Git lives in Menu → Data), top bar = sidebar color,
+ * header strip = same color with subtle divider above and no line
+ * under the column headers, solid borderless same-color buttons,
+ * translucent vibrant status tags, infinite scroll, minimal empty
+ * state. The old dead tab state and info box are gone.
+ */
 export default function AutomationsReleases() {
-  const [activeTab, setActiveTab] = useState<'releases' | 'git'>('releases');
   const [showNewRelease, setShowNewRelease] = useState(false);
   const [releaseName, setReleaseName] = useState('');
-  
+  const [search, setSearch] = useState('');
+
   const { data: releases = [], isLoading } = useReleases();
   const createRelease = useCreateRelease();
   const pushToGit = usePushToGit();
   const { toast } = useToast();
 
+  const filtered = useMemo(
+    () =>
+      search
+        ? releases.filter((r) => r.name.toLowerCase().includes(search.toLowerCase()))
+        : releases,
+    [releases, search],
+  );
+  const { visibleCount, sentinelRef, hasMore } = useInfiniteWindow(filtered.length);
+  const visible = filtered.slice(0, visibleCount);
+
   const handleCreateRelease = async () => {
     try {
-      await createRelease.mutateAsync({ name: releaseName || `Release v${releases.length + 1}.0` });
+      await createRelease.mutateAsync({
+        name: releaseName || `Release v${releases.length + 1}.0`,
+      });
       setShowNewRelease(false);
       setReleaseName('');
       toast('success', 'Release created successfully');
@@ -33,118 +67,126 @@ export default function AutomationsReleases() {
     }
   };
 
+  const columns: TableColumn<Release>[] = [
+    {
+      key: 'name',
+      label: 'Version / Name',
+      render: (release) => <span className="font-medium">{release.name}</span>,
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      render: (release) => <Tag>{release.status}</Tag>,
+    },
+    {
+      key: 'created',
+      label: 'Created',
+      align: 'right',
+      hideBelow: 'sm',
+      render: (release) => (
+        <span className="text-[var(--text-muted)] tabular-nums">
+          {new Date(release.createdAt).toLocaleString()}
+        </span>
+      ),
+    },
+  ];
+
   return (
-    <div className="flex flex-col h-full bg-bg">
-      {/* Header */}
-      <div className="px-6 py-4 border-b border-border bg-surface shrink-0 flex items-center justify-between">
-        <div>
-          <h1 className="text-lg font-bold text-text-main flex items-center gap-2">
-            <GitMerge className="w-4 h-4 text-accent" />
-            Releases
-          </h1>
-          <p className="text-xs text-text-muted mt-0.5">Manage workflow deployments and environments</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button 
-            onClick={handlePushToGit}
-            disabled={pushToGit.isPending}
-            className="flex items-center gap-2 px-3 py-1.5 border border-border text-text-muted text-sm rounded-lg hover:bg-surface hover:text-text-main transition-colors disabled:opacity-50"
-          >
-            {pushToGit.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Github className="w-4 h-4" />}
-            {pushToGit.isPending ? 'Pushing...' : 'Push to Git'}
-          </button>
-          
-          <button 
-            onClick={() => setShowNewRelease(true)}
-            className="flex items-center gap-2 px-4 py-1.5 bg-accent text-white text-sm font-medium rounded-lg hover:bg-accent/90 transition-colors"
-          >
-            <Plus className="w-4 h-4" /> Create Release
-          </button>
-        </div>
-      </div>
-
-      <div className="flex-1 overflow-auto p-6">
-        <div className="max-w-4xl mx-auto space-y-6">
-          
-          {showNewRelease && (
-            <div className="bg-surface border border-border rounded-xl p-6 shadow-sm">
-              <h3 className="text-base font-semibold text-text-main mb-4">Create New Release</h3>
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-text-muted mb-1">Release Name</label>
-                  <input
-                    type="text"
-                    value={releaseName}
-                    onChange={(e) => setReleaseName(e.target.value)}
-                    placeholder={`Release v${releases.length + 1}.0`}
-                    className="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text-main focus:outline-none focus:border-accent"
-                  />
-                </div>
-                <div className="flex gap-2 justify-end">
-                  <button 
-                    onClick={() => setShowNewRelease(false)}
-                    className="px-4 py-2 text-sm text-text-muted hover:bg-bg rounded-lg"
-                  >
-                    Cancel
-                  </button>
-                  <button 
-                    onClick={handleCreateRelease}
-                    disabled={createRelease.isPending}
-                    className="px-4 py-2 bg-accent text-white text-sm font-medium rounded-lg hover:bg-accent/90 disabled:opacity-50 flex items-center gap-2"
-                  >
-                    {createRelease.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-                    Save Release
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {isLoading ? (
-            <div className="flex justify-center p-12">
-              <Loader2 className="w-8 h-8 text-accent animate-spin" />
-            </div>
-          ) : releases.length === 0 && !showNewRelease ? null : (
-            <div className="bg-surface border border-border rounded-xl overflow-hidden">
-              <table className="w-full text-sm">
-                <thead className="bg-bg border-b border-border">
-                  <tr>
-                    <th className="text-left px-4 py-3 font-medium text-text-muted">Version / Name</th>
-                    <th className="text-left px-4 py-3 font-medium text-text-muted">Status</th>
-                    <th className="text-right px-4 py-3 font-medium text-text-muted">Created</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {releases.map((release) => (
-                    <tr key={release.id} className="hover:bg-bg/50">
-                      <td className="px-4 py-3 font-medium text-text-main flex items-center gap-2">
-                        <Play className="w-3.5 h-3.5 text-accent" />
-                        {release.name}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="px-2 py-0.5 rounded-full bg-green-500/10 text-green-400 text-xs font-medium border border-green-500/20">
-                          {release.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right text-text-muted">
-                        {new Date(release.createdAt).toLocaleString()}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4 flex gap-3">
-            <Info className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
-            <div>
-              <h3 className="text-sm font-medium text-blue-400">Environment Management</h3>
-              <p className="text-xs text-blue-400/80 mt-1">Enable environments in Project Settings to connect a Git repository. This will allow you to push and pull changes between different workspaces or self-hosted instances.</p>
-            </div>
+    <PageFrame
+      count={`${filtered.length} release${filtered.length === 1 ? '' : 's'}`}
+      search={
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search releases"
+          className="w-[118px] sm:w-[220px]"
+        />
+      }
+      mainAction={
+        <Button
+          variant="primary"
+          icon={<Plus className="w-4 h-4" aria-hidden />}
+          onClick={() => setShowNewRelease(true)}
+        >
+          <span className="hidden sm:inline">Create Release</span>
+          <span className="sm:hidden">Create</span>
+        </Button>
+      }
+      menuGroups={[
+        {
+          label: 'Data',
+          items: [
+            {
+              id: 'push-git',
+              label: pushToGit.isPending ? 'Pushing to Git…' : 'Push to Git',
+              icon: <Github className="w-4 h-4" aria-hidden />,
+              disabled: pushToGit.isPending,
+              onSelect: handlePushToGit,
+            },
+          ],
+        },
+      ]}
+      banner={
+        showNewRelease ? (
+          <div className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--sidebar-bg)] border-b border-[var(--border)]">
+            <TextField
+              autoFocus
+              value={releaseName}
+              onChange={(e) => setReleaseName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleCreateRelease();
+                if (e.key === 'Escape') setShowNewRelease(false);
+              }}
+              placeholder={`Release v${releases.length + 1}.0`}
+              aria-label="Release name"
+              className="max-w-[280px]"
+            />
+            <Button
+              variant="primary"
+              loading={createRelease.isPending}
+              onClick={handleCreateRelease}
+            >
+              Save Release
+            </Button>
+            <Button onClick={() => setShowNewRelease(false)}>Cancel</Button>
           </div>
-        </div>
-      </div>
-    </div>
+        ) : undefined
+      }
+    >
+      {isLoading ? (
+        <LoadingState label="Loading releases…" />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          title={search ? 'No releases match your search' : 'No releases yet'}
+          action={
+            search ? (
+              <Button onClick={() => setSearch('')}>Clear search</Button>
+            ) : (
+              <Button
+                variant="primary"
+                icon={<Plus className="w-4 h-4" aria-hidden />}
+                onClick={() => setShowNewRelease(true)}
+              >
+                Create Release
+              </Button>
+            )
+          }
+        />
+      ) : (
+        <DataTable
+          ariaLabel="Releases"
+          columns={columns}
+          rows={visible}
+          rowKey={(r) => r.id}
+          footer={
+            hasMore ? (
+              <div ref={sentinelRef} className="py-4 text-center text-caption text-[var(--text-muted)]">
+                Loading more…
+              </div>
+            ) : undefined
+          }
+        />
+      )}
+    </PageFrame>
   );
 }

@@ -2,21 +2,29 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  ChevronLeft, ChevronRight, Plus, Video, Phone, Users, Clock, Calendar as CalIcon,
-  X, MapPin, Trash2, Edit2, Download, ExternalLink, RefreshCw,
-  Search, Check, User, Sparkles, ChevronDown, CheckCircle2, AlertCircle,
-  Share2, Globe, Eye, List, Grid3X3, CalendarDays, CalendarRange, Filter,
-  Settings, Bell, Copy, CheckSquare, CalendarCheck2, ArrowRight, Tag,
-  Building, Mail, Link as LinkIcon, Briefcase
+  ChevronLeft, ChevronRight, Plus, Video, Clock, Calendar as CalIcon,
+  X, MapPin, Trash2, Edit2, User, Sparkles, CheckCircle2,
+  Share2, Globe, Link as LinkIcon, Tag as TagIcon,
 } from 'lucide-react';
-import { HeaderPortal } from '../../../components/layout/HeaderPortal';
-import { SlideOverPanel } from '../../../components/ui/SlideOverPanel';
-import { ConfirmDelete } from '../../../components/ui/ConfirmDelete';
+import {
+  PageFrame,
+  Button,
+  SearchInput,
+  TextField,
+  TextAreaField,
+  SelectField,
+  Checkbox,
+  SidePanel,
+  ConfirmDialog,
+  EmptyState,
+  Tag,
+} from '../../../components/shared';
+import { tagColorFor } from '../../../components/shared/panels';
+import { useInfiniteWindow } from '../../../hooks/useInfiniteWindow';
 import { useToast } from '../../../components/ui/Toast';
 import { apiClient } from '../../../lib/apiClient';
 import { saveAppointment, deleteAppointment, mergeCalendarAppointments } from '../../../lib/appointments';
 import type { Appointment } from '../../../types/business';
-import { AssistantLauncher } from '../../../components/assistant/AssistantLauncher';
 import { useWorkspaceConfig } from '../../../hooks/useWorkspaceConfig';
 
 // ─── Constants & Configurations ───────────────────────────────────────────────
@@ -31,60 +39,33 @@ const DAYS_FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satu
 
 export type CalendarViewType = 'month' | 'week' | 'day' | 'agenda' | 'year';
 
-// Category color palettes matching CRM design system
-const EVENT_PALETTES: Record<string, { bg: string; text: string; border: string; dot: string; label: string; icon: any }> = {
-  demo: {
-    bg: 'bg-emerald-500/10 dark:bg-emerald-500/15',
-    text: 'text-emerald-700 dark:text-emerald-300',
-    border: 'border-emerald-500/30',
-    dot: 'bg-emerald-500',
-    label: 'Product Demo',
-    icon: Sparkles,
-  },
-  meeting: {
-    bg: 'bg-blue-500/10 dark:bg-blue-500/15',
-    text: 'text-blue-700 dark:text-blue-300',
-    border: 'border-blue-500/30',
-    dot: 'bg-blue-500',
-    label: 'Strategy Session',
-    icon: Users,
-  },
-  video: {
-    bg: 'bg-purple-500/10 dark:bg-purple-500/15',
-    text: 'text-purple-700 dark:text-purple-300',
-    border: 'border-purple-500/30',
-    dot: 'bg-purple-500',
-    label: 'Virtual Meeting',
-    icon: Video,
-  },
-  calls: {
-    bg: 'bg-amber-500/10 dark:bg-amber-500/15',
-    text: 'text-amber-700 dark:text-amber-300',
-    border: 'border-amber-500/30',
-    dot: 'bg-amber-500',
-    label: 'Discovery Call',
-    icon: Phone,
-  },
-  tasks: {
-    bg: 'bg-zinc-500/10 dark:bg-zinc-500/15',
-    text: 'text-zinc-700 dark:text-zinc-300',
-    border: 'border-zinc-500/20',
-    dot: 'bg-zinc-400',
-    label: 'Internal Sync',
-    icon: Clock,
-  },
-  consultation: {
-    bg: 'bg-pink-500/10 dark:bg-pink-500/15',
-    text: 'text-pink-700 dark:text-pink-300',
-    border: 'border-pink-500/30',
-    dot: 'bg-pink-500',
-    label: 'Consultation',
-    icon: CalIcon,
-  },
+// Appointment categories. Color comes from the shared translucent
+// vibrant tag palette (Jack 2026-12-23 corrections 8-9): saturated hue
+// at low alpha so the backdrop shows through, matching colored text,
+// deterministic per category label — same formula as shared Tag.
+const EVENT_CATEGORIES: Record<string, { label: string }> = {
+  demo: { label: 'Product Demo' },
+  meeting: { label: 'Strategy Session' },
+  video: { label: 'Virtual Meeting' },
+  calls: { label: 'Discovery Call' },
+  tasks: { label: 'Internal Sync' },
+  consultation: { label: 'Consultation' },
 };
 
-function getPalette(type?: string) {
-  return EVENT_PALETTES[type || 'meeting'] || EVENT_PALETTES.meeting;
+function getCategory(type?: string) {
+  return EVENT_CATEGORIES[type || 'meeting'] || EVENT_CATEGORIES.meeting;
+}
+
+function eventTagStyle(type?: string): React.CSSProperties {
+  const hex = tagColorFor(getCategory(type).label);
+  return {
+    backgroundColor: `color-mix(in srgb, ${hex} var(--ds-tag-alpha), transparent)`,
+    color: `color-mix(in srgb, ${hex} var(--ds-tag-text-pct), var(--ds-tag-text-base))`,
+  };
+}
+
+function eventDotStyle(type?: string): React.CSSProperties {
+  return { backgroundColor: tagColorFor(getCategory(type).label) };
 }
 
 function formatDateKey(d: Date): string {
@@ -294,13 +275,13 @@ function computeDayColumnLayout(events: Appointment[], hourHeight: number = 60):
   return result;
 }
 
-// Form Row Helper matching CRM SlideOvers 1-to-1
+// Form row label, one type scale
 const FormRow = ({ label, icon: Icon, required, children }: any) => (
   <div className="space-y-1.5">
-    <label className="text-[12px] font-semibold text-text-main flex items-center gap-1.5">
+    <label className="text-caption font-medium text-[var(--text-muted)] flex items-center gap-1.5">
       {Icon && <Icon className="w-3.5 h-3.5 text-text-muted" />}
       {label}
-      {required && <span className="text-red-400">*</span>}
+      {required && <span className="text-[var(--ds-danger)]">*</span>}
     </label>
     {children}
   </div>
@@ -376,14 +357,14 @@ export default function CalendarSchedulePage() {
   const [contactSearch, setContactSearch] = useState('');
   const [contactDropOpen, setContactDropOpen] = useState(false);
   const contactRef = useRef<HTMLDivElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchWrapRef = useRef<HTMLSpanElement>(null);
 
   // Keyboard shortcut: ⌘K to focus search
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
-        searchInputRef.current?.focus();
+        searchWrapRef.current?.querySelector('input')?.focus();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -583,6 +564,32 @@ export default function CalendarSchedulePage() {
     return appointmentsByDate.get(formatDateKey(dayDetailDate)) || [];
   }, [dayDetailDate, appointmentsByDate]);
 
+  const agendaGroups = useMemo(
+    () =>
+      Array.from(appointmentsByDate.entries()).sort(([a], [b]) =>
+        a.localeCompare(b),
+      ),
+    [appointmentsByDate],
+  );
+  const {
+    visibleCount: agendaVisible,
+    sentinelRef: agendaSentinelRef,
+    hasMore: agendaHasMore,
+  } = useInfiniteWindow(agendaGroups.length, 14);
+
+  const copyBookingLink = async () => {
+    try {
+      const { data } = await apiClient.get('/workspaces');
+      const current = (data as any[]).find((w) => w.isCurrent) ?? (data as any[])[0];
+      if (!current?.id) throw new Error('No workspace found');
+      const url = `${window.location.origin}/book/${current.id}`;
+      await navigator.clipboard.writeText(url);
+      toast('success', 'Booking link copied!', url);
+    } catch {
+      toast('error', 'Could not copy booking link', 'Your workspace could not be loaded. Try again.');
+    }
+  };
+
   // ── Appointment Form Openers ──
   const openCreateAppointment = (dateStr?: string, timeStr?: string) => {
     setForm({
@@ -715,149 +722,96 @@ export default function CalendarSchedulePage() {
   };
 
   return (
-    <div className="flex flex-col h-full w-full relative bg-bg overflow-hidden z-0 select-none font-sans">
-      
-      {/* Full-tab frosted glass overlay matching CRM */}
-
-      {/* ── Top Header Search & Actions via HeaderPortal ─────────────────────── */}
-      <HeaderPortal>
-        <div className="flex items-center gap-3">
-          <div className="relative shadow-sm rounded-full flex items-center mr-2">
-            <Search className="w-4 h-4 absolute left-3 text-text-muted pointer-events-none" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              placeholder="Search Calendar"
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              className="pl-9 pr-8 py-1.5 w-[200px] sm:w-[220px] border border-border bg-surface-hover text-text-main rounded-full text-[13px] hover:border-primary/50 focus:outline-none focus:border-primary transition-all placeholder:text-text-muted"
-            />
-            {searchQuery ? (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="absolute right-3 text-text-muted hover:text-text-main transition-colors"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            ) : (
-              <span className="absolute right-2.5 text-[10px] font-medium text-text-muted/60 border border-border/60 rounded px-1 py-0.5 pointer-events-none">
-                ⌘K
-              </span>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={async () => {
-              try {
-                const { data } = await apiClient.get('/workspaces');
-                const current = (data as any[]).find((w) => w.isCurrent) ?? (data as any[])[0];
-                if (!current?.id) throw new Error('No workspace found');
-                const url = `${window.location.origin}/book/${current.id}`;
-                await navigator.clipboard.writeText(url);
-                toast('success', 'Booking link copied!', url);
-              } catch {
-                toast('error', 'Could not copy booking link', 'Your workspace could not be loaded. Try again.');
-              }
-            }}
-            className="btn-secondary flex items-center gap-1.5 text-xs"
-            title="Copy Public Booking Page Link"
-          >
-            <LinkIcon className="w-3.5 h-3.5 text-primary" /> Booking Link
-          </button>
-
-          <AssistantLauncher surface="calendar" label="Ask Stone AI" />
-          <button onClick={() => openCreateAppointment()} className="btn-secondary">
-            <Plus className="w-4 h-4" /> Add Event
-          </button>
-        </div>
-      </HeaderPortal>
-
-      {/* ── Action & Navigation Toolbar matching CRM ─────────────────────────── */}
-      <div className="px-6 sm:px-8 pt-5 pb-3 flex flex-wrap items-center justify-between gap-4 shrink-0 border-b border-border/40">
-        
-        {/* Left: View Switcher Tabs matching CRM Smart Tabs */}
-        <div className="flex items-center gap-1 bg-surface-hover/70 border border-border/60 rounded-lg p-1">
-          {[
-            { id: 'month', label: 'Month', icon: CalendarDays },
-            { id: 'week', label: 'Week', icon: CalendarRange },
-            { id: 'day', label: 'Day', icon: Clock },
-            { id: 'agenda', label: 'Agenda', icon: List },
-            { id: 'year', label: 'Year', icon: Grid3X3 },
-          ].map(tab => {
-            const Icon = tab.icon;
-            const isActive = view === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => handleSetView(tab.id as any)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-[13px] font-semibold transition-all ${
-                  isActive
-                    ? 'bg-surface text-text-main shadow-xs border border-border/60'
-                    : 'text-text-muted hover:text-text-main hover:bg-surface/50'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Right: Date title & Period Navigator */}
-        <div className="flex items-center gap-3">
-          <div className="text-right hidden sm:block">
-            <h2 className="text-[15px] font-bold text-text-main tracking-tight leading-none">
+    <PageFrame
+      tabs={[
+        { id: 'month', label: 'Month' },
+        { id: 'week', label: 'Week' },
+        { id: 'day', label: 'Day' },
+        { id: 'agenda', label: 'Agenda' },
+        { id: 'year', label: 'Year' },
+      ]}
+      activeTab={view}
+      onTabChange={(id) => handleSetView(id as CalendarViewType)}
+      count={`${filteredAppointments.length} appointment${filteredAppointments.length === 1 ? '' : 's'}`}
+      search={
+        <span ref={searchWrapRef} className="contents">
+          <SearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search calendar"
+            className="w-[140px] sm:w-[220px]"
+          />
+        </span>
+      }
+      mainAction={
+        <Button
+          variant="primary"
+          icon={<Plus className="w-4 h-4" aria-hidden />}
+          onClick={() => openCreateAppointment()}
+        >
+          Add Event
+        </Button>
+      }
+      menuGroups={[
+        {
+          label: 'Data',
+          items: [
+            {
+              id: 'booking-link',
+              label: 'Copy booking link',
+              icon: <LinkIcon className="w-4 h-4" aria-hidden />,
+              onSelect: copyBookingLink,
+            },
+          ],
+        },
+      ]}
+      banner={
+        <div className="shrink-0 flex items-center justify-between gap-2 px-3 sm:px-4 py-2 bg-[var(--sidebar-bg)]">
+          <div className="min-w-0">
+            <h2 className="text-body-lg font-semibold text-[var(--sidebar-text-main)] truncate leading-tight">
               {headerTitle}
             </h2>
-            <p className="text-[11px] text-text-muted font-medium mt-0.5">
+            <p className="text-caption text-[var(--sidebar-text-muted)] truncate">
               {dateRangeSubtitle}
             </p>
           </div>
-
-          {/* Period Navigator: < [ Today ] > */}
-          <div className="flex items-center bg-surface-hover border border-border rounded-[8px] p-0.5 shadow-sm">
-            <button
-              onClick={handlePrev}
-              className="p-1.5 rounded-[6px] text-text-muted hover:text-text-main hover:bg-surface transition-colors"
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Button
+              iconOnly
+              aria-label="Previous period"
               title="Previous"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              onClick={jumpToday}
-              className="px-3 py-1 text-[12px] font-semibold text-text-main hover:bg-surface rounded-[6px] transition-colors"
-            >
-              Today
-            </button>
-            <button
-              onClick={handleNext}
-              className="p-1.5 rounded-[6px] text-text-muted hover:text-text-main hover:bg-surface transition-colors"
+              icon={<ChevronLeft className="w-4 h-4" aria-hidden />}
+              onClick={handlePrev}
+            />
+            <Button onClick={jumpToday}>Today</Button>
+            <Button
+              iconOnly
+              aria-label="Next period"
               title="Next"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
+              icon={<ChevronRight className="w-4 h-4" aria-hidden />}
+              onClick={handleNext}
+            />
           </div>
         </div>
-      </div>
-
+      }
+    >
       {/* ── Main content: full-bleed flush to bars ────────── */}
-      <div className="flex-1 overflow-auto w-full bg-bg relative z-10 flex flex-col custom-scrollbar">
+      <div className="flex-1 overflow-auto w-full relative flex flex-col min-h-0 select-none">
 
         {/* ── 1. MONTH VIEW ───────────────────────────────────────────── */}
         {view === 'month' && (
           <div className="flex-1 flex flex-col min-h-full">
             {/* Weekday Header */}
-            <div className="grid grid-cols-7 border-b border-border/50 bg-surface/80 backdrop-blur-md sticky top-0 z-10">
+            <div className="grid grid-cols-7 bg-[var(--sidebar-bg)] sticky top-0 z-10">
               {DAYS_HEADER.map(d => (
-                <div key={d} className="py-2.5 px-3 text-[12px] font-semibold text-text-muted">
+                <div key={d} className="py-2.5 px-3 text-caption font-semibold uppercase tracking-[0.06em] text-[var(--sidebar-text-muted)]">
                   {d}
                 </div>
               ))}
             </div>
 
             {/* 7-Column Days Grid */}
-            <div className="grid grid-cols-7 divide-x divide-y divide-border/50 flex-1">
+            <div className="grid grid-cols-7 divide-x divide-y divide-[color-mix(in_srgb,var(--border)_55%,transparent)] flex-1">
               {monthGrid.map((cell, idx) => {
                 const dayEvents = appointmentsByDate.get(cell.dateStr) || [];
                 const isToday = cell.dateStr === todayStr;
@@ -867,42 +821,42 @@ export default function CalendarSchedulePage() {
                   <div
                     key={idx}
                     onClick={() => handleDayClick(cell.dateObj)}
-                    className={`min-h-[110px] sm:min-h-[125px] p-2 flex flex-col justify-between hover:bg-surface-hover/40 transition-all cursor-pointer group ${
-                      !cell.isCurrentMonth ? 'bg-surface/10 opacity-40' : 'bg-transparent'
-                    } ${isSelected ? 'ring-2 ring-primary bg-primary/5' : ''}`}
+                    className={`min-h-[110px] sm:min-h-[125px] p-2 flex flex-col justify-between hover:bg-[var(--surface-hover)] transition-colors cursor-pointer group ${
+                      !cell.isCurrentMonth ? 'opacity-40' : ''
+                    } ${isSelected ? 'shadow-[inset_0_0_0_2px_var(--text-main)]' : ''}`}
                   >
                     {/* Top: Day Number & Day schedule quick trigger */}
                     <div className="flex items-center justify-between mb-1.5">
                       <span
-                        className={`text-[12px] font-bold w-6 h-6 rounded-full flex items-center justify-center transition-all ${
+                        className={`text-caption w-6 h-6 rounded-full flex items-center justify-center ${
                           isToday
-                            ? 'bg-primary text-white shadow-sm font-bold'
+                            ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] font-semibold'
                             : cell.isCurrentMonth
-                            ? 'text-text-main group-hover:text-primary'
-                            : 'text-text-muted'
+                            ? 'text-[var(--text-main)] font-medium'
+                            : 'text-[var(--text-muted)]'
                         }`}
                       >
                         {cell.day}
                       </span>
 
                       {/* Hover Add Button */}
-                      <button
-                        type="button"
+                      <Button
+                        iconOnly
+                        aria-label="Add event to this day"
+                        title="Add event to this day"
+                        icon={<Plus className="w-4 h-4" aria-hidden />}
+                        className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 w-6 h-6"
                         onClick={(e) => {
                           e.stopPropagation();
                           openCreateAppointment(cell.dateStr, '10:00');
                         }}
-                        className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-surface text-text-muted hover:text-text-main transition-opacity"
-                        title="Add event to this day"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
+                      />
                     </div>
 
                     {/* Event Pills List inside Cell */}
                     <div className="space-y-1 flex-1 overflow-hidden">
                       {dayEvents.slice(0, 3).map(apt => {
-                        const palette = getPalette(apt.type);
+                        const category = getCategory(apt.type);
                         const s = new Date(apt.startTime);
 
                         return (
@@ -912,13 +866,15 @@ export default function CalendarSchedulePage() {
                               e.stopPropagation();
                               openEditAppointment(apt);
                             }}
-                            className={`px-2 py-1 rounded-[6px] border text-[11px] font-semibold flex items-center justify-between gap-1 truncate transition-all hover:scale-[1.01] shadow-2xs ${palette.bg} ${palette.border} ${palette.text}`}
+                            style={eventTagStyle(apt.type)}
+                            className="px-2 py-1 rounded-[var(--radius-control)] text-caption font-medium flex items-center justify-between gap-1 truncate cursor-pointer"
+                            title={category.label}
                           >
                             <div className="flex items-center gap-1.5 min-w-0 truncate">
-                              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${palette.dot}`} />
+                              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={eventDotStyle(apt.type)} />
                               <span className="truncate">{apt.title}</span>
                             </div>
-                            <span className="text-[10px] font-medium opacity-80 shrink-0 ml-1">
+                            <span className="text-caption opacity-80 shrink-0 ml-1 tabular-nums">
                               {fmtTime(s)}
                             </span>
                           </div>
@@ -926,15 +882,15 @@ export default function CalendarSchedulePage() {
                       })}
 
                       {dayEvents.length > 3 && (
-                        <button
+                        <Button
+                          className="h-6 px-2 text-caption self-start"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleDayClick(cell.dateObj);
                           }}
-                          className="text-[11px] font-semibold text-primary block px-1 pt-0.5 hover:underline"
                         >
-                          +{dayEvents.length - 3} more...
-                        </button>
+                          +{dayEvents.length - 3} more
+                        </Button>
                       )}
                     </div>
                   </div>
@@ -948,15 +904,15 @@ export default function CalendarSchedulePage() {
         {view === 'week' && (
           <div className="flex-1 flex flex-col min-h-0 bg-bg select-none">
             {/* Sticky Week Header */}
-            <div className="flex border-b border-border/60 bg-surface/90 backdrop-blur-md sticky top-0 z-20 shadow-xs">
+            <div className="flex bg-[var(--sidebar-bg)] sticky top-0 z-20">
               {/* Timezone Gutter */}
-              <div className="w-16 shrink-0 py-3 px-2 flex flex-col items-center justify-center border-r border-border/50 text-[10px] font-bold text-text-muted/70 uppercase tracking-wider">
-                <Clock className="w-3.5 h-3.5 text-text-muted mb-0.5" />
+              <div className="w-16 shrink-0 py-3 px-2 flex flex-col items-center justify-center text-caption font-semibold text-[var(--sidebar-text-muted)] uppercase tracking-[0.06em]">
+                <Clock className="w-4 h-4 mb-0.5" aria-hidden />
                 <span>GMT</span>
               </div>
 
               {/* 7 Day Columns Header */}
-              <div className="flex-1 grid grid-cols-7 divide-x divide-border/50">
+              <div className="flex-1 grid grid-cols-7">
                 {weekDays.map(d => {
                   const isToday = d.dateStr === todayStr;
                   const dayEventsCount = (appointmentsByDate.get(d.dateStr) || []).length;
@@ -965,25 +921,27 @@ export default function CalendarSchedulePage() {
                     <div
                       key={d.dateStr}
                       onClick={() => handleDayClick(d.dateObj)}
-                      className={`py-2.5 px-2 text-center cursor-pointer transition-all hover:bg-surface-hover/60 group ${
-                        isToday ? 'bg-primary/5' : ''
-                      }`}
+                      className="py-2.5 px-2 text-center cursor-pointer group"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Open ${d.dayName} ${d.dayNum} schedule`}
+                      onKeyDown={(e) => { if (e.key === 'Enter') handleDayClick(d.dateObj); }}
                     >
-                      <div className={`text-[11px] font-bold uppercase tracking-wider ${
-                        isToday ? 'text-primary' : 'text-text-muted group-hover:text-text-main'
+                      <div className={`text-caption font-semibold uppercase tracking-[0.06em] ${
+                        isToday ? 'text-[var(--sidebar-text-main)]' : 'text-[var(--sidebar-text-muted)] group-hover:text-[var(--sidebar-text-main)]'
                       }`}>
                         {d.dayName}
                       </div>
                       <div className="flex items-center justify-center gap-1.5 mt-1">
-                        <div className={`text-[13px] font-extrabold w-7 h-7 rounded-full flex items-center justify-center transition-transform group-hover:scale-105 ${
+                        <div className={`text-body w-7 h-7 rounded-full flex items-center justify-center ${
                           isToday
-                            ? 'bg-primary text-white shadow-sm ring-2 ring-primary/20'
-                            : 'text-text-main group-hover:bg-surface-hover'
+                            ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] font-semibold'
+                            : 'text-[var(--sidebar-text-main)] font-medium'
                         }`}>
                           {d.dayNum}
                         </div>
                         {dayEventsCount > 0 && (
-                          <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-surface-hover text-text-muted border border-border/60">
+                          <span className="hidden sm:inline-block text-caption text-[var(--sidebar-text-muted)] tabular-nums">
                             {dayEventsCount}
                           </span>
                         )}
@@ -1000,14 +958,14 @@ export default function CalendarSchedulePage() {
               className="flex-1 overflow-y-auto overflow-x-hidden relative custom-scrollbar flex"
             >
               {/* Left Time Label Column */}
-              <div className="w-16 shrink-0 border-r border-border/50 bg-surface/30 relative select-none" style={{ height: '1440px' }}>
+              <div className="w-16 shrink-0 border-r border-[color-mix(in_srgb,var(--border)_55%,transparent)] relative select-none" style={{ height: '1440px' }}>
                 {Array.from({ length: 24 }).map((_, hour) => {
                   if (hour === 0) return null;
                   const hourFormatted = `${hour % 12 === 0 ? 12 : hour % 12} ${hour >= 12 ? 'PM' : 'AM'}`;
                   return (
                     <div
                       key={hour}
-                      className="absolute right-2.5 text-[10px] font-semibold text-text-muted/80 -translate-y-1/2"
+                      className="absolute right-2.5 text-caption text-[var(--text-muted)] -translate-y-1/2 tabular-nums"
                       style={{ top: `${hour * 60}px` }}
                     >
                       {hourFormatted}
@@ -1017,17 +975,17 @@ export default function CalendarSchedulePage() {
               </div>
 
               {/* 7 Vertical Day Columns Container */}
-              <div className="flex-1 grid grid-cols-7 divide-x divide-border/40 relative" style={{ height: '1440px' }}>
+              <div className="flex-1 grid grid-cols-7 divide-x divide-[color-mix(in_srgb,var(--border)_55%,transparent)] relative" style={{ height: '1440px' }}>
                 {/* Background Hour & Half-Hour Gridlines across all 7 days */}
                 <div className="absolute inset-0 pointer-events-none flex flex-col">
                   {Array.from({ length: 24 }).map((_, hour) => (
                     <div
                       key={hour}
-                      className="relative border-t border-border/40"
+                      className="relative border-t border-[color-mix(in_srgb,var(--border)_55%,transparent)]"
                       style={{ height: '60px' }}
                     >
                       {/* 30-minute subtle dashed divider line */}
-                      <div className="absolute top-[30px] left-0 right-0 border-t border-dashed border-border/20" />
+                      <div className="absolute top-[30px] left-0 right-0 border-t border-dashed border-[color-mix(in_srgb,var(--border)_35%,transparent)]" />
                     </div>
                   ))}
                 </div>
@@ -1042,8 +1000,8 @@ export default function CalendarSchedulePage() {
                     <div
                       key={d.dateStr}
                       onClick={(e) => handleColumnClick(d.dateStr, e)}
-                      className={`relative h-[1440px] cursor-pointer transition-colors group ${
-                        isToday ? 'bg-primary/[0.02]' : 'hover:bg-surface-hover/10'
+                      className={`relative h-[1440px] cursor-pointer group ${
+                        isToday ? '' : 'hover:bg-[var(--surface-hover)]'
                       }`}
                     >
                       {/* Red Current Time Line if Today */}
@@ -1052,15 +1010,14 @@ export default function CalendarSchedulePage() {
                           className="absolute left-0 right-0 z-20 pointer-events-none flex items-center -translate-y-1/2"
                           style={{ top: `${currentTimeMinutes}px` }}
                         >
-                          <div className="w-2.5 h-2.5 -ml-1.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]" />
-                          <div className="flex-1 h-[2px] bg-red-500 shadow-xs" />
+                          <div className="w-2.5 h-2.5 -ml-1.5 rounded-full" style={{ backgroundColor: 'var(--ds-danger)' }} />
+                          <div className="flex-1 h-[2px]" style={{ backgroundColor: 'var(--ds-danger)' }} />
                         </div>
                       )}
 
                       {/* Positioned Event Cards */}
                       {layoutEvents.map(lev => {
                         const apt = lev.appointment;
-                        const palette = getPalette(apt.type);
                         const s = new Date(apt.startTime);
                         const e = new Date(apt.endTime || s);
                         const isShort = lev.height < 40;
@@ -1073,35 +1030,29 @@ export default function CalendarSchedulePage() {
                               ev.stopPropagation();
                               openEditAppointment(apt);
                             }}
-                            style={{
-                              top: `${lev.top}px`,
-                              height: `${lev.height}px`,
-                              left: `${lev.leftPercent}%`,
-                              width: `calc(${lev.widthPercent}% - 3px)`,
-                              zIndex: lev.zIndex,
-                            }}
-                            className={`absolute rounded-md border p-1.5 overflow-hidden transition-all duration-150 cursor-pointer shadow-2xs hover:shadow-md hover:scale-[1.01] hover:z-30 flex flex-col justify-between ${palette.bg} ${palette.border} ${palette.text}`}
+                            className="absolute rounded-[var(--radius-control)] p-1.5 overflow-hidden cursor-pointer hover:z-30 flex flex-col justify-between"
+                            style={{ ...eventTagStyle(apt.type), top: `${lev.top}px`, height: `${lev.height}px`, left: `${lev.leftPercent}%`, width: `calc(${lev.widthPercent}% - 3px)`, zIndex: lev.zIndex }}
                             title={`${apt.title} (${fmtTimeRange(s, e)})`}
                           >
                             <div className="min-w-0 flex-1">
                               {/* Event Header */}
                               <div className="flex items-center gap-1 min-w-0">
-                                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${palette.dot}`} />
-                                <span className="text-[11px] font-bold text-text-main truncate leading-tight">
+                                <span className="w-1.5 h-1.5 rounded-full shrink-0" style={eventDotStyle(apt.type)} />
+                                <span className="text-caption font-semibold truncate leading-tight">
                                   {apt.title}
                                 </span>
                               </div>
 
                               {/* Time & Details if height allows */}
                               {!isTiny && (
-                                <div className="text-[10px] opacity-85 font-medium truncate mt-0.5 flex items-center gap-1">
+                                <div className="text-caption opacity-85 truncate mt-0.5 flex items-center gap-1 tabular-nums">
                                   <Clock className="w-2.5 h-2.5 shrink-0 opacity-70" />
                                   <span>{fmtTimeRange(s, e)}</span>
                                 </div>
                               )}
 
                               {!isShort && apt.location && (
-                                <div className="text-[9px] opacity-75 truncate mt-0.5 flex items-center gap-1">
+                                <div className="text-caption opacity-75 truncate mt-0.5 flex items-center gap-1">
                                   <MapPin className="w-2.5 h-2.5 shrink-0 opacity-70" />
                                   <span>{apt.location}</span>
                                 </div>
@@ -1120,41 +1071,27 @@ export default function CalendarSchedulePage() {
 
         {/* ── 3. DAY VIEW ─────────────────────────────────────────────── */}
         {view === 'day' && (
-          <div className="flex-1 flex flex-col min-h-full divide-y divide-border/50">
-            {/* Daily summary stats bar */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 bg-surface/40">
-              <div className="p-3 rounded-[8px] border border-border bg-surface/60">
-                <div className="text-[11px] font-bold text-text-muted uppercase tracking-wider">Scheduled Events</div>
-                <div className="text-xl font-bold text-text-main mt-0.5">
-                  {(appointmentsByDate.get(formatDateKey(currentDate)) || []).length} events
-                </div>
-              </div>
-              <div className="p-3 rounded-[8px] border border-border bg-surface/60">
-                <div className="text-[11px] font-bold text-text-muted uppercase tracking-wider">Total Duration</div>
-                <div className="text-xl font-bold text-text-main mt-0.5">
-                  {(appointmentsByDate.get(formatDateKey(currentDate)) || []).reduce((acc, a) => {
-                    const s = new Date(a.startTime).getTime();
-                    const e = new Date(a.endTime || a.startTime).getTime();
-                    return acc + Math.round((e - s) / 60000);
-                  }, 0)} mins
-                </div>
-              </div>
-              <div className="p-3 rounded-[8px] border border-border bg-surface/60 flex items-center justify-between">
-                <div>
-                  <div className="text-[11px] font-bold text-text-muted uppercase tracking-wider">Quick Schedule</div>
-                  <div className="text-[13px] font-semibold text-text-main mt-0.5">Book this date</div>
-                </div>
-                <button
-                  onClick={() => openCreateAppointment(formatDateKey(currentDate))}
-                  className="btn-secondary text-xs"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Book Slot
-                </button>
-              </div>
+          <div className="flex-1 flex flex-col min-h-full">
+            <div className="flex items-center justify-between gap-2 px-3 sm:px-4 py-2 bg-[var(--sidebar-bg)]">
+              <span className="text-body text-[var(--sidebar-text-main)] tabular-nums">
+                {(appointmentsByDate.get(formatDateKey(currentDate)) || []).length} events
+                {' · '}
+                {(appointmentsByDate.get(formatDateKey(currentDate)) || []).reduce((acc, a) => {
+                  const s = new Date(a.startTime).getTime();
+                  const e = new Date(a.endTime || a.startTime).getTime();
+                  return acc + Math.round((e - s) / 60000);
+                }, 0)} mins
+              </span>
+              <Button
+                icon={<Plus className="w-4 h-4" aria-hidden />}
+                onClick={() => openCreateAppointment(formatDateKey(currentDate))}
+              >
+                Book Slot
+              </Button>
             </div>
 
             {/* 24-Hour Timeline */}
-            <div className="divide-y divide-border/50 flex-1 overflow-y-auto custom-scrollbar">
+            <div className="divide-y divide-[color-mix(in_srgb,var(--border)_55%,transparent)] flex-1 overflow-y-auto">
               {Array.from({ length: 14 }).map((_, i) => {
                 const hour = i + 7; // 7 AM to 8 PM
                 const hourFormatted = `${hour % 12 === 0 ? 12 : hour % 12}:00 ${hour >= 12 ? 'PM' : 'AM'}`;
@@ -1166,8 +1103,8 @@ export default function CalendarSchedulePage() {
                 });
 
                 return (
-                  <div key={hour} className="flex min-h-[68px] hover:bg-surface-hover/20 transition-colors">
-                    <div className="w-24 p-3 text-[11px] font-semibold text-text-muted border-r border-border/50 bg-surface/20 shrink-0">
+                  <div key={hour} className="flex min-h-[68px] hover:bg-[var(--surface-hover)] transition-colors">
+                    <div className="w-24 p-3 text-caption font-medium text-[var(--text-muted)] border-r border-[color-mix(in_srgb,var(--border)_55%,transparent)] shrink-0 tabular-nums">
                       {hourFormatted}
                     </div>
 
@@ -1176,7 +1113,7 @@ export default function CalendarSchedulePage() {
                       className="flex-1 p-2 flex flex-col gap-2 cursor-pointer"
                     >
                       {dayEvents.map(apt => {
-                        const palette = getPalette(apt.type);
+                        const category = getCategory(apt.type);
                         const s = new Date(apt.startTime);
                         const e = new Date(apt.endTime || s);
 
@@ -1187,17 +1124,16 @@ export default function CalendarSchedulePage() {
                               ev.stopPropagation();
                               openEditAppointment(apt);
                             }}
-                            className={`p-3 rounded-[8px] border flex flex-wrap items-center justify-between gap-3 transition-all hover:scale-[1.005] shadow-xs ${palette.bg} ${palette.border} ${palette.text}`}
+                            style={eventTagStyle(apt.type)}
+                            className="p-3 rounded-[var(--radius-panel)] flex flex-wrap items-center justify-between gap-3 cursor-pointer"
                           >
                             <div className="space-y-1">
                               <div className="flex items-center gap-2">
-                                <span className={`w-2 h-2 rounded-full shrink-0 ${palette.dot}`} />
-                                <span className="text-[13px] font-bold text-text-main">{apt.title}</span>
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border border-current opacity-80 uppercase">
-                                  {palette.label}
-                                </span>
+                                <span className="w-2 h-2 rounded-full shrink-0" style={eventDotStyle(apt.type)} />
+                                <span className="text-body font-semibold">{apt.title}</span>
+                                <Tag>{category.label}</Tag>
                               </div>
-                              <div className="flex flex-wrap items-center gap-3 text-[11px] opacity-80">
+                              <div className="flex flex-wrap items-center gap-3 text-caption opacity-90">
                                 <span className="flex items-center gap-1 font-semibold">
                                   <Clock className="w-3 h-3" />
                                   {fmtTimeRange(s, e)}
@@ -1216,7 +1152,7 @@ export default function CalendarSchedulePage() {
                                 )}
                               </div>
                               {apt.description && (
-                                <p className="text-[12px] text-text-muted font-normal pt-1 max-w-xl line-clamp-1">
+                                <p className="text-caption pt-1 max-w-xl line-clamp-1 opacity-90">
                                   {apt.description}
                                 </p>
                               )}
@@ -1224,27 +1160,30 @@ export default function CalendarSchedulePage() {
 
                             <div className="flex items-center gap-2">
                               {apt.location?.toLowerCase().includes('http') || apt.location?.toLowerCase().includes('meet') || apt.location?.toLowerCase().includes('zoom') ? (
-                                <a
-                                  href={apt.location.startsWith('http') ? apt.location : `https://${apt.location}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={ev => ev.stopPropagation()}
-                                  className="h-7 px-2.5 rounded-[6px] bg-primary text-white text-[11px] font-semibold flex items-center gap-1 shadow-2xs hover:bg-primary-hover transition-colors"
+                                <Button
+                                  icon={<Video className="w-4 h-4" aria-hidden />}
+                                  onClick={(ev) => {
+                                    ev.stopPropagation();
+                                    window.open(
+                                      apt.location!.startsWith('http') ? apt.location! : `https://${apt.location}`,
+                                      '_blank',
+                                      'noopener,noreferrer',
+                                    );
+                                  }}
                                 >
-                                  <Video className="w-3 h-3" />
                                   Join Call
-                                </a>
+                                </Button>
                               ) : null}
-                              <button
+                              <Button
+                                iconOnly
+                                aria-label="Edit event"
+                                title="Edit Event"
+                                icon={<Edit2 className="w-4 h-4" aria-hidden />}
                                 onClick={(ev) => {
                                   ev.stopPropagation();
                                   openEditAppointment(apt);
                                 }}
-                                className="p-1.5 rounded-[6px] hover:bg-surface border border-border/60 text-text-muted hover:text-text-main transition-colors"
-                                title="Edit Event"
-                              >
-                                <Edit2 className="w-3.5 h-3.5" />
-                              </button>
+                              />
                             </div>
                           </div>
                         );
@@ -1261,46 +1200,46 @@ export default function CalendarSchedulePage() {
         {view === 'agenda' && (
           <div className="flex-1 flex flex-col min-h-full">
             {filteredAppointments.length === 0 ? (
-              <div className="p-12 text-center space-y-3 my-auto">
-                <div className="w-12 h-12 rounded-full bg-surface border border-border mx-auto flex items-center justify-center text-text-muted">
-                  <CalIcon className="w-6 h-6" />
-                </div>
-                <div className="text-base font-bold text-text-main">No events scheduled</div>
-                <p className="text-xs text-text-muted max-w-sm mx-auto">
-                  There are no events matching your search. Click below to schedule a new meeting or event.
-                </p>
-                <button
-                  onClick={() => openCreateAppointment()}
-                  className="btn-secondary inline-flex items-center gap-1.5"
-                >
-                  <Plus className="w-4 h-4" /> Add Event
-                </button>
-                
-              </div>
+              <EmptyState
+                title={searchQuery ? 'No events match your search' : 'No events scheduled'}
+                action={
+                  searchQuery ? (
+                    <Button onClick={() => setSearchQuery('')}>Clear search</Button>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      icon={<Plus className="w-4 h-4" aria-hidden />}
+                      onClick={() => openCreateAppointment()}
+                    >
+                      Add Event
+                    </Button>
+                  )
+                }
+              />
             ) : (
-              <div className="divide-y divide-border/50">
-                {Array.from(appointmentsByDate.entries())
-                  .sort(([a], [b]) => a.localeCompare(b))
-                  .map(([dateKey, events]) => {
+              <div className="divide-y divide-[color-mix(in_srgb,var(--border)_55%,transparent)]">
+                {agendaGroups.slice(0, agendaVisible).map(([dateKey, events]) => {
                     const dateObj = parseLocalDateAndTime(dateKey);
                     const isToday = dateKey === todayStr;
 
                     return (
                       <div key={dateKey} className="p-4 sm:p-5 space-y-3">
                         <div className="flex items-center gap-2">
-                          <span className={`text-[12px] font-bold px-2.5 py-0.5 rounded-[6px] ${
-                            isToday ? 'bg-primary text-white' : 'bg-surface border border-border text-text-main'
-                          }`}>
-                            {isToday ? 'Today' : DAYS_FULL[dateObj.getDay() === 0 ? 6 : dateObj.getDay() - 1]}
-                          </span>
-                          <span className="text-[13px] font-bold text-text-muted">
+                          {isToday ? (
+                            <Tag>Today</Tag>
+                          ) : (
+                            <span className="text-body font-semibold text-[var(--text-main)]">
+                              {DAYS_FULL[dateObj.getDay() === 0 ? 6 : dateObj.getDay() - 1]}
+                            </span>
+                          )}
+                          <span className="text-body text-[var(--text-muted)]">
                             {MONTHS_FULL[dateObj.getMonth()]} {dateObj.getDate()}, {dateObj.getFullYear()}
                           </span>
                         </div>
 
-                        <div className="space-y-2 pl-2">
+                        <div className="space-y-2">
                           {events.map(apt => {
-                            const palette = getPalette(apt.type);
+                            const category = getCategory(apt.type);
                             const s = new Date(apt.startTime);
                             const e = new Date(apt.endTime || s);
 
@@ -1308,54 +1247,46 @@ export default function CalendarSchedulePage() {
                               <div
                                 key={apt.id}
                                 onClick={() => openEditAppointment(apt)}
-                                className={`p-3.5 rounded-[8px] border flex flex-wrap items-center justify-between gap-4 cursor-pointer transition-all hover:scale-[1.005] shadow-xs ${palette.bg} ${palette.border} ${palette.text}`}
+                                style={eventTagStyle(apt.type)}
+                                className="p-3.5 rounded-[var(--radius-panel)] flex flex-wrap items-center justify-between gap-4 cursor-pointer"
                               >
-                                <div className="flex items-start gap-3">
-                                  <div className="p-2 rounded-[6px] bg-surface border border-border/50 text-text-main shrink-0 mt-0.5">
-                                    <Clock className="w-4 h-4 text-primary" />
+                                <div className="space-y-1 min-w-0">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-body-lg font-semibold">{apt.title}</span>
+                                    <Tag>{category.label}</Tag>
                                   </div>
-                                  <div className="space-y-1">
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-[14px] font-bold text-text-main">{apt.title}</span>
-                                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border border-current uppercase">
-                                        {palette.label}
+                                  <div className="flex flex-wrap items-center gap-3 text-caption opacity-90">
+                                    <span className="font-medium tabular-nums">{fmtTimeRange(s, e)}</span>
+                                    {apt.location && (
+                                      <span className="flex items-center gap-1">
+                                        <MapPin className="w-3.5 h-3.5" aria-hidden />
+                                        {apt.location}
                                       </span>
-                                    </div>
-                                    <div className="flex flex-wrap items-center gap-3 text-[11px] opacity-85">
-                                      <span className="font-semibold">{fmtTimeRange(s, e)}</span>
-                                      {apt.location && (
-                                        <span className="flex items-center gap-1">
-                                          <MapPin className="w-3 h-3" />
-                                          {apt.location}
-                                        </span>
-                                      )}
-                                      {apt.contact && (
-                                        <span className="flex items-center gap-1 font-medium">
-                                          <User className="w-3 h-3" />
-                                          {apt.contact.firstName} {apt.contact.lastName}
-                                        </span>
-                                      )}
-                                    </div>
-                                    {apt.description && (
-                                      <p className="text-[12px] text-text-muted font-normal max-w-xl line-clamp-1">
-                                        {apt.description}
-                                      </p>
+                                    )}
+                                    {apt.contact && (
+                                      <span className="flex items-center gap-1">
+                                        <User className="w-3.5 h-3.5" aria-hidden />
+                                        {apt.contact.firstName} {apt.contact.lastName}
+                                      </span>
                                     )}
                                   </div>
+                                  {apt.description && (
+                                    <p className="text-caption max-w-xl line-clamp-1 opacity-90">
+                                      {apt.description}
+                                    </p>
+                                  )}
                                 </div>
 
-                                <div className="flex items-center gap-2">
-                                  <button
-                                    onClick={(ev) => {
-                                      ev.stopPropagation();
-                                      openEditAppointment(apt);
-                                    }}
-                                    className="p-1.5 rounded-[6px] hover:bg-surface border border-border text-text-muted hover:text-text-main transition-colors"
-                                    title="Edit Event"
-                                  >
-                                    <Edit2 className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
+                                <Button
+                                  iconOnly
+                                  aria-label="Edit event"
+                                  title="Edit Event"
+                                  icon={<Edit2 className="w-4 h-4" aria-hidden />}
+                                  onClick={(ev) => {
+                                    ev.stopPropagation();
+                                    openEditAppointment(apt);
+                                  }}
+                                />
                               </div>
                             );
                           })}
@@ -1363,6 +1294,14 @@ export default function CalendarSchedulePage() {
                       </div>
                     );
                   })}
+                {agendaHasMore && (
+                  <div
+                    ref={agendaSentinelRef}
+                    className="py-4 text-center text-caption text-[var(--text-muted)]"
+                  >
+                    Loading more…
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -1370,7 +1309,7 @@ export default function CalendarSchedulePage() {
 
         {/* ── 5. YEAR VIEW ────────────────────────────────────────────── */}
         {view === 'year' && (
-          <div className="p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 overflow-y-auto custom-scrollbar">
+          <div className="p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 overflow-y-auto">
             {Array.from({ length: 12 }).map((_, mIdx) => {
               const miniGrid = getMonthGrid(year, mIdx);
               const isCurrentMonth = todayObj.getFullYear() === year && todayObj.getMonth() === mIdx;
@@ -1378,32 +1317,30 @@ export default function CalendarSchedulePage() {
               return (
                 <div
                   key={mIdx}
-                  className={`p-3.5 rounded-[8px] border bg-surface/30 shadow-sm transition-colors hover:border-primary/50 ${
-                    isCurrentMonth ? 'border-primary/50 bg-primary/5' : 'border-border'
+                  className={`p-3.5 rounded-[var(--radius-panel)] border bg-[var(--surface)] ${
+                    isCurrentMonth ? 'border-[var(--text-muted)]' : 'border-[var(--border)]'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-2">
-                    <button
+                    <Button
+                      className="px-2 font-semibold"
                       onClick={() => {
                         const d = new Date(currentDate);
                         d.setMonth(mIdx);
                         setCurrentDate(d);
-                        setView('month');
+                        handleSetView('month');
                       }}
-                      className="text-[13px] font-bold text-text-main hover:text-primary transition-colors text-left"
                     >
                       {MONTHS_FULL[mIdx]}
-                    </button>
+                    </Button>
                     {isCurrentMonth && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-[4px] bg-primary/20 text-primary">
-                        Current
-                      </span>
+                      <Tag>Current</Tag>
                     )}
                   </div>
 
                   <div className="grid grid-cols-7 text-center mb-1">
                     {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-                      <span key={i} className="text-[10px] font-bold text-text-muted">
+                      <span key={i} className="text-caption font-medium text-[var(--text-muted)]">
                         {d}
                       </span>
                     ))}
@@ -1415,22 +1352,20 @@ export default function CalendarSchedulePage() {
                       const isToday = cell.dateStr === todayStr;
 
                       return (
-                        <button
+                        <Button
                           key={cIdx}
+                          aria-label={`${MONTHS_FULL[mIdx]} ${cell.day}`}
+                          disabled={!cell.isCurrentMonth}
                           onClick={() => handleDayClick(cell.dateObj)}
-                          className={`w-6 h-6 mx-auto rounded-full flex flex-col items-center justify-center text-[10px] font-semibold transition-all relative ${
-                            isToday
-                              ? 'bg-primary text-white font-bold'
-                              : cell.isCurrentMonth
-                              ? 'text-text-main hover:bg-surface-hover'
-                              : 'text-text-muted/30 pointer-events-none'
-                          }`}
+                          className={`w-7 h-7 mx-auto px-0 rounded-full text-caption relative ${
+                            isToday ? 'font-semibold shadow-[inset_0_0_0_2px_var(--text-main)]' : 'font-medium'
+                          } ${!cell.isCurrentMonth ? 'opacity-35' : ''}`}
                         >
                           <span>{cell.day}</span>
                           {hasEvents && !isToday && (
-                            <span className="w-1 h-1 rounded-full bg-primary absolute bottom-0.5" />
+                            <span className="w-1 h-1 rounded-full absolute bottom-0.5" style={{ backgroundColor: 'var(--text-main)' }} />
                           )}
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>
@@ -1442,44 +1377,39 @@ export default function CalendarSchedulePage() {
 
       </div>
 
-      {/* ── 6. DAY SCHEDULE DRAWER (Built using SlideOverPanel matching CRM) ──── */}
-      <SlideOverPanel
-        isOpen={Boolean(dayDetailDate)}
+      {/* ── 6. DAY SCHEDULE PANEL ──── */}
+      <SidePanel
+        open={Boolean(dayDetailDate)}
         onClose={() => setDayDetailDate(null)}
         title={dayDetailDate ? `Schedule — ${DAYS_FULL[dayDetailDate.getDay() === 0 ? 6 : dayDetailDate.getDay() - 1]}, ${MONTHS_FULL[dayDetailDate.getMonth()]} ${dayDetailDate.getDate()}` : 'Day Schedule'}
-        width="w-[500px]"
+        width={500}
         footer={
-          <div className="flex items-center justify-between w-full">
-            <button
-              type="button"
+          <>
+            <Button
+              variant="primary"
+              icon={<Plus className="w-4 h-4" aria-hidden />}
               onClick={() => openCreateAppointment(formatDateKey(dayDetailDate!))}
-              className="px-4 py-2 bg-primary text-white rounded-[6px] text-[13px] font-semibold hover:opacity-90 transition-opacity shadow-sm flex items-center gap-1.5"
+              className="mr-auto"
             >
-              <Plus className="w-4 h-4" /> Add Appointment
-            </button>
-            <button
-              type="button"
-              onClick={() => setDayDetailDate(null)}
-              className="px-4 py-2 rounded-[6px] text-[13px] font-semibold text-text-main border border-border hover:bg-surface-hover transition-colors"
-            >
-              Close
-            </button>
-          </div>
+              Add Appointment
+            </Button>
+            <Button onClick={() => setDayDetailDate(null)}>Close</Button>
+          </>
         }
       >
         {dayDetailDate && (
-          <div className="space-y-4 pb-4">
+          <div className="space-y-4">
             {/* Quick summary card */}
-            <div className="p-3.5 rounded-[6px] bg-surface-hover border border-border flex items-center justify-between">
+            <div className="flex items-center justify-between">
               <div>
-                <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider block">
+                <span className="text-caption font-medium text-[var(--text-muted)] block">
                   {formatDateKey(dayDetailDate) === todayStr ? 'Today’s Schedule' : 'Schedule Overview'}
                 </span>
-                <span className="text-[14px] font-bold text-text-main">
+                <span className="text-body-lg font-semibold text-[var(--text-main)]">
                   {dayDetailEvents.length} {dayDetailEvents.length === 1 ? 'Appointment' : 'Appointments'} Scheduled
                 </span>
               </div>
-              <span className="text-xs text-text-muted">
+              <span className="text-caption text-[var(--text-muted)] tabular-nums">
                 {dayDetailEvents.reduce((acc, a) => {
                   const s = new Date(a.startTime).getTime();
                   const e = new Date(a.endTime || a.startTime).getTime();
@@ -1490,24 +1420,22 @@ export default function CalendarSchedulePage() {
 
             {/* List of Day Events */}
             {dayDetailEvents.length === 0 ? (
-              <div className="p-8 text-center border border-dashed border-border rounded-[6px] bg-surface/30 space-y-3 my-6">
-                <CalendarCheck2 className="w-8 h-8 text-text-muted mx-auto" />
-                <div className="text-[13px] font-semibold text-text-main">No appointments scheduled</div>
-                <p className="text-[12px] text-text-muted max-w-xs mx-auto">
-                  There are no scheduled events on this date. Click below to add an appointment.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => openCreateAppointment(formatDateKey(dayDetailDate))}
-                  className="px-3 py-1.5 bg-primary/15 text-primary hover:bg-primary/25 rounded-[6px] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Schedule on this date
-                </button>
-              </div>
+              <EmptyState
+                title="No appointments scheduled"
+                action={
+                  <Button
+                    variant="primary"
+                    icon={<Plus className="w-4 h-4" aria-hidden />}
+                    onClick={() => openCreateAppointment(formatDateKey(dayDetailDate))}
+                  >
+                    Schedule on this date
+                  </Button>
+                }
+              />
             ) : (
               <div className="space-y-3">
                 {dayDetailEvents.map(apt => {
-                  const palette = getPalette(apt.type);
+                  const category = getCategory(apt.type);
                   const s = new Date(apt.startTime);
                   const e = new Date(apt.endTime || s);
 
@@ -1515,65 +1443,67 @@ export default function CalendarSchedulePage() {
                     <div
                       key={apt.id}
                       onClick={() => openEditAppointment(apt)}
-                      className={`p-3.5 rounded-[6px] border transition-all cursor-pointer hover:border-primary/50 shadow-xs space-y-2.5 ${palette.bg} ${palette.border} ${palette.text}`}
+                      style={eventTagStyle(apt.type)}
+                      className="p-3.5 rounded-[var(--radius-panel)] cursor-pointer space-y-2.5"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="flex items-center gap-1.5">
-                            <span className={`w-2 h-2 rounded-full shrink-0 ${palette.dot}`} />
-                            <span className="text-[13px] font-bold text-text-main">{apt.title}</span>
+                            <span className="w-2 h-2 rounded-full shrink-0" style={eventDotStyle(apt.type)} />
+                            <span className="text-body font-semibold">{apt.title}</span>
                           </div>
-                          <div className="text-[11px] font-semibold mt-0.5 opacity-85 flex items-center gap-1">
+                          <div className="text-caption font-medium mt-0.5 opacity-90 flex items-center gap-1 tabular-nums">
                             <Clock className="w-3 h-3" />
                             {fmtTimeRange(s, e)}
                           </div>
                         </div>
 
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border border-current uppercase">
-                          {palette.label}
-                        </span>
+                        <Tag>{category.label}</Tag>
                       </div>
 
                       {/* Contact & Location info */}
-                      <div className="space-y-1 text-xs">
+                      <div className="space-y-1 text-caption">
                         {apt.location && (
                           <div className="flex items-center gap-1.5 opacity-90">
-                            <MapPin className="w-3 h-3 text-primary shrink-0" />
+                            <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden />
                             <span>{apt.location}</span>
                           </div>
                         )}
                         {apt.contact && (
                           <div className="flex items-center gap-1.5 opacity-90">
-                            <User className="w-3 h-3 text-primary shrink-0" />
+                            <User className="w-3.5 h-3.5 shrink-0" aria-hidden />
                             <span>{apt.contact.firstName} {apt.contact.lastName}</span>
                           </div>
                         )}
                       </div>
 
                       {/* Card Action Buttons */}
-                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-current/15">
+                      <div className="flex items-center justify-end gap-2">
                         {apt.location?.toLowerCase().includes('http') || apt.location?.toLowerCase().includes('meet') || apt.location?.toLowerCase().includes('zoom') ? (
-                          <a
-                            href={apt.location.startsWith('http') ? apt.location : `https://${apt.location}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={ev => ev.stopPropagation()}
-                            className="px-2.5 py-1 rounded-[6px] bg-primary text-white text-[11px] font-semibold flex items-center gap-1 hover:bg-primary-hover transition-colors shadow-2xs"
+                          <Button
+                            icon={<Video className="w-4 h-4" aria-hidden />}
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              window.open(
+                                apt.location!.startsWith('http') ? apt.location! : `https://${apt.location}`,
+                                '_blank',
+                                'noopener,noreferrer',
+                              );
+                            }}
                           >
-                            <Video className="w-3 h-3" /> Join Call
-                          </a>
+                            Join Call
+                          </Button>
                         ) : null}
 
-                        <button
-                          type="button"
+                        <Button
+                          icon={<Edit2 className="w-4 h-4" aria-hidden />}
                           onClick={(ev) => {
                             ev.stopPropagation();
                             openEditAppointment(apt);
                           }}
-                          className="px-2.5 py-1 rounded-[6px] bg-surface hover:bg-surface-hover border border-border text-[11px] font-semibold text-text-main flex items-center gap-1 transition-colors"
                         >
-                          <Edit2 className="w-3 h-3" /> Edit
-                        </button>
+                          Edit
+                        </Button>
                       </div>
                     </div>
                   );
@@ -1582,100 +1512,94 @@ export default function CalendarSchedulePage() {
             )}
           </div>
         )}
-      </SlideOverPanel>
+      </SidePanel>
 
-      {/* ── 7. APPOINTMENT SLIDEOVER (1-to-1 matching NewContactSlideOver) ────── */}
-      <SlideOverPanel
-        isOpen={panelOpen === 'appointment'}
+      {/* ── 7. APPOINTMENT PANEL (1-to-1 matching NewContactSlideOver) ────── */}
+      <SidePanel
+        open={panelOpen === 'appointment'}
         onClose={() => setPanelOpen(null)}
         title={form.id ? 'Edit Appointment' : 'Add Appointment'}
-        width="w-[500px]"
+        width={500}
         footer={
           <>
             {form.id && (
-              <button
-                type="button"
+              <Button
+                variant="danger"
+                icon={<Trash2 className="w-4 h-4" aria-hidden />}
                 onClick={() => setDeleteTarget({ id: form.id } as Appointment)}
-                className="mr-auto px-3 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-[6px] text-[13px] font-semibold flex items-center gap-1.5 transition-colors border border-red-500/20"
+                className="mr-auto"
               >
-                <Trash2 className="w-4 h-4" /> Delete
-              </button>
+                Delete
+              </Button>
             )}
-            <button
-              type="button"
-              onClick={() => setPanelOpen(null)}
-              className="px-4 py-2 rounded-[6px] text-[13px] font-semibold text-text-main border border-border hover:bg-surface-hover transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={saveMutation.isPending}
+            <Button onClick={() => setPanelOpen(null)}>Cancel</Button>
+            <Button
+              variant="primary"
+              loading={saveMutation.isPending}
               onClick={() => handleSaveAppointment()}
-              className="px-4 py-2 bg-primary text-white rounded-[6px] text-[13px] font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 shadow-sm flex items-center gap-1.5"
             >
-              {saveMutation.isPending ? 'Saving...' : form.id ? 'Save Changes' : 'Save Appointment'}
-            </button>
+              {form.id ? 'Save Changes' : 'Save Appointment'}
+            </Button>
           </>
         }
       >
-        <div className="space-y-5 pb-8 relative text-text-main">
+        <div className="space-y-5 relative">
           
           {/* Section 1: Appointment Info */}
           <div className="space-y-4">
             <FormRow label="Appointment Title" icon={Sparkles} required>
-              <input
+              <TextField
                 type="text"
                 required
                 value={form.title}
                 onChange={e => setForm({ ...form, title: e.target.value })}
                 placeholder="e.g. Discovery Call, Strategy Roadmap, Design Sync"
-                className="w-full px-3 py-2 bg-surface-hover border border-border rounded-[6px] text-[13px] text-text-main focus:outline-none focus:border-primary transition-all placeholder:text-text-muted"
+                
               />
             </FormRow>
 
             <div className="grid grid-cols-2 gap-3">
-              <FormRow label="Category" icon={Tag}>
-                <select
+              <FormRow label="Category" icon={TagIcon}>
+                <SelectField
                   value={form.type}
                   onChange={e => setForm({ ...form, type: e.target.value })}
-                  className="w-full px-3 py-2 bg-surface-hover border border-border rounded-[6px] text-[13px] text-text-main focus:outline-none focus:border-primary transition-all cursor-pointer"
+                  
                 >
-                  <option value="demo">Product Demo (Emerald)</option>
-                  <option value="meeting">Strategy Session (Blue)</option>
-                  <option value="video">Virtual Meeting (Purple)</option>
-                  <option value="calls">Discovery Call (Amber)</option>
-                  <option value="tasks">Internal Sync (Zinc)</option>
-                  <option value="consultation">Consultation (Pink)</option>
-                </select>
+                  <option value="demo">Product Demo</option>
+                  <option value="meeting">Strategy Session</option>
+                  <option value="video">Virtual Meeting</option>
+                  <option value="calls">Discovery Call</option>
+                  <option value="tasks">Internal Sync</option>
+                  <option value="consultation">Consultation</option>
+                </SelectField>
               </FormRow>
 
               <FormRow label="Status" icon={CheckCircle2}>
-                <select
+                <SelectField
                   value={form.status}
                   onChange={e => setForm({ ...form, status: e.target.value })}
-                  className="w-full px-3 py-2 bg-surface-hover border border-border rounded-[6px] text-[13px] text-text-main focus:outline-none focus:border-primary transition-all cursor-pointer"
+                  
                 >
                   <option value="confirmed">Confirmed</option>
                   <option value="tentative">Tentative</option>
                   <option value="completed">Completed</option>
                   <option value="cancelled">Cancelled</option>
-                </select>
+                </SelectField>
               </FormRow>
             </div>
           </div>
 
-          <div className="h-px bg-border" />
+          <div className="h-px bg-[var(--border)]" />
 
           {/* Section 2: CRM Attendee / Contact */}
           <div className="space-y-4">
-            <h3 className="text-[14px] font-bold text-text-main flex items-center gap-1.5">
-              <User className="w-4 h-4 text-primary" /> Attendee & Contact Context
+            <h3 className="text-body-lg font-semibold text-[var(--text-main)] flex items-center gap-1.5">
+              <User className="w-4 h-4 text-[var(--text-muted)]" aria-hidden /> Attendee & Contact Context
             </h3>
 
             <div ref={contactRef} className="relative">
               <FormRow label="CRM Contact Search" icon={User}>
-                <input
+                <TextField
                   type="text"
                   value={contactSearch}
                   onFocus={() => setContactDropOpen(true)}
@@ -1684,82 +1608,78 @@ export default function CalendarSchedulePage() {
                     setContactDropOpen(true);
                   }}
                   placeholder="Search contacts by name or email..."
-                  className="w-full px-3 py-2 bg-surface-hover border border-border rounded-[6px] text-[13px] text-text-main focus:outline-none focus:border-primary transition-all placeholder:text-text-muted"
+                  
                 />
               </FormRow>
 
               {contactDropOpen && (
-                <div className="absolute top-full left-0 right-0 mt-1 bg-surface border border-border rounded-[8px] shadow-2xl max-h-48 overflow-y-auto z-50 p-1 divide-y divide-border/30">
-                  <div
-                    onClick={() => selectContact(null)}
-                    className="px-3 py-2 text-xs text-text-muted hover:bg-surface-hover rounded-[6px] cursor-pointer"
-                  >
-                    (No contact assigned)
-                  </div>
+                <div className="absolute top-full left-0 right-0 mt-1 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] max-h-48 overflow-y-auto z-50 p-1">
+                  <Button className="w-full justify-start" onClick={() => selectContact(null)}>
+                    No contact assigned
+                  </Button>
                   {crmContacts
                     .filter((c: any) => `${c.firstName} ${c.lastName} ${c.email}`.toLowerCase().includes(contactSearch.toLowerCase()))
                     .map((c: any) => (
-                      <div
+                      <Button
                         key={c.id}
+                        className="w-full justify-between"
                         onClick={() => selectContact(c)}
-                        className="px-3 py-2 text-xs text-text-main hover:bg-surface-hover rounded-[6px] cursor-pointer flex items-center justify-between"
                       >
-                        <span className="font-semibold">{c.firstName} {c.lastName}</span>
-                        <span className="text-text-muted text-[11px]">{c.email}</span>
-                      </div>
+                        <span className="font-medium">{c.firstName} {c.lastName}</span>
+                        <span className="text-[var(--text-muted)] text-caption">{c.email}</span>
+                      </Button>
                     ))}
                 </div>
               )}
             </div>
 
             {form.contactName && (
-              <div className="flex items-center justify-between p-2.5 rounded-[6px] bg-surface-hover border border-border text-xs">
+              <div className="flex items-center justify-between p-2.5 rounded-[var(--radius-panel)] bg-[var(--surface-hover)] text-body">
                 <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-full bg-primary/20 text-primary font-bold flex items-center justify-center text-[10px]">
+                  <div className="w-6 h-6 rounded-full bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] font-semibold flex items-center justify-center text-caption">
                     {form.contactName[0]}
                   </div>
                   <div>
-                    <span className="font-semibold text-text-main block">{form.contactName}</span>
-                    {form.contactEmail && <span className="text-text-muted text-[11px]">{form.contactEmail}</span>}
+                    <span className="font-medium text-[var(--text-main)] block">{form.contactName}</span>
+                    {form.contactEmail && <span className="text-[var(--text-muted)] text-caption">{form.contactEmail}</span>}
                   </div>
                 </div>
-                <button
-                  type="button"
+                <Button
+                  iconOnly
+                  aria-label="Remove contact"
+                  icon={<X className="w-4 h-4" aria-hidden />}
                   onClick={() => selectContact(null)}
-                  className="text-text-muted hover:text-red-400 p-1"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
+                />
               </div>
             )}
           </div>
 
-          <div className="h-px bg-border" />
+          <div className="h-px bg-[var(--border)]" />
 
           {/* Section 3: Schedule & Duration */}
           <div className="space-y-4">
-            <h3 className="text-[14px] font-bold text-text-main flex items-center gap-1.5">
-              <Clock className="w-4 h-4 text-primary" /> Date & Time
+            <h3 className="text-body-lg font-semibold text-[var(--text-main)] flex items-center gap-1.5">
+              <Clock className="w-4 h-4 text-[var(--text-muted)]" aria-hidden /> Date & Time
             </h3>
 
             <div className="grid grid-cols-2 gap-3">
               <FormRow label="Date" icon={CalIcon} required>
-                <input
+                <TextField
                   type="date"
                   required
                   value={form.date}
                   onChange={e => setForm({ ...form, date: e.target.value })}
-                  className="w-full px-3 py-2 bg-surface-hover border border-border rounded-[6px] text-[13px] text-text-main focus:outline-none focus:border-primary transition-all"
+                  
                 />
               </FormRow>
 
               <FormRow label="Start Time" icon={Clock} required>
-                <input
+                <TextField
                   type="time"
                   required
                   value={form.time}
                   onChange={e => setForm({ ...form, time: e.target.value })}
-                  className="w-full px-3 py-2 bg-surface-hover border border-border rounded-[6px] text-[13px] text-text-main focus:outline-none focus:border-primary transition-all"
+                  
                 />
               </FormRow>
             </div>
@@ -1767,36 +1687,32 @@ export default function CalendarSchedulePage() {
             <FormRow label="Duration" icon={Clock}>
               <div className="grid grid-cols-5 gap-1.5">
                 {[15, 30, 45, 60, 90].map(dur => (
-                  <button
-                    type="button"
+                    <Button
                     key={dur}
+                    aria-pressed={form.duration === dur}
                     onClick={() => setForm({ ...form, duration: dur })}
-                    className={`py-1.5 rounded-[6px] text-xs font-semibold transition-all ${
-                      form.duration === dur
-                        ? 'bg-primary text-white shadow-xs font-bold'
-                        : 'bg-surface-hover border border-border text-text-muted hover:text-text-main'
-                    }`}
+                    className={form.duration === dur ? 'font-semibold shadow-[inset_0_0_0_2px_var(--text-main)]' : 'font-medium'}
                   >
                     {dur}m
-                  </button>
+                  </Button>
                 ))}
               </div>
             </FormRow>
           </div>
 
-          <div className="h-px bg-border" />
+          <div className="h-px bg-[var(--border)]" />
 
           {/* Section 4: Meeting Location & Link */}
           <div className="space-y-4">
-            <h3 className="text-[14px] font-bold text-text-main flex items-center gap-1.5">
-              <Video className="w-4 h-4 text-primary" /> Location & Platform
+            <h3 className="text-body-lg font-semibold text-[var(--text-main)] flex items-center gap-1.5">
+              <Video className="w-4 h-4 text-[var(--text-muted)]" aria-hidden /> Location & Platform
             </h3>
 
             <div className="flex flex-wrap gap-1.5">
               {['Google Meet', 'Zoom', 'Microsoft Teams', 'Phone Call', 'In-Person'].map(loc => (
-                <button
-                  type="button"
+                <Button
                   key={loc}
+                  aria-pressed={form.locationType === loc}
                   onClick={() => {
                     let url = form.location;
                     if (loc === 'Google Meet') url = 'https://meet.google.com/new';
@@ -1805,83 +1721,80 @@ export default function CalendarSchedulePage() {
                     else if (loc === 'Phone Call') url = 'Direct Phone (+1)';
                     setForm({ ...form, locationType: loc, location: url });
                   }}
-                  className={`px-2.5 py-1 rounded-[6px] text-xs font-medium border transition-colors ${
-                    form.locationType === loc
-                      ? 'bg-primary/20 text-primary border-primary/40 font-bold'
-                      : 'bg-surface-hover border-border text-text-muted hover:text-text-main'
-                  }`}
+                  className={form.locationType === loc ? 'font-semibold shadow-[inset_0_0_0_2px_var(--text-main)]' : 'font-medium'}
                 >
                   {loc}
-                </button>
+                </Button>
               ))}
             </div>
 
             <FormRow label="Meeting URL or Address" icon={MapPin}>
-              <input
+              <TextField
                 type="text"
                 value={form.location}
                 onChange={e => setForm({ ...form, location: e.target.value })}
                 placeholder="https://meet.google.com/new or physical address"
-                className="w-full px-3 py-2 bg-surface-hover border border-border rounded-[6px] text-[13px] text-text-main focus:outline-none focus:border-primary transition-all placeholder:text-text-muted"
+                
               />
             </FormRow>
           </div>
 
-          <div className="h-px bg-border" />
+          <div className="h-px bg-[var(--border)]" />
 
           {/* Section 5: Team Sharing & Visibility */}
           <div className="grid grid-cols-2 gap-3">
-            <label className="flex items-center gap-2 p-2.5 rounded-[6px] border border-border bg-surface-hover cursor-pointer text-xs font-semibold">
-              <input
-                type="checkbox"
+            <label className="flex items-center gap-2 p-2.5 rounded-[var(--radius-panel)] bg-[var(--surface-hover)] cursor-pointer text-body font-medium">
+              <Checkbox
                 checked={form.isShared}
-                onChange={e => setForm({ ...form, isShared: e.target.checked })}
-                className="rounded border-border text-primary focus:ring-primary"
+                onChange={() => setForm({ ...form, isShared: !form.isShared })}
+                ariaLabel="Shared with Team"
               />
               <span className="flex items-center gap-1.5">
-                <Share2 className="w-3.5 h-3.5 text-text-muted" /> Shared with Team
+                <Share2 className="w-4 h-4 text-[var(--text-muted)]" aria-hidden /> Shared with Team
               </span>
             </label>
 
-            <label className="flex items-center gap-2 p-2.5 rounded-[6px] border border-border bg-surface-hover cursor-pointer text-xs font-semibold">
-              <input
-                type="checkbox"
+            <label className="flex items-center gap-2 p-2.5 rounded-[var(--radius-panel)] bg-[var(--surface-hover)] cursor-pointer text-body font-medium">
+              <Checkbox
                 checked={form.isPublic}
-                onChange={e => setForm({ ...form, isPublic: e.target.checked })}
-                className="rounded border-border text-primary focus:ring-primary"
+                onChange={() => setForm({ ...form, isPublic: !form.isPublic })}
+                ariaLabel="Public Booking"
               />
               <span className="flex items-center gap-1.5">
-                <Globe className="w-3.5 h-3.5 text-text-muted" /> Public Booking
+                <Globe className="w-4 h-4 text-[var(--text-muted)]" aria-hidden /> Public Booking
               </span>
             </label>
           </div>
 
-          <div className="h-px bg-border" />
+          <div className="h-px bg-[var(--border)]" />
 
           {/* Section 6: Agenda & Notes */}
           <div className="space-y-4">
             <FormRow label="Meeting Agenda / Notes" icon={Edit2}>
-              <textarea
+              <TextAreaField
                 rows={3}
                 value={form.description}
                 onChange={e => setForm({ ...form, description: e.target.value })}
                 placeholder="Enter meeting objectives, agenda items, or client context..."
-                className="w-full p-3 text-[13px] bg-surface-hover border border-border rounded-[6px] text-text-main focus:outline-none focus:border-primary custom-scrollbar resize-none placeholder:text-text-muted"
+                
               />
             </FormRow>
           </div>
 
         </div>
-      </SlideOverPanel>
+      </SidePanel>
 
-      {/* Delete Confirmation Modal */}
-      <ConfirmDelete
-        isOpen={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={() => deleteTarget?.id && deleteMutation.mutate(deleteTarget.id)}
+      {/* Delete confirmation */}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
         title="Delete Appointment"
-        message="Are you sure you want to delete this appointment from the calendar?"
+        body="Are you sure you want to delete this appointment from the calendar?"
+        confirmLabel="Delete"
+        danger
+        loading={deleteMutation.isPending}
+        onConfirm={() => deleteTarget?.id && deleteMutation.mutate(deleteTarget.id)}
+        onCancel={() => setDeleteTarget(null)}
       />
-    </div>
+    </PageFrame>
   );
 }

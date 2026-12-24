@@ -1,11 +1,34 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Plus, Trash2, Edit2, ArrowUpRight, Check, X } from 'lucide-react';
 import {
-  Table2, Plus, Trash2, Loader2, Search, Edit2, Check, X,
-  ChevronRight, Database,
-} from 'lucide-react';
-import { useTables, useCreateTable, useDeleteTable, useRenameTable } from '../../hooks/useTables';
+  useTables,
+  useCreateTable,
+  useDeleteTable,
+  useRenameTable,
+  type AutomationTable,
+} from '../../hooks/useTables';
+import { useInfiniteWindow } from '../../hooks/useInfiniteWindow';
+import {
+  PageFrame,
+  Button,
+  SearchInput,
+  TextField,
+  DataTable,
+  EmptyState,
+  LoadingState,
+  ConfirmDialog,
+  type TableColumn,
+} from '../../components/shared';
 
+/**
+ * Automations Tables on the Contacts standard (Jack 2026-12-23):
+ * PageFrame (count left, no AI button, Search + New Table right; no
+ * Menu — nothing belongs in it), top bar = sidebar color, header strip
+ * = same color with subtle divider above and no line under the column
+ * headers, solid borderless same-color buttons, infinite scroll,
+ * select-all = all matching, minimal empty state.
+ */
 export default function AutomationsTables() {
   const navigate = useNavigate();
   const [createName, setCreateName] = useState('');
@@ -13,21 +36,50 @@ export default function AutomationsTables() {
   const [search, setSearch] = useState('');
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameVal, setRenameVal] = useState('');
-  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
 
   const { data: tables = [], isLoading } = useTables();
   const createTable = useCreateTable();
   const deleteTable = useDeleteTable();
   const renameTable = useRenameTable();
 
-  const filtered = search
-    ? tables.filter((t) => t.name.toLowerCase().includes(search.toLowerCase()))
-    : tables;
+  const filtered = useMemo(
+    () =>
+      search
+        ? tables.filter((t) => t.name.toLowerCase().includes(search.toLowerCase()))
+        : tables,
+    [tables, search],
+  );
+  const { visibleCount, sentinelRef, hasMore } = useInfiniteWindow(filtered.length);
+  const visible = filtered.slice(0, visibleCount);
+
+  const selectedMatching = filtered.filter((t) => selected.has(t.id));
+  const selectAllState =
+    filtered.length > 0 && selectedMatching.length === filtered.length
+      ? 'all'
+      : selectedMatching.length > 0
+        ? 'some'
+        : 'none';
+
+  const toggleRow = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const toggleAll = () =>
+    setSelected(
+      selectAllState === 'all' ? new Set() : new Set(filtered.map((t) => t.id)),
+    );
 
   const handleCreate = async () => {
     if (!createName.trim()) return;
     const tbl = await createTable.mutateAsync({ name: createName.trim() });
-    setCreateName(''); setShowCreate(false);
+    setCreateName('');
+    setShowCreate(false);
     navigate(`/automations/tables/${tbl.id}`);
   };
 
@@ -37,124 +89,247 @@ export default function AutomationsTables() {
     setRenamingId(null);
   };
 
-  return (
-    <div className="flex flex-col h-full bg-bg">
-      {/* Header */}
-      <div className="px-6 py-4 border-b border-border bg-surface shrink-0">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-lg font-bold text-text-main flex items-center gap-2">
-              <Table2 className="w-4 h-4 text-accent" />
-              Tables
-            </h1>
-            <p className="text-xs text-text-muted mt-0.5">
-              {isLoading ? 'Loading...' : `${tables.length} table${tables.length !== 1 ? 's' : ''}`}
-            </p>
-          </div>
-          <button
-            onClick={() => setShowCreate(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-accent text-white text-sm font-medium rounded-lg hover:bg-accent/90 transition-colors"
-          >
-            <Plus className="w-4 h-4" /> New Table
-          </button>
-        </div>
-        <div className="mt-3 relative max-w-xs">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-text-muted" />
-          <input type="text" placeholder="Search tables..." value={search} onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-1.5 bg-bg border border-border rounded-lg text-sm text-text-main placeholder:text-text-muted focus:outline-none focus:border-accent" />
-        </div>
-      </div>
+  const handleDelete = async () => {
+    if (!deleteIds) return;
+    for (const id of deleteIds) await deleteTable.mutateAsync(id);
+    setSelected(new Set());
+    setDeleteIds(null);
+  };
 
-      {/* Create panel */}
-      {showCreate && (
-        <div className="px-6 py-4 border-b border-border bg-surface/50">
-          <div className="max-w-sm flex items-center gap-3">
-            <input
+  const deleteTargets = tables.filter((t) => deleteIds?.includes(t.id));
+
+  const columns: TableColumn<AutomationTable>[] = [
+    {
+      key: 'name',
+      label: 'Name',
+      render: (table) =>
+        renamingId === table.id ? (
+          <span
+            className="flex items-center gap-1.5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <TextField
+              autoFocus
+              value={renameVal}
+              onChange={(e) => setRenameVal(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleRename(table.id);
+                if (e.key === 'Escape') setRenamingId(null);
+              }}
+              aria-label="Table name"
+              className="max-w-[240px]"
+            />
+            <Button
+              iconOnly
+              aria-label="Save name"
+              icon={<Check className="w-4 h-4" aria-hidden />}
+              onClick={() => handleRename(table.id)}
+            />
+            <Button
+              iconOnly
+              aria-label="Cancel rename"
+              icon={<X className="w-4 h-4" aria-hidden />}
+              onClick={() => setRenamingId(null)}
+            />
+          </span>
+        ) : (
+          <span className="font-medium">{table.name}</span>
+        ),
+    },
+    {
+      key: 'rows',
+      label: 'Rows',
+      align: 'right',
+      render: (table) => (
+        <span className="tabular-nums text-[var(--text-muted)]">
+          {table.rowCount.toLocaleString()}
+        </span>
+      ),
+    },
+    {
+      key: 'fields',
+      label: 'Fields',
+      align: 'right',
+      hideBelow: 'sm',
+      render: (table) => (
+        <span className="tabular-nums text-[var(--text-muted)]">
+          {table.fields.length}
+        </span>
+      ),
+    },
+    {
+      key: 'updated',
+      label: 'Last updated',
+      hideBelow: 'md',
+      render: (table) => (
+        <span className="text-[var(--text-muted)] tabular-nums">
+          {new Date(table.updatedAt).toLocaleDateString(undefined, {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          })}
+        </span>
+      ),
+    },
+    {
+      key: 'actions',
+      label: 'Actions',
+      align: 'right',
+      render: (table) => (
+        <span
+          className="inline-flex items-center gap-1.5"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Button
+            iconOnly
+            aria-label={`Open ${table.name}`}
+            title="Open table"
+            icon={<ArrowUpRight className="w-4 h-4" aria-hidden />}
+            onClick={() => navigate(`/automations/tables/${table.id}`)}
+          />
+          <Button
+            iconOnly
+            aria-label={`Rename ${table.name}`}
+            title="Rename table"
+            icon={<Edit2 className="w-4 h-4" aria-hidden />}
+            onClick={() => {
+              setRenamingId(table.id);
+              setRenameVal(table.name);
+            }}
+          />
+          <Button
+            iconOnly
+            variant="danger"
+            aria-label={`Delete ${table.name}`}
+            title="Delete table"
+            icon={<Trash2 className="w-4 h-4" aria-hidden />}
+            onClick={() => setDeleteIds([table.id])}
+          />
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <PageFrame
+      count={`${filtered.length} table${filtered.length === 1 ? '' : 's'}`}
+      search={
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search tables"
+          className="w-[160px] sm:w-[220px]"
+        />
+      }
+      mainAction={
+        <Button
+          variant="primary"
+          icon={<Plus className="w-4 h-4" aria-hidden />}
+          onClick={() => setShowCreate(true)}
+        >
+          New Table
+        </Button>
+      }
+      banner={
+        showCreate ? (
+          <div className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--sidebar-bg)] border-b border-[var(--border)]">
+            <TextField
               autoFocus
               value={createName}
               onChange={(e) => setCreateName(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') handleCreate(); if (e.key === 'Escape') setShowCreate(false); }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleCreate();
+                if (e.key === 'Escape') setShowCreate(false);
+              }}
               placeholder="Table name"
-              className="flex-1 px-3 py-2 bg-bg border border-accent rounded-lg text-sm text-text-main focus:outline-none"
+              aria-label="Table name"
+              className="max-w-[280px]"
             />
-            <button onClick={handleCreate} disabled={createTable.isPending || !createName.trim()}
-              className="px-4 py-2 bg-accent text-white text-sm rounded-lg hover:bg-accent/90 disabled:opacity-50 flex items-center gap-1.5">
-              {createTable.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+            <Button
+              variant="primary"
+              loading={createTable.isPending}
+              disabled={!createName.trim()}
+              onClick={handleCreate}
+            >
               Create
-            </button>
-            <button onClick={() => setShowCreate(false)} className="p-2 text-text-muted hover:text-text-main">
-              <X className="w-4 h-4" />
-            </button>
+            </Button>
+            <Button onClick={() => setShowCreate(false)}>Cancel</Button>
           </div>
-        </div>
+        ) : selectedMatching.length > 0 ? (
+          <div className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--sidebar-bg)] border-b border-[var(--border)]">
+            <span className="text-body text-[var(--text-main)]">
+              {selectedMatching.length} selected
+            </span>
+            <Button
+              variant="danger"
+              icon={<Trash2 className="w-4 h-4" aria-hidden />}
+              onClick={() => setDeleteIds(selectedMatching.map((t) => t.id))}
+            >
+              Delete
+            </Button>
+            <Button onClick={() => setSelected(new Set())}>Clear</Button>
+          </div>
+        ) : undefined
+      }
+    >
+      {isLoading ? (
+        <LoadingState label="Loading tables…" />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          title={search ? 'No tables match your search' : 'No tables yet'}
+          action={
+            search ? (
+              <Button onClick={() => setSearch('')}>Clear search</Button>
+            ) : (
+              <Button
+                variant="primary"
+                icon={<Plus className="w-4 h-4" aria-hidden />}
+                onClick={() => setShowCreate(true)}
+              >
+                New Table
+              </Button>
+            )
+          }
+        />
+      ) : (
+        <DataTable
+          ariaLabel="Tables"
+          columns={columns}
+          rows={visible}
+          rowKey={(t) => t.id}
+          selectedIds={selected}
+          onToggleRow={toggleRow}
+          onToggleAll={toggleAll}
+          selectAllState={selectAllState}
+          onRowClick={(t) => navigate(`/automations/tables/${t.id}`)}
+          footer={
+            hasMore ? (
+              <div ref={sentinelRef} className="py-4 text-center text-caption text-[var(--text-muted)]">
+                Loading more…
+              </div>
+            ) : undefined
+          }
+        />
       )}
 
-      {/* Tables grid */}
-      <div className="flex-1 overflow-auto p-6">
-        {isLoading ? (
-          <div className="flex items-center justify-center h-32"><Loader2 className="w-5 h-5 animate-spin text-text-muted" /></div>
-        ) : filtered.length === 0 ? null : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {filtered.map((table) => {
-              if (deleteConfirm === table.id) {
-                return (
-                  <div key={table.id} className="bg-surface border border-red-500/30 rounded-xl p-4 space-y-3">
-                    <p className="text-sm font-medium text-text-main">Delete "{table.name}"?</p>
-                    <p className="text-xs text-text-muted">All {table.rowCount} records will be permanently deleted.</p>
-                    <div className="flex gap-2">
-                      <button onClick={() => { deleteTable.mutate(table.id); setDeleteConfirm(null); }}
-                        className="flex-1 py-1.5 bg-red-500 text-white text-xs rounded-lg hover:bg-red-600">Delete</button>
-                      <button onClick={() => setDeleteConfirm(null)}
-                        className="flex-1 py-1.5 border border-border text-xs text-text-muted rounded-lg hover:bg-bg">Cancel</button>
-                    </div>
-                  </div>
-                );
-              }
-              return (
-                <div key={table.id}
-                  className="bg-surface border border-border rounded-xl p-4 hover:border-accent/40 transition-colors group cursor-pointer"
-                  onClick={() => navigate(`/automations/tables/${table.id}`)}>
-                  <div className="flex items-start justify-between mb-3">
-                    <div className="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center shrink-0">
-                      <Table2 className="w-5 h-5 text-accent" />
-                    </div>
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
-                      <button onClick={() => { setRenamingId(table.id); setRenameVal(table.name); }}
-                        className="p-1.5 text-text-muted hover:text-accent rounded-lg hover:bg-bg">
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
-                      <button onClick={() => setDeleteConfirm(table.id)}
-                        className="p-1.5 text-text-muted hover:text-red-400 rounded-lg hover:bg-bg">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {renamingId === table.id ? (
-                    <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                      <input autoFocus value={renameVal} onChange={(e) => setRenameVal(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter') handleRename(table.id); if (e.key === 'Escape') setRenamingId(null); }}
-                        className="flex-1 px-2 py-1 bg-bg border border-accent rounded text-sm text-text-main focus:outline-none" />
-                      <button onClick={() => handleRename(table.id)}><Check className="w-3.5 h-3.5 text-green-400" /></button>
-                    </div>
-                  ) : (
-                    <h3 className="font-semibold text-text-main text-sm mb-1 truncate">{table.name}</h3>
-                  )}
-
-                  <div className="flex items-center justify-between text-xs text-text-muted mt-3 pt-3 border-t border-border">
-                    <div className="flex items-center gap-2">
-                      <span>{table.rowCount.toLocaleString()} rows</span>
-                      <span>·</span>
-                      <span>{table.fields.length} fields</span>
-                    </div>
-                    <ChevronRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 text-accent transition-opacity" />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </div>
+      <ConfirmDialog
+        open={!!deleteIds}
+        title={
+          deleteTargets.length > 1
+            ? `Delete ${deleteTargets.length} tables`
+            : `Delete "${deleteTargets[0]?.name ?? ''}"`
+        }
+        body={
+          deleteTargets.length === 1
+            ? `All ${deleteTargets[0].rowCount.toLocaleString()} records will be permanently deleted.`
+            : 'All records in these tables will be permanently deleted.'
+        }
+        confirmLabel="Delete"
+        danger
+        loading={deleteTable.isPending}
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteIds(null)}
+      />
+    </PageFrame>
   );
 }
