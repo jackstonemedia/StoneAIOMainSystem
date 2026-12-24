@@ -1,20 +1,45 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  Plus, Search, MoreHorizontal, ArrowUpRight, 
-  Play, Pause, Trash2, Clock, CheckCircle2, AlertCircle, Zap
-} from 'lucide-react';
-import { useWorkflows, useDeleteWorkflow, useCreateWorkflow } from '../hooks/useWorkflows';
+import { Plus, ArrowUpRight, Copy, Trash2 } from 'lucide-react';
+import {
+  useWorkflows,
+  useDeleteWorkflow,
+  useCreateWorkflow,
+  useDuplicateWorkflow,
+} from '../hooks/useWorkflows';
+import { useInfiniteWindow } from '../hooks/useInfiniteWindow';
 import { useToast } from '../components/ui/Toast';
+import {
+  PageFrame,
+  Button,
+  SearchInput,
+  DataTable,
+  Tag,
+  EmptyState,
+  LoadingState,
+  ConfirmDialog,
+  type TableColumn,
+} from '../components/shared';
+import type { Workflow } from '../types/automation';
 
-const STATUS_CONFIG: Record<string, { label: string; color: string; icon: any }> = {
-  published: { label: 'Active', color: 'text-green-500 bg-green-500/10 border-green-500/20', icon: CheckCircle2 },
-  draft:     { label: 'Draft', color: 'text-text-muted bg-surface border-border', icon: Clock },
-  paused:    { label: 'Paused', color: 'text-yellow-500 bg-yellow-500/10 border-yellow-500/20', icon: Pause },
-  error:     { label: 'Error', color: 'text-red-500 bg-red-500/10 border-red-500/20', icon: AlertCircle },
-  ENABLED:   { label: 'Active', color: 'text-green-500 bg-green-500/10 border-green-500/20', icon: CheckCircle2 },
-  DISABLED:  { label: 'Paused', color: 'text-yellow-500 bg-yellow-500/10 border-yellow-500/20', icon: Pause },
-  DRAFT:     { label: 'Draft', color: 'text-text-muted bg-surface border-border', icon: Clock },
+/**
+ * Workflows list on the Contacts standard (Jack 2026-12-23): shared
+ * PageFrame (count left, no AI button, Search + Create + Menu right),
+ * top bar = sidebar color, table header strip = same color with the
+ * subtle divider above and no line under the column headers, solid
+ * borderless same-color buttons, translucent vibrant status tags, no
+ * duplicate tabs (Tables/Releases are sidebar pages), infinite scroll,
+ * select-all = all matching. Advanced builder; ready-made follow-ups
+ * live in Email Marketing → Automations → Recipes (Menu → Setup).
+ */
+const STATUS_LABEL: Record<string, string> = {
+  published: 'Active',
+  ENABLED: 'Active',
+  draft: 'Draft',
+  DRAFT: 'Draft',
+  paused: 'Paused',
+  DISABLED: 'Paused',
+  error: 'Error',
 };
 
 export default function Workflows() {
@@ -24,202 +49,269 @@ export default function Workflows() {
   const { data: workflows = [], isLoading } = useWorkflows();
   const deleteWorkflow = useDeleteWorkflow();
   const createWorkflow = useCreateWorkflow();
-  
-  const [workflowToDelete, setWorkflowToDelete] = useState<string | null>(null);
+  const duplicateWorkflow = useDuplicateWorkflow();
 
-  const filteredWorkflows = workflows.filter(w => 
-    !search || w.name.toLowerCase().includes(search.toLowerCase())
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
+
+  const filtered = useMemo(
+    () =>
+      workflows.filter(
+        (w) => !search || w.name.toLowerCase().includes(search.toLowerCase()),
+      ),
+    [workflows, search],
   );
+  const { visibleCount, sentinelRef, hasMore } = useInfiniteWindow(filtered.length);
+  const visible = filtered.slice(0, visibleCount);
 
-  const handleDelete = async () => {
-    if (!workflowToDelete) return;
+  const selectedMatching = filtered.filter((w) => selected.has(w.id));
+  const selectAllState =
+    filtered.length > 0 && selectedMatching.length === filtered.length
+      ? 'all'
+      : selectedMatching.length > 0
+        ? 'some'
+        : 'none';
+
+  const toggleRow = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const toggleAll = () =>
+    setSelected(
+      selectAllState === 'all' ? new Set() : new Set(filtered.map((w) => w.id)),
+    );
+
+  const handleCreate = async () => {
     try {
-      await deleteWorkflow.mutateAsync(workflowToDelete);
-      toast('success', 'Workflow deleted successfully');
-    } catch (e) {
-      toast('error', 'Failed to delete workflow');
+      const wf: any = await createWorkflow.mutateAsync({ name: 'Untitled Workflow' });
+      if (wf?.id) navigate(`/automations/${wf.id}`);
+      else toast('error', 'Failed to create workflow');
+    } catch (e: any) {
+      toast('error', e?.message || 'Failed to create workflow');
     }
-    setWorkflowToDelete(null);
   };
 
-  return (
-    <div className="h-full flex flex-col bg-bg overflow-hidden animate-in fade-in duration-300">
-      <div className="h-20 border-b border-border bg-surface shrink-0 flex items-center justify-between px-6 lg:px-8">
-        <div>
-          <h1 className="text-xl font-bold text-text-main">Workflows & Automations</h1>
-          <p className="text-sm text-text-muted mt-1">Build event-driven sequences that run follow-up automatically when something happens in your CRM.</p>
-        </div>
-        <button
-          onClick={async () => {
-            try {
-              const wf: any = await createWorkflow.mutateAsync({ name: 'Untitled Workflow' });
-              if (wf?.id) {
-                navigate(`/automations/${wf.id}`);
-              } else {
-                toast('error', 'Failed to create workflow');
-              }
-            } catch (e: any) {
-              toast('error', e?.message || 'Failed to create workflow');
-            }
-          }}
-          className="bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors flex items-center gap-2 shadow-sm"
+  const handleDuplicate = async (id: string) => {
+    try {
+      await duplicateWorkflow.mutateAsync(id);
+      toast('success', 'Workflow duplicated');
+    } catch (e: any) {
+      toast('error', e?.message || 'Failed to duplicate workflow');
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteIds) return;
+    try {
+      for (const id of deleteIds) await deleteWorkflow.mutateAsync(id);
+      toast(
+        'success',
+        deleteIds.length === 1 ? 'Workflow deleted' : `${deleteIds.length} workflows deleted`,
+      );
+      setSelected(new Set());
+    } catch {
+      toast('error', 'Failed to delete workflow');
+    }
+    setDeleteIds(null);
+  };
+
+  const columns: TableColumn<Workflow>[] = [
+    {
+      key: 'name',
+      label: 'Name',
+      render: (w) => (
+        <span className="block min-w-0">
+          <span className="block font-medium truncate">{w.name}</span>
+          {w.description && (
+            <span className="block text-caption text-[var(--text-muted)] truncate max-w-[170px] sm:max-w-[420px]">
+              {w.description}
+            </span>
+          )}
+        </span>
+      ),
+    },
+    {
+      key: 'trigger',
+      label: 'Trigger',
+      hideBelow: 'md',
+      render: (w) => (
+        <span className="text-[var(--text-muted)] capitalize">
+          {w.triggerType?.replace(/_/g, ' ') || 'Manual'}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      hideBelow: 'sm',
+      render: (w) => <Tag>{STATUS_LABEL[w.status] || 'Draft'}</Tag>,
+    },
+    {
+      key: 'updated',
+      label: 'Last updated',
+      hideBelow: 'sm',
+      render: (w) => (
+        <span className="text-[var(--text-muted)] tabular-nums">
+          {new Date(w.updatedAt).toLocaleDateString(undefined, {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          })}
+        </span>
+      ),
+    },
+    {
+      key: 'actions',
+      label: 'Actions',
+      align: 'right',
+      render: (w) => (
+        <span
+          className="inline-flex items-center gap-1.5"
+          onClick={(e) => e.stopPropagation()}
         >
-          <Plus className="w-4 h-4" />
-          Create Workflow
-        </button>
-      </div>
+          <Button
+            iconOnly
+            aria-label={`Open ${w.name}`}
+            title="Open workflow"
+            icon={<ArrowUpRight className="w-4 h-4" aria-hidden />}
+            onClick={() => navigate(`/automations/${w.id}`)}
+          />
+          <Button
+            iconOnly
+            aria-label={`Duplicate ${w.name}`}
+            title="Duplicate workflow"
+            icon={<Copy className="w-4 h-4" aria-hidden />}
+            onClick={() => handleDuplicate(w.id)}
+          />
+          <Button
+            iconOnly
+            variant="danger"
+            aria-label={`Delete ${w.name}`}
+            title="Delete workflow"
+            icon={<Trash2 className="w-4 h-4" aria-hidden />}
+            onClick={() => setDeleteIds([w.id])}
+          />
+        </span>
+      ),
+    },
+  ];
 
-      {/* Phase 2 Slice 2: template gallery retired (broken-seed templates).
-          Simple follow-ups live in Email Marketing → Automations → Recipes;
-          this page is the advanced workflow builder. */}
-      <div className="px-6 lg:px-8 py-2.5 border-b border-border bg-surface shrink-0">
-        <p className="text-[13px] text-text-muted">
-          Advanced builder. For ready-made follow-ups, use{' '}
-          <button onClick={() => navigate('/email-marketing/automations')} className="text-primary font-semibold hover:underline">
-            Email Marketing → Automations → Recipes
-          </button>.
-        </p>
-      </div>
-
-      <div className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
-        <div className="max-w-6xl mx-auto space-y-6">
-          
-          <>
-              {/* Controls */}
-              <div className="flex flex-col sm:flex-row gap-4 justify-between items-center bg-surface/40 backdrop-blur-sm p-2 rounded-xl border border-border/50">
-            <div className="relative w-full sm:w-96">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-              <input
-                type="text"
-                placeholder="Search workflows..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 bg-bg border border-border rounded-lg text-sm text-text-main placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
-              />
-            </div>
-
+  return (
+    <PageFrame
+      count={`${filtered.length} workflow${filtered.length === 1 ? '' : 's'}`}
+      search={
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search workflows"
+          className="w-[118px] sm:w-[220px]"
+        />
+      }
+      mainAction={
+        <Button
+          variant="primary"
+          icon={<Plus className="w-4 h-4" aria-hidden />}
+          loading={createWorkflow.isPending}
+          onClick={handleCreate}
+        >
+          <span className="hidden sm:inline">Create Workflow</span>
+          <span className="sm:hidden">Create</span>
+        </Button>
+      }
+      menuGroups={[
+        {
+          label: 'Setup',
+          items: [
+            {
+              id: 'recipes',
+              label: 'Ready-made follow-ups (Recipes)',
+              hint: 'Email Marketing → Automations',
+              onSelect: () => navigate('/email-marketing/automations'),
+            },
+          ],
+        },
+      ]}
+      banner={
+        selectedMatching.length > 0 ? (
+          <div className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--sidebar-bg)] border-b border-[var(--border)]">
+            <span className="text-body text-[var(--text-main)]">
+              {selectedMatching.length} selected
+            </span>
+            <Button
+              variant="danger"
+              icon={<Trash2 className="w-4 h-4" aria-hidden />}
+              onClick={() => setDeleteIds(selectedMatching.map((w) => w.id))}
+            >
+              Delete
+            </Button>
+            <Button onClick={() => setSelected(new Set())}>Clear</Button>
           </div>
-
-          {/* Table */}
-          <div className="bg-surface border border-border rounded-xl shadow-sm overflow-hidden">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-border bg-bg/50">
-                  <th className="px-6 py-4 text-xs font-semibold text-text-muted uppercase tracking-wider">Name</th>
-                  <th className="px-6 py-4 text-xs font-semibold text-text-muted uppercase tracking-wider">Trigger</th>
-                  <th className="px-6 py-4 text-xs font-semibold text-text-muted uppercase tracking-wider">Status</th>
-                  <th className="px-6 py-4 text-xs font-semibold text-text-muted uppercase tracking-wider">Last Updated</th>
-                  <th className="px-6 py-4 text-xs font-semibold text-text-muted uppercase tracking-wider text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/50">
-                {isLoading ? (
-                  <tr>
-                    <td colSpan={5} className="px-6 py-12 text-center text-text-muted">
-                      <div className="w-6 h-6 border-2 border-primary/30 border-t-primary rounded-full animate-spin mx-auto mb-3" />
-                      Loading workflows...
-                    </td>
-                  </tr>
-                ) : filteredWorkflows.length === 0 && search ? (<tr><td colSpan={5} className="px-6 py-10 text-center"><p className="text-[13px] text-text-muted">No workflows match your search.</p><button onClick={() => setSearch('')} className="mt-3 px-3 py-1.5 bg-surface-hover border border-border rounded-lg text-xs font-semibold text-text-main">Clear search</button></td></tr>) : filteredWorkflows.length === 0 ? null : (
-                  filteredWorkflows.map((workflow) => {
-                    const statusObj = STATUS_CONFIG[workflow.status] || STATUS_CONFIG['draft'];
-                    const StatusIcon = statusObj.icon;
-                    
-                    return (
-                      <tr 
-                        key={workflow.id} 
-                        onClick={() => navigate(`/automations/${workflow.id}`)}
-                        className="group hover:bg-bg/50 transition-colors cursor-pointer"
-                      >
-                        <td className="px-6 py-4">
-                          <div className="flex flex-col">
-                            <span className="text-sm font-medium text-text-main group-hover:text-primary transition-colors">
-                              {workflow.name}
-                            </span>
-                            {workflow.description && (
-                              <span className="text-xs text-text-muted mt-0.5 truncate max-w-xs">
-                                {workflow.description}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded bg-surface border border-border flex items-center justify-center">
-                              <Zap className="w-3.5 h-3.5 text-text-muted" />
-                            </div>
-                            <span className="text-xs font-medium text-text-muted capitalize">
-                              {workflow.triggerType?.replace('_', ' ') || 'Manual'}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wide uppercase border ${statusObj.color}`}>
-                            <StatusIcon className="w-3 h-3" />
-                            {statusObj.label}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 text-xs text-text-muted">
-                          {new Date(workflow.updatedAt).toLocaleDateString(undefined, { 
-                            month: 'short', day: 'numeric', year: 'numeric' 
-                          })}
-                        </td>
-                        <td className="px-6 py-4 text-right">
-                          <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
-                            <button 
-                              onClick={() => navigate(`/automations/${workflow.id}`)}
-                              className="p-1.5 text-text-muted hover:text-primary hover:bg-primary/10 rounded-lg transition-colors"
-                              title="Edit Workflow"
-                            >
-                              <ArrowUpRight className="w-4 h-4" />
-                            </button>
-                            <button 
-                              onClick={() => setWorkflowToDelete(workflow.id)}
-                              className="p-1.5 text-text-muted hover:text-red-500 hover:bg-red-500/10 rounded-lg transition-colors"
-                              title="Delete Workflow"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-            </>
-
-        </div>
-      </div>
-
-      {workflowToDelete && (
-        <div className="fixed inset-0 z-50 bg-bg/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-surface border border-border rounded-xl shadow-xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
-            <div className="p-6">
-              <h3 className="text-lg font-semibold text-text-main">Delete Workflow</h3>
-              <p className="text-sm text-text-muted mt-2">
-                Are you sure you want to delete this workflow? This action cannot be undone and will immediately stop all active runs.
-              </p>
-            </div>
-            <div className="flex items-center justify-end gap-3 px-6 py-4 bg-bg/50 border-t border-border">
-              <button 
-                onClick={() => setWorkflowToDelete(null)}
-                className="px-4 py-2 text-sm font-medium text-text-main hover:bg-bg rounded-lg transition-colors border border-transparent hover:border-border"
+        ) : undefined
+      }
+    >
+      {isLoading ? (
+        <LoadingState label="Loading workflows…" />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          title={search ? 'No workflows match your search' : 'No workflows yet'}
+          description={
+            search
+              ? undefined
+              : 'Build event-driven sequences that run follow-up automatically.'
+          }
+          action={
+            search ? (
+              <Button onClick={() => setSearch('')}>Clear search</Button>
+            ) : (
+              <Button
+                variant="primary"
+                icon={<Plus className="w-4 h-4" aria-hidden />}
+                onClick={handleCreate}
               >
-                Cancel
-              </button>
-              <button 
-                onClick={handleDelete}
-                className="px-4 py-2 text-sm font-medium text-white bg-red-500 hover:bg-red-600 rounded-lg transition-colors shadow-sm"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
+                Create Workflow
+              </Button>
+            )
+          }
+        />
+      ) : (
+        <DataTable
+          ariaLabel="Workflows"
+          columns={columns}
+          rows={visible}
+          rowKey={(w) => w.id}
+          selectedIds={selected}
+          onToggleRow={toggleRow}
+          onToggleAll={toggleAll}
+          selectAllState={selectAllState}
+          onRowClick={(w) => navigate(`/automations/${w.id}`)}
+          footer={
+            hasMore ? (
+              <div ref={sentinelRef} className="py-4 text-center text-caption text-[var(--text-muted)]">
+                Loading more…
+              </div>
+            ) : undefined
+          }
+        />
       )}
-    </div>
+
+      <ConfirmDialog
+        open={!!deleteIds}
+        title={
+          deleteIds && deleteIds.length > 1
+            ? `Delete ${deleteIds.length} workflows`
+            : 'Delete workflow'
+        }
+        body="This cannot be undone and will immediately stop all active runs."
+        confirmLabel="Delete"
+        danger
+        loading={deleteWorkflow.isPending}
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteIds(null)}
+      />
+    </PageFrame>
   );
 }

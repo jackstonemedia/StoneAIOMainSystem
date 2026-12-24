@@ -54,7 +54,7 @@ function SourceHandle({ id, color }: { id: string; color: string }) {
         width: hovered ? 10 : 8,
         height: hovered ? 10 : 8,
         background: hovered ? color : 'var(--color-bg)',
-        border: `1.5px solid ${hovered ? color : '#3a3f52'}`,
+        border: `1.5px solid ${hovered ? color : 'var(--border)'}`,
         borderRadius: '50%',
         transition: 'all 0.12s ease',
         cursor: 'crosshair',
@@ -78,7 +78,7 @@ function TargetHandle({ color }: { color: string }) {
         width: hovered ? 10 : 8,
         height: hovered ? 10 : 8,
         background: hovered ? color : 'var(--color-bg)',
-        border: `1.5px solid ${hovered ? color : '#3a3f52'}`,
+        border: `1.5px solid ${hovered ? color : 'var(--border)'}`,
         borderRadius: '50%',
         transition: 'all 0.12s ease',
         cursor: 'crosshair',
@@ -96,8 +96,8 @@ export const NativeStepNode = memo(({ data, selected }: NodeProps) => {
 
   if (!node || !node.type) {
     return (
-      <div style={{ width: 220, padding: '12px 14px', borderRadius: 10, background: '#16192a', border: '1px solid #252840', opacity: 0.5 }}>
-        <p style={{ fontSize: 11, color: '#64748b', margin: 0 }}>Loading…</p>
+      <div style={{ width: 220, padding: '12px 14px', borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--border)', opacity: 0.5 }}>
+        <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: 0 }}>Loading…</p>
         <Handle type="source" position={Position.Bottom} style={{ width: 8, height: 8 }} />
       </div>
     );
@@ -120,10 +120,10 @@ export const NativeStepNode = memo(({ data, selected }: NodeProps) => {
       style={{
         width: 220,
         borderRadius: 10,
-        background: selected ? '#1a1d2e' : '#15172a',
+        background: selected ? 'var(--surface-hover)' : 'var(--surface)',
         border: selected
           ? `1px solid ${color}60`
-          : '1px solid #1e2235',
+          : '1px solid var(--border)',
         boxShadow: selected
           ? `0 0 0 2px ${color}25, 0 4px 24px rgba(0,0,0,0.4)`
           : '0 2px 8px rgba(0,0,0,0.3)',
@@ -159,7 +159,7 @@ export const NativeStepNode = memo(({ data, selected }: NodeProps) => {
           <p style={{
             fontSize: 10,
             fontWeight: 500,
-            color: '#475569',
+            color: 'var(--text-muted)',
             textTransform: 'uppercase',
             letterSpacing: '0.06em',
             margin: '0 0 2px 0',
@@ -170,7 +170,7 @@ export const NativeStepNode = memo(({ data, selected }: NodeProps) => {
           <p style={{
             fontSize: 13,
             fontWeight: 500,
-            color: '#cbd5e1',
+            color: 'var(--text-main)',
             margin: 0,
             lineHeight: 1.3,
             whiteSpace: 'nowrap',
@@ -190,7 +190,7 @@ export const NativeStepNode = memo(({ data, selected }: NodeProps) => {
       {outputHandles.length > 1 ? (
         // Multi-output: show labels in a thin footer row
         <div style={{
-          borderTop: '1px solid #1e2235',
+          borderTop: '1px solid var(--border)',
           display: 'flex',
           position: 'relative',
           height: 28,

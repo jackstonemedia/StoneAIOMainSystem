@@ -101,6 +101,12 @@ const DS_ENFORCED_PAGES = [
   'src/pages/crm/CrmTasks.tsx',
   'src/pages/crm/Documents.tsx',
   'src/pages/crm/SmartLists.tsx',
+  'src/pages/business/calendar/CalendarSchedulePage.tsx',
+  'src/pages/Workflows.tsx',
+  'src/pages/automations/AutomationsTables.tsx',
+  'src/pages/automations/AutomationsTableDetail.tsx',
+  'src/pages/automations/AutomationsReleases.tsx',
+  'src/pages/automations/WorkflowBuilder.tsx',
   // OpportunitiesPage not enforced yet: grouped drag-and-drop list table
   // is a raw <table> by necessity; stage colors are user data.
 ];

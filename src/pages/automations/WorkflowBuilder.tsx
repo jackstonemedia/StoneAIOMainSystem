@@ -8,7 +8,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 
-import { ArrowLeft, Play, Rocket, Save, History, Loader2, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Play, Rocket, Save, History } from 'lucide-react';
 import {
   useWorkflow, useUpdateWorkflow,
   useWorkflowRuns,
@@ -24,6 +24,7 @@ import { NativeConfigPanel } from '../../components/builder/native/NativeConfigP
 import { RunLogPanel } from '../../components/builder/RunLogPanel';
 
 import { nanoid } from 'nanoid';
+import { Button, TextField, Tag, EmptyState, LoadingState } from '../../components/shared';
 import { apiClient, extractApiError } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
 
@@ -461,103 +462,111 @@ export default function WorkflowBuilder() {
 
   if (isLoadingWorkflow) {
     return (
-      <div className="flex items-center justify-center h-full bg-bg">
-        <Loader2 className="w-6 h-6 animate-spin text-accent" />
+      <div className="flex flex-col h-full bg-[var(--bg)]">
+        <LoadingState label="Loading workflow…" />
       </div>
     );
   }
 
   if (error || !workflow) {
     return (
-      <div className="flex items-center justify-center h-full bg-bg">
-        <div className="flex flex-col items-center gap-3">
-          <AlertTriangle className="w-8 h-8 text-yellow-400" />
-          <p className="text-sm">Workflow not found</p>
-          <button onClick={() => navigate('/automations')} className="text-accent hover:underline">← Back</button>
-        </div>
+      <div className="flex flex-col h-full bg-[var(--bg)]">
+        <EmptyState
+          title="Workflow not found"
+          action={
+            <Button
+              icon={<ArrowLeft className="w-4 h-4" aria-hidden />}
+              onClick={() => navigate('/automations')}
+            >
+              Back to Workflows
+            </Button>
+          }
+        />
       </div>
     );
   }
 
   return (
     <div className="flex flex-col h-full bg-bg">
-      {/* Top bar */}
-      <div className="h-14 flex items-center justify-between px-4 border-b border-border bg-surface shrink-0">
-        <div className="flex items-center gap-3">
-          <button
+      {/* Top bar — Contacts standard chrome (Jack 2026-12-23): sidebar
+          color, one height token, subtle divider, solid borderless
+          same-color buttons, no AI button, no engine badge. Canvas
+          drag/connect/run-history behavior below is unchanged. */}
+      <div className="h-[var(--ds-topbar-h)] shrink-0 flex items-center justify-between gap-2 px-3 sm:px-4 bg-[var(--sidebar-bg)] border-b border-[var(--border)] relative z-20">
+        <div className="flex items-center gap-2 min-w-0">
+          <Button
+            iconOnly
+            aria-label="Back to Workflows"
+            title="Back to Workflows"
+            icon={<ArrowLeft className="w-4 h-4" aria-hidden />}
             onClick={() => {
               if (!isDirty || window.confirm('Leave with unsaved changes?')) navigate('/automations');
             }}
-            className="p-2 hover:bg-bg rounded-lg transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4 text-text-muted" />
-          </button>
-          <div className="flex items-center group">
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => { setTitle(e.target.value); setIsDirty(true); }}
-              className="font-semibold text-text-main bg-transparent border-transparent hover:border-border focus:border-accent focus:outline-none rounded px-2 transition-colors"
-              style={{ width: `${Math.max(10, title.length + 1)}ch` }}
-            />
-            {isDirty && <span className="ml-2 text-xs text-text-muted">• Unsaved changes</span>}
-          </div>
-
-          <div className="flex items-center ml-4 gap-2">
-            <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-primary/10 text-text-main border border-primary/20">
-              Native Engine
+          />
+          <TextField
+            type="text"
+            value={title}
+            onChange={(e) => { setTitle(e.target.value); setIsDirty(true); }}
+            aria-label="Workflow name"
+            className="w-[104px] sm:w-[240px] font-semibold"
+          />
+          <span className="hidden sm:inline-flex"><Tag>{workflow.status === 'published' ? 'Active' : workflow.status === 'paused' ? 'Paused' : 'Draft'}</Tag></span>
+          {isDirty && (
+            <span className="text-caption text-[var(--text-muted)] whitespace-nowrap hidden sm:inline">
+              Unsaved changes
             </span>
-          </div>
+          )}
         </div>
 
-        <div className="flex items-center gap-2">
-          {testError && <span className="text-xs text-red-400 max-w-xs truncate">{testError}</span>}
-          {saveSuccess && <span className="text-xs text-green-400">Saved!</span>}
+        <div className="flex items-center gap-2 shrink-0">
+          {testError && (
+            <span className="text-caption text-[var(--ds-danger)] max-w-[220px] truncate hidden md:inline">
+              {testError}
+            </span>
+          )}
+          {saveSuccess && (
+            <span className="text-caption text-[var(--text-muted)] hidden sm:inline">Saved</span>
+          )}
 
-          <button
+          <Button
+            icon={<History className="w-4 h-4" aria-hidden />}
             onClick={() => setSelectedRunId(runs[0]?.id ?? null)}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-text-muted hover:text-text-main bg-bg hover:bg-surface border border-border rounded-lg"
           >
-            <History className="w-3.5 h-3.5" />
-            History
-            {runs.length > 0 && <span className="ml-1 text-xs bg-accent/20 text-accent px-1.5 rounded-full">{runs.length}</span>}
-          </button>
+            <span className="hidden sm:inline">History{runs.length > 0 ? ` (${runs.length})` : ''}</span>
+          </Button>
 
-          <button
-            onClick={handleTest}
+          <Button
+            icon={<Play className="w-4 h-4" aria-hidden />}
             title="Runs the workflow for real — emails send and records change. There is no dry run yet."
-            className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-text-main bg-bg hover:bg-surface border border-border rounded-lg"
+            onClick={handleTest}
+            className="hidden sm:inline-flex"
           >
-            <Play className="w-3.5 h-3.5" /> Test (sends for real)
-          </button>
+            Test (sends for real)
+          </Button>
 
-          <button
-            onClick={handleRunNow}
+          <Button
+            icon={<Play className="w-4 h-4" aria-hidden />}
             title="Run this workflow for real — side effects happen"
-            className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white bg-accent hover:bg-accent/90 rounded-lg"
+            onClick={handleRunNow}
           >
-            <Play className="w-3.5 h-3.5" /> Run now
-          </button>
+            <span className="hidden sm:inline">Run now</span>
+          </Button>
 
-          <button
-            onClick={() => handleSave().catch(() => {})}
+          <Button
+            icon={<Save className="w-4 h-4" aria-hidden />}
             disabled={!isDirty}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-text-main bg-bg hover:bg-surface border border-border rounded-lg disabled:opacity-50"
+            onClick={() => handleSave().catch(() => {})}
           >
-            <Save className="w-3.5 h-3.5" /> Save
-          </button>
+            <span className="hidden sm:inline">Save</span>
+          </Button>
 
-          <button
+          <Button
+            variant="primary"
+            icon={<Rocket className="w-4 h-4" aria-hidden />}
             onClick={handleTogglePublish}
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg transition-colors ${
-              workflow.status === 'published'
-                ? 'bg-red-500/10 text-red-500 hover:bg-red-500/20 border border-red-500/20'
-                : 'bg-accent text-white hover:bg-accent/90'
-            }`}
           >
-            <Rocket className="w-3.5 h-3.5" />
             {workflow.status === 'published' ? 'Pause' : 'Publish'}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -629,8 +638,8 @@ export default function WorkflowBuilder() {
           {nodes.length === 0 && (
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
               <div className="text-center">
-                <p className="text-text-muted text-sm font-medium">Start building your workflow</p>
-                <p className="text-text-muted text-xs mt-1">Add nodes from the panel on the right →</p>
+                <p className="text-body-lg font-medium text-[var(--text-main)]">Start building your workflow</p>
+                <p className="text-body text-[var(--text-muted)] mt-1">Add nodes from the panel on the right</p>
               </div>
             </div>
           )}
