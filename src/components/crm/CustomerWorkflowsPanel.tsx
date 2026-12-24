@@ -7,7 +7,7 @@
  */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ClipboardList, Receipt, Wrench, Send, Plus, Check, Loader2 } from 'lucide-react';
+import { ClipboardList, Receipt, Wrench, Send, Plus, Check, Loader2, Download } from 'lucide-react';
 import { apiFetch } from '../../lib/apiClient';
 
 interface LineItem { name: string; quantity: number; unitPriceCents: number; subtotalCents: number }
@@ -99,6 +99,35 @@ export default function CustomerWorkflowsPanel({ dealId, dealTitle }: { dealId: 
     },
     onError: (e: Error) => { setNotice(null); setError(e.message); },
   });
+
+  // Invoice CSV export for this deal (summary layout; the API also serves
+  // workspace-wide quickbooks/xero layouts — docs/invoice-export.md).
+  // Admin/owner only server-side; a 403 surfaces here verbatim.
+  const [exporting, setExporting] = useState(false);
+  const exportInvoicesCsv = async () => {
+    setExporting(true);
+    try {
+      const res = await apiFetch(`/api/customer-workflows/invoices/export?dealId=${encodeURIComponent(dealId)}`);
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `Export failed (${res.status})`);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `invoices-summary-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setError(null);
+      setNotice('Invoice CSV downloaded.');
+    } catch (e) {
+      setNotice(null);
+      setError(e instanceof Error ? e.message : 'Export failed.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const busy = act.isPending;
   const btn = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface border border-border text-[11px] font-semibold text-text-main hover:border-primary disabled:opacity-50 transition-colors';
@@ -215,10 +244,15 @@ export default function CustomerWorkflowsPanel({ dealId, dealTitle }: { dealId: 
           <span className="text-[11px] font-bold uppercase tracking-wide text-text-muted inline-flex items-center gap-1.5">
             <Receipt className="w-3.5 h-3.5" /> Customer invoices
           </span>
-          <button type="button" disabled={busy} className={btn}
-            onClick={() => act.mutate({ url: '/api/customer-workflows/invoices', body: { dealId }, done: 'Invoice created from this deal’s line items.' })}>
-            <Plus className="w-3 h-3" /> New invoice
-          </button>
+          <span className="inline-flex gap-1.5">
+            <button type="button" disabled={exporting} className={btn} onClick={exportInvoicesCsv}>
+              <Download className="w-3 h-3" /> Export CSV
+            </button>
+            <button type="button" disabled={busy} className={btn}
+              onClick={() => act.mutate({ url: '/api/customer-workflows/invoices', body: { dealId }, done: 'Invoice created from this deal’s line items.' })}>
+              <Plus className="w-3 h-3" /> New invoice
+            </button>
+          </span>
         </div>
         {(invoices.data || []).map((inv) => (
           <div key={inv.id} className="p-3 rounded-lg bg-surface border border-border/70 space-y-2">

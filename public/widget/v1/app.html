@@ -129,11 +129,13 @@
       msgInput.style.height = 'auto';
       sendBtn.disabled = true;
 
-      // Optimistic render
-      appendMessage({ content, senderType: 'contact', createdAt: new Date().toISOString() });
+      // Optimistic render — but a failed send must say so. The bubble is
+      // marked "Not sent" and the text goes back in the composer so the
+      // visitor can retry instead of believing a lost message arrived.
+      const bubble = appendMessage({ content, senderType: 'contact', createdAt: new Date().toISOString() });
 
       try {
-        await fetch(`/api/widget/conversations/${conversationId}/messages`, {
+        const res = await fetch(`/api/widget/conversations/${conversationId}/messages`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -141,9 +143,19 @@
           },
           body: JSON.stringify({ content })
         });
+        if (!res.ok) throw new Error(`Send failed (${res.status})`);
       } catch (err) {
         console.error('Failed to send message', err);
-        // show error toast
+        bubble.classList.add('failed');
+        const note = document.createElement('div');
+        note.className = 'send-failed';
+        note.textContent = 'Not sent — check your connection and try again.';
+        bubble.appendChild(note);
+        if (!msgInput.value) {
+          msgInput.value = content;
+          sendBtn.disabled = false;
+        }
+        scrollToBottom();
       }
     }
 
@@ -163,6 +175,7 @@
       div.appendChild(bubble);
       messagesList.appendChild(div);
       scrollToBottom();
+      return div;
     }
 
     function scrollToBottom() {
@@ -174,6 +187,19 @@
         const res = await fetch(`/api/widget/conversations/${conversationId}/messages`, {
           headers: { 'x-inbox-token': TOKEN }
         });
+        if (!res.ok) {
+          // 401/403: this stored conversation is gone or chat was turned
+          // off — forget it so the visitor starts fresh instead of
+          // retrying a dead conversation on every open. Other failures
+          // may be transient; keep the ids and let the next open retry.
+          if (res.status === 401 || res.status === 403) {
+            localStorage.removeItem(`inbox_conv_${TOKEN}`);
+            localStorage.removeItem(`inbox_contact_${TOKEN}`);
+            conversationId = null;
+            contactId = null;
+          }
+          throw new Error(`History failed (${res.status})`);
+        }
         const data = await res.json();
         
         // Keep only welcome message, then append history

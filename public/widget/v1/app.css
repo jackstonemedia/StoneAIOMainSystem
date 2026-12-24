@@ -211,3 +211,8 @@ body {
 }
 
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* Failed send: the optimistic bubble stays visible but clearly marked,
+   never presented as delivered. */
+.message.failed .bubble { opacity: 0.65; }
+.send-failed { font-size: 11px; margin-top: 4px; color: #b91c1c; }

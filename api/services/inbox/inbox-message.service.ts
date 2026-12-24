@@ -157,19 +157,24 @@ export async function listMessages(
   conversationId: string,
   page: number = 1,
   pageSize: number = 50,
-  opts: { publicOnly?: boolean } = {},
+  opts: { publicOnly?: boolean; latest?: boolean } = {},
 ) {
   // publicOnly is the widget visitor's view: private agent notes must never
   // leave the workspace (Phase 2 Slice 1 — history used to include them).
   const where: any = { workspaceId, conversationId };
   if (opts.publicOnly) where.private = false;
-  const messages = await db.inboxMessage.findMany({
+  // latest: the widget reloads history in one shot with no pager, so it
+  // must get the NEWEST pageSize messages (oldest-first within the page),
+  // not the first pageSize ever sent — a long chat used to lose its most
+  // recent messages on reload.
+  const fetched = await db.inboxMessage.findMany({
     where,
-    orderBy: { createdAt: 'asc' },
-    skip: (page - 1) * pageSize,
+    orderBy: { createdAt: opts.latest ? 'desc' : 'asc' },
+    skip: opts.latest ? 0 : (page - 1) * pageSize,
     take: pageSize,
     include: { mentions: true },
   });
+  const messages = opts.latest ? [...fetched].reverse() : fetched;
 
   const total = await db.inboxMessage.count({ where });
 
