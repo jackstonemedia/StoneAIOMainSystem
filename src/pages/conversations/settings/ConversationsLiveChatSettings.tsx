@@ -82,7 +82,7 @@ export default function ConversationsLiveChatSettings() {
 
   if (loadingProvision || loadingChannels) {
     return (
-      <div className="flex items-center gap-2 text-[13px] text-slate-500">
+      <div className="flex items-center gap-2 text-[13px] text-text-muted">
         <Loader2 className="w-4 h-4 animate-spin" /> Loading live chat settings…
       </div>
     );
@@ -91,26 +91,26 @@ export default function ConversationsLiveChatSettings() {
   return (
     <div className="space-y-6 max-w-3xl">
       <div>
-        <h2 className="text-[18px] font-bold text-slate-900 dark:text-white">Live Chat</h2>
-        <p className="text-[13px] text-slate-500 leading-relaxed mt-1">
+        <h2 className="text-[18px] font-bold text-text-main">Live Chat</h2>
+        <p className="text-[13px] text-text-muted leading-relaxed mt-1">
           Show a chat widget on your website so visitors can message you. Chats arrive in
           Conversations under the Live chat tab, where your team answers them.
         </p>
       </div>
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+      <div className="bg-surface border border-border rounded-xl overflow-hidden">
         <div className="flex items-center justify-between p-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 text-emerald-500 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-lg bg-green/10 text-green flex items-center justify-center">
               <MessageSquare className="w-4 h-4" />
             </div>
             <div>
-              <p className="text-[13px] font-semibold text-slate-900 dark:text-white">Enable live chat</p>
-              <p className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5">
+              <p className="text-[13px] font-semibold text-text-main">Enable live chat</p>
+              <p className="text-[11px] text-text-muted mt-0.5 flex items-center gap-1.5">
                 {enabled ? (
-                  <><CheckCircle2 className="w-3 h-3 text-emerald-500" /><span className="text-emerald-600 dark:text-emerald-400 font-medium">Live — the widget answers on your site</span></>
+                  <><CheckCircle2 className="w-3 h-3 text-green" /><span className="text-green font-medium">Live — the widget answers on your site</span></>
                 ) : (
-                  <><AlertCircle className="w-3 h-3 text-slate-400" /><span>Off — visitors see no widget</span></>
+                  <><AlertCircle className="w-3 h-3 text-text-muted" /><span>Off — visitors see no widget</span></>
                 )}
               </p>
             </div>
@@ -118,29 +118,29 @@ export default function ConversationsLiveChatSettings() {
           <button
             onClick={() => toggle.mutate(!enabled)}
             disabled={toggle.isPending}
-            className={`relative w-11 h-6 rounded-full transition-colors shrink-0 disabled:opacity-50 ${enabled ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`}
+            className={`relative w-11 h-6 rounded-full transition-colors shrink-0 disabled:opacity-50 ${enabled ? 'bg-text-main' : 'bg-surface-hover border border-border'}`}
             aria-label={enabled ? 'Disable live chat' : 'Enable live chat'}
           >
-            <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${enabled ? 'translate-x-5' : 'translate-x-0'}`} />
+            <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full shadow transition-transform ${enabled ? 'translate-x-5 bg-bg' : 'translate-x-0 bg-text-muted'}`} />
           </button>
         </div>
 
         {enabled && liveChatChannel && (
-          <div className="border-t border-slate-200 dark:border-slate-800 p-4 space-y-4 bg-slate-50 dark:bg-slate-950">
+          <div className="border-t border-border p-4 space-y-4 bg-bg">
             <div>
-              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Channel</p>
-              <p className="text-[13px] font-semibold text-slate-900 dark:text-white">{liveChatChannel.name}</p>
+              <p className="text-[11px] font-semibold text-text-muted mb-1">Channel</p>
+              <p className="text-[13px] font-semibold text-text-main">{liveChatChannel.name}</p>
               {liveChatChannel.welcomeMessage && (
-                <p className="text-[12px] text-slate-500 mt-0.5">Visitors see: “{liveChatChannel.welcomeMessage}”</p>
+                <p className="text-[12px] text-text-muted mt-0.5">Visitors see: “{liveChatChannel.welcomeMessage}”</p>
               )}
             </div>
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">Embed on your website</label>
+                <label className="text-[11px] font-semibold text-text-muted">Embed on your website</label>
                 <button
                   onClick={copyEmbed}
                   disabled={!embed?.html}
-                  className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-white text-[12px] font-semibold rounded-lg disabled:opacity-50 transition-colors"
+                  className="flex items-center gap-1.5 px-2.5 btn-primary text-[12px] font-semibold rounded-lg disabled:opacity-50 transition-colors"
                 >
                   {copied ? <><Check className="w-3.5 h-3.5" /> Copied</> : <><Copy className="w-3.5 h-3.5" /> Copy code</>}
                 </button>
@@ -149,9 +149,9 @@ export default function ConversationsLiveChatSettings() {
                 readOnly
                 value={loadingEmbed ? 'Loading embed code…' : (embed?.html ?? '')}
                 rows={9}
-                className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-[12px] font-mono text-slate-900 dark:text-white focus:outline-none resize-none"
+                className="input-luxury text-[12px] font-mono resize-none"
               />
-              <p className="text-[11px] text-slate-500 mt-1.5">
+              <p className="text-[11px] text-text-muted mt-1.5">
                 Paste this just before the closing <code>&lt;/body&gt;</code> tag on every page where
                 the widget should appear. Turning live chat off above stops the widget from answering.
               </p>

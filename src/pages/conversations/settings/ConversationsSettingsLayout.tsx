@@ -11,34 +11,34 @@ const tabs = [
 export default function ConversationsSettingsLayout() {
   const navigate = useNavigate();
   return (
-    <div className="flex-1 flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-900">
+    <div className="flex-1 flex flex-col overflow-hidden bg-bg">
       {/* Header */}
-      <div className="h-[57px] border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center px-6 gap-4 shrink-0">
+      <div className="min-h-[57px] border-b border-border bg-surface flex flex-wrap items-center px-4 md:px-6 py-2 gap-x-4 gap-y-1 shrink-0">
         <button
           onClick={() => navigate('/conversations')}
-          className="flex items-center gap-2 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors text-[13px] font-medium"
+          className="flex items-center gap-2 text-text-muted hover:text-text-main transition-colors text-[13px] font-medium"
         >
           <ArrowLeft className="w-4 h-4" />
           Back to Conversations
         </button>
-        <div className="w-px h-5 bg-slate-200 dark:bg-slate-700" />
-        <h1 className="text-[14px] font-bold text-slate-900 dark:text-white">Conversations Settings</h1>
+        <div className="w-px h-5 bg-border" />
+        <h1 className="text-[14px] font-bold text-text-main">Conversations Settings</h1>
       </div>
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-col md:flex-row flex-1 overflow-hidden">
         {/* Left nav */}
-        <div className="w-[220px] shrink-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3">
-          <nav className="space-y-0.5">
+        <div className="md:w-[220px] shrink-0 border-b md:border-b-0 md:border-r border-border bg-surface p-3 overflow-x-auto">
+          <nav className="flex md:flex-col gap-0.5">
             {tabs.map(t => (
               <NavLink
                 key={t.to}
                 to={t.to}
                 end
                 className={({ isActive }) =>
-                  `flex items-center gap-2.5 px-3 py-[7px] rounded-lg text-[13px] font-medium transition-colors ${
+                  `flex items-center gap-2.5 px-3 py-[7px] rounded-lg text-[13px] font-medium whitespace-nowrap transition-colors ${
                     isActive
                       ? 'bg-primary/10 text-text-main'
-                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                      : 'text-text-muted hover:bg-surface-hover hover:text-text-main'
                   }`
                 }
               >
@@ -50,7 +50,7 @@ export default function ConversationsSettingsLayout() {
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-8">
+        <div className="flex-1 overflow-y-auto p-4 md:p-8">
           <Outlet />
         </div>
       </div>
