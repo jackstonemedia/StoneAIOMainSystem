@@ -6,12 +6,17 @@
  * winner selection & rollout triggers, engagement funnels, and recipient activity logs.
  */
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { apiClient, extractApiError } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
 import { HeaderPortal } from '../../components/layout/HeaderPortal';
+import Pagination from '../../components/ui/Pagination';
+import { paginate } from '../../lib/pagination';
+
+const SENT_PAGE_SIZE = 10;
+const RECIPIENT_PAGE_SIZE = 25;
 import { BarChart2, Loader2, ChevronDown, Filter, RefreshCw, Check, X } from 'lucide-react';
 
 const api = {
@@ -124,6 +129,15 @@ export default function CampaignAnalytics() {
     if (recipientVariantFilter === 'HOLD') return recipientActivity.filter((r: any) => r.status === 'HOLD');
     return recipientActivity.filter((r: any) => r.variant === recipientVariantFilter && r.status !== 'HOLD');
   }, [recipientActivity, recipientVariantFilter]);
+
+  // Real pagination: footer pager pages All Sent Campaigns; the recipient
+  // log pages under its own table (both Prev/Next used to be decorative /
+  // the log rendered unbounded).
+  const [sentPage, setSentPage] = useState(1);
+  const pagedSent = paginate(sentCampaigns, sentPage, SENT_PAGE_SIZE);
+  const [recipientPage, setRecipientPage] = useState(1);
+  useEffect(() => { setRecipientPage(1); }, [recipientVariantFilter, activeCampaignId]);
+  const pagedRecipients = paginate(filteredRecipients, recipientPage, RECIPIENT_PAGE_SIZE);
 
   return (
     <div className="flex flex-col h-full w-full relative overflow-hidden z-0 bg-bg text-text-main min-h-screen">
@@ -697,7 +711,7 @@ export default function CampaignAnalytics() {
                 </tr>
               </thead>
               <tbody>
-                {filteredRecipients.map((r: any) => (
+                {pagedRecipients.rows.map((r: any) => (
                   <tr key={r.id} className="border-b border-border/50 text-[13px] hover:bg-black/5 transition-colors">
                     <td className="p-3 pl-6 font-mono text-xs text-text-muted">{r.contactId.slice(0, 16)}...</td>
                     {isAbTest && (
@@ -744,6 +758,14 @@ export default function CampaignAnalytics() {
                 ))}
               </tbody>
             </table>
+            {pagedRecipients.totalPages > 1 && (
+              <div className="px-6 py-3 border-t border-border/50 flex items-center justify-between">
+                <span className="text-[12px] text-text-muted">
+                  Showing {pagedRecipients.from}–{pagedRecipients.to} of {pagedRecipients.totalItems} recipients
+                </span>
+                <Pagination page={pagedRecipients.page} totalPages={pagedRecipients.totalPages} onPageChange={setRecipientPage} label="Recipient pages" />
+              </div>
+            )}
           </div>
         )}
 
@@ -754,7 +776,9 @@ export default function CampaignAnalytics() {
               All Sent Campaigns
             </span>
             <span className="text-[11px] text-text-muted font-medium">
-              Showing {sentCampaigns.length} Sent Campaign{sentCampaigns.length === 1 ? '' : 's'}
+              {pagedSent.totalItems === 0
+                ? '0 Sent Campaigns'
+                : `Showing ${pagedSent.from}–${pagedSent.to} of ${pagedSent.totalItems} Sent Campaigns`}
             </span>
           </div>
 
@@ -771,7 +795,7 @@ export default function CampaignAnalytics() {
               </tr>
             </thead>
             <tbody>
-              {sentCampaigns.map((c: any) => {
+              {pagedSent.rows.map((c: any) => {
                 const isSelected = c.id === activeCampaignId;
                 const delivered = isSelected ? m.delivered : (c.stats?.delivered ?? c._count?.recipients ?? 0);
                 const uniqueOpens = isSelected ? m.uniqueOpens : (c.stats?.uniqueOpens ?? 0);
@@ -872,11 +896,7 @@ export default function CampaignAnalytics() {
         <span className="text-[12px] text-text-muted font-medium">
           Analytics synchronized live with email tracking events
         </span>
-        <div className="flex items-center gap-3 font-semibold">
-          <button className="text-[13px] font-medium text-text-muted hover:text-white transition-colors">Prev</button>
-          <button className="px-3 py-0.5 rounded-[6px] shadow-sm bg-primary text-white font-bold text-[12px]">1</button>
-          <button className="text-[13px] font-medium text-text-muted hover:text-white transition-colors">Next</button>
-        </div>
+        <Pagination page={pagedSent.page} totalPages={pagedSent.totalPages} onPageChange={setSentPage} label="Sent campaign pages" />
       </div>
     </div>
   );

@@ -146,11 +146,19 @@ function DonutChart({ slices, size = 80 }: {
 }
 
 function KPICard({
-  label, value, delta, icon: Icon, isLoading,
+  label, value, delta, sublabel, icon: Icon, isLoading,
 }: {
   label: string;
   value: string;
+  /**
+   * Real change vs the prior period from the metrics API, or null when
+   * there is no prior period to compare. Never substitute a made-up
+   * number here — a trend the data does not support is invented.
+   * Omit entirely for KPIs the API has no delta for; `sublabel` then
+   * says plainly what the number is.
+   */
   delta?: number | null;
+  sublabel?: string;
   icon: React.ElementType;
   isLoading?: boolean;
 }) {
@@ -176,16 +184,20 @@ function KPICard({
           : <div className="text-[28px] font-bold tracking-tight text-text-main leading-none">{value}</div>
         }
         <div className="mt-2">
-          {delta != null ? (
+          {delta === undefined ? (
+            <span className="text-[11px] font-medium text-text-muted">{sublabel}</span>
+          ) : delta == null ? (
+            <span className="text-[11px] font-medium text-text-muted">No prior period to compare</span>
+          ) : delta === 0 ? (
+            <span className="text-[11px] font-medium text-text-muted">No change vs prior period</span>
+          ) : (
             <span className={`text-[11px] font-medium flex items-center gap-1.5 ${
               deltaGood ? 'text-[#10B981]' : 'text-[#EF4444]'
             }`}>
-              {deltaGood ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-              {deltaGood ? 'Trending up ' : 'Trending down '}
-              ({Math.abs(delta).toFixed(1)}%)
+              {positive ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+              {positive ? 'Up ' : 'Down '}
+              {Math.abs(delta).toFixed(1)}% vs prior period
             </span>
-          ) : (
-            <span className="text-[11px] font-medium text-text-muted">Tracking live</span>
           )}
         </div>
       </div>
@@ -255,42 +267,42 @@ export default function AdsDashboard() {
         <KPICard
           label="Amount Spent"
           value={metrics?.totalSpendCents ? formatCurrency(metrics.totalSpendCents / 100) : '$0.00'}
-          delta={metrics?.spendDeltaPct ?? 14.2}
+          delta={metrics?.spendDeltaPct ?? null}
           icon={DollarSign}
           isLoading={isMetricsLoading}
         />
         <KPICard
           label="Total Leads"
           value={String(metrics?.totalLeads ?? 0)}
-          delta={metrics?.leadsDeltaPct ?? 8.5}
+          delta={metrics?.leadsDeltaPct ?? null}
           icon={Users}
           isLoading={isMetricsLoading}
         />
         <KPICard
           label="Cost per Lead"
           value={metrics?.costPerLeadCents ? formatCurrency(metrics.costPerLeadCents / 100) : '—'}
-          delta={-4.2}
+          sublabel="Spend ÷ leads"
           icon={MousePointerClick}
           isLoading={isMetricsLoading}
         />
         <KPICard
           label="Active Campaigns"
           value={String(metrics?.activeCampaigns ?? 0)}
-          delta={2.5}
+          sublabel="Running now"
           icon={Activity}
           isLoading={isMetricsLoading}
         />
         <KPICard
           label="Impressions"
           value={totalImpressions >= 1000 ? `${(totalImpressions / 1000).toFixed(1)}K` : String(totalImpressions)}
-          delta={11.4}
+          sublabel="Active campaigns · last 30 days"
           icon={Eye}
           isLoading={isMetricsLoading}
         />
         <KPICard
           label="Avg. CTR"
-          value={`${(avgCtr * 100).toFixed(2)}%`}
-          delta={3.2}
+          value={totalImpressions > 0 ? `${(avgCtr * 100).toFixed(2)}%` : '—'}
+          sublabel="Clicks ÷ impressions · last 30 days"
           icon={TrendingUp}
           isLoading={isMetricsLoading}
         />
@@ -331,6 +343,10 @@ export default function AdsDashboard() {
               <div className="h-[200px] flex items-center justify-center">
                 <div className="w-6 h-6 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
               </div>
+            ) : chartData.length === 0 || chartData.every((d: any) => chartSeries.keys.every(k => !(Number(d[k]) > 0))) ? (
+              <div className="h-[200px] flex items-center justify-center">
+                <p className="text-[13px] text-text-muted">No ad performance in this period yet.</p>
+              </div>
             ) : (
               <AreaChart
                 data={chartData as any}
@@ -365,8 +381,8 @@ export default function AdsDashboard() {
               { platform: 'Google', spend: googleSpend, color: '#4285F4', colorClass: 'bg-blue-500' },
               { platform: 'Meta',   spend: fbSpend,     color: '#1877F2', colorClass: 'bg-blue-700' },
             ].map(p => {
-              const total = googleSpend + fbSpend || 1;
-              const pct   = ((p.spend / total) * 100).toFixed(1);
+              const total = googleSpend + fbSpend;
+              const pct   = total > 0 ? ((p.spend / total) * 100).toFixed(1) : null;
               return (
                 <div key={p.platform}>
                   <div className="flex items-center justify-between mb-1">
@@ -374,12 +390,12 @@ export default function AdsDashboard() {
                       <span className={`w-2 h-2 rounded-full ${p.colorClass}`} />
                       <span className="text-[12px] font-medium text-text-main">{p.platform}</span>
                     </div>
-                    <span className="text-[12px] text-text-muted tabular-nums">{pct}%</span>
+                    <span className="text-[12px] text-text-muted tabular-nums">{pct != null ? `${pct}%` : '—'}</span>
                   </div>
                   <div className="h-1.5 rounded-full bg-border overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all duration-700"
-                      style={{ width: `${pct}%`, background: p.color }}
+                      style={{ width: `${pct ?? 0}%`, background: p.color }}
                     />
                   </div>
                   <div className="text-[11px] text-text-muted mt-1 tabular-nums">

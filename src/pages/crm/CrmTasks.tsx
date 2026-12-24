@@ -636,7 +636,7 @@ export default function CrmTasks() {
             onClick={() => setPanelOpen('filter')}
             className="btn-secondary"
           >
-            <Filter className="w-4 h-4 text-white" /> Custom Filter Rule
+            <Filter className="w-4 h-4" /> Custom Filter Rule
             {filters.length > 0 && (
               <span className="ml-1 w-4 h-4 bg-primary text-white text-[10px] font-bold rounded-full flex items-center justify-center">
                 {filters.length}

@@ -252,7 +252,8 @@ router.post('/segments/:segmentId/preview', asyncHandler(async (req, res) => {
 router.get('/suppression', asyncHandler(async (req, res) => {
   const page = parseInt(String(req.query.page ?? '1'), 10);
   const pageSize = parseInt(String(req.query.pageSize ?? '50'), 10);
-  res.json(await getSuppressionList(getWid(req), page, pageSize));
+  const q = typeof req.query.q === 'string' ? req.query.q : undefined;
+  res.json(await getSuppressionList(getWid(req), page, pageSize, q));
 }));
 
 router.post('/suppression', validate({ body: SuppressionAddSchema }), asyncHandler(async (req, res) => {
