@@ -10,10 +10,18 @@ export default function CrmLayout() {
   const location = useLocation();
   const { count: unreadCount } = useUnreadNotificationsCount();
 
-  // Outline Step 2.6 proof: Contacts renders the shared PageFrame itself,
-  // so the legacy CRM bar must not double up on that route. Other CRM pages
-  // keep this bar until they migrate in Step 3.
-  if (location.pathname === '/crm/contacts') {
+  // Migrated CRM pages render the shared PageFrame themselves, so the
+  // legacy CRM bar must not double up on those routes. Record/detail,
+  // settings, and bulk-action routes keep this bar until they migrate.
+  const MIGRATED = new Set([
+    '/crm/contacts',
+    '/crm/opportunities',
+    '/crm/companies',
+    '/crm/tasks',
+    '/crm/documents',
+    '/crm/smart-lists',
+  ]);
+  if (MIGRATED.has(location.pathname)) {
     return (
       <div className="flex flex-col h-full w-full text-sm font-sans relative z-0 bg-bg">
         <Outlet />

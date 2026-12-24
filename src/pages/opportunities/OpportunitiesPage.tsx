@@ -1,11 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
-  Plus, Search, Filter, ChevronDown, ChevronRight, MoreVertical, LayoutGrid, List as ListIcon,
-  Upload, Download, Sliders, Layers, Tag as TagIcon, Settings,
-  Bookmark, Check, ArrowUpDown, Trash2, Edit2, User, Building2, Clock, AlertTriangle,
-  Sparkles, CheckSquare, Square, X, RefreshCw, Trophy, XCircle, ArrowRight, GripVertical
+  Plus, Filter, ChevronDown, ChevronRight, MoreVertical, LayoutGrid,
+  Upload, Download, Sliders, Layers, Tag as TagIcon,
+  Bookmark, ArrowUpDown, Trash2, Edit2, User, Building2, Clock, AlertTriangle,
+  X, Trophy, XCircle, ArrowRight, GripVertical
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
@@ -21,17 +21,19 @@ import { CustomizeCardModal } from './components/CustomizeCardModal';
 import { ImportOpportunitiesModal } from './components/ImportOpportunitiesModal';
 import { SavedViewsModal } from './components/SavedViewsModal';
 import { FilterSlideOver } from './components/FilterSlideOver';
-import { HeaderPortal } from '../../components/layout/HeaderPortal';
+import {
+  PageFrame, Button, SearchInput, Checkbox, SelectField, Tag, BoardCard,
+  LoadingState, type MenuGroup,
+} from '../../components/shared';
 
 import type {
   Opportunity,
   Pipeline,
   Stage,
   CustomField,
-  Tag,
+  Tag as OpportunityTag,
   SavedView,
   CardConfig,
-  ColumnConfig,
   FilterState
 } from '../../types/opportunities';
 
@@ -53,7 +55,6 @@ const STAGE_COLOR_PALETTE = [
 
 export default function OpportunitiesPage() {
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
   const qc = useQueryClient();
   const { toast } = useToast();
 
@@ -87,9 +88,8 @@ export default function OpportunitiesPage() {
   const [showImportModal, setShowImportModal] = useState(false);
   const [showSavedViewsModal, setShowSavedViewsModal] = useState(false);
   const [showCustomizeCardModal, setShowCustomizeCardModal] = useState(false);
-  const [showOverflowMenu, setShowOverflowMenu] = useState(false);
-  const [showPipelineSwitcher, setShowPipelineSwitcher] = useState(false);
-  const [showSortMenu, setShowSortMenu] = useState(false);
+  const [selectingAll, setSelectingAll] = useState(false);
+  const sentinelRef = useRef<HTMLDivElement>(null);
 
   // Stage transition prompt states
   const [requiredFieldsDeal, setRequiredFieldsDeal] = useState<Opportunity | null>(null);
@@ -145,6 +145,24 @@ export default function OpportunitiesPage() {
   }, [stageToDelete, stages]);
 
   // Query Opportunities
+  const listParams = {
+    pipelineId: activePipeline?.id,
+    stageId: filters.stages.length === 1 ? filters.stages[0] : undefined,
+    status: filters.status,
+    ownerId: filters.owners.length > 0 ? filters.owners : undefined,
+    tags: filters.tags.length > 0 ? filters.tags : undefined,
+    source: filters.sources.length > 0 ? filters.sources : undefined,
+    minValue: filters.minValue || undefined,
+    maxValue: filters.maxValue || undefined,
+    createdStartDate: filters.createdStartDate,
+    createdEndDate: filters.createdEndDate,
+    closeStartDate: filters.closeStartDate,
+    closeEndDate: filters.closeEndDate,
+    search: searchQuery || undefined,
+    sortBy,
+    sortOrder,
+    limit: oppLimit,
+  };
   const { data: oppsResponse, isLoading: loadingOpps } = useQuery({
     queryKey: [
       'opportunities',
@@ -167,24 +185,7 @@ export default function OpportunitiesPage() {
         oppLimit,
       }
     ],
-    queryFn: () => opportunitiesApi.list({
-      pipelineId: activePipeline?.id,
-      stageId: filters.stages.length === 1 ? filters.stages[0] : undefined,
-      status: filters.status,
-      ownerId: filters.owners.length > 0 ? filters.owners : undefined,
-      tags: filters.tags.length > 0 ? filters.tags : undefined,
-      source: filters.sources.length > 0 ? filters.sources : undefined,
-      minValue: filters.minValue || undefined,
-      maxValue: filters.maxValue || undefined,
-      createdStartDate: filters.createdStartDate,
-      createdEndDate: filters.createdEndDate,
-      closeStartDate: filters.closeStartDate,
-      closeEndDate: filters.closeEndDate,
-      search: searchQuery || undefined,
-      sortBy,
-      sortOrder,
-      limit: oppLimit,
-    }),
+    queryFn: () => opportunitiesApi.list(listParams),
     enabled: Boolean(activePipeline?.id),
     placeholderData: (prev) => prev,
   });
@@ -199,7 +200,7 @@ export default function OpportunitiesPage() {
     enabled: Boolean(activePipeline?.id),
   });
 
-  const { data: tags = [] } = useQuery<Tag[]>({
+  const { data: tags = [] } = useQuery<OpportunityTag[]>({
     queryKey: ['opportunities-tags'],
     queryFn: () => opportunitiesApi.listTags(),
   });
@@ -470,12 +471,6 @@ export default function OpportunitiesPage() {
     }
   };
 
-  const toggleCollapseStage = (stageId: string) => {
-    setCollapsedStageIds(prev =>
-      prev.includes(stageId) ? prev.filter(id => id !== stageId) : [...prev, stageId]
-    );
-  };
-
   // Group deals by stage for Kanban and Grouped List
   const dealsByStage = useMemo(() => {
     const map: Record<string, Opportunity[]> = {};
@@ -488,147 +483,256 @@ export default function OpportunitiesPage() {
     return map;
   }, [stages, opportunities]);
 
+  // Infinite scroll (list): sentinel grows the limit as you scroll.
+  React.useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && opportunities.length < totalCount) {
+          setOppLimit((l) => (l < 500 ? Math.min(500, l + 100) : l));
+        }
+      },
+      { rootMargin: '400px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [viewMode, opportunities.length, totalCount]);
+
+  // Board columns need the full set for stage totals/drag, so the board
+  // pages the limit up automatically (same 500 cap as the old Load more).
+  React.useEffect(() => {
+    if (viewMode === 'board' && !loadingOpps && opportunities.length < totalCount && oppLimit < 500) {
+      setOppLimit((l) => Math.min(500, Math.max(l + 100, opportunities.length + 100)));
+    }
+  }, [viewMode, loadingOpps, opportunities.length, totalCount, oppLimit]);
+
+  // Select-all covers every matching opportunity (up to the 500 cap),
+  // not only the rows loaded so far.
+  const selectAllMatching = async () => {
+    if (totalCount === 0 || selectingAll) return;
+    setSelectingAll(true);
+    try {
+      const res = await opportunitiesApi.list({ ...listParams, limit: 500 });
+      const ids = (res.opportunities || []).map((o) => o.id);
+      setSelectedIds(ids);
+      if (totalCount > ids.length) {
+        toast('warning', 'Selection capped', `Selected the first ${ids.length.toLocaleString()} of ${totalCount.toLocaleString()} matching opportunities.`);
+      }
+    } catch (e: any) {
+      toast('error', 'Could not select all', e.message);
+    } finally {
+      setSelectingAll(false);
+    }
+  };
+
+  const sortOptions = [
+    { id: 'value_desc', label: 'Value (High to Low)', field: 'amount', order: 'desc' as const },
+    { id: 'value_asc', label: 'Value (Low to High)', field: 'amount', order: 'asc' as const },
+    { id: 'created_desc', label: 'Created Date (Newest)', field: 'createdAt', order: 'desc' as const },
+    { id: 'created_asc', label: 'Created Date (Oldest)', field: 'createdAt', order: 'asc' as const },
+    { id: 'title_asc', label: 'Title (A-Z)', field: 'title', order: 'asc' as const },
+    { id: 'title_desc', label: 'Title (Z-A)', field: 'title', order: 'desc' as const },
+  ];
+
+  const menuGroups: MenuGroup[] = [
+    {
+      label: 'View',
+      items: [
+        ...pipelines.map((pl) => ({
+          id: `pipeline-${pl.id}`,
+          label: pl.name,
+          hint: pl.isDefault ? 'Default' : undefined,
+          checked: activePipeline?.id === pl.id,
+          onSelect: () => {
+            setActivePipelineId(pl.id);
+            setSelectedIds([]);
+          },
+        })),
+        {
+          id: 'saved-views',
+          label: 'Saved Views',
+          icon: <Bookmark className="w-4 h-4" aria-hidden />,
+          onSelect: () => setShowSavedViewsModal(true),
+        },
+        {
+          id: 'customize-cards',
+          label: 'Customize Cards',
+          icon: <LayoutGrid className="w-4 h-4" aria-hidden />,
+          onSelect: () => setShowCustomizeCardModal(true),
+        },
+      ],
+    },
+    {
+      label: 'Filter and sort',
+      items: [
+        {
+          id: 'filters',
+          label: 'Filters',
+          icon: <Filter className="w-4 h-4" aria-hidden />,
+          hint: activeFiltersCount > 0 ? `${activeFiltersCount} on` : undefined,
+          onSelect: () => setShowFilterDrawer(true),
+        },
+        ...(activeFiltersCount > 0
+          ? [{
+              id: 'clear-filters',
+              label: 'Clear filters',
+              onSelect: () => setFilters({ stages: [], owners: [], tags: [], sources: [], customFields: {} }),
+            }]
+          : []),
+        ...sortOptions.map((opt) => ({
+          id: `sort-${opt.id}`,
+          label: opt.label,
+          icon: <ArrowUpDown className="w-4 h-4" aria-hidden />,
+          checked: sortBy === opt.field && sortOrder === opt.order,
+          onSelect: () => {
+            setSortBy(opt.field);
+            setSortOrder(opt.order);
+          },
+        })),
+      ],
+    },
+    {
+      label: 'Data',
+      items: [
+        {
+          id: 'import',
+          label: 'Import',
+          icon: <Upload className="w-4 h-4" aria-hidden />,
+          onSelect: () => setShowImportModal(true),
+        },
+        {
+          id: 'export',
+          label: 'Export',
+          icon: <Download className="w-4 h-4" aria-hidden />,
+          disabled: totalCount === 0,
+          onSelect: handleExportAll,
+        },
+      ],
+    },
+    {
+      label: 'Setup',
+      items: [
+        {
+          id: 'add-stage',
+          label: 'Add stage',
+          icon: <Plus className="w-4 h-4" aria-hidden />,
+          onSelect: () => {
+            setViewMode('board');
+            setIsAddingNewStage(true);
+          },
+        },
+        {
+          id: 'new-pipeline',
+          label: 'New pipeline',
+          icon: <Plus className="w-4 h-4" aria-hidden />,
+          onSelect: () => setShowNewPipelineModal(true),
+        },
+        {
+          id: 'manage-pipelines',
+          label: 'Manage Pipelines',
+          icon: <Sliders className="w-4 h-4" aria-hidden />,
+          onSelect: () => navigate('/crm/opportunities/settings/pipelines'),
+        },
+        {
+          id: 'manage-fields',
+          label: 'Manage Custom Fields',
+          icon: <Layers className="w-4 h-4" aria-hidden />,
+          onSelect: () => navigate('/crm/opportunities/settings/fields'),
+        },
+        {
+          id: 'manage-tags',
+          label: 'Manage Tags',
+          icon: <TagIcon className="w-4 h-4" aria-hidden />,
+          onSelect: () => navigate('/crm/opportunities/settings/tags'),
+        },
+      ],
+    },
+  ];
+
   return (
-    <div className="h-full flex flex-col bg-bg overflow-hidden relative">
-      {/* ── Banner controls (portal → CrmLayout banner row, same row as bell + AI agent) ── */}
-      <HeaderPortal>
-        {/* Center/Right Actions */}
-        <div className="flex items-center gap-2.5">
-          {/* Live Search */}
-          <div className="relative w-56 md:w-64">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-text-muted" />
-            <input
-              type="text"
-              placeholder="Search opportunity or contact..."
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 bg-surface-hover/50 border border-border rounded-xl text-[12px] text-text-main placeholder:text-text-muted focus:outline-none focus:border-primary transition-all"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-2 text-text-muted hover:text-text-main"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+    <PageFrame
+      tabs={[
+        { id: 'board', label: 'Board' },
+        { id: 'list', label: 'List' },
+      ]}
+      activeTab={viewMode}
+      onTabChange={(id) => setViewMode(id === 'list' ? 'list' : 'board')}
+      count={`${totalCount.toLocaleString()} opportunit${totalCount === 1 ? 'y' : 'ies'}`}
+      totals={`$${(summary?.totalValue || 0).toLocaleString()} total value`}
+      search={
+        <SearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search"
+          ariaLabel="Search Opportunities"
+          className="w-[96px] sm:w-[220px]"
+        />
+      }
+      mainAction={
+        <Button
+          variant="primary"
+          icon={<Plus className="w-4 h-4" aria-hidden />}
+          onClick={() => {
+            setCreateStageTargetId(undefined);
+            setShowCreateModal(true);
+          }}
+        >
+          <span className="hidden sm:inline">New Opportunity</span>
+          <span className="sm:hidden">New</span>
+        </Button>
+      }
+      menuGroups={menuGroups}
+      banner={
+        selectedIds.length > 0 ? (
+          <div className="shrink-0 flex flex-wrap items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--sidebar-bg)] border-b border-[var(--border)] text-body text-[var(--text-main)]">
+            <span className="font-semibold tabular-nums">{selectedIds.length.toLocaleString()} selected</span>
+            {selectedIds.length < totalCount && (
+              <Button variant="quiet" loading={selectingAll} onClick={selectAllMatching}>
+                Select all {totalCount.toLocaleString()} matching
+              </Button>
             )}
-          </div>
-
-          {/* View Toggle Segmented Control: Board / List */}
-          <div className="flex items-center p-1 bg-surface-hover/60 border border-border rounded-xl">
-            <button
-              onClick={() => setViewMode('board')}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                viewMode === 'board' ? 'bg-primary text-white shadow-xs' : 'text-text-muted hover:text-text-main'
-              }`}
-              title="Board View (Kanban)"
+            <SelectField
+              aria-label="Change stage for selected opportunities"
+              value=""
+              onChange={(e) => {
+                if (e.target.value) handleBulkAction('change_stage', { stageId: e.target.value });
+              }}
+              className="w-[180px]"
             >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              <span>Board</span>
-            </button>
-            <button
-              onClick={() => setViewMode('list')}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                viewMode === 'list' ? 'bg-primary text-white shadow-xs' : 'text-text-muted hover:text-text-main'
-              }`}
-              title="Grouped List View"
+              <option value="" disabled>Change Stage...</option>
+              {stages.map((st) => (
+                <option key={st.id} value={st.id}>{st.name}</option>
+              ))}
+            </SelectField>
+            <Button
+              variant="secondary"
+              icon={<Download className="w-4 h-4" aria-hidden />}
+              onClick={() => handleBulkAction('export')}
             >
-              <ListIcon className="w-3.5 h-3.5" />
-              <span>List</span>
-            </button>
-          </div>
-
-          {/* + New Opportunity Button */}
-          <button
-            onClick={() => {
-              setCreateStageTargetId(undefined);
-              setShowCreateModal(true);
-            }}
-            className="btn-primary"
-          >
-            <Plus className="w-4 h-4" />
-            <span>New Opportunity</span>
-          </button>
-
-          {/* Overflow Menu ("...") with no border */}
-          <div className="relative">
-            <button
-              onClick={() => setShowOverflowMenu(o => !o)}
-              className="p-1.5 text-text-muted hover:text-text-main hover:bg-surface-hover/70 rounded-xl transition-colors border-0 shadow-none"
+              Export Selected
+            </Button>
+            <Button
+              variant="danger"
+              icon={<Trash2 className="w-4 h-4" aria-hidden />}
+              onClick={() => handleBulkAction('delete')}
             >
-              <MoreVertical className="w-4 h-4" />
-            </button>
-
-            <AnimatePresence>
-              {showOverflowMenu && (
-                <motion.div
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 4 }}
-                  className="absolute right-0 top-full mt-1 z-40 bg-surface border border-border rounded-2xl shadow-2xl p-1.5 min-w-[200px]"
-                >
-                  <Link
-                    to="/opportunities/settings/pipelines"
-                    onClick={() => setShowOverflowMenu(false)}
-                    className="px-3 py-2 rounded-xl text-[12px] font-medium text-text-main hover:bg-surface-hover flex items-center gap-2 transition-colors"
-                  >
-                    <Sliders className="w-4 h-4 text-text-muted" /> Manage Pipelines
-                  </Link>
-                  <Link
-                    to="/opportunities/settings/fields"
-                    onClick={() => setShowOverflowMenu(false)}
-                    className="px-3 py-2 rounded-xl text-[12px] font-medium text-text-main hover:bg-surface-hover flex items-center gap-2 transition-colors"
-                  >
-                    <Layers className="w-4 h-4 text-text-muted" /> Manage Custom Fields
-                  </Link>
-                  <Link
-                    to="/opportunities/settings/tags"
-                    onClick={() => setShowOverflowMenu(false)}
-                    className="px-3 py-2 rounded-xl text-[12px] font-medium text-text-main hover:bg-surface-hover flex items-center gap-2 transition-colors"
-                  >
-                    <TagIcon className="w-4 h-4 text-text-muted" /> Manage Tags
-                  </Link>
-                  <div className="h-[1px] bg-border my-1" />
-                  <button
-                    onClick={() => {
-                      setShowSavedViewsModal(true);
-                      setShowOverflowMenu(false);
-                    }}
-                    className="w-full text-left px-3 py-2 rounded-xl text-[12px] font-medium text-text-main hover:bg-surface-hover flex items-center gap-2 transition-colors"
-                  >
-                    <Bookmark className="w-4 h-4 text-text-muted" /> Saved Views
-                  </button>
-                  <button
-                    onClick={() => {
-                      setShowCustomizeCardModal(true);
-                      setShowOverflowMenu(false);
-                    }}
-                    className="w-full text-left px-3 py-2 rounded-xl text-[12px] font-medium text-text-main hover:bg-surface-hover flex items-center gap-2 transition-colors"
-                  >
-                    <LayoutGrid className="w-4 h-4 text-text-muted" /> Customize Cards
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
+              Delete Selected
+            </Button>
+            <Button variant="quiet" onClick={() => setSelectedIds([])}>
+              Clear
+            </Button>
           </div>
-        </div>
-      </HeaderPortal>
-
-
-
-
+        ) : undefined
+      }
+    >
       {/* ── Main View Container ──────────────────────────────────────────────── */}
       <div className="flex-1 overflow-hidden flex flex-col relative">
         {loadingOpps || loadingPipelines ? (
-          <div className="flex-1 flex items-center justify-center p-12">
-            <div className="flex flex-col items-center gap-3">
-              <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-              <span className="text-xs text-text-muted">Loading opportunities...</span>
-            </div>
-          </div>
+          <LoadingState label="Loading opportunities…" />
         ) : viewMode === 'board' ? (
           /* ── Board (Kanban) View with Add Stage on Right ─────────────────────── */
-          <div className="flex-1 overflow-x-auto overflow-y-hidden p-6">
+          <div className="flex-1 overflow-x-auto overflow-y-hidden p-4">
             <DragDropContext onDragEnd={handleDragEnd}>
               <Droppable droppableId="board-all-stages" direction="horizontal" type="STAGE">
                 {(stageDroppableProvided) => (
@@ -650,19 +754,19 @@ export default function OpportunitiesPage() {
                                 ref={stageDraggableProvided.innerRef}
                                 {...stageDraggablePropsWithoutStyle}
                                 style={stageStyle as React.CSSProperties}
-                                className={`w-80 h-full flex flex-col bg-surface/60 border rounded-2xl overflow-hidden shadow-xs shrink-0 select-none transition-all ${
+                                className={`w-80 h-full flex flex-col bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] overflow-hidden shrink-0 select-none ${
                                   stageSnapshot.isDragging
-                                    ? 'ring-2 ring-primary shadow-2xl scale-[1.02] bg-surface z-50 opacity-95 rotate-[0.5deg]'
-                                    : 'border-border'
+                                    ? 'ring-2 ring-[var(--text-muted)] shadow-[var(--shadow-luxury)] z-50'
+                                    : ''
                                 }`}
                               >
                                 {/* Column Header (Stage Drag Handle) */}
                                 <div
                                   {...stageDraggableProvided.dragHandleProps}
-                                  className="p-3.5 border-b border-border bg-surface/80 flex items-center justify-between shrink-0 cursor-grab active:cursor-grabbing hover:bg-surface-hover/50 transition-colors"
+                                  className="px-3 py-2.5 bg-[var(--sidebar-bg)] flex items-center justify-between shrink-0 cursor-grab active:cursor-grabbing"
                                 >
                                   <div className="flex items-center gap-2 min-w-0 flex-1">
-                                    <GripVertical className="w-3.5 h-3.5 text-text-muted hover:text-text-main shrink-0 opacity-60" />
+                                    <GripVertical className="w-3.5 h-3.5 text-[var(--sidebar-text-muted)] shrink-0" aria-hidden />
                                     <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stage.color }} />
                                     {editingStageId === stage.id ? (
                                       <input
@@ -685,7 +789,7 @@ export default function OpportunitiesPage() {
                                             setEditingStageId(null);
                                           }
                                         }}
-                                        className="text-[13px] font-bold bg-surface border border-primary rounded px-1 py-0.5 focus:outline-none w-28 text-text-main"
+                                        className="text-body font-semibold bg-[var(--bg)] border border-[var(--primary)] rounded-[var(--radius-control)] px-1 py-0.5 focus:outline-none w-28 text-[var(--text-main)]"
                                       />
                                     ) : (
                                       <h3
@@ -693,19 +797,19 @@ export default function OpportunitiesPage() {
                                           e.stopPropagation();
                                           setEditingStageId(stage.id);
                                         }}
-                                        className="text-[13px] font-bold text-text-main truncate hover:text-primary cursor-pointer"
+                                        className="text-body font-semibold text-[var(--sidebar-text-main)] truncate cursor-pointer"
                                         title="Click to rename stage"
                                       >
                                         {stage.name}
                                       </h3>
                                     )}
-                                    <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-surface-hover border border-border text-text-muted font-mono font-semibold">
+                                    <span className="text-caption text-[var(--sidebar-text-muted)] tabular-nums">
                                       {stageDeals.length}
                                     </span>
                                   </div>
 
                                   <div className="flex items-center gap-1.5 shrink-0" onClick={e => e.stopPropagation()}>
-                                    <span className="text-[12px] font-bold text-text-main font-mono mr-0.5">
+                                    <span className="text-body font-semibold text-[var(--sidebar-text-main)] tabular-nums mr-0.5">
                                       ${stageTotalVal.toLocaleString()}
                                     </span>
                                     <button
@@ -713,7 +817,8 @@ export default function OpportunitiesPage() {
                                         setCreateStageTargetId(stage.id);
                                         setShowCreateModal(true);
                                       }}
-                                      className="p-1 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
+                                      className="p-1 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer"
+                                      aria-label={`Add opportunity to ${stage.name}`}
                                       title={`Add opportunity to ${stage.name}`}
                                     >
                                       <Plus className="w-3.5 h-3.5" />
@@ -727,7 +832,8 @@ export default function OpportunitiesPage() {
                                           e.preventDefault();
                                           setStageToDelete(stage);
                                         }}
-                                        className="p-1 rounded-lg text-text-muted hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                                        className="p-1 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer"
+                                        aria-label={`Remove stage "${stage.name}"`}
                                         title={`Remove stage "${stage.name}"`}
                                       >
                                         <Trash2 className="w-3.5 h-3.5" />
@@ -743,22 +849,21 @@ export default function OpportunitiesPage() {
                                       ref={provided.innerRef}
                                       {...provided.droppableProps}
                                       className={`flex-1 overflow-y-auto p-3 space-y-2.5 transition-colors ${
-                                        snapshot.isDraggingOver ? 'bg-primary/5' : ''
+                                        snapshot.isDraggingOver ? 'bg-[var(--ds-selected)]' : ''
                                       }`}
                                     >
                                       {stageDeals.length === 0 ? (
-                                        <div className="h-32 border-2 border-dashed border-border/50 rounded-xl flex flex-col items-center justify-center text-center p-4">
-                                          <span className="text-[11px] text-slate-300">No opportunities in this stage</span>
-                                          <button
-                                            type="button"
+                                        <div className="h-32 border border-dashed border-[var(--border)] rounded-[var(--radius-panel)] flex flex-col items-center justify-center gap-2 text-center p-4">
+                                          <span className="text-caption text-[var(--text-muted)]">No opportunities in this stage</span>
+                                          <Button
+                                            variant="secondary"
                                             onClick={() => {
                                               setCreateStageTargetId(stage.id);
                                               setShowCreateModal(true);
                                             }}
-                                            className="mt-2 text-xs font-semibold text-white/90 hover:text-white transition-colors cursor-pointer"
                                           >
                                             Quick Add
-                                          </button>
+                                          </Button>
                                         </div>
                                       ) : (
                                         stageDeals.map((deal, index) => (
@@ -790,23 +895,24 @@ export default function OpportunitiesPage() {
                     {stageDroppableProvided.placeholder}
 
                 {/* ── Add Stage Column (Same size as other columns) ─────────────── */}
-                <div className="w-80 h-full shrink-0 flex flex-col bg-surface/40 hover:bg-surface/60 border-2 border-dashed border-border/80 hover:border-primary/50 rounded-2xl overflow-hidden shadow-xs transition-all">
+                <div className="w-80 h-full shrink-0 flex flex-col bg-[var(--surface)] border border-dashed border-[var(--border)] rounded-[var(--radius-panel)] overflow-hidden">
                   {isAddingNewStage ? (
-                    <div className="flex flex-col h-full bg-surface">
+                    <div className="flex flex-col h-full bg-[var(--surface)]">
                       {/* Column Header */}
-                      <div className="p-3.5 border-b border-border bg-surface/90 flex items-center justify-between shrink-0">
+                      <div className="px-3 py-2.5 bg-[var(--sidebar-bg)] flex items-center justify-between shrink-0">
                         <div className="flex items-center gap-2">
                           <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: newStageColor }} />
-                          <h3 className="text-[13px] font-bold text-text-main">New Stage</h3>
+                          <h3 className="text-body font-semibold text-[var(--sidebar-text-main)]">New Stage</h3>
                         </div>
                         <button
                           onClick={() => {
                             setIsAddingNewStage(false);
                             setNewStageName('');
                           }}
-                          className="text-text-muted hover:text-text-main p-1 rounded-lg hover:bg-surface-hover"
+                          className="p-1 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer"
+                          aria-label="Cancel adding stage"
                         >
-                          <X className="w-4 h-4" />
+                          <X className="w-4 h-4" aria-hidden />
                         </button>
                       </div>
 
@@ -814,7 +920,7 @@ export default function OpportunitiesPage() {
                       <div className="p-4 flex-1 flex flex-col justify-between overflow-y-auto">
                         <div className="space-y-4">
                           <div>
-                            <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1.5">
+                            <label className="text-caption font-semibold text-[var(--text-muted)] uppercase tracking-[0.06em] block mb-1.5">
                               Stage Name
                             </label>
                             <input
@@ -827,22 +933,22 @@ export default function OpportunitiesPage() {
                                 if (e.key === 'Escape') setIsAddingNewStage(false);
                               }}
                               autoFocus
-                              className="w-full px-3.5 py-2.5 bg-surface-hover/70 border border-border rounded-xl text-[13px] text-text-main focus:outline-none focus:border-primary shadow-inner"
+                              className="w-full h-[var(--ds-control-h)] px-3 bg-[var(--bg)] border border-[var(--border)] rounded-[var(--radius-control)] text-body text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)]"
                             />
                           </div>
 
                           <div>
-                            <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1.5">
+                            <label className="text-caption font-semibold text-[var(--text-muted)] uppercase tracking-[0.06em] block mb-1.5">
                               Stage Color
                             </label>
-                            <div className="grid grid-cols-7 gap-2 p-2.5 bg-surface-hover/40 rounded-xl border border-border/50">
+                            <div className="grid grid-cols-7 gap-2 p-2.5 rounded-[var(--radius-panel)] border border-[var(--border)]">
                               {STAGE_COLOR_PALETTE.map(c => (
                                 <button
                                   key={c}
                                   type="button"
                                   onClick={() => setNewStageColor(c)}
                                   className={`w-6 h-6 rounded-full transition-transform mx-auto ${
-                                    newStageColor === c ? 'scale-125 ring-2 ring-white shadow-xs' : 'hover:scale-110'
+                                    newStageColor === c ? 'scale-125 ring-2 ring-[var(--text-main)]' : 'hover:scale-110'
                                   }`}
                                   style={{ backgroundColor: c }}
                                 />
@@ -851,40 +957,40 @@ export default function OpportunitiesPage() {
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-end gap-2 pt-4 border-t border-border/50">
-                          <button
-                            type="button"
+                        <div className="flex items-center justify-end gap-2 pt-4 border-t border-[var(--border)]">
+                          <Button
+                            variant="secondary"
                             onClick={() => {
                               setIsAddingNewStage(false);
                               setNewStageName('');
                             }}
-                            className="px-3.5 py-2 text-xs text-text-muted hover:text-text-main font-semibold rounded-xl"
                           >
                             Cancel
-                          </button>
-                          <button
-                            type="button"
+                          </Button>
+                          <Button
+                            variant="primary"
+                            icon={<Plus className="w-4 h-4" aria-hidden />}
                             onClick={handleCreateNewStage}
-                            disabled={!newStageName.trim() || createStageMut.isPending}
-                            className="px-4 py-2 bg-primary hover:bg-primary-hover text-white text-xs font-semibold rounded-xl disabled:opacity-50 transition-all shadow-sm flex items-center gap-1.5"
+                            disabled={!newStageName.trim()}
+                            loading={createStageMut.isPending}
                           >
-                            <Plus className="w-3.5 h-3.5 text-white" />
-                            <span>{createStageMut.isPending ? 'Creating...' : 'Create Stage'}</span>
-                          </button>
+                            Create Stage
+                          </Button>
                         </div>
                       </div>
                     </div>
                   ) : (
                       <button
+                        type="button"
                         onClick={() => setIsAddingNewStage(true)}
-                        className="w-full h-full flex flex-col items-center justify-center gap-3 p-6 text-white transition-all group cursor-pointer"
+                        className="w-full h-full flex flex-col items-center justify-center gap-3 p-6 group cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]"
                       >
-                        <div className="w-12 h-12 rounded-2xl bg-surface-hover group-hover:bg-primary text-white flex items-center justify-center transition-all shadow-xs group-hover:scale-110">
-                          <Plus className="w-6 h-6 text-white" />
+                        <div className="w-12 h-12 rounded-[var(--radius-panel)] bg-[var(--ds-button-bg)] group-hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] flex items-center justify-center transition-colors">
+                          <Plus className="w-6 h-6" aria-hidden />
                         </div>
                         <div className="text-center">
-                          <span className="text-[14px] font-bold block text-white">Add Stage</span>
-                          <span className="text-[11px] text-slate-300 mt-0.5 block">Create a new pipeline column</span>
+                          <span className="text-body-lg font-semibold block text-[var(--text-main)]">Add Stage</span>
+                          <span className="text-caption text-[var(--text-muted)] mt-0.5 block">Create a new pipeline column</span>
                         </div>
                       </button>
                     )}
@@ -895,10 +1001,10 @@ export default function OpportunitiesPage() {
           </DragDropContext>
         </div>
       ) : (
-          /* ── Monday.com-styled Grouped Stages List View ────────── */
-          <div className="flex-1 overflow-y-auto p-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          /* ── Grouped-by-stage List View ────────── */
+          <div className="flex-1 overflow-y-auto p-4">
             <DragDropContext onDragEnd={handleDragEnd}>
-              <div className="space-y-8 w-full pb-16">
+              <div className="space-y-6 w-full pb-8">
                 {stages.map(stage => {
                   const stageDeals = dealsByStage[stage.id] || [];
                   const stageTotal = stageDeals.reduce((sum, d) => sum + (d.amount || 0), 0);
@@ -906,7 +1012,7 @@ export default function OpportunitiesPage() {
 
                   return (
                     <div key={stage.id} className="flex flex-col space-y-2.5">
-                      {/* Stage Group Header (Monday.com style) */}
+                      {/* Stage Group Header */}
                       <div className="flex items-center justify-between px-1">
                         <div className="flex items-center gap-2.5">
                           <button
@@ -918,8 +1024,8 @@ export default function OpportunitiesPage() {
                                   : [...prev, stage.id]
                               )
                             }
-                            className="p-1 rounded-lg hover:bg-surface-hover transition-colors"
-                            style={{ color: stage.color }}
+                            className="p-1 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer"
+                            aria-label={isCollapsed ? `Expand ${stage.name}` : `Collapse ${stage.name}`}
                           >
                             {isCollapsed ? (
                               <ChevronRight className="w-4 h-4" />
@@ -955,24 +1061,23 @@ export default function OpportunitiesPage() {
                                   setEditingStageId(null);
                                 }
                               }}
-                              className="text-[16px] font-bold bg-surface border border-primary rounded-lg px-2 py-0.5 focus:outline-none"
-                              style={{ color: stage.color }}
+                              className="text-body-lg font-semibold bg-[var(--bg)] border border-[var(--primary)] rounded-[var(--radius-control)] px-2 py-0.5 focus:outline-none text-[var(--text-main)]"
                             />
                           ) : (
                             <h3
                               onClick={() => setEditingStageId(stage.id)}
-                              className="text-[16px] font-bold cursor-pointer hover:opacity-80 flex items-center gap-2 transition-opacity"
-                              style={{ color: stage.color }}
+                              className="text-body-lg font-semibold text-[var(--text-main)] cursor-pointer flex items-center gap-2"
                               title="Click to rename stage"
                             >
+                              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stage.color }} />
                               <span>{stage.name}</span>
-                              <Edit2 className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 text-text-muted" />
+                              <Edit2 className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden />
                             </h3>
                           )}
 
                           {/* Deals Count Badge */}
-                          <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-surface border border-border text-slate-200 font-bold font-mono">
-                            {stageDeals.length} Opportunities
+                          <span className="text-caption text-[var(--text-muted)] tabular-nums">
+                            {stageDeals.length} opportunit{stageDeals.length === 1 ? 'y' : 'ies'}
                           </span>
 
                           {/* Stage Color Swatch Button */}
@@ -984,7 +1089,7 @@ export default function OpportunitiesPage() {
                                   activeColorPickerStageId === stage.id ? null : stage.id
                                 )
                               }
-                              className="w-3.5 h-3.5 rounded-full border border-white/20 shadow-xs cursor-pointer hover:scale-125 transition-transform"
+                              className="w-3.5 h-3.5 rounded-full border border-[var(--border)] cursor-pointer hover:scale-125 transition-transform"
                               style={{ backgroundColor: stage.color }}
                               title="Change stage color"
                             />
@@ -1001,9 +1106,9 @@ export default function OpportunitiesPage() {
                                     initial={{ opacity: 0, scale: 0.95, y: 5 }}
                                     animate={{ opacity: 1, scale: 1, y: 0 }}
                                     exit={{ opacity: 0, scale: 0.95 }}
-                                    className="absolute left-0 top-full mt-2 bg-surface border border-border shadow-2xl rounded-2xl p-3 z-50 w-[210px]"
+                                    className="absolute left-0 top-full mt-2 bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-luxury)] rounded-[var(--radius-panel)] p-3 z-50 w-[210px]"
                                   >
-                                    <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-2">
+                                    <div className="text-caption font-semibold text-[var(--text-muted)] uppercase tracking-[0.06em] mb-2">
                                       Stage Color
                                     </div>
                                     <div className="grid grid-cols-5 gap-2">
@@ -1014,7 +1119,7 @@ export default function OpportunitiesPage() {
                                           onClick={() => {
                                             updateStageMut.mutate({ id: stage.id, data: { color } });
                                           }}
-                                          className="w-6 h-6 rounded-full cursor-pointer hover:scale-110 transition-transform border border-black/20"
+                                          className="w-6 h-6 rounded-full cursor-pointer hover:scale-110 transition-transform border border-[var(--border)]"
                                           style={{ backgroundColor: color }}
                                         />
                                       ))}
@@ -1028,16 +1133,16 @@ export default function OpportunitiesPage() {
 
                         {/* Stage Actions */}
                         <div className="flex items-center gap-2">
-                          <button
+                          <Button
+                            variant="secondary"
+                            icon={<Plus className="w-4 h-4" aria-hidden />}
                             onClick={() => {
                               setCreateStageTargetId(stage.id);
                               setShowCreateModal(true);
                             }}
-                            className="px-3 py-1 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
                           >
-                            <Plus className="w-3.5 h-3.5 text-white" />
-                            <span className="text-white">Add Deal</span>
-                          </button>
+                            Add Deal
+                          </Button>
 
                           {stages.length > 1 && (
                             <button
@@ -1046,7 +1151,8 @@ export default function OpportunitiesPage() {
                                 e.stopPropagation();
                                 setStageToDelete(stage);
                               }}
-                              className="p-1 rounded-lg text-text-muted hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                              className="p-1 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer"
+                              aria-label={`Delete stage "${stage.name}"`}
                               title={`Delete stage "${stage.name}"`}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -1055,37 +1161,41 @@ export default function OpportunitiesPage() {
                         </div>
                       </div>
 
-                      {/* Monday.com Styled Table Container */}
+                      {/* Stage table: sidebar header strip, no line under headers */}
                       {!isCollapsed && (
-                        <div className="bg-surface/70 border border-border rounded-2xl overflow-hidden shadow-xs">
-                          <table className="w-full text-left border-collapse text-[13px]">
-                            <thead className="border-b border-border bg-surface-hover/30 text-[11px] font-bold text-slate-300 uppercase tracking-wider">
+                        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] overflow-hidden">
+                          <table className="w-full text-left border-collapse text-body">
+                            <thead className="bg-[var(--sidebar-bg)] text-caption font-semibold text-[var(--sidebar-text-muted)] uppercase tracking-[0.06em]">
                               <tr>
-                                <th className="py-3 px-3 w-8 text-center relative">
+                                <th className="py-2.5 px-3 w-8 text-center relative">
                                   <div
                                     className="w-[4px] absolute left-0 top-0 bottom-0"
                                     style={{ backgroundColor: stage.color }}
                                   />
                                 </th>
-                                <th className="py-3 px-3 w-10 text-center">
-                                  <input
-                                    type="checkbox"
-                                    checked={
-                                      stageDeals.length > 0 &&
-                                      stageDeals.every(d => selectedIds.includes(d.id))
-                                    }
-                                    onChange={() => toggleSelectStageGroup(stageDeals)}
-                                    className="w-3.5 h-3.5 rounded text-primary"
-                                  />
+                                <th className="py-2.5 px-3 w-10 text-center">
+                                  <span className="flex justify-center">
+                                    <Checkbox
+                                      checked={
+                                        stageDeals.length > 0 &&
+                                        stageDeals.every(d => selectedIds.includes(d.id))
+                                      }
+                                      indeterminate={
+                                        stageDeals.some(d => selectedIds.includes(d.id)) &&
+                                        !stageDeals.every(d => selectedIds.includes(d.id))
+                                      }
+                                      onChange={() => toggleSelectStageGroup(stageDeals)}
+                                      ariaLabel={`Select all opportunities in ${stage.name}`}
+                                    />
+                                  </span>
                                 </th>
-                                <th className="py-3 px-4 font-semibold text-white min-w-[200px]">Opportunity</th>
-                                <th className="py-3 px-4 font-semibold text-slate-300 text-center min-w-[130px]">Activities</th>
-                                <th className="py-3 px-4 font-semibold text-slate-300 text-center min-w-[130px]">Stage</th>
-                                <th className="py-3 px-4 font-semibold text-slate-300 text-center min-w-[100px]">Owner</th>
-                                <th className="py-3 px-4 font-semibold text-slate-300 text-center min-w-[110px]">Opportunity Value</th>
-                                <th className="py-3 px-4 font-semibold text-slate-300 min-w-[140px]">Contacts</th>
-                                <th className="py-3 px-4 font-semibold text-slate-300 min-w-[140px]">Companies</th>
-                                <th className="py-3 px-3 text-right w-12 text-slate-300"></th>
+                                <th className="py-2.5 px-4 font-semibold min-w-[200px]">Opportunity</th>
+                                <th className="py-2.5 px-4 font-semibold text-center min-w-[130px]">Stage</th>
+                                <th className="py-2.5 px-4 font-semibold text-center min-w-[100px]">Owner</th>
+                                <th className="py-2.5 px-4 font-semibold text-center min-w-[110px]">Opportunity Value</th>
+                                <th className="py-2.5 px-4 font-semibold min-w-[140px]">Contacts</th>
+                                <th className="py-2.5 px-4 font-semibold min-w-[140px]">Companies</th>
+                                <th className="py-2.5 px-3 text-right w-12"></th>
                               </tr>
                             </thead>
 
@@ -1094,8 +1204,8 @@ export default function OpportunitiesPage() {
                                 <tbody
                                   ref={provided.innerRef}
                                   {...provided.droppableProps}
-                                  className={`divide-y divide-border/50 transition-colors ${
-                                    snapshot.isDraggingOver ? 'bg-primary/5' : ''
+                                  className={`transition-colors ${
+                                    snapshot.isDraggingOver ? 'bg-[var(--ds-selected)]' : ''
                                   }`}
                                 >
                                   {stageDeals.map((deal, index) => {
@@ -1110,120 +1220,107 @@ export default function OpportunitiesPage() {
                                               {...draggablePropsWithoutStyle}
                                               style={style as React.CSSProperties}
                                               onClick={() => navigate(`/crm/opportunities/${deal.id}`)}
-                                              className={`group/row cursor-pointer select-none transition-colors ${
+                                              className={`group/row cursor-pointer select-none transition-colors border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)] ${
                                                 dragSnapshot.isDragging
-                                                  ? 'bg-surface shadow-2xl ring-2 ring-primary z-50'
+                                                  ? 'bg-[var(--surface)] shadow-[var(--shadow-luxury)] ring-2 ring-[var(--text-muted)] z-50'
                                                   : isSelected
-                                                  ? 'bg-primary/10'
-                                                  : 'hover:bg-surface-hover/60'
+                                                  ? 'bg-[var(--ds-selected)]'
+                                                  : 'hover:bg-[var(--surface-hover)]'
                                               }`}
                                             >
                                               {/* Left Stage Color Strip + Drag Handle */}
                                               <td
-                                                className="py-3 px-3 text-center relative"
+                                                className="py-2.5 px-3 text-center relative"
                                                 onClick={e => e.stopPropagation()}
                                               >
                                                 <div
-                                                  className="w-[px] absolute left-0 top-0 bottom-0"
+                                                  className="w-[4px] absolute left-0 top-0 bottom-0"
                                                   style={{ backgroundColor: stage.color }}
                                                 />
                                                 <div
                                                   {...drag.dragHandleProps}
                                                   className="flex items-center justify-center cursor-grab active:cursor-grabbing opacity-0 group-hover/row:opacity-70 hover:opacity-100 p-0.5"
                                                 >
-                                                  <GripVertical className="w-3.5 h-3.5 text-text-muted" />
+                                                  <GripVertical className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                                                 </div>
                                               </td>
 
                                               {/* Checkbox */}
-                                              <td className="py-3 px-3 text-center" onClick={e => e.stopPropagation()}>
-                                                <input
-                                                  type="checkbox"
-                                                  checked={isSelected}
-                                                  onChange={() => toggleSelectRow(deal.id)}
-                                                  className="w-3.5 h-3.5 rounded text-primary"
-                                                />
+                                              <td className="py-2.5 px-3 text-center" onClick={e => e.stopPropagation()}>
+                                                <span className="flex justify-center">
+                                                  <Checkbox
+                                                    checked={isSelected}
+                                                    onChange={() => toggleSelectRow(deal.id)}
+                                                    ariaLabel={`Select ${deal.title}`}
+                                                  />
+                                                </span>
                                               </td>
 
-                                              {/* Opportunity Title + Sparkle */}
-                                              <td className="py-3 px-4 font-bold text-white">
+                                              {/* Opportunity Title */}
+                                              <td className="py-2.5 px-4 font-medium text-[var(--text-main)]">
                                                 <div className="flex items-center gap-2">
-                                                  <span className="text-white hover:text-primary transition-colors text-[13.5px]">
+                                                  <span className="text-body">
                                                     {deal.title}
                                                   </span>
-                                                  <div className="flex items-center gap-1 opacity-0 group-hover/row:opacity-100 transition-opacity">
-                                                    <span className="p-1 rounded-md text-text-muted hover:text-primary hover:bg-surface-hover" title="AI Summary">
-                                                      <Sparkles className="w-3.5 h-3.5" />
-                                                    </span>
-                                                  </div>
                                                 </div>
                                               </td>
 
-                                              {/* Activities Timeline Mini-Bar */}
-                                              <td className="py-3 px-4 text-center" onClick={e => e.stopPropagation()}>
-                                                <div className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-surface-hover/40 border border-border/50">
-                                                  <span className="w-2.5 h-2.5 rounded-xs bg-emerald-400" title="Completed activities" />
-                                                  <span className="w-2.5 h-2.5 rounded-xs bg-primary" title="Upcoming activities" />
-                                                  <span className="w-2.5 h-2.5 rounded-xs bg-surface-hover" />
-                                                  <span className="w-2.5 h-2.5 rounded-xs bg-surface-hover" />
-                                                </div>
-                                              </td>
-
-                                              {/* Stage Pill (Monday.com Full-Color Block) */}
-                                              <td className="py-3 px-4 text-center" onClick={e => e.stopPropagation()}>
+                                              {/* Stage Pill (translucent stage color) */}
+                                              <td className="py-2.5 px-4 text-center" onClick={e => e.stopPropagation()}>
                                                 <div
-                                                  style={{ backgroundColor: stage.color }}
-                                                  className="text-white text-xs font-bold py-1.5 px-3 rounded-lg text-center shadow-xs inline-block min-w-[100px] cursor-default"
+                                                  style={{ backgroundColor: `color-mix(in srgb, ${stage.color} 34%, transparent)` }}
+                                                  className="text-[var(--text-main)] text-caption font-medium py-1 px-2.5 rounded-full text-center inline-block min-w-[100px] cursor-default"
                                                 >
                                                   {stage.name}
                                                 </div>
                                               </td>
 
                                               {/* Owner Avatar */}
-                                              <td className="py-3 px-4 text-center" onClick={e => e.stopPropagation()}>
+                                              <td className="py-2.5 px-4 text-center" onClick={e => e.stopPropagation()}>
                                                 <div className="inline-flex items-center justify-center">
-                                                  <div className="w-7 h-7 rounded-full bg-surface-hover border border-border text-slate-200 text-xs font-bold flex items-center justify-center shadow-xs" title={deal.ownerId || 'Unassigned'}>
-                                                    {deal.ownerId ? deal.ownerId[0].toUpperCase() : <User className="w-3.5 h-3.5 text-text-muted" />}
+                                                  <div className="w-7 h-7 rounded-full bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-caption font-semibold flex items-center justify-center" title={deal.ownerId || 'Unassigned'}>
+                                                    {deal.ownerId ? deal.ownerId[0].toUpperCase() : <User className="w-3.5 h-3.5 text-[var(--text-muted)]" />}
                                                   </div>
                                                 </div>
                                               </td>
 
                                               {/* Opportunity Value */}
-                                              <td className="py-3 px-4 text-center font-bold font-mono text-white text-[13.5px]">
+                                              <td className="py-2.5 px-4 text-center font-semibold tabular-nums text-[var(--text-main)] text-body">
                                                 ${deal.amount.toLocaleString()}
                                               </td>
 
                                               {/* Contacts Pill */}
-                                              <td className="py-3 px-4 text-xs" onClick={e => e.stopPropagation()}>
+                                              <td className="py-2.5 px-4 text-caption" onClick={e => e.stopPropagation()}>
                                                 {deal.contact ? (
-                                                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-hover/60 border border-border text-white font-medium">
-                                                    <User className="w-3.5 h-3.5 text-primary" />
+                                                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--ds-selected)] text-[var(--text-main)] font-medium">
+                                                    <User className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden />
                                                     <span>{deal.contact.firstName} {deal.contact.lastName || ''}</span>
                                                   </div>
                                                 ) : (
-                                                  <span className="text-slate-500">—</span>
+                                                  <span className="text-[var(--text-muted)]">—</span>
                                                 )}
                                               </td>
 
                                               {/* Company Pill */}
-                                              <td className="py-3 px-4 text-xs" onClick={e => e.stopPropagation()}>
+                                              <td className="py-2.5 px-4 text-caption" onClick={e => e.stopPropagation()}>
                                                 {deal.company ? (
-                                                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-hover/60 border border-border text-slate-200 font-medium">
-                                                    <Building2 className="w-3.5 h-3.5 text-text-muted" />
+                                                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--ds-selected)] text-[var(--text-main)] font-medium">
+                                                    <Building2 className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                                                     <span>{deal.company.name}</span>
                                                   </div>
                                                 ) : deal.source ? (
-                                                  <span className="text-slate-400">{deal.source}</span>
+                                                  <span className="text-[var(--text-muted)]">{deal.source}</span>
                                                 ) : (
-                                                  <span className="text-slate-500">—</span>
+                                                  <span className="text-[var(--text-muted)]">—</span>
                                                 )}
                                               </td>
 
                                               {/* Row Action Arrow */}
-                                              <td className="py-3 px-3 text-right" onClick={e => e.stopPropagation()}>
+                                              <td className="py-2.5 px-3 text-right" onClick={e => e.stopPropagation()}>
                                                 <button
-                                                  onClick={() => navigate(`/opportunities/${deal.id}`)}
-                                                  className="p-1 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-hover opacity-0 group-hover/row:opacity-100 transition-opacity"
+                                                  onClick={() => navigate(`/crm/opportunities/${deal.id}`)}
+                                                  className="p-1 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer opacity-0 group-hover/row:opacity-100"
+                                                  aria-label={`Open ${deal.title}`}
                                                 >
                                                   <ArrowRight className="w-4 h-4" />
                                                 </button>
@@ -1242,7 +1339,7 @@ export default function OpportunitiesPage() {
                                       setCreateStageTargetId(stage.id);
                                       setShowCreateModal(true);
                                     }}
-                                    className="hover:bg-surface-hover/40 cursor-pointer border-t border-border/50 text-xs font-semibold text-text-muted hover:text-white transition-colors"
+                                    className="hover:bg-[var(--surface-hover)] cursor-pointer text-caption font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors"
                                   >
                                     <td className="py-2.5 px-3 text-center relative">
                                       <div
@@ -1251,10 +1348,10 @@ export default function OpportunitiesPage() {
                                       />
                                     </td>
                                     <td className="py-2.5 px-3"></td>
-                                    <td colSpan={8} className="py-2.5 px-4">
+                                    <td colSpan={7} className="py-2.5 px-4">
                                       <div className="flex items-center gap-2">
-                                        <Plus className="w-3.5 h-3.5 text-white" />
-                                        <span className="text-slate-300 hover:text-white font-medium">+ Add deal</span>
+                                        <Plus className="w-3.5 h-3.5" aria-hidden />
+                                        <span className="font-medium">Add deal</span>
                                       </div>
                                     </td>
                                   </tr>
@@ -1263,24 +1360,24 @@ export default function OpportunitiesPage() {
                             </Droppable>
                           </table>
 
-                          {/* Group Summary Footer Row (Monday.com style) */}
-                          <div className="bg-surface/90 border-t border-border px-4 py-2.5 flex items-center justify-between text-xs">
+                          {/* Group Summary Footer Row */}
+                          <div className="bg-[var(--sidebar-bg)] px-4 py-2.5 flex items-center justify-between text-caption">
                             <div className="flex items-center gap-3">
                               <div
-                                className="h-2 w-28 rounded-full shadow-xs"
+                                className="h-2 w-28 rounded-full"
                                 style={{ backgroundColor: stage.color }}
                               />
-                              <span className="text-slate-400 font-medium">
+                              <span className="text-[var(--sidebar-text-muted)] font-medium">
                                 {stageDeals.length} opportunity{stageDeals.length === 1 ? '' : 'ies'}
                               </span>
                             </div>
 
                             <div className="flex items-center gap-6">
                               <div className="text-right">
-                                <div className="text-[13px] font-bold font-mono text-white">
+                                <div className="text-body font-semibold tabular-nums text-[var(--sidebar-text-main)]">
                                   ${stageTotal.toLocaleString()}
                                 </div>
-                                <div className="text-[9px] text-slate-400 uppercase font-bold tracking-wider">
+                                <div className="text-caption text-[var(--sidebar-text-muted)] uppercase font-semibold tracking-[0.06em]">
                                   sum
                                 </div>
                               </div>
@@ -1293,78 +1390,30 @@ export default function OpportunitiesPage() {
                 })}
 
                 {/* Bottom Add Stage Button in List View */}
-                <div className="pt-4 border-t border-border flex items-center justify-center">
-                  <button
+                <div className="pt-2 flex items-center justify-center">
+                  <Button
+                    variant="secondary"
+                    icon={<Plus className="w-4 h-4" aria-hidden />}
                     onClick={() => {
                       setViewMode('board');
                       setIsAddingNewStage(true);
                     }}
-                    className="px-5 py-2.5 rounded-2xl bg-primary hover:bg-primary-hover text-white text-xs font-semibold flex items-center gap-2 shadow-xs transition-all"
                   >
-                    <Plus className="w-4 h-4 text-white" />
-                    <span className="text-white">+ Add New Stage</span>
-                  </button>
+                    Add New Stage
+                  </Button>
+                </div>
+                <div ref={sentinelRef} className="py-3 text-center text-caption text-[var(--text-muted)] tabular-nums">
+                  {opportunities.length < totalCount
+                    ? `Showing ${opportunities.length.toLocaleString()} of ${totalCount.toLocaleString()} opportunities`
+                    : totalCount > 100
+                      ? `Showing all ${totalCount.toLocaleString()} opportunities`
+                      : null}
                 </div>
               </div>
             </DragDropContext>
           </div>
         )}
 
-        {/* ── Bulk Action Bar ─────────────────────────────────────────────────── */}
-        <AnimatePresence>
-          {selectedIds.length > 0 && (
-            <motion.div
-              initial={{ y: 80, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 80, opacity: 0 }}
-              className="absolute bottom-6 left-1/2 -translate-x-1/2 z-40 bg-surface border border-primary/40 rounded-2xl shadow-2xl px-6 py-3 flex items-center gap-4 text-xs font-semibold text-text-main backdrop-blur-md"
-            >
-              <div className="flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-primary text-white text-[11px] font-bold flex items-center justify-center">
-                  {selectedIds.length}
-                </span>
-                <span>Selected</span>
-              </div>
-
-              <div className="h-4 w-[1px] bg-border" />
-
-              {/* Move Stage in Bulk */}
-              <select
-                onChange={e => {
-                  if (e.target.value) handleBulkAction('change_stage', { stageId: e.target.value });
-                }}
-                defaultValue=""
-                className="px-3 py-1.5 bg-surface-hover border border-border rounded-xl text-xs text-text-main"
-              >
-                <option value="" disabled>Change Stage...</option>
-                {stages.map(s => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
-                ))}
-              </select>
-
-              <button
-                onClick={() => handleBulkAction('export')}
-                className="px-3 py-1.5 bg-surface-hover hover:bg-surface-hover/80 border border-border rounded-xl flex items-center gap-1.5 text-text-main"
-              >
-                <Download className="w-3.5 h-3.5" /> Export Selected
-              </button>
-
-              <button
-                onClick={() => handleBulkAction('delete')}
-                className="px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 rounded-xl flex items-center gap-1.5"
-              >
-                <Trash2 className="w-3.5 h-3.5" /> Delete Selected
-              </button>
-
-              <button
-                onClick={() => setSelectedIds([])}
-                className="text-text-muted hover:text-text-main p-1"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
 
       {/* ── Modals & Drawers ─────────────────────────────────────────────────── */}
@@ -1479,40 +1528,40 @@ export default function OpportunitiesPage() {
       />
       <AnimatePresence>
         {stageToDelete && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--ds-overlay)]">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              className="w-full max-w-md bg-surface border border-border rounded-2xl shadow-2xl p-6 space-y-4"
+              className="w-full max-w-md bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] p-6 space-y-4"
             >
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-red-400">
+                <div className="flex items-center gap-2 text-[var(--ds-danger)]">
                   <Trash2 className="w-5 h-5" />
-                  <h3 className="text-base font-bold text-text-main">Delete Stage</h3>
+                  <h3 className="text-body-lg font-semibold text-[var(--text-main)]">Delete Stage</h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setStageToDelete(null)}
-                  className="text-text-muted hover:text-text-main p-1 rounded-lg hover:bg-surface-hover"
+                  className="text-[var(--text-muted)] hover:text-[var(--text-main)] p-1 rounded-[var(--radius-control)] hover:bg-[var(--surface-hover)]"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <p className="text-[13px] text-text-muted">
-                Are you sure you want to delete stage <strong className="text-text-main">"{stageToDelete.name}"</strong>?
+              <p className="text-body text-[var(--text-muted)]">
+                Are you sure you want to delete stage <strong className="text-[var(--text-main)]">"{stageToDelete.name}"</strong>?
               </p>
 
               {(dealsByStage[stageToDelete.id] || []).length > 0 && (
-                <div className="space-y-2 p-3 rounded-xl bg-surface-hover/60 border border-border">
-                  <span className="text-xs font-semibold text-text-main block">
+                <div className="space-y-2 p-3 rounded-[var(--radius-control)] bg-[var(--surface-hover)] border border-[var(--border)]">
+                  <span className="text-caption font-semibold text-[var(--text-main)] block">
                     Move {dealsByStage[stageToDelete.id].length} opportunity(ies) in this stage to:
                   </span>
                   <select
                     value={reassignmentStageId}
                     onChange={e => setReassignmentStageId(e.target.value)}
-                    className="w-full px-3 py-2 bg-surface border border-border rounded-xl text-xs text-text-main focus:outline-none focus:border-primary"
+                    className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-control)] text-caption text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)]"
                   >
                     {stages.filter(s => s.id !== stageToDelete.id).map(s => (
                       <option key={s.id} value={s.id}>{s.name}</option>
@@ -1525,7 +1574,7 @@ export default function OpportunitiesPage() {
                 <button
                   type="button"
                   onClick={() => setStageToDelete(null)}
-                  className="px-4 py-2 text-xs font-semibold text-text-muted hover:text-text-main rounded-xl hover:bg-surface-hover"
+                  className="h-[var(--ds-control-h)] px-3 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-medium transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1537,7 +1586,7 @@ export default function OpportunitiesPage() {
                     deleteStageMut.mutate({ id: sId, reassignmentStageId: reassignId });
                   }}
                   disabled={deleteStageMut.isPending}
-                  className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white text-xs font-semibold rounded-xl shadow-sm flex items-center gap-1.5 transition-all"
+                  className="h-[var(--ds-control-h)] px-3 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-45"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>{deleteStageMut.isPending ? 'Deleting...' : 'Delete Stage'}</span>
@@ -1551,36 +1600,36 @@ export default function OpportunitiesPage() {
       {/* Delete Opportunity Confirmation Modal */}
       <AnimatePresence>
         {dealToDelete && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--ds-overlay)]">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              className="w-full max-w-md bg-surface border border-border rounded-2xl shadow-2xl p-6 space-y-4"
+              className="w-full max-w-md bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] p-6 space-y-4"
             >
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-red-400">
+                <div className="flex items-center gap-2 text-[var(--ds-danger)]">
                   <Trash2 className="w-5 h-5" />
-                  <h3 className="text-base font-bold text-text-main">Delete Opportunity</h3>
+                  <h3 className="text-body-lg font-semibold text-[var(--text-main)]">Delete Opportunity</h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setDealToDelete(null)}
-                  className="text-text-muted hover:text-text-main p-1 rounded-lg hover:bg-surface-hover"
+                  className="text-[var(--text-muted)] hover:text-[var(--text-main)] p-1 rounded-[var(--radius-control)] hover:bg-[var(--surface-hover)]"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <p className="text-[13px] text-text-muted">
-                Are you sure you want to permanently delete opportunity <strong className="text-text-main">"{dealToDelete.title}"</strong>?
+              <p className="text-body text-[var(--text-muted)]">
+                Are you sure you want to permanently delete opportunity <strong className="text-[var(--text-main)]">"{dealToDelete.title}"</strong>?
               </p>
 
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setDealToDelete(null)}
-                  className="px-4 py-2 text-xs font-semibold text-text-muted hover:text-text-main rounded-xl hover:bg-surface-hover"
+                  className="h-[var(--ds-control-h)] px-3 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-medium transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1588,7 +1637,7 @@ export default function OpportunitiesPage() {
                   type="button"
                   onClick={() => deleteDealMut.mutate(dealToDelete.id)}
                   disabled={deleteDealMut.isPending}
-                  className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white text-xs font-semibold rounded-xl shadow-sm flex items-center gap-1.5 transition-all"
+                  className="h-[var(--ds-control-h)] px-3 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-45"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>{deleteDealMut.isPending ? 'Deleting...' : 'Delete Opportunity'}</span>
@@ -1602,22 +1651,22 @@ export default function OpportunitiesPage() {
       {/* Create New Pipeline Modal */}
       <AnimatePresence>
         {showNewPipelineModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--ds-overlay)]">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              className="w-full max-w-md bg-surface border border-border rounded-2xl shadow-2xl p-6 space-y-4"
+              className="w-full max-w-md bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] p-6 space-y-4"
             >
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-primary">
-                  <Sliders className="w-5 h-5 text-primary" />
-                  <h3 className="text-base font-bold text-text-main">Create New Pipeline</h3>
+                <div className="flex items-center gap-2 text-[var(--text-main)]">
+                  <Sliders className="w-5 h-5 text-[var(--text-main)]" />
+                  <h3 className="text-body-lg font-semibold text-[var(--text-main)]">Create New Pipeline</h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowNewPipelineModal(false)}
-                  className="text-text-muted hover:text-text-main p-1 rounded-lg hover:bg-surface-hover"
+                  className="text-[var(--text-muted)] hover:text-[var(--text-main)] p-1 rounded-[var(--radius-control)] hover:bg-[var(--surface-hover)]"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1625,23 +1674,23 @@ export default function OpportunitiesPage() {
 
               <div className="space-y-3">
                 <div>
-                  <label className="text-xs font-semibold text-text-muted block mb-1">Pipeline Name</label>
+                  <label className="text-caption font-semibold text-[var(--text-muted)] block mb-1">Pipeline Name</label>
                   <input
                     type="text"
                     placeholder="e.g. Strategic Opportunities, Partnerships, Expansion..."
                     value={newPipelineName}
                     onChange={e => setNewPipelineName(e.target.value)}
-                    className="w-full px-3 py-2 bg-surface border border-border rounded-xl text-xs text-text-main focus:outline-none focus:border-primary"
+                    className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-control)] text-caption text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)]"
                     autoFocus
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-text-muted block mb-1">Pipeline Template</label>
+                  <label className="text-caption font-semibold text-[var(--text-muted)] block mb-1">Pipeline Template</label>
                   <select
                     value={newPipelinePreset}
                     onChange={e => setNewPipelinePreset(e.target.value)}
-                    className="w-full px-3 py-2 bg-surface border border-border rounded-xl text-xs text-text-main focus:outline-none focus:border-primary"
+                    className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-control)] text-caption text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)]"
                   >
                     <option value="sales">Standard B2B Sales (New Lead, Proposal Sent, Closed)</option>
                     <option value="saas">SaaS Inbound & Expansion (Discovery, Demo, Contract, Won)</option>
@@ -1651,11 +1700,11 @@ export default function OpportunitiesPage() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
                 <button
                   type="button"
                   onClick={() => setShowNewPipelineModal(false)}
-                  className="px-4 py-2 text-xs font-semibold text-text-muted hover:text-text-main rounded-xl hover:bg-surface-hover"
+                  className="h-[var(--ds-control-h)] px-3 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-medium transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1663,9 +1712,9 @@ export default function OpportunitiesPage() {
                   type="button"
                   onClick={() => createPipelineMut.mutate()}
                   disabled={!newPipelineName.trim() || createPipelineMut.isPending}
-                  className="px-4 py-2 bg-primary hover:bg-primary-hover text-white text-xs font-semibold rounded-xl shadow-sm flex items-center gap-1.5 disabled:opacity-50 transition-all"
+                  className="h-[var(--ds-control-h)] px-3 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-45"
                 >
-                  <Plus className="w-3.5 h-3.5 text-white" />
+                  <Plus className="w-3.5 h-3.5 text-[var(--text-main)]" />
                   <span>{createPipelineMut.isPending ? 'Creating...' : 'Create Pipeline'}</span>
                 </button>
               </div>
@@ -1674,195 +1723,17 @@ export default function OpportunitiesPage() {
         )}
       </AnimatePresence>
 
-      {/* Footer bar matching Contacts & Companies design */}
-      <div
-        className="px-8 py-4 border-t flex items-center justify-between text-[13px] shrink-0 z-20 sticky bottom-0 shadow-[0_-4px_16px_rgba(0,0,0,0.1)]"
-        style={{
-          background: 'var(--sidebar-bg)',
-          borderColor: 'var(--sidebar-border)',
-          color: 'var(--sidebar-text-main)',
-          '--text-main': '#ffffff',
-          '--text-muted': '#94a3b8',
-          '--border': 'rgba(255,255,255,0.15)',
-          '--surface': 'rgba(255,255,255,0.1)',
-          '--surface-hover': 'rgba(255,255,255,0.16)',
-          '--bg': 'var(--sidebar-bg)',
-          '--btn-bg': 'var(--primary)',
-          '--btn-hover': 'var(--primary-hover)',
-          '--btn-text': '#ffffff',
-          '--btn-border': 'transparent',
-        } as React.CSSProperties}
-      >
-        {/* Left: Filter & Sort */}
-        <div className="flex items-center gap-3">
-          {/* Filter Button */}
-          <button
-            onClick={() => setShowFilterDrawer(true)}
-            className={`btn-secondary flex items-center gap-1.5 ${
-              activeFiltersCount > 0 ? '!border-primary !text-primary' : ''
-            }`}
-          >
-            <Filter className="w-4 h-4" />
-            <span>Filter</span>
-            {activeFiltersCount > 0 && (
-              <span className="w-4 h-4 rounded-full bg-primary text-white text-[10px] font-bold flex items-center justify-center">
-                {activeFiltersCount}
-              </span>
-            )}
-          </button>
-
-          {/* Sort Dropdown */}
-          <div className="relative">
-            <button
-              onClick={() => setShowSortMenu(o => !o)}
-              className="btn-secondary flex items-center gap-1.5"
-            >
-              <ArrowUpDown className="w-4 h-4" />
-              <span>Sort</span>
-            </button>
-
-            <AnimatePresence>
-              {showSortMenu && (
-                <motion.div
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 4 }}
-                  className="absolute bottom-full left-0 mb-1 z-50 bg-surface border border-border rounded-2xl shadow-2xl p-1.5 min-w-[200px]"
-                >
-                  <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider px-3 py-1">
-                    Sort Opportunities
-                  </div>
-                  {[
-                    { id: 'value_desc', label: 'Value (High to Low)', field: 'amount', order: 'desc' },
-                    { id: 'value_asc', label: 'Value (Low to High)', field: 'amount', order: 'asc' },
-                    { id: 'created_desc', label: 'Created Date (Newest)', field: 'createdAt', order: 'desc' },
-                    { id: 'created_asc', label: 'Created Date (Oldest)', field: 'createdAt', order: 'asc' },
-                    { id: 'title_asc', label: 'Title (A-Z)', field: 'title', order: 'asc' },
-                    { id: 'title_desc', label: 'Title (Z-A)', field: 'title', order: 'desc' },
-                  ].map(opt => (
-                    <button
-                      key={opt.id}
-                      onClick={() => {
-                        setSortBy(opt.field);
-                        setSortOrder(opt.order as 'asc' | 'desc');
-                        setShowSortMenu(false);
-                      }}
-                      className={`w-full text-left px-3 py-1.5 rounded-xl text-[12px] flex items-center justify-between transition-colors ${
-                        sortBy === opt.field && sortOrder === opt.order
-                          ? 'bg-primary text-white font-semibold'
-                          : 'text-text-main hover:bg-surface-hover'
-                      }`}
-                    >
-                      <span>{opt.label}</span>
-                      {sortBy === opt.field && sortOrder === opt.order && (
-                        <Check className="w-3.5 h-3.5" />
-                      )}
-                    </button>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </div>
-
-        {/* Right: Sales Pipeline switcher + Summary / Status */}
-        <div className="flex items-center gap-3 text-text-muted text-[12px] font-medium">
-          {/* Sales Pipeline Switcher Dropdown */}
-          <div className="relative">
-            <button
-              onClick={() => setShowPipelineSwitcher(o => !o)}
-              className="btn-secondary flex items-center gap-2 font-semibold text-[12px] py-1 px-3"
-            >
-              <span>{activePipeline?.name || 'Sales Pipeline'}</span>
-              <ChevronDown className="w-3.5 h-3.5 text-text-muted" />
-            </button>
-
-            <AnimatePresence>
-              {showPipelineSwitcher && (
-                <motion.div
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 4 }}
-                  className="absolute bottom-full right-0 mb-1 z-50 bg-surface border border-border rounded-2xl shadow-2xl p-1.5 min-w-[220px] max-h-72 overflow-y-auto"
-                >
-                  <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider px-3 py-1.5">
-                    Select Pipeline
-                  </div>
-                  {pipelines.map(p => (
-                    <div
-                      key={p.id}
-                      onClick={() => {
-                        setActivePipelineId(p.id);
-                        setShowPipelineSwitcher(false);
-                      }}
-                      className={`px-3 py-2 rounded-xl text-[13px] flex items-center justify-between cursor-pointer transition-colors ${
-                        activePipeline?.id === p.id ? 'bg-primary text-white font-semibold' : 'text-text-main hover:bg-surface-hover'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <span>{p.name}</span>
-                        {p.isDefault && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-black/20 text-text-muted font-bold">
-                            Default
-                          </span>
-                        )}
-                      </div>
-                      {activePipeline?.id === p.id && <Check className="w-4 h-4" />}
-                    </div>
-                  ))}
-
-                  <div className="pt-1 mt-1 border-t border-border flex items-center justify-between gap-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowPipelineSwitcher(false);
-                        setShowNewPipelineModal(true);
-                      }}
-                      className="flex-1 px-3 py-1.5 rounded-xl text-[12px] font-bold text-white bg-primary hover:bg-primary-hover flex items-center gap-1.5 transition-colors shadow-xs"
-                    >
-                      <Plus className="w-3.5 h-3.5 text-white" />
-                      <span>+ New Pipeline</span>
-                    </button>
-                    <Link
-                      to="/opportunities/settings/pipelines"
-                      onClick={() => setShowPipelineSwitcher(false)}
-                      className="p-1.5 rounded-xl text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
-                      title="Pipeline Settings"
-                    >
-                      <Settings className="w-4 h-4" />
-                    </Link>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          <span className="w-1 h-1 rounded-full bg-border" />
-          <span>Showing {opportunities.length} of {totalCount} opportunities</span>
-          {opportunities.length < totalCount && (
-            <button
-              type="button"
-              onClick={() => setOppLimit((l) => Math.min(500, l + 100))}
-              className="px-2.5 py-1 rounded-lg border border-border text-[11px] font-bold text-text-main hover:bg-surface-hover transition-colors"
-            >
-              Load more
-            </button>
-          )}
-          <span className="w-1 h-1 rounded-full bg-border" />
-          <span className="text-text-main font-bold">
-            ${(summary?.totalValue || 0).toLocaleString()} pipeline value
-          </span>
-        </div>
-      </div>
-    </div>
+    </PageFrame>
   );
 }
 
 // ── Kanban Card Subcomponent ───────────────────────────────────────────────────
+// Shared BoardCard (title/meta/footer) inside the Draggable wrapper, since
+// BoardCard itself takes no drag props. Tags are strings on the deal, so
+// the shared Tag derives its translucent vibrant color from the name.
 function KanbanCard({
   deal,
   index,
-  stage,
   staleThresholdDays,
   cardConfig,
   customFields,
@@ -1884,6 +1755,8 @@ function KanbanCard({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const isStale = deal.daysInStage >= staleThresholdDays;
+  const menuItem =
+    'w-full text-left px-3 min-h-[var(--ds-control-h)] text-body text-[var(--text-main)] hover:bg-[var(--surface-hover)] rounded-[var(--radius-control)] flex items-center gap-2 cursor-pointer';
 
   return (
     <Draggable draggableId={deal.id} index={index}>
@@ -1895,146 +1768,163 @@ function KanbanCard({
             {...draggablePropsWithoutStyle}
             {...provided.dragHandleProps}
             style={style as React.CSSProperties}
-            onClick={onNavigate}
-            className={`group rounded-2xl p-4 border select-none cursor-pointer relative ${
+            className={
               snapshot.isDragging
-                ? 'bg-surface/95 ring-2 ring-primary shadow-2xl scale-[1.02] z-50'
-                : 'bg-surface/70 hover:bg-surface border-border hover:border-primary/40 hover:shadow-md transition-colors'
-            }`}
+                ? 'ring-2 ring-[var(--text-muted)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] z-50'
+                : undefined
+            }
           >
-            {/* Card Top Row: Name + Hover Menu */}
-            <div className="flex items-start justify-between gap-2">
-              <h4 className="font-bold text-[13.5px] text-text-main leading-snug line-clamp-2 hover:text-primary transition-colors">
-                {deal.title}
-              </h4>
-
-              <div className="relative shrink-0" onClick={e => e.stopPropagation()}>
-                <button
-                  onClick={() => setMenuOpen(o => !o)}
-                  className="p-1 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-hover opacity-0 group-hover:opacity-100 transition-opacity"
-                >
-                  <MoreVertical className="w-3.5 h-3.5" />
-                </button>
-
-                <AnimatePresence>
-                  {menuOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.95 }}
-                      className="absolute right-0 top-full mt-1 z-50 bg-surface border border-border rounded-xl shadow-xl p-1 min-w-[140px]"
+            <BoardCard
+              onClick={onNavigate}
+              title={
+                <span className="flex items-start justify-between gap-2">
+                  <span className="line-clamp-2">{deal.title}</span>
+                  <span className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      aria-label={`Actions for ${deal.title}`}
+                      aria-haspopup="menu"
+                      aria-expanded={menuOpen}
+                      onClick={() => setMenuOpen((o) => !o)}
+                      className="p-1 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer"
                     >
-                      <button
-                        onClick={() => {
-                          setMenuOpen(false);
-                          onNavigate();
-                        }}
-                        className="w-full text-left px-3 py-1.5 text-xs text-text-main hover:bg-surface-hover rounded-lg flex items-center gap-2"
-                      >
-                        <Edit2 className="w-3 h-3" /> View / Edit
-                      </button>
-                      <button
-                        onClick={() => {
-                          setMenuOpen(false);
-                          onMarkWon();
-                        }}
-                        className="w-full text-left px-3 py-1.5 text-xs text-emerald-400 hover:bg-emerald-500/10 rounded-lg flex items-center gap-2"
-                      >
-                        <Trophy className="w-3 h-3" /> Mark Won
-                      </button>
-                      <button
-                        onClick={() => {
-                          setMenuOpen(false);
-                          onMarkLost();
-                        }}
-                        className="w-full text-left px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10 rounded-lg flex items-center gap-2"
-                      >
-                        <XCircle className="w-3 h-3" /> Mark Lost
-                      </button>
-                      <div className="h-[1px] bg-border my-1" />
-                      <button
-                        onClick={() => {
-                          setMenuOpen(false);
-                          onDelete();
-                        }}
-                        className="w-full text-left px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10 rounded-lg flex items-center gap-2"
-                      >
-                        <Trash2 className="w-3 h-3" /> Delete
-                      </button>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            </div>
-
-            {/* Value */}
-            {cardConfig.showValue && (
-              <div className="text-[15px] font-extrabold font-mono text-emerald-400 mt-1.5">
-                ${deal.amount.toLocaleString()}
-              </div>
-            )}
-
-            {/* Contact Row */}
-            {cardConfig.showContact && deal.contact && (
-              <div className="flex items-center gap-2 mt-2 text-xs text-text-muted">
-                <div className="w-5 h-5 rounded-full bg-primary/20 text-primary font-bold text-[10px] flex items-center justify-center shrink-0">
-                  {deal.contact.firstName[0]}
-                </div>
-                <span className="truncate">{deal.contact.firstName} {deal.contact.lastName || ''}</span>
-              </div>
-            )}
-
-            {/* Tag Pills */}
-            {cardConfig.showTags && deal.tags.length > 0 && (
-              <div className="flex flex-wrap gap-1 mt-2.5">
-                {deal.tags.slice(0, 3).map((tag, idx) => (
-                  <span
-                    key={idx}
-                    className="px-2 py-0.5 rounded-md bg-surface-hover/80 border border-border text-[10px] text-text-muted font-medium"
-                  >
-                    {tag}
+                      <MoreVertical className="w-3.5 h-3.5" aria-hidden />
+                    </button>
+                    <AnimatePresence>
+                      {menuOpen && (
+                        <motion.div
+                          initial={{ opacity: 0, scale: 0.95 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.95 }}
+                          className="absolute right-0 top-full mt-1 z-50 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] p-1 min-w-[160px]"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMenuOpen(false);
+                              onNavigate();
+                            }}
+                            className={menuItem}
+                          >
+                            <Edit2 className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden /> View / Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMenuOpen(false);
+                              onMarkWon();
+                            }}
+                            className={menuItem}
+                          >
+                            <Trophy className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden /> Mark Won
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMenuOpen(false);
+                              onMarkLost();
+                            }}
+                            className={menuItem}
+                          >
+                            <XCircle className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden /> Mark Lost
+                          </button>
+                          <div className="h-px bg-[var(--border)] my-1" />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMenuOpen(false);
+                              onDelete();
+                            }}
+                            className={`${menuItem} font-semibold`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden /> Delete
+                          </button>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </span>
-                ))}
-                {deal.tags.length > 3 && (
-                  <span className="text-[10px] text-text-muted px-1">+{deal.tags.length - 3}</span>
-                )}
-              </div>
-            )}
-
-            {/* Custom Field Chips */}
-            {cardConfig.showCustomFields && cardConfig.visibleCustomFieldIds && cardConfig.visibleCustomFieldIds.length > 0 && (
-              <div className="flex flex-wrap gap-1 mt-2 pt-2 border-t border-border/40">
-                {cardConfig.visibleCustomFieldIds.map(fId => {
-                  const val = deal.customFields?.[fId];
-                  if (!val) return null;
-                  const def = customFields.find(f => f.id === fId);
-                  return (
-                    <span key={fId} className="px-2 py-0.5 rounded bg-primary/10 border border-primary/20 text-[10px] text-text-muted">
-                      <strong className="text-text-main">{def?.label || fId}:</strong> {String(val)}
-                    </span>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Card Footer: Days in Stage + Owner Avatar */}
-            <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-border/40 text-[11px] text-text-muted">
-              {cardConfig.showDaysInStage && (
-                <span
-                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-text-muted"
-                  title={`In stage for ${deal.daysInStage} days`}
-                >
-                  <Clock className="w-3 h-3 text-text-muted" />
-                  <span>{deal.daysInStage} days in stage</span>
                 </span>
-              )}
-
-              {cardConfig.showOwner && deal.ownerId && (
-                <div className="w-5 h-5 rounded-full bg-primary/30 text-text-main font-bold text-[9px] flex items-center justify-center ml-auto">
-                  {deal.ownerId[0]?.toUpperCase() || 'U'}
-                </div>
-              )}
-            </div>
+              }
+              meta={
+                <>
+                  {cardConfig.showValue && (
+                    <span className="block text-body-lg font-semibold tabular-nums text-[var(--text-main)]">
+                      ${deal.amount.toLocaleString()}
+                    </span>
+                  )}
+                  {cardConfig.showContact && deal.contact && (
+                    <span className="flex items-center gap-2 mt-1.5 text-caption text-[var(--text-muted)]">
+                      <span className="w-5 h-5 rounded-full bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] font-semibold text-caption flex items-center justify-center shrink-0">
+                        {deal.contact.firstName[0]}
+                      </span>
+                      <span className="truncate">
+                        {deal.contact.firstName} {deal.contact.lastName || ''}
+                      </span>
+                    </span>
+                  )}
+                  {cardConfig.showTags && deal.tags.length > 0 && (
+                    <span className="flex flex-wrap items-center gap-1 mt-2">
+                      {deal.tags.slice(0, 3).map((tag) => (
+                        <Tag key={tag}>{tag}</Tag>
+                      ))}
+                      {deal.tags.length > 3 && (
+                        <span className="text-caption text-[var(--text-muted)]">+{deal.tags.length - 3}</span>
+                      )}
+                    </span>
+                  )}
+                  {cardConfig.showCustomFields &&
+                    cardConfig.visibleCustomFieldIds &&
+                    cardConfig.visibleCustomFieldIds.length > 0 && (
+                      <span className="flex flex-wrap gap-1 mt-2">
+                        {cardConfig.visibleCustomFieldIds.map((fId) => {
+                          const val = deal.customFields?.[fId];
+                          if (!val) return null;
+                          const def = customFields.find((f) => f.id === fId);
+                          return (
+                            <span
+                              key={fId}
+                              className="px-2 py-0.5 rounded-full bg-[var(--ds-selected)] text-caption text-[var(--text-muted)]"
+                            >
+                              <strong className="font-semibold text-[var(--text-main)]">{def?.label || fId}:</strong>{' '}
+                              {String(val)}
+                            </span>
+                          );
+                        })}
+                      </span>
+                    )}
+                </>
+              }
+              footer={
+                <>
+                  {cardConfig.showDaysInStage && (
+                    <span
+                      className={`inline-flex items-center gap-1.5 text-caption ${
+                        isStale ? 'font-medium text-[var(--ds-warning)]' : 'text-[var(--text-muted)]'
+                      }`}
+                      title={
+                        isStale
+                          ? `Stale: in stage for ${deal.daysInStage} days (threshold ${staleThresholdDays})`
+                          : `In stage for ${deal.daysInStage} days`
+                      }
+                    >
+                      {isStale ? (
+                        <AlertTriangle className="w-3.5 h-3.5" aria-hidden />
+                      ) : (
+                        <Clock className="w-3.5 h-3.5" aria-hidden />
+                      )}
+                      <span>
+                        {deal.daysInStage} days in stage{isStale ? ' · stale' : ''}
+                      </span>
+                    </span>
+                  )}
+                  {cardConfig.showOwner && deal.ownerId && (
+                    <span className="w-5 h-5 rounded-full bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] font-semibold text-caption flex items-center justify-center ml-auto">
+                      {deal.ownerId[0]?.toUpperCase() || 'U'}
+                    </span>
+                  )}
+                </>
+              }
+            />
           </div>
         );
       }}
