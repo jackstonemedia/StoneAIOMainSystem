@@ -27,6 +27,10 @@ const ENFORCED = new Set([
   'src/pages/crm/Documents.tsx',
   'src/pages/crm/SmartLists.tsx',
   'src/pages/Dashboard.tsx',
+  'src/pages/sales/SalesListPage.tsx',
+  'src/pages/sales/SalesCreatePanel.tsx',
+  'src/pages/sales/salesShared.ts',
+  'src/pages/sales/SalesQuickActions.tsx',
 ]);
 
 const RAW = /<(button|input|select|textarea|table)[\s>]/g;

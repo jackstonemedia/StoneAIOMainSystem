@@ -75,6 +75,11 @@ function model(name: string) {
       return { count: hits.length };
     }),
     count: vi.fn(async ({ where }: any = {}) => rows().filter((r) => matchWhere(r, where)).length),
+    delete: vi.fn(async ({ where }: any) => {
+      const i = rows().findIndex((r) => matchWhere(r, where));
+      if (i < 0) throw new Error('not found');
+      return rows().splice(i, 1)[0];
+    }),
   };
 }
 
@@ -475,5 +480,64 @@ describe('sales lists: search/filter/sort/totals/pagination', () => {
       expect(res.status, url).toBe(400);
       expect(res.body.code).toBe('INVALID_QUERY');
     }
+  });
+});
+
+describe('draft edit/delete + job edit (Sales screens)', () => {
+  it('edits a draft estimate line items/tax and recomputes totals; sent is locked', async () => {
+    const app = appFor('ws1');
+    const created = await request(app).post('/api/customer-workflows/estimates').send({
+      contactId: 'c1', lineItems: [{ name: 'Visit', quantity: 1, unitPriceCents: 10000 }],
+    });
+    expect(created.status).toBe(201);
+    const edited = await request(app).patch(`/api/customer-workflows/estimates/${created.body.id}`).send({
+      title: 'Estimate — Lee Homes (revised)', taxRateBps: 1000,
+      lineItems: [
+        { name: 'Visit', quantity: 2, unitPriceCents: 10000 },
+        { name: 'Parts', quantity: 1, unitPriceCents: 5000 },
+      ],
+    });
+    expect(edited.status).toBe(200);
+    expect(edited.body).toMatchObject({ subtotalCents: 25000, taxCents: 2500, totalCents: 27500 });
+    expect(edited.body.customerName).toBe('Dana Lee');
+
+    const sent = await request(app).post(`/api/customer-workflows/estimates/${created.body.id}/send`);
+    expect(sent.status).toBe(200);
+    const locked = await request(app).patch(`/api/customer-workflows/estimates/${created.body.id}`).send({ title: 'Nope' });
+    expect(locked.status).toBe(409);
+    expect(locked.body.code).toBe('NOT_DRAFT');
+    const delLocked = await request(app).delete(`/api/customer-workflows/estimates/${created.body.id}`);
+    expect(delLocked.status).toBe(409);
+  });
+
+  it('deletes a draft invoice, locks sent invoices, and isolates workspaces', async () => {
+    const app = appFor('ws1');
+    const draft = await request(app).post('/api/customer-workflows/invoices').send({
+      contactId: 'c1', lineItems: [{ name: 'Work', quantity: 1, unitPriceCents: 42000 }],
+    });
+    expect(draft.status).toBe(201);
+    const edited = await request(app).patch(`/api/customer-workflows/invoices/${draft.body.id}`).send({
+      lineItems: [{ name: 'Work', quantity: 1, unitPriceCents: 45000 }],
+    });
+    expect(edited.body.totalCents).toBe(45000);
+    // Cross-workspace edit/delete 404s, never leaks.
+    expect((await request(appFor('ws2')).patch(`/api/customer-workflows/invoices/${draft.body.id}`).send({ title: 'X' })).status).toBe(404);
+    const del = await request(app).delete(`/api/customer-workflows/invoices/${draft.body.id}`);
+    expect(del.status).toBe(200);
+    expect(del.body.deleted).toBe(true);
+    const list = await request(app).get('/api/customer-workflows/invoices?envelope=1');
+    expect(list.body.total).toBe(0);
+  });
+
+  it('edits job title/schedule/customer without touching status', async () => {
+    const app = appFor('ws1');
+    const job = await request(app).post('/api/customer-workflows/jobs').send({ title: 'Install', contactId: 'c1' });
+    expect(job.status).toBe(201);
+    const edited = await request(app).patch(`/api/customer-workflows/jobs/${job.body.id}`).send({
+      title: 'Install — Lee Homes', scheduledStart: '2027-01-05T15:00:00.000Z', notes: 'Gate code on file',
+    });
+    expect(edited.status).toBe(200);
+    expect(edited.body).toMatchObject({ title: 'Install — Lee Homes', status: 'scheduled', notes: 'Gate code on file' });
+    expect(edited.body.customerName).toBe('Dana Lee');
   });
 });

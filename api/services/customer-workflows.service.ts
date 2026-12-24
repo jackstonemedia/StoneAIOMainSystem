@@ -653,10 +653,64 @@ export async function listEstimates(
 async function getEstimate(workspaceId: string, id: string) {
   const row = await prisma.estimate.findFirst({
     where: { id, workspaceId },
-    include: { contact: true, deal: true },
+    include: { contact: true, company: true, deal: true },
   });
   if (!row) throw notFound('Estimate');
   return row;
+}
+
+/** Draft-only edit (Sales screens): sent/decided estimates are locked. */
+export async function updateEstimate(
+  workspaceId: string,
+  userId: string,
+  id: string,
+  input: {
+    contactId?: string | null; companyId?: string | null; title?: string;
+    notes?: string | null; taxRateBps?: number; expiresAt?: string | null;
+    lineItems?: LineItemInput[];
+  },
+) {
+  const estimate = await getEstimate(workspaceId, id);
+  if (estimate.status !== 'draft') {
+    throw new CustomerWorkflowError(409, 'NOT_DRAFT', 'Only a draft estimate can be edited. Duplicate it to make changes.');
+  }
+  const { contact, company, contactId, companyId } = await resolveCustomer(workspaceId, {
+    contactId: input.contactId !== undefined ? input.contactId : estimate.contactId,
+    companyId: input.companyId !== undefined ? input.companyId : estimate.companyId,
+  });
+  const items = input.lineItems?.length
+    ? snapshotLineItems(input.lineItems)
+    : (safeParse(estimate.lineItemsJson, []) as LineItemSnapshot[]);
+  if (!items.length) throw new CustomerWorkflowError(400, 'NO_LINE_ITEMS', 'Add at least one line item.');
+  const taxRateBps = input.taxRateBps ?? estimate.taxRateBps ?? 0;
+  const totals = totalsFor(items, taxRateBps);
+  const title = input.title?.trim() || estimate.title;
+  const row = await prisma.estimate.update({
+    where: { id: estimate.id },
+    data: {
+      contactId, companyId, title,
+      notes: input.notes !== undefined ? input.notes : estimate.notes,
+      expiresAt: input.expiresAt !== undefined ? (input.expiresAt ? new Date(input.expiresAt) : null) : estimate.expiresAt,
+      lineItemsJson: JSON.stringify(items), ...totals, taxRateBps,
+    },
+    include: LIST_INCLUDE,
+  });
+  await recordHistory({
+    workspaceId, dealId: row.dealId, contactId: row.contactId, type: 'estimate',
+    title: `Estimate updated: ${title}`,
+    description: `Total ${formatMoney(totals.totalCents, row.currency)} (draft)`,
+    userId, metadata: { estimateId: row.id },
+  });
+  return presentEstimate({ ...row, contact, company });
+}
+
+export async function deleteEstimate(workspaceId: string, id: string) {
+  const estimate = await getEstimate(workspaceId, id);
+  if (estimate.status !== 'draft') {
+    throw new CustomerWorkflowError(409, 'NOT_DRAFT', 'Only a draft estimate can be deleted.');
+  }
+  await prisma.estimate.delete({ where: { id: estimate.id } });
+  return { deleted: true, id: estimate.id };
 }
 
 export async function sendEstimate(workspaceId: string, userId: string, id: string) {
@@ -948,6 +1002,39 @@ export async function updateJobStatus(
   return presentJob(row);
 }
 
+/** General job edit (Sales screens); status moves stay on updateJobStatus. */
+export async function updateJob(
+  workspaceId: string,
+  userId: string,
+  id: string,
+  input: {
+    title?: string; contactId?: string | null; companyId?: string | null;
+    scheduledStart?: string | null; scheduledEnd?: string | null; notes?: string | null;
+  },
+) {
+  const job = await getJob(workspaceId, id);
+  const { contact, company, contactId, companyId } = await resolveCustomer(workspaceId, {
+    contactId: input.contactId !== undefined ? input.contactId : job.contactId,
+    companyId: input.companyId !== undefined ? input.companyId : job.companyId,
+  });
+  const row = await prisma.serviceJob.update({
+    where: { id: job.id },
+    data: {
+      contactId, companyId,
+      title: input.title?.trim() || job.title,
+      scheduledStart: input.scheduledStart !== undefined ? (input.scheduledStart ? new Date(input.scheduledStart) : null) : job.scheduledStart,
+      scheduledEnd: input.scheduledEnd !== undefined ? (input.scheduledEnd ? new Date(input.scheduledEnd) : null) : job.scheduledEnd,
+      notes: input.notes !== undefined ? input.notes : job.notes,
+    },
+    include: LIST_INCLUDE,
+  });
+  await recordHistory({
+    workspaceId, dealId: row.dealId, contactId: row.contactId, type: 'job',
+    title: `Job updated: ${row.title}`, userId, metadata: { jobId: row.id },
+  });
+  return presentJob({ ...row, contact, company });
+}
+
 export async function createJobTask(
   workspaceId: string,
   userId: string,
@@ -1121,7 +1208,7 @@ export async function listInvoices(
 async function getInvoice(workspaceId: string, id: string) {
   const row = await prisma.customerInvoice.findFirst({
     where: { id, workspaceId },
-    include: { contact: true, deal: true },
+    include: { contact: true, company: true, deal: true },
   });
   if (!row) throw notFound('Invoice');
   return row;
@@ -1192,6 +1279,60 @@ async function createStripeInvoice(workspaceId: string, invoice: Row, contact: R
     hostedInvoiceUrl: sent.hosted_invoice_url ?? null,
     invoicePdfUrl: sent.invoice_pdf ?? null,
   };
+}
+
+/** Draft-only edit (Sales screens): sent/paid/void invoices are locked. */
+export async function updateInvoice(
+  workspaceId: string,
+  userId: string,
+  id: string,
+  input: {
+    contactId?: string | null; companyId?: string | null; title?: string;
+    notes?: string | null; taxRateBps?: number; dueDate?: string | null;
+    lineItems?: LineItemInput[];
+  },
+) {
+  const invoice = await getInvoice(workspaceId, id);
+  if (invoice.status !== 'draft') {
+    throw new CustomerWorkflowError(409, 'NOT_DRAFT', 'Only a draft invoice can be edited. Duplicate it or void it instead.');
+  }
+  const { contact, company, contactId, companyId } = await resolveCustomer(workspaceId, {
+    contactId: input.contactId !== undefined ? input.contactId : invoice.contactId,
+    companyId: input.companyId !== undefined ? input.companyId : invoice.companyId,
+  });
+  const items = input.lineItems?.length
+    ? snapshotLineItems(input.lineItems)
+    : (safeParse(invoice.lineItemsJson, []) as LineItemSnapshot[]);
+  if (!items.length) throw new CustomerWorkflowError(400, 'NO_LINE_ITEMS', 'Add at least one line item.');
+  const taxRateBps = input.taxRateBps ?? invoice.taxRateBps ?? 0;
+  const totals = totalsFor(items, taxRateBps);
+  const title = input.title?.trim() || invoice.title;
+  const row = await prisma.customerInvoice.update({
+    where: { id: invoice.id },
+    data: {
+      contactId, companyId, title,
+      notes: input.notes !== undefined ? input.notes : invoice.notes,
+      dueDate: input.dueDate !== undefined ? (input.dueDate ? new Date(input.dueDate) : null) : invoice.dueDate,
+      lineItemsJson: JSON.stringify(items), ...totals, taxRateBps,
+    },
+    include: LIST_INCLUDE,
+  });
+  await recordHistory({
+    workspaceId, dealId: row.dealId, contactId: row.contactId, type: 'invoice',
+    title: `Invoice updated: ${title}`,
+    description: `Total ${formatMoney(totals.totalCents, row.currency)} (draft)`,
+    userId, metadata: { invoiceId: row.id },
+  });
+  return presentInvoice({ ...row, contact, company }, new Date(), await getPaymentRouting(workspaceId));
+}
+
+export async function deleteInvoice(workspaceId: string, id: string) {
+  const invoice = await getInvoice(workspaceId, id);
+  if (invoice.status !== 'draft') {
+    throw new CustomerWorkflowError(409, 'NOT_DRAFT', 'Only a draft invoice can be deleted. Void it instead.');
+  }
+  await prisma.customerInvoice.delete({ where: { id: invoice.id } });
+  return { deleted: true, id: invoice.id };
 }
 
 export async function sendInvoice(workspaceId: string, userId: string, id: string) {

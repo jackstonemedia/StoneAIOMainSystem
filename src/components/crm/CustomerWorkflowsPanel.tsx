@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClipboardList, Receipt, Wrench, Send, Plus, Check, Loader2, Download } from 'lucide-react';
 import { apiFetch } from '../../lib/apiClient';
+import { SalesQuickActions } from '../../pages/sales/SalesQuickActions';
 
 interface LineItem { name: string; quantity: number; unitPriceCents: number; subtotalCents: number }
 interface Estimate {
@@ -139,6 +140,7 @@ export default function CustomerWorkflowsPanel({ dealId, dealTitle }: { dealId: 
         <span className="text-[13px] font-bold">Estimate, Job &amp; Invoice</span>
         {busy && <Loader2 className="w-3.5 h-3.5 animate-spin text-text-muted" />}
       </div>
+      <SalesQuickActions dealId={dealId} />
       {notice && <p className="text-[11px] text-emerald-300 bg-emerald-400/10 border border-emerald-400/30 rounded-lg px-3 py-2">{notice}</p>}
       {error && <p className="text-[11px] text-red-300 bg-red-400/10 border border-red-400/30 rounded-lg px-3 py-2">{error}</p>}
 

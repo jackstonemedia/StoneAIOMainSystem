@@ -81,6 +81,7 @@ const BulkActions   = lazy(() => import('./pages/crm/BulkActions'));
 const CrmTasks      = lazy(() => import('./pages/crm/CrmTasks'));
 const CrmDocuments  = lazy(() => import('./pages/crm/Documents'));
 const OpportunitiesPage         = lazy(() => import('./pages/opportunities/OpportunitiesPage'));
+const SalesListPage             = lazy(() => import('./pages/sales/SalesListPage'));
 const OpportunityDetailPage     = lazy(() => import('./pages/opportunities/OpportunityDetailPage'));
 const PipelineSettingsPage      = lazy(() => import('./pages/opportunities/settings/PipelineSettingsPage'));
 const CustomFieldsSettingsPage  = lazy(() => import('./pages/opportunities/settings/CustomFieldsSettingsPage'));
@@ -293,6 +294,12 @@ function AppRoutes({ withAuth = false }: { withAuth?: boolean }) {
               <Route path="pipeline"        element={<Navigate to="/crm/opportunities" replace />} />
               <Route path="settings"        element={<ErrorBoundary><CrmSettings /></ErrorBoundary>} />
             </Route>
+
+            {/* Sales — Estimates / Jobs / Invoices (no deal required) */}
+            <Route path="/sales" element={<Navigate to="/sales/estimates" replace />} />
+            <Route path="/sales/estimates" element={<ErrorBoundary><Protect withAuth={withAuth}><SalesListPage kind="estimates" /></Protect></ErrorBoundary>} />
+            <Route path="/sales/jobs" element={<ErrorBoundary><Protect withAuth={withAuth}><SalesListPage kind="jobs" /></Protect></ErrorBoundary>} />
+            <Route path="/sales/invoices" element={<ErrorBoundary><Protect withAuth={withAuth}><SalesListPage kind="invoices" /></Protect></ErrorBoundary>} />
 
             {/* Opportunities Route Aliases */}
             <Route path="/opportunities"                    element={<Navigate to="/crm/opportunities" replace />} />

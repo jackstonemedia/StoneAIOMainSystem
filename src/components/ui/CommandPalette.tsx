@@ -27,6 +27,12 @@ const TYPE_META: Record<string, { label: string; icon: any }> = {
 const QUICK_ACTIONS: PaletteItem[] = [
   { type: 'Action', label: 'Create new Contact', url: '/crm/contacts?new=true', icon: Plus },
   { type: 'Action', label: 'Create new Opportunity', url: '/crm/opportunities?new=true', icon: Plus },
+  { type: 'Action', label: 'Create new Estimate', url: '/sales/estimates?new=1', icon: Plus },
+  { type: 'Action', label: 'Create new Job', url: '/sales/jobs?new=1', icon: Plus },
+  { type: 'Action', label: 'Create new Invoice', url: '/sales/invoices?new=1', icon: Plus },
+  { type: 'Navigation', label: 'Go to Estimates', url: '/sales/estimates', icon: FileText },
+  { type: 'Navigation', label: 'Go to Jobs', url: '/sales/jobs', icon: Briefcase },
+  { type: 'Navigation', label: 'Go to Invoices', url: '/sales/invoices', icon: FileText },
   { type: 'Navigation', label: 'Go to Contacts', url: '/crm/contacts', icon: Users },
   { type: 'Navigation', label: 'Go to Opportunities', url: '/crm/opportunities', icon: Briefcase },
   { type: 'Navigation', label: 'Go to Conversations', url: '/conversations', icon: MessageSquare },
