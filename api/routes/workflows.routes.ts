@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import { db } from '../../infrastructure/database/client.js';
 import { nodeRegistry } from '../services/workflow-engine/node-runner.js';
 import { encryptJson } from '../services/channels/encryption.js';
-import { scopedFindOrThrow } from '../middleware/tenant-guard.js';
+import { scopedFindOrThrow, requireRole } from '../middleware/tenant-guard.js';
 import { requirePlan } from '../middleware/plan-guard.js';
 import { EMAIL_AND_AUTOMATION_PLAN } from '../services/billing/plans.js';
 
@@ -206,7 +206,7 @@ router.get('/credentials', async (req, res) => {
 });
 
 // POST /api/workflows/credentials
-router.post('/credentials', async (req, res) => {
+router.post('/credentials', requireRole('admin'), async (req, res) => {
   try {
     const { name, type, data } = req.body;
     
@@ -229,7 +229,7 @@ router.post('/credentials', async (req, res) => {
 });
 
 // DELETE /api/workflows/credentials/:id
-router.delete('/credentials/:id', async (req, res) => {
+router.delete('/credentials/:id', requireRole('admin'), async (req, res) => {
   try {
     await db.workflowCredential.delete({
       where: { id: req.params.id, workspaceId: req.workspaceId }
@@ -663,7 +663,7 @@ router.post('/:id/definition', async (req, res) => {
 });
 
 // POST /api/workflows/:id/publish-native
-router.post('/:id/publish-native', async (req, res) => {
+router.post('/:id/publish-native', requireRole('admin'), async (req, res) => {
   try {
     const workflowId = req.params.id;
     const workspaceId = req.workspaceId!;

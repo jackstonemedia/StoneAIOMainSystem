@@ -30,7 +30,7 @@ export interface ToolDefinition<TArgs = any, TResult = any> {
   description: string;
   parameters: ToolParameterSchema;
   risk: ToolRisk;
-  minimumRole: 'owner' | 'admin' | 'member';
+  minimumRole: 'owner' | 'admin' | 'member' | 'viewer';
   capability?: string;
   isUntrustedContentSource?: boolean;
   requiresExplicitApproval?: boolean;

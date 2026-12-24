@@ -72,6 +72,8 @@ model Workspace {
   tags              Tag[]
   webhookEndpoints  WebhookEndpoint[]
   attachments       Attachment[]
+  storedFiles       StoredFile[]
+  logoStoredFileId  String?            @map("logo_stored_file_id")
   wonLostReasons          WonLostReason[]
   opportunitySavedViews   OpportunitySavedView[]
   opportunityActivityLogs OpportunityActivityLog[]
@@ -1339,6 +1341,33 @@ model Attachment {
 
   @@index([entityType, entityId])
   @@map("attachments")
+}
+
+// Binary file storage (Step 5.4). The bytes live in the storage driver
+// (S3-compatible bucket or local disk — api/services/storage); this row is
+// the authorization record: reads are workspace-scoped through it, never
+// via the raw storage key. purpose: 'logo' | 'document'. entityType/
+// entityId optionally link a document to a record (contact/company/deal/
+// job/invoice/document). Workspace.logoStoredFileId points at the current
+// logo row; replaced logos are deleted.
+model StoredFile {
+  id          String    @id @default(uuid())
+  workspaceId String    @map("workspace_id")
+  uploadedBy  String    @map("uploaded_by")
+  purpose     String    @default("document")
+  entityType  String?   @map("entity_type")
+  entityId    String?   @map("entity_id")
+  fileName    String    @map("file_name")
+  mimeType    String    @map("mime_type")
+  sizeBytes   Int       @map("size_bytes")
+  storageKey  String    @map("storage_key")
+  driver      String
+  createdAt   DateTime  @default(now()) @map("created_at")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, purpose])
+  @@index([entityType, entityId])
+  @@map("stored_files")
 }
 
 // ── Native Workflow Models ──────────────────────────────────────────────────

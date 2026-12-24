@@ -222,7 +222,7 @@ router.post('/team/invite', requireRole('admin'), validate({ body: TeamInviteSch
     const { email, role = 'member' } = (req.body || {}) as { email?: string; role?: string };
     const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
     if (!cleanEmail || !cleanEmail.includes('@')) return res.status(400).json({ error: 'A valid email is required' });
-    if (role !== 'member' && role !== 'admin') return res.status(400).json({ error: 'role must be member or admin' });
+    if (role !== 'viewer' && role !== 'member' && role !== 'admin') return res.status(400).json({ error: 'role must be viewer, member or admin' });
 
     const existing = await db.workspaceInvite.findFirst({
       where: { workspaceId: req.workspaceId, email: cleanEmail, acceptedAt: null, expiresAt: { gt: new Date() } },
@@ -295,8 +295,49 @@ router.delete('/team/invites/:id', requireRole('admin'), async (req, res) => {
   } catch (e) { captureServerError(e); res.status(500).json({ error: 'Internal server error' }); }
 });
 
+// Role change (Step 5.5): admin/owner only. The workspace owner cannot be
+// demoted, and the last admin cannot be demoted/removed — a workspace must
+// always keep someone who can manage team/billing/settings.
+router.patch('/team/:userId/role', requireRole('admin'), async (req, res) => {
+  try {
+    const role = (req.body || {}).role as string;
+    if (role !== 'viewer' && role !== 'member' && role !== 'admin') {
+      return res.status(400).json({ error: 'role must be viewer, member or admin' });
+    }
+    const target = await db.workspaceMember.findFirst({
+      where: { workspaceId: req.workspaceId, userId: req.params.userId },
+    });
+    if (!target) return res.status(404).json({ error: 'Team member not found' });
+    const ws = await db.workspace.findUnique({ where: { id: req.workspaceId }, select: { ownerId: true } });
+    if (ws?.ownerId === req.params.userId && role !== 'admin') {
+      return res.status(409).json({ error: 'The workspace owner cannot be demoted.' });
+    }
+    if (target.role === 'admin' && role !== 'admin') {
+      const admins = await db.workspaceMember.count({ where: { workspaceId: req.workspaceId, role: 'admin' } });
+      if (admins <= 1) return res.status(409).json({ error: 'Cannot demote the last admin of the workspace.' });
+    }
+    const updated = await db.workspaceMember.update({
+      where: { workspaceId_userId: { workspaceId: req.workspaceId, userId: req.params.userId } },
+      data: { role },
+    });
+    res.json({ success: true, member: { userId: updated.userId, role: updated.role } });
+  } catch (e) { captureServerError(e); res.status(500).json({ error: 'Internal server error' }); }
+});
+
 router.delete('/team/:userId', requireRole('admin'), async (req, res) => {
   try {
+    const target = await db.workspaceMember.findFirst({
+      where: { workspaceId: req.workspaceId, userId: req.params.userId },
+    });
+    if (!target) return res.status(404).json({ error: 'Team member not found' });
+    const ws = await db.workspace.findUnique({ where: { id: req.workspaceId }, select: { ownerId: true } });
+    if (ws?.ownerId === req.params.userId) {
+      return res.status(409).json({ error: 'The workspace owner cannot be removed.' });
+    }
+    if (target.role === 'admin') {
+      const admins = await db.workspaceMember.count({ where: { workspaceId: req.workspaceId, role: 'admin' } });
+      if (admins <= 1) return res.status(409).json({ error: 'Cannot remove the last admin of the workspace.' });
+    }
     await db.workspaceMember.delete({
       where: { workspaceId_userId: { workspaceId: req.workspaceId, userId: req.params.userId } },
     });

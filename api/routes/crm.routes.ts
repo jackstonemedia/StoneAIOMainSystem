@@ -15,7 +15,7 @@ import { validate } from '../middleware/validate.js';
 import * as crm from '../services/crm.service.js';
 import { getContactTimeline, getCompanyTimeline } from '../services/crm-timeline.service.js';
 import { emitTrigger } from '../services/trigger-emitter.service.js';
-import { scopedFindOrThrow, findScopedStageOrThrow } from '../middleware/tenant-guard.js';
+import { scopedFindOrThrow, findScopedStageOrThrow, requireRole } from '../middleware/tenant-guard.js';
 import { EMAIL_AND_AUTOMATION_PLAN } from '../services/billing/plans.js';
 
 const router = Router();
@@ -804,7 +804,7 @@ router.get('/bulk-actions', async (req, res) => {
   } catch (e) { dbErr(res, e); }
 });
 
-router.post('/bulk', async (req, res) => {
+router.post('/bulk', requireRole('admin'), async (req, res) => {
   try {
     const { action, contactIds, payload } = BulkActionSchema.parse(req.body);
     const result = await crm.bulkContacts(req.workspaceId, action, contactIds, payload);

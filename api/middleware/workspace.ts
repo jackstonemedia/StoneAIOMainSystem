@@ -156,12 +156,13 @@ export async function resolveWorkspace(req: Request, res: Response, next: NextFu
       const evalWorkspaceId = String(req.headers['x-eval-workspace']);
       const evalMember = await db.workspaceMember.findFirst({
         where: { userId, workspaceId: evalWorkspaceId },
-        select: { workspaceId: true },
+        select: { workspaceId: true, role: true },
       });
       if (!evalMember) {
         return res.status(400).json({ error: 'Eval workspace override rejected: dev user is not a member of that workspace' });
       }
       req.workspaceId = evalMember.workspaceId;
+      (req as any).userRole = evalMember.role;
       return next();
     }
 
@@ -180,19 +181,20 @@ export async function resolveWorkspace(req: Request, res: Response, next: NextFu
     if (selectedWorkspaceId) {
       const selectedMember = await db.workspaceMember.findFirst({
         where: { userId, workspaceId: selectedWorkspaceId },
-        select: { workspaceId: true },
+        select: { workspaceId: true, role: true },
       });
       if (!selectedMember) {
         return res.status(400).json({ error: 'Workspace selection rejected: you are not a member of that workspace' });
       }
       req.workspaceId = selectedMember.workspaceId;
+      (req as any).userRole = selectedMember.role;
       return next();
     }
 
     // ── Look up workspace via WorkspaceMember ─────────────────────────────────
     const member = await db.workspaceMember.findFirst({
       where: { userId },
-      select: { workspaceId: true },
+      select: { workspaceId: true, role: true },
     });
 
     if (!member) {
@@ -200,6 +202,7 @@ export async function resolveWorkspace(req: Request, res: Response, next: NextFu
 
       try {
         req.workspaceId = await ensureWorkspaceForUser(userId);
+        (req as any).userRole = 'admin'; // creator of a fresh workspace
         return next();
       } catch (err: any) {
         console.error('[resolveWorkspace] Initialization failed:', err.message);
@@ -208,6 +211,7 @@ export async function resolveWorkspace(req: Request, res: Response, next: NextFu
     }
 
     req.workspaceId = member.workspaceId;
+    (req as any).userRole = member.role;
     if (process.env.NODE_ENV !== 'production') console.log(`[resolveWorkspace] Resolved: ${userId} -> ${member.workspaceId} (${req.path})`);
     next();
   } catch (error) {

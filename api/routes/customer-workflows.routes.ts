@@ -197,11 +197,13 @@ router.post('/invoices/:id/send', async (req, res) => {
   try { res.json(await svc.sendInvoice(ws(req), user(req), req.params.id)); }
   catch (e) { sendErr(res, e); }
 });
-router.post('/invoices/:id/mark-paid', async (req, res) => {
+// Mark-paid/void change the money record itself — admin/owner only
+// (members may create and send; Step 5.5 matrix).
+router.post('/invoices/:id/mark-paid', requireRole('admin'), async (req, res) => {
   try { res.json(await svc.markInvoicePaid(ws(req), user(req), req.params.id)); }
   catch (e) { sendErr(res, e); }
 });
-router.post('/invoices/:id/void', async (req, res) => {
+router.post('/invoices/:id/void', requireRole('admin'), async (req, res) => {
   try { res.json(await svc.voidInvoice(ws(req), user(req), req.params.id)); }
   catch (e) { sendErr(res, e); }
 });

@@ -13,6 +13,7 @@ import { findersTools } from './finders.tools.js';
 import { platformTools } from './platform.tools.js';
 import { memoryTools } from './memory.tools.js';
 import { insightsTools } from './insights.tools.js';
+import { moneyTools } from './money.tools.js';
 import { sanitizeSecrets } from './sanitizer.js';
 import type { ToolContext, ToolDefinition, ToolExecutionResult } from './types.js';
 
@@ -30,6 +31,7 @@ export class ToolRegistry {
     this.registerAll(platformTools);
     this.registerAll(memoryTools);
     this.registerAll(insightsTools);
+    this.registerAll(moneyTools);
     // Unified Slice H: SMS is gated off at launch (ENABLE_SMS). Do not
     // offer send_sms to the model while gated — it could only pick it
     // and fail. The tool definition stays in communication.tools.ts so
