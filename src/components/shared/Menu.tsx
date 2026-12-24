@@ -91,13 +91,15 @@ export function Menu({
                     item.onSelect();
                   }}
                   className={cn(
-                    'w-full flex items-center gap-2.5 px-3 min-h-[var(--ds-control-h)] text-body text-left',
+                    'w-full flex items-center gap-2.5 px-3 min-h-[var(--ds-control-h)] text-[length:var(--text-body)] leading-[18px] text-left',
                     'transition-colors duration-100 cursor-pointer',
                     'focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]',
                     'disabled:opacity-45 disabled:cursor-not-allowed',
-                    item.danger
-                      ? 'text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)]'
-                      : 'text-[var(--text-main)] hover:bg-[var(--surface-hover)]',
+                    // No one-item-different-color (Jack 2026-12-23):
+                    // danger reads from its label + weight, same neutral
+                    // text/hover as every other item.
+                    'text-[var(--text-main)] hover:bg-[var(--surface-hover)]',
+                    item.danger && 'font-semibold',
                   )}
                 >
                   <span className="w-4 shrink-0 flex items-center justify-center text-[var(--text-muted)]">

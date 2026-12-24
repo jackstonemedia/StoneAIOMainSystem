@@ -6,7 +6,7 @@ import { cn } from '../../lib/utils';
 
 const controlClass =
   'w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-control)] border border-[var(--border)] ' +
-  'bg-[var(--bg)] text-[var(--text-main)] text-body placeholder:text-[var(--text-muted)] ' +
+  'bg-[var(--bg)] text-[var(--text-main)] text-[length:var(--text-body)] leading-[18px] placeholder:text-[var(--text-muted)] ' +
   'outline-none transition-colors duration-100 ' +
   'focus:border-[var(--primary)] focus:shadow-[0_0_0_3px_var(--glow-color)] ' +
   'disabled:opacity-45 disabled:cursor-not-allowed';
@@ -141,7 +141,7 @@ export function Checkbox({
         'w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 cursor-pointer transition-colors duration-100',
         'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)]',
         filled
-          ? 'bg-[var(--btn-bg)] border-transparent text-[var(--btn-text)]'
+          ? 'bg-[var(--surface-hover)] border-[var(--text-muted)] text-[var(--text-main)]'
           : 'bg-transparent border-[var(--border)] text-transparent hover:border-[var(--text-muted)]',
       )}
     >

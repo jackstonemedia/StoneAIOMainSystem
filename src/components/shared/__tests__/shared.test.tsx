@@ -29,6 +29,30 @@ describe('shared Button', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
+  it('all variants share one neutral surface/text/border (no filled accent)', () => {
+    const { container } = render(
+      <div>
+        <Button variant="primary">Primary</Button>
+        <Button variant="secondary">Secondary</Button>
+        <Button variant="quiet">Quiet</Button>
+        <Button variant="danger">Danger</Button>
+      </div>,
+    );
+    const classes = [...container.querySelectorAll('button')].map((b) => b.className);
+    for (const cls of classes) {
+      expect(cls).toContain('bg-[var(--surface)]');
+      expect(cls).toContain('text-[var(--text-main)]');
+      expect(cls).toContain('border-[var(--border)]');
+      expect(cls).toContain('hover:bg-[var(--surface-hover)]');
+      expect(cls).not.toContain('--btn-bg');
+      expect(cls).not.toContain('--ds-danger');
+      expect(cls).toContain('text-[length:var(--text-body)]');
+    }
+    // Hierarchy is weight only.
+    expect(classes[0]).toContain('font-semibold');
+    expect(classes[1]).toContain('font-medium');
+  });
+
   it('loading disables the button', () => {
     render(
       <Button loading onClick={() => {}}>
@@ -73,10 +97,10 @@ describe('PageFrame', () => {
   const frame = (
     <PageFrame
       tabs={[
-        { id: 'all', label: 'All contacts' },
-        { id: 'vip', label: 'VIP' },
+        { id: 'overview', label: 'Overview' },
+        { id: 'activity', label: 'Activity' },
       ]}
-      activeTab="all"
+      activeTab="overview"
       onTabChange={() => {}}
       count="12 contacts"
       totals="$4,200 pipeline"
@@ -90,7 +114,7 @@ describe('PageFrame', () => {
     ResizeObserverStub.width = 1440;
     vi.stubGlobal('ResizeObserver', ResizeObserverStub);
     render(frame);
-    expect(screen.getByRole('tab', { name: 'All contacts' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Overview' })).toBeTruthy();
     expect(screen.getByText(/12 contacts/)).toBeTruthy();
     expect(screen.getByText(/\$4,200 pipeline/)).toBeTruthy();
     vi.unstubAllGlobals();
@@ -100,12 +124,38 @@ describe('PageFrame', () => {
     ResizeObserverStub.width = 390;
     vi.stubGlobal('ResizeObserver', ResizeObserverStub);
     render(frame);
-    expect(screen.queryByRole('tab', { name: 'VIP' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Activity' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Menu/ }));
     const menu = screen.getByRole('menu');
     expect(menu.textContent).toContain('View');
     expect(menu.textContent!.indexOf('View')).toBeLessThan(menu.textContent!.indexOf('Data'));
-    expect(screen.getByRole('menuitem', { name: /VIP/ })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: /Activity/ })).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
+  it('title-only page: title + count, no tabs, no View group in Menu', () => {
+    ResizeObserverStub.width = 390;
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+    render(
+      <PageFrame
+        title="Contacts"
+        count="128 contacts"
+        menuGroups={[
+          { label: 'Filter and sort', items: [{ id: 'f', label: 'Advanced filters', onSelect: () => {} }] },
+          { label: 'Data', items: [{ id: 'i', label: 'Import', onSelect: () => {} }] },
+          { label: 'Setup', items: [{ id: 'm', label: 'Manage fields', onSelect: () => {} }] },
+        ]}
+      >
+        <div>content</div>
+      </PageFrame>,
+    );
+    expect(screen.getByRole('heading', { name: 'Contacts' })).toBeTruthy();
+    expect(screen.getByText(/128 contacts/)).toBeTruthy();
+    expect(screen.queryByRole('tab')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Menu/ }));
+    const menu = screen.getByRole('menu');
+    expect(menu.textContent).not.toContain('View');
+    expect(menu.textContent).toContain('Filter and sort');
     vi.unstubAllGlobals();
   });
 });

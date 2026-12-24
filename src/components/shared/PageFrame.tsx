@@ -5,12 +5,16 @@ import { Tabs, type FrameTab } from './Tabs';
 /**
  * The one page frame (Outline Step 2.4), used by every signed-in page:
  *
- *   Side menu | Tabs · count · totals        [Search] [+ Main action] [Menu]
+ *   Side menu | Title/tabs · count · totals  [Search] [+ Main action] [Menu]
  *             |------------------------------------------------------------
  *             | Content, edge to edge, down to the bottom of the screen
  *
- * There is no bottom bar on any page. Where tabs do not fit (narrow frame,
- * including phones) they move into the Menu under View. Long lists load more
+ * There is no bottom bar on any page. Tabs are only for true in-page
+ * sections — never duplicate a page that already exists elsewhere in the
+ * sidebar (e.g. no smart-list tabs on Contacts; Smart Lists is its own
+ * page). Pages without in-page sections show a plain title. Where real
+ * tabs do not fit (narrow frame, including phones) they move into the
+ * Menu under View; a title-only page gets no View group. Long lists load more
  * rows as you scroll (the page owns the sentinel); "select all" covers every
  * matching item. Totals sit beside the count.
  */
@@ -28,7 +32,7 @@ export function PageFrame({
   narrowBelow = 900,
   children,
 }: {
-  /** Shown when the page has no view tabs. */
+  /** Page title, shown when the page has no in-page section tabs. */
   title?: string;
   tabs?: FrameTab[];
   activeTab?: string;
@@ -85,7 +89,7 @@ export function PageFrame({
           {showTabs ? (
             <Tabs tabs={tabs} activeId={activeTab ?? tabs[0].id} onChange={(id) => onTabChange?.(id)} />
           ) : title ? (
-            <h1 className="text-body-lg font-semibold text-[var(--text-main)] truncate">{title}</h1>
+            <h1 className="text-body-lg font-semibold text-[var(--text-main)] whitespace-nowrap shrink-0">{title}</h1>
           ) : narrow && hasTabs ? (
             <h1 className="hidden sm:block text-body-lg font-semibold text-[var(--text-main)] truncate">
               {tabs.find((t) => t.id === activeTab)?.label ?? tabs[0].label}

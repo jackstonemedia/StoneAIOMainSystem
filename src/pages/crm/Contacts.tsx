@@ -17,7 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Button,
   ConfirmDialog,
@@ -43,10 +43,12 @@ import { apiFetch } from '../../lib/apiClient';
 
 /**
  * Contacts — Outline Step 2.6 proof page. Built only from the shared
- * design system inside the shared PageFrame: tabs + count left, Search /
+ * design system inside the shared PageFrame: title + count left, Search /
  * Add Contact / Menu right, no bottom bar, infinite scroll, select-all
- * covers every matching contact. Jack reviews this before any other page
- * migrates (Step 3).
+ * covers every matching contact. No smart-list tabs here — Smart Lists
+ * has its own page (Jack correction 2026-12-23); a ?smartList= link from
+ * that page still opens Contacts filtered to that list. Jack reviews
+ * this before any other page migrates (Step 3).
  */
 
 interface Contact {
@@ -129,10 +131,6 @@ export default function Contacts() {
     return () => clearTimeout(t);
   }, [searchInput]);
 
-  const { data: smartLists = [] } = useQuery<any[]>({
-    queryKey: ['smart-lists'],
-    queryFn: () => apiFetch('/api/crm/smart-lists').then((r) => (r.ok ? r.json() : [])),
-  });
 
   const buildQuery = (extra: Record<string, string>) => {
     const q = new URLSearchParams(extra);
@@ -183,7 +181,6 @@ export default function Contacts() {
 
   const contacts = useMemo(() => pagesData?.pages.flatMap((p) => p.contacts) ?? [], [pagesData]);
   const totalContacts = pagesData?.pages[0]?.total ?? 0;
-  const activeList = smartLists.find((l) => l.id === activeListId);
 
   // Infinite scroll sentinel
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -235,24 +232,11 @@ export default function Contacts() {
       qc.invalidateQueries({ queryKey: ['smartlists'] });
       setSmartListNameInput('');
       setPanelOpen(null);
-      if (created?.id) switchList(created.id);
+      navigate('/crm/smart-lists');
       toast('success', 'Smart List Created!', `Created smart list "${created?.name || ''}"`);
     },
   });
 
-  const deleteSmartList = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await apiFetch(`/api/crm/smart-lists/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete');
-      return res.json();
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['smart-lists'] });
-      qc.invalidateQueries({ queryKey: ['smartlists'] });
-      switchList('all');
-      toast('success', 'Smart List Deleted');
-    },
-  });
 
   const bulkAction = useMutation({
     mutationFn: async ({ action, contactIds, payload }: { action: string; contactIds: string[]; payload?: any }) => {
@@ -534,24 +518,8 @@ export default function Contacts() {
           icon: <Settings className="w-4 h-4" aria-hidden />,
           onSelect: () => setPanelOpen('manage'),
         },
-        ...(activeListId !== 'all'
-          ? [
-              {
-                id: 'delete-list',
-                label: `Delete “${activeList?.name ?? 'smart list'}”`,
-                icon: <Trash2 className="w-4 h-4" aria-hidden />,
-                danger: true,
-                onSelect: () => deleteSmartList.mutate(activeListId),
-              },
-            ]
-          : []),
       ],
     },
-  ];
-
-  const tabs = [
-    { id: 'all', label: 'All contacts' },
-    ...smartLists.map((l: any) => ({ id: l.id, label: l.name })),
   ];
 
   const editableCell = (c: Contact, field: 'phone' | 'email' | 'businessName', display: React.ReactNode) => {
@@ -816,9 +784,7 @@ export default function Contacts() {
 
   return (
     <PageFrame
-      tabs={tabs}
-      activeTab={activeListId}
-      onTabChange={switchList}
+      title="Contacts"
       count={
         <>
           {totalContacts.toLocaleString()}
@@ -831,7 +797,7 @@ export default function Contacts() {
           onChange={setSearchInput}
           placeholder="Search"
           ariaLabel="Search Contacts"
-          className="w-[124px] sm:w-[220px]"
+          className="w-[96px] sm:w-[220px]"
         />
       }
       mainAction={
@@ -1071,7 +1037,7 @@ export default function Contacts() {
             </Field>
             <div className="flex flex-wrap gap-1.5">
               {['VIP', 'Cold Lead', 'Partner', 'Needs Follow-up'].map((tag) => (
-                <Tag key={tag} tone={bulkTagInput === tag ? 'success' : 'neutral'} onClick={() => setBulkTagInput(tag)}>
+                <Tag key={tag} tone="neutral" onClick={() => setBulkTagInput(tag)}>
                   {tag}
                 </Tag>
               ))}
@@ -1090,6 +1056,7 @@ export default function Contacts() {
                   <Button
                     key={m}
                     variant={filterMatchMode === m ? 'primary' : 'secondary'}
+                    aria-pressed={filterMatchMode === m}
                     className="flex-1"
                     onClick={() => setFilterMatchMode(m)}
                   >
@@ -1162,7 +1129,7 @@ export default function Contacts() {
                       variant="quiet"
                       iconOnly
                       aria-label="Remove condition"
-                      className="h-7 w-7 shrink-0 hover:text-[var(--ds-danger)]"
+                      className="h-7 w-7 shrink-0"
                       onClick={() => setFilters((prev) => prev.filter((_, idx) => idx !== i))}
                       icon={<X className="w-3.5 h-3.5" aria-hidden />}
                     />

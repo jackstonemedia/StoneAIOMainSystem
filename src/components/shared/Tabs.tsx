@@ -29,7 +29,7 @@ export function Tabs({
             onClick={() => onChange(tab.id)}
             className={cn(
               'relative px-2.5 inline-flex items-center whitespace-nowrap shrink-0',
-              'text-body rounded-[var(--radius-control)] transition-colors duration-100 cursor-pointer',
+              'text-[length:var(--text-body)] leading-[18px] rounded-[var(--radius-control)] transition-colors duration-100 cursor-pointer',
               'focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]',
               active
                 ? 'text-[var(--text-main)] font-semibold'
