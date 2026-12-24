@@ -10,6 +10,7 @@
  */
 
 import React, { useMemo, useState } from 'react';
+import { Button } from '../shared/Button';
 import { createWithAiCopy } from '../../lib/createWithAiCopy';
 import {
   acceptFactsDraftEmail,
@@ -141,38 +142,38 @@ export default function DraftEditor({
 
   return (
     <div className="space-y-4" data-testid="draft-editor">
-      <div className="border border-border rounded-lg p-3 bg-surface/40">
+      <div className="border border-border rounded-lg p-3 bg-[var(--surface)]">
         <p className="text-sm font-semibold text-text-main">{copy.opening}</p>
         <p className="text-sm text-text-muted mt-1">{email.name} · {email.purpose || 'Single campaign email'}</p>
       </div>
 
       {error && (
-        <div className="border border-red-500/50 rounded-lg p-3 bg-red-500/10">
-          <p className="text-sm text-red-400">{error}</p>
+        <div className="border border-transparent rounded-lg p-3 bg-[var(--ds-danger-bg)]">
+          <p className="text-sm text-[var(--ds-danger)]">{error}</p>
         </div>
       )}
 
       {email.placeholders.length > 0 && (
-        <div className="border border-amber-500/50 rounded-lg p-3 bg-amber-500/10">
-          <p className="text-sm text-amber-300">{copy.placeholderNote}</p>
+        <div className="border border-transparent rounded-lg p-3 bg-[var(--ds-warning-bg)]">
+          <p className="text-sm text-[var(--ds-warning)]">{copy.placeholderNote}</p>
           <p className="text-xs text-text-muted mt-1">{email.placeholders.join(', ')}</p>
         </div>
       )}
 
       {email.newClaims.length > 0 && (
-        <div className="border border-amber-500/50 rounded-lg p-3 bg-amber-500/10 space-y-2">
-          <p className="text-sm text-amber-300">
+        <div className="border border-transparent rounded-lg p-3 bg-[var(--ds-warning-bg)] space-y-2">
+          <p className="text-sm text-[var(--ds-warning)]">
             You typed new facts that are not in the profile or Brief yet: {email.newClaims.join(', ')}. Add them to the Brief so they
             validate, or they will stay flagged.
           </p>
-          <button
+          <Button
             type="button"
             onClick={() => run(() => acceptFactsDraftEmail(email.id, email.newClaims))}
             className="btn-primary text-xs"
             disabled={busy}
           >
             Add to Brief
-          </button>
+          </Button>
         </div>
       )}
 
@@ -218,18 +219,18 @@ export default function DraftEditor({
 
       {/* Preview toggles */}
       <div className="flex gap-2 items-center">
-        <button type="button" onClick={() => setView('desktop')} className={view === 'desktop' ? 'btn-primary text-xs' : 'btn-secondary text-xs'}>
+        <Button type="button" onClick={() => setView('desktop')} className={view === 'desktop' ? 'btn-primary text-xs' : 'btn-secondary text-xs'}>
           {copy.desktop}
-        </button>
-        <button type="button" onClick={() => setView('mobile')} className={view === 'mobile' ? 'btn-primary text-xs' : 'btn-secondary text-xs'}>
+        </Button>
+        <Button type="button" onClick={() => setView('mobile')} className={view === 'mobile' ? 'btn-primary text-xs' : 'btn-secondary text-xs'}>
           {copy.mobile}
-        </button>
-        <button type="button" onClick={() => setView('text')} className={view === 'text' ? 'btn-primary text-xs' : 'btn-secondary text-xs'}>
+        </Button>
+        <Button type="button" onClick={() => setView('text')} className={view === 'text' ? 'btn-primary text-xs' : 'btn-secondary text-xs'}>
           {copy.plainText}
-        </button>
-        <button type="button" onClick={() => setEditing((v) => !v)} className="btn-secondary text-xs">
+        </Button>
+        <Button type="button" onClick={() => setEditing((v) => !v)} className="btn-secondary text-xs">
           {editing ? 'Done editing' : 'Edit directly'}
-        </button>
+        </Button>
       </div>
 
       {/* Preview / edit area */}
@@ -284,37 +285,37 @@ export default function DraftEditor({
         />
         <div className="flex flex-wrap gap-2 items-center">
           {SCOPES.map((s) => (
-            <button
+            <Button
               key={s.key}
               type="button"
               onClick={() => setScope(s.key)}
               className={scope === s.key ? 'btn-primary text-xs' : 'btn-secondary text-xs'}
             >
               {s.label}
-            </button>
+            </Button>
           ))}
-          <button type="button" onClick={handleRefine} className="btn-primary text-xs" disabled={!instruction.trim() || busy}>
+          <Button type="button" onClick={handleRefine} className="btn-primary text-xs" disabled={!instruction.trim() || busy}>
             {copy.refine}
-          </button>
-          <button type="button" onClick={handleUndo} className="btn-secondary text-xs" disabled={busy || email.versions.length === 0}>
+          </Button>
+          <Button type="button" onClick={handleUndo} className="btn-secondary text-xs" disabled={busy || email.versions.length === 0}>
             {copy.undo}
-          </button>
-          <button type="button" onClick={handleConsistency} className="btn-secondary text-xs" disabled={busy}>
+          </Button>
+          <Button type="button" onClick={handleConsistency} className="btn-secondary text-xs" disabled={busy}>
             {copy.consistencyCheck}
-          </button>
-          <button type="button" onClick={() => setShowVersions((v) => !v)} className="btn-secondary text-xs">
+          </Button>
+          <Button type="button" onClick={() => setShowVersions((v) => !v)} className="btn-secondary text-xs">
             {copy.versions} ({email.versions.length})
-          </button>
-          <button type="button" onClick={() => setShowFacts((v) => !v)} className="btn-secondary text-xs">
+          </Button>
+          <Button type="button" onClick={() => setShowFacts((v) => !v)} className="btn-secondary text-xs">
             {copy.factMapLabel}
-          </button>
+          </Button>
         </div>
         {consistency && (
           <div className="text-sm">
             {consistency.ok ? (
               <p className="text-green-400">Consistency check passed — no warnings.</p>
             ) : (
-              <ul className="text-amber-300 list-disc pl-4">
+              <ul className="text-[var(--ds-warning)] list-disc pl-4">
                 {consistency.warnings.map((w, i) => (
                   <li key={i}>{w}</li>
                 ))}
@@ -345,9 +346,9 @@ export default function DraftEditor({
       </div>
 
       <div className="flex gap-2">
-        <button type="button" onClick={onContinue} className="btn-primary text-sm" disabled={busy}>
+        <Button type="button" onClick={onContinue} className="btn-primary text-sm" disabled={busy}>
           Continue to Review and Send
-        </button>
+        </Button>
       </div>
     </div>
   );

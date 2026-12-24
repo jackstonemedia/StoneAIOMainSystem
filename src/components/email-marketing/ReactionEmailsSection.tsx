@@ -11,6 +11,7 @@
  */
 
 import React, { useState } from 'react';
+import { Button } from '../shared/Button';
 import DraftEditor from './DraftEditor';
 import { generateReactionEmails, type BusinessProfile, type DraftEmailState, type ReactionRuleState } from '../../lib/createWithAiApi';
 import { extractApiError } from '../../lib/apiClient';
@@ -50,7 +51,7 @@ export default function ReactionEmailsSection({
   };
 
   return (
-    <div className="border border-border rounded-lg p-4 bg-surface/40 space-y-3">
+    <div className="border border-border rounded-lg p-4 bg-[var(--surface)] space-y-3">
       <p className="text-sm font-semibold text-text-main">Reaction emails (Phase 5)</p>
       <ul className="space-y-1">
         {rules.map((r) => (
@@ -59,33 +60,33 @@ export default function ReactionEmailsSection({
           </li>
         ))}
       </ul>
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      {error && <p className="text-sm text-[var(--ds-danger)]">{error}</p>}
       {!scheduledReady && (
         <p className="text-sm text-text-muted">
           Generate the scheduled emails first — reaction emails build on them.
         </p>
       )}
       {scheduledReady && reactionEmails.length === 0 && (
-        <button type="button" onClick={handleGenerate} className="btn-primary text-sm" disabled={generating}>
+        <Button type="button" onClick={handleGenerate} className="btn-primary text-sm" disabled={generating}>
           {generating ? 'Generating…' : 'Generate reaction emails'}
-        </button>
+        </Button>
       )}
       {reactionEmails.length > 0 && (
         <>
           <div className="flex flex-wrap gap-2">
             {reactionEmails.map((e) => (
-              <button
+              <Button
                 key={e.id}
                 type="button"
                 onClick={() => setSelected(e)}
                 className={
                   selected?.id === e.id
-                    ? 'px-3 py-1 rounded-full bg-primary text-white text-sm font-semibold'
+                    ? 'px-3 py-1 rounded-full bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-sm font-semibold'
                     : 'px-3 py-1 rounded-full bg-surface text-text-main text-sm'
                 }
               >
                 Reaction · {e.purpose || `Email ${e.order}`} · {e.status}
-              </button>
+              </Button>
             ))}
           </div>
           {selected && (

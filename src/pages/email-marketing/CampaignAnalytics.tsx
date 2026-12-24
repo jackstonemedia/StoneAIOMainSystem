@@ -11,13 +11,16 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { apiClient, extractApiError } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
-import { HeaderPortal } from '../../components/layout/HeaderPortal';
+import { PageFrame } from '../../components/shared/PageFrame';
+import { Button } from '../../components/shared/Button';
+import { SelectField } from '../../components/shared/fields';
+import { EmptyState, Tag } from '../../components/shared/panels';
 import Pagination from '../../components/ui/Pagination';
 import { paginate } from '../../lib/pagination';
 
 const SENT_PAGE_SIZE = 10;
 const RECIPIENT_PAGE_SIZE = 25;
-import { BarChart2, Loader2, ChevronDown, Filter, RefreshCw, Check, X } from 'lucide-react';
+import { Loader2, RefreshCw, X } from 'lucide-react';
 
 const api = {
   getCampaigns: () => apiClient.get('/email-marketing/campaigns').then(r => r.data),
@@ -100,6 +103,14 @@ export default function CampaignAnalytics() {
     }
   });
 
+  const exportRecipientsCsv = () => {
+    const rows = [['contactId','variant','status','opened','clicked'],
+      ...filteredRecipients.map((r: any) => [r.contactId || r.id || '', r.variant || '', r.status || '', r.opened ? 'yes' : 'no', r.clicked ? 'yes' : 'no'])];
+    const blob = new Blob([rows.map((r) => r.map((c: any) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'campaign-recipients.csv'; a.click();
+    URL.revokeObjectURL(url);
+  };
   const activeCampaign = useMemo(() => {
     return campaigns.find((c: any) => c.id === activeCampaignId);
   }, [campaigns, activeCampaignId]);
@@ -141,97 +152,59 @@ export default function CampaignAnalytics() {
   const pagedRecipients = paginate(filteredRecipients, recipientPage, RECIPIENT_PAGE_SIZE);
 
   return (
-    <div className="flex flex-col h-full w-full relative overflow-hidden z-0 bg-bg text-text-main min-h-screen">
-      {/* Full-tab frosted glass backdrop */}
-
-      {/* Top Header Portal for Controls */}
-      <HeaderPortal>
-        <div className="flex items-center gap-3">
-          {/* Campaign Selector Dropdown */}
-          <div className="relative">
-            <select
-              value={activeCampaignId}
-              onChange={e => setSearchParams(e.target.value ? { campaign: e.target.value } : {})}
-              className="appearance-none bg-surface border border-border/60 text-text-main rounded-full pl-4 pr-9 py-1.5 text-[13px] font-medium focus:outline-none focus:border-primary transition-all cursor-pointer hover:border-border"
-            >
-              {sentCampaigns.length === 0 && <option value="">No sent campaigns yet</option>}
-              {sentCampaigns.map((c: any) => (
-                <option key={c.id} value={c.id}>
-                  {c.abTestConfig?.enabled ? '⚡ [A/B] ' : '📊 '} {c.name}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-          </div>
-
-          <button
-            onClick={() => refetch()}
-            className="p-1.5 rounded-full bg-surface border border-border text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
-            title="Refresh analytics data"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </HeaderPortal>
-
+    <PageFrame
+      title="Analytics"
+      count={`${sentCampaigns.length} sent campaigns`}
+      search={sentCampaigns.length > 0 ? (
+        <SelectField aria-label="Campaign" value={activeCampaignId}
+          onChange={(e) => setSearchParams(e.target.value ? { campaign: e.target.value } : {})}
+          className="w-44 sm:w-64">
+          {sentCampaigns.map((c: any) => (
+            <option key={c.id} value={c.id}>{c.abTestConfig?.enabled ? '[A/B] ' : ''}{c.name}</option>
+          ))}
+        </SelectField>
+      ) : undefined}
+      mainAction={<Button icon={<RefreshCw className="w-4 h-4" aria-hidden />} onClick={() => refetch()}>Refresh</Button>}
+      menuGroups={[{ label: 'Data', items: [
+        { id: 'export', label: 'Export recipients CSV', disabled: filteredRecipients.length === 0, onSelect: exportRecipientsCsv },
+        { id: 'campaigns', label: 'All campaigns', onSelect: () => navigate('/email-marketing/campaigns') },
+      ]}]}
+    >
       {/* Empty state — no sent campaigns yet. (Fixed 2026-11-07: the page
           used to render a wall of zeros + an Edit Campaign button with no
           campaign selected, and no call to action.) */}
       {!isCampaignsLoading && sentCampaigns.length === 0 ? (
-        <div className="flex-1 overflow-auto p-8 flex items-center justify-center">
-          <div className="max-w-md text-center space-y-4">
-            <div className="w-16 h-16 mx-auto rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center">
-              <BarChart2 className="w-8 h-8 text-primary" />
-            </div>
-            <h2 className="text-lg font-bold text-text-main">No sent campaigns yet</h2>
-            <p className="text-[13px] text-text-muted leading-relaxed">
-              Analytics appear here once you send a campaign — delivered, opens,
-              clicks, and A/B results, all in one place.
-            </p>
-            <div className="flex items-center justify-center gap-2">
-              <button
-                onClick={() => navigate('/email-marketing/campaigns/new')}
-                className="px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-full text-xs font-bold transition-colors"
-              >
-                Create your first campaign
-              </button>
-              <button
-                onClick={() => navigate('/email-marketing/create-with-ai')}
-                className="px-4 py-2 bg-surface-hover hover:bg-surface border border-border rounded-full text-xs font-semibold text-text-main transition-colors"
-              >
-                Build with AI
-              </button>
-            </div>
-          </div>
-        </div>
+        <EmptyState title="No sent campaigns yet"
+          description="Results appear here once you send a campaign — sent, opened, clicked, replied, and unsubscribed, with honest definitions."
+          action={<Button variant="primary" onClick={() => navigate('/email-marketing/campaigns/new')}>Create campaign</Button>} />
       ) : (
       <>
       {/* Main Dashboard Content */}
-      <div className="flex-1 overflow-auto p-8 space-y-6">
+      <div className="flex-1 overflow-auto p-4 sm:p-6 space-y-4 overflow-auto">
         
         {/* Active Campaign Overview Banner */}
-        <div className="bg-surface/40 border border-border/50 rounded-2xl p-6 backdrop-blur-md shadow-card flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               {isAbTest ? (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary/10 text-primary border border-primary/30">
+                <span className="px-2.5 py-0.5 rounded-full text-caption font-semibold bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent">
                   A/B Split Test Campaign
                 </span>
               ) : (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-accent-green/10 text-accent-green border border-accent-green/20">
+                <span className="px-2.5 py-0.5 rounded-full text-caption font-semibold bg-[var(--ds-success-bg)] text-[var(--ds-success)] border border-transparent">
                   Standard Broadcast
                 </span>
               )}
               {activeCampaign?.sentAtUtc && (
-                <span className="text-[12px] text-text-muted">
+                <span className="text-caption text-text-muted">
                   Dispatched on {new Date(activeCampaign.sentAtUtc).toLocaleDateString()}
                 </span>
               )}
             </div>
-            <h2 className="text-xl font-bold text-text-main tracking-tight">
+            <h2 className="text-xl font-semibold text-text-main tracking-tight">
               {activeCampaign?.name || 'Campaign Overview'}
             </h2>
-            <p className="text-[13px] text-text-muted">
+            <p className="text-body text-text-muted">
               Primary Subject: <span className="text-text-main font-medium">{activeCampaign?.subject || 'N/A'}</span>
             </p>
           </div>
@@ -245,23 +218,23 @@ export default function CampaignAnalytics() {
         {isAbTest && ab && (
           <div className="space-y-4">
             {/* A/B Header Banner & Winner Status */}
-            <div className="bg-surface/40 border border-border/50 rounded-2xl p-6 backdrop-blur-md shadow-card space-y-4">
+            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] p-6 space-y-4">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/30">
+                    <span className="text-caption font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent">
                       {ab.isCompleted ? 'Test Completed' : 'A/B Test Active'}
                     </span>
                     <span className="text-xs text-text-muted">
-                      Goal: <strong className="text-primary uppercase">{ab.metricUsed === 'open_rate' ? 'Open Rate' : 'Click Rate'}</strong>
+                      Goal: <strong className="text-[var(--text-main)] uppercase">{ab.metricUsed === 'open_rate' ? 'Open Rate' : 'Click Rate'}</strong>
                     </span>
                     {ab.heldCount > 0 && (
-                      <span className="text-xs text-text-muted bg-surface/60 border border-border/50 px-2 py-0.5 rounded-full font-semibold">
+                      <span className="text-xs text-text-muted bg-[var(--surface)] border border-[var(--border)] px-2 py-0.5 rounded-full font-semibold">
                         {ab.heldCount} Contacts Held for Rollout
                       </span>
                     )}
                   </div>
-                  <h3 className="text-lg font-bold text-white">
+                  <h3 className="text-lg font-semibold text-white">
                     A/B Split Comparative Analysis
                   </h3>
                   <p className="text-xs text-text-muted">
@@ -272,12 +245,12 @@ export default function CampaignAnalytics() {
                 {/* Winner Status / Rollout Button */}
                 <div className="flex items-center gap-3">
                   {ab.declaredWinner ? (
-                    <div className="flex items-center gap-2 bg-accent-green/10 border border-accent-green/30 px-4 py-2 rounded-xl text-accent-green text-xs font-bold shadow-sm">
+                    <div className="flex items-center gap-2 bg-[var(--ds-success-bg)] border border-transparent px-4 py-2 rounded-xl text-[var(--ds-success)] text-xs font-semibold">
                       <span>Winner Declared: <strong>Variant {ab.declaredWinner}</strong></span>
                     </div>
                   ) : (
                     <div className="flex items-center gap-2">
-                      <button
+                      <Button
                         onClick={() => {
                           setSelectedWinnerVariant('A');
                           setShowWinnerConfirmModal(true);
@@ -285,8 +258,8 @@ export default function CampaignAnalytics() {
                         className="btn-primary text-xs"
                       >
                         Pick Variant A
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         onClick={() => {
                           setSelectedWinnerVariant('B');
                           setShowWinnerConfirmModal(true);
@@ -294,26 +267,26 @@ export default function CampaignAnalytics() {
                         className="btn-secondary text-xs"
                       >
                         Pick Variant B
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </div>
               </div>
 
               {/* Statistical Significance Meter */}
-              <div className="bg-surface/50 border border-border/50 rounded-xl p-4 space-y-2">
+              <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4 space-y-2">
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <span className="text-text-muted">
                     Statistical Significance Confidence
                   </span>
-                  <span className={`font-bold ${ab.significance?.isSignificant ? 'text-accent-green' : 'text-text-muted'}`}>
+                  <span className={`font-semibold ${ab.significance?.isSignificant ? 'text-[var(--ds-success)]' : 'text-text-muted'}`}>
                     {ab.significance?.confidenceScore ?? 50}% Confidence {ab.significance?.isSignificant ? '(Statistically Significant)' : '(Gathering More Data)'}
                   </span>
                 </div>
                 <div className="w-full bg-surface-hover rounded-full h-2 overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-700 ${
-                      ab.significance?.isSignificant ? 'bg-accent-green' : 'bg-primary'
+                      ab.significance?.isSignificant ? 'bg-[var(--ds-success)]' : 'bg-[var(--ds-button-bg)]'
                     }`}
                     style={{ width: `${Math.min(ab.significance?.confidenceScore ?? 50, 100)}%` }}
                   />
@@ -324,20 +297,20 @@ export default function CampaignAnalytics() {
             {/* Side-by-Side Variant A vs Variant B Comparison Cards */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* ── Variant A Card ── */}
-              <div className={`bg-surface/40 border rounded-2xl p-6 backdrop-blur-md shadow-card space-y-5 transition-all ${
+              <div className={`bg-[var(--surface)] border rounded-[var(--radius-panel)] p-6 space-y-5 transition-all ${
                 ab.declaredWinner === 'A' || ab.significance?.winner === 'A'
-                  ? 'border-primary/60 ring-2 ring-primary/20 bg-primary/5'
-                  : 'border-border/50'
+                  ? 'border-transparent ring-2 ring-transparent bg-[var(--surface-hover)]'
+                  : 'border-[var(--border)]'
               }`}>
                 <div className="flex items-start justify-between">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-lg bg-primary text-white font-black text-xs flex items-center justify-center shadow-sm">
+                      <span className="w-6 h-6 rounded-lg bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] font-semibold text-xs flex items-center justify-center">
                         A
                       </span>
-                      <h4 className="font-bold text-text-main text-base">Variant A (Control)</h4>
+                      <h4 className="font-semibold text-text-main text-base">Variant A (Control)</h4>
                       {(ab.declaredWinner === 'A' || (!ab.declaredWinner && ab.significance?.winner === 'A')) && (
-                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/30">
+                        <span className="text-caption font-semibold uppercase px-2 py-0.5 rounded-full bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent">
                           Winner
                         </span>
                       )}
@@ -350,49 +323,49 @@ export default function CampaignAnalytics() {
 
                 {/* Key Metrics Grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div className="bg-surface/60 border border-border/40 p-3 rounded-xl">
-                    <div className="text-[11px] font-bold text-text-muted uppercase">Delivered</div>
-                    <div className="text-lg font-black text-text-main">{ab.variantA?.delivered?.toLocaleString() || 0}</div>
+                  <div className="bg-[var(--surface)] border border-[var(--border)] p-3 rounded-xl">
+                    <div className="text-caption font-semibold text-text-muted uppercase">Delivered</div>
+                    <div className="text-lg font-semibold text-text-main">{ab.variantA?.delivered?.toLocaleString() || 0}</div>
                   </div>
-                  <div className="bg-surface/60 border border-border/40 p-3 rounded-xl">
-                    <div className="text-[11px] font-bold text-text-muted uppercase">Open Rate</div>
-                    <div className="text-lg font-black text-accent-green">{pct(ab.variantA?.openRate)}</div>
-                    <div className="text-[10px] text-text-muted">{ab.variantA?.uniqueOpens || 0} opens</div>
+                  <div className="bg-[var(--surface)] border border-[var(--border)] p-3 rounded-xl">
+                    <div className="text-caption font-semibold text-text-muted uppercase">Open Rate</div>
+                    <div className="text-lg font-semibold text-[var(--ds-success)]">{pct(ab.variantA?.openRate)}</div>
+                    <div className="text-caption text-text-muted">{ab.variantA?.uniqueOpens || 0} opens</div>
                   </div>
-                  <div className="bg-surface/60 border border-border/40 p-3 rounded-xl">
-                    <div className="text-[11px] font-bold text-text-muted uppercase">Click Rate</div>
-                    <div className="text-lg font-black text-text-main">{pct(ab.variantA?.clickRate)}</div>
-                    <div className="text-[10px] text-text-muted">{ab.variantA?.uniqueClicks || 0} clicks</div>
+                  <div className="bg-[var(--surface)] border border-[var(--border)] p-3 rounded-xl">
+                    <div className="text-caption font-semibold text-text-muted uppercase">Click Rate</div>
+                    <div className="text-lg font-semibold text-text-main">{pct(ab.variantA?.clickRate)}</div>
+                    <div className="text-caption text-text-muted">{ab.variantA?.uniqueClicks || 0} clicks</div>
                   </div>
                 </div>
 
                 {/* Progress Visualizer */}
-                <div className="space-y-2 pt-2 border-t border-border/30">
+                <div className="space-y-2 pt-2 border-t border-[var(--border)]">
                   <div className="flex justify-between text-xs text-text-muted font-semibold">
                     <span>Open Conversion</span>
                     <span className="text-text-main">{pct(ab.variantA?.openRate)}</span>
                   </div>
                   <div className="w-full bg-surface-hover rounded-full h-2 overflow-hidden">
-                    <div className="bg-primary h-full rounded-full" style={{ width: `${Math.min((ab.variantA?.openRate || 0) * 100, 100)}%` }} />
+                    <div className="bg-[var(--ds-button-bg)] h-full rounded-full" style={{ width: `${Math.min((ab.variantA?.openRate || 0) * 100, 100)}%` }} />
                   </div>
                 </div>
               </div>
 
               {/* ── Variant B Card ── */}
-              <div className={`bg-surface/40 border rounded-2xl p-6 backdrop-blur-md shadow-card space-y-5 transition-all ${
+              <div className={`bg-[var(--surface)] border rounded-[var(--radius-panel)] p-6 space-y-5 transition-all ${
                 ab.declaredWinner === 'B' || ab.significance?.winner === 'B'
-                  ? 'border-primary/60 ring-2 ring-primary/20 bg-primary/5'
-                  : 'border-border/50'
+                  ? 'border-transparent ring-2 ring-transparent bg-[var(--surface-hover)]'
+                  : 'border-[var(--border)]'
               }`}>
                 <div className="flex items-start justify-between">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-lg bg-primary/70 text-white font-black text-xs flex items-center justify-center shadow-sm">
+                      <span className="w-6 h-6 rounded-lg bg-[var(--surface-hover)] text-white font-semibold text-xs flex items-center justify-center">
                         B
                       </span>
-                      <h4 className="font-bold text-text-main text-base">Variant B (Test Variation)</h4>
+                      <h4 className="font-semibold text-text-main text-base">Variant B (Test Variation)</h4>
                       {(ab.declaredWinner === 'B' || (!ab.declaredWinner && ab.significance?.winner === 'B')) && (
-                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/30">
+                        <span className="text-caption font-semibold uppercase px-2 py-0.5 rounded-full bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent">
                           Winner
                         </span>
                       )}
@@ -405,30 +378,30 @@ export default function CampaignAnalytics() {
 
                 {/* Key Metrics Grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div className="bg-surface/60 border border-border/40 p-3 rounded-xl">
-                    <div className="text-[11px] font-bold text-text-muted uppercase">Delivered</div>
-                    <div className="text-lg font-black text-text-main">{ab.variantB?.delivered?.toLocaleString() || 0}</div>
+                  <div className="bg-[var(--surface)] border border-[var(--border)] p-3 rounded-xl">
+                    <div className="text-caption font-semibold text-text-muted uppercase">Delivered</div>
+                    <div className="text-lg font-semibold text-text-main">{ab.variantB?.delivered?.toLocaleString() || 0}</div>
                   </div>
-                  <div className="bg-surface/60 border border-border/40 p-3 rounded-xl">
-                    <div className="text-[11px] font-bold text-text-muted uppercase">Open Rate</div>
-                    <div className="text-lg font-black text-accent-green">{pct(ab.variantB?.openRate)}</div>
-                    <div className="text-[10px] text-text-muted">{ab.variantB?.uniqueOpens || 0} opens</div>
+                  <div className="bg-[var(--surface)] border border-[var(--border)] p-3 rounded-xl">
+                    <div className="text-caption font-semibold text-text-muted uppercase">Open Rate</div>
+                    <div className="text-lg font-semibold text-[var(--ds-success)]">{pct(ab.variantB?.openRate)}</div>
+                    <div className="text-caption text-text-muted">{ab.variantB?.uniqueOpens || 0} opens</div>
                   </div>
-                  <div className="bg-surface/60 border border-border/40 p-3 rounded-xl">
-                    <div className="text-[11px] font-bold text-text-muted uppercase">Click Rate</div>
-                    <div className="text-lg font-black text-text-main">{pct(ab.variantB?.clickRate)}</div>
-                    <div className="text-[10px] text-text-muted">{ab.variantB?.uniqueClicks || 0} clicks</div>
+                  <div className="bg-[var(--surface)] border border-[var(--border)] p-3 rounded-xl">
+                    <div className="text-caption font-semibold text-text-muted uppercase">Click Rate</div>
+                    <div className="text-lg font-semibold text-text-main">{pct(ab.variantB?.clickRate)}</div>
+                    <div className="text-caption text-text-muted">{ab.variantB?.uniqueClicks || 0} clicks</div>
                   </div>
                 </div>
 
                 {/* Progress Visualizer */}
-                <div className="space-y-2 pt-2 border-t border-border/30">
+                <div className="space-y-2 pt-2 border-t border-[var(--border)]">
                   <div className="flex justify-between text-xs text-text-muted font-semibold">
                     <span>Open Conversion</span>
                     <span className="text-text-main">{pct(ab.variantB?.openRate)}</span>
                   </div>
                   <div className="w-full bg-surface-hover rounded-full h-2 overflow-hidden">
-                    <div className="bg-primary/50 h-full rounded-full" style={{ width: `${Math.min((ab.variantB?.openRate || 0) * 100, 100)}%` }} />
+                    <div className="bg-[var(--surface-hover)] h-full rounded-full" style={{ width: `${Math.min((ab.variantB?.openRate || 0) * 100, 100)}%` }} />
                   </div>
                 </div>
               </div>
@@ -439,37 +412,37 @@ export default function CampaignAnalytics() {
         {/* ── OVERALL DASHBOARD KPI STAT CARDS ── */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {/* Total Delivered */}
-          <div className="bg-surface/40 border border-border/50 rounded-xl p-5 backdrop-blur-md shadow-card space-y-2">
-            <span className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Delivered (estimate)</span>
-            <div className="text-2xl font-bold text-text-main">{m.delivered.toLocaleString()}</div>
-            <div className="text-[11px] text-text-muted flex items-center gap-1">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-5 space-y-2">
+            <span className="text-caption font-semibold text-text-muted uppercase tracking-wider">Delivered (estimate)</span>
+            <div className="text-2xl font-semibold text-text-main">{m.delivered.toLocaleString()}</div>
+            <div className="text-caption text-text-muted flex items-center gap-1">
               Sent minus bounced — Gmail does not confirm delivery. Out of <span className="font-semibold text-text-main">{m.sent.toLocaleString()}</span> total sent
             </div>
           </div>
 
           {/* Open Rate */}
-          <div className="bg-surface/40 border border-border/50 rounded-xl p-5 backdrop-blur-md shadow-card space-y-2">
-            <span className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Open Rate</span>
-            <div className="text-2xl font-bold text-text-main">{pct(m.openRate)}</div>
-            <div className="text-[11px] text-text-muted flex items-center gap-1">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-5 space-y-2">
+            <span className="text-caption font-semibold text-text-muted uppercase tracking-wider">Open Rate</span>
+            <div className="text-2xl font-semibold text-text-main">{pct(m.openRate)}</div>
+            <div className="text-caption text-text-muted flex items-center gap-1">
               <span className="font-semibold text-text-main">{m.uniqueOpens.toLocaleString()}</span> unique opens ({m.totalOpens.toLocaleString()} total)
             </div>
           </div>
 
           {/* Click Rate */}
-          <div className="bg-surface/40 border border-border/50 rounded-xl p-5 backdrop-blur-md shadow-card space-y-2">
-            <span className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Click Rate</span>
-            <div className="text-2xl font-bold text-text-main">{pct(m.clickRate)}</div>
-            <div className="text-[11px] text-text-muted flex items-center gap-1">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-5 space-y-2">
+            <span className="text-caption font-semibold text-text-muted uppercase tracking-wider">Click Rate</span>
+            <div className="text-2xl font-semibold text-text-main">{pct(m.clickRate)}</div>
+            <div className="text-caption text-text-muted flex items-center gap-1">
               <span className="font-semibold text-text-main">{m.uniqueClicks.toLocaleString()}</span> unique clicks ({m.totalClicks.toLocaleString()} total)
             </div>
           </div>
 
           {/* Unsubscribes / Bounces */}
-          <div className="bg-surface/40 border border-border/50 rounded-xl p-5 backdrop-blur-md shadow-card space-y-2">
-            <span className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Unsubscribes</span>
-            <div className="text-2xl font-bold text-text-main">{m.unsubscribes.toLocaleString()}</div>
-            <div className="text-[11px] text-text-muted flex items-center gap-1">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-5 space-y-2">
+            <span className="text-caption font-semibold text-text-muted uppercase tracking-wider">Unsubscribes</span>
+            <div className="text-2xl font-semibold text-text-main">{m.unsubscribes.toLocaleString()}</div>
+            <div className="text-caption text-text-muted flex items-center gap-1">
               Bounces: <span className="font-semibold text-text-main">{(m.hardBounces ?? m.bouncesHard ?? 0) + (m.softBounces ?? m.bouncesSoft ?? 0)}</span>
               {' · '}Replied: <span className="font-semibold text-text-main">{m.replied ?? 0}</span>
               {' · '}Complaints: not reported by Gmail
@@ -478,9 +451,9 @@ export default function CampaignAnalytics() {
         </div>
 
         {/* ── Engagement Funnel Panel ── */}
-        <div className="bg-surface/40 border border-border/50 rounded-2xl p-6 backdrop-blur-md shadow-card space-y-5">
-          <h3 className="text-[15px] font-bold text-text-main">
-            Engagement Conversion Funnel
+        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] p-6 space-y-5">
+          <h3 className="text-body-lg font-semibold text-text-main">
+            Engagement funnel
           </h3>
 
           <div className="space-y-4">
@@ -492,7 +465,7 @@ export default function CampaignAnalytics() {
               </div>
               <div className="w-full bg-surface-hover rounded-full h-2.5 overflow-hidden">
                 <div 
-                  className="bg-primary h-full rounded-full transition-all duration-500" 
+                  className="bg-[var(--ds-button-bg)] h-full rounded-full transition-all duration-500" 
                   style={{ width: m.sent > 0 ? `${(m.delivered / m.sent) * 100}%` : '0%' }}
                 />
               </div>
@@ -506,7 +479,7 @@ export default function CampaignAnalytics() {
               </div>
               <div className="w-full bg-surface-hover rounded-full h-2.5 overflow-hidden">
                 <div 
-                  className="bg-accent-green h-full rounded-full transition-all duration-500" 
+                  className="bg-[var(--ds-success)] h-full rounded-full transition-all duration-500" 
                   style={{ width: `${Math.min(m.openRate * 100, 100)}%` }}
                 />
               </div>
@@ -520,7 +493,7 @@ export default function CampaignAnalytics() {
               </div>
               <div className="w-full bg-surface-hover rounded-full h-2.5 overflow-hidden">
                 <div 
-                  className="bg-primary h-full rounded-full transition-all duration-500" 
+                  className="bg-[var(--ds-button-bg)] h-full rounded-full transition-all duration-500" 
                   style={{ width: `${Math.min(m.clickToOpenRate * 100, 100)}%` }}
                 />
               </div>
@@ -530,64 +503,64 @@ export default function CampaignAnalytics() {
 
         {/* ── Multi-Step Follow-Up Sequence & Response Tracker ── */}
         {sequenceOverview && sequenceOverview.steps.length > 1 && (
-          <div className="bg-surface/40 border border-border/50 rounded-2xl p-6 backdrop-blur-md shadow-card space-y-6">
-            <div className="flex items-center justify-between flex-wrap gap-2 border-b border-border/50 pb-4">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] p-6 space-y-6">
+            <div className="flex items-center justify-between flex-wrap gap-2 border-b border-[var(--border)] pb-4">
               <div>
-                <h3 className="text-[15px] font-bold text-text-main">
-                  Multi-Step Follow-Up Cadence & Non-Responder Tracking
+                <h3 className="text-body-lg font-semibold text-text-main">
+                  Sequence steps & non-responders
                 </h3>
                 <p className="text-xs text-text-muted mt-0.5">
                   Automated drip progression: halts next steps on reply, and delivers follow-ups only to non-responders.
                 </p>
               </div>
-              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-surface/60 text-text-muted border border-border/50">
+              <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--surface)] text-text-muted border border-[var(--border)]">
                 {sequenceOverview.steps.length}-Step Active Sequence
               </span>
             </div>
 
             {/* Sequence Summary Metrics */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-3.5 rounded-xl bg-surface-hover/50 border border-border/40 space-y-1">
-                <span className="text-[10px] font-bold uppercase text-text-muted">Total Enrolled</span>
-                <div className="text-xl font-bold text-text-main">{sequenceOverview.totalEnrolled}</div>
-                <div className="text-[10px] text-text-muted">All contacts targeted</div>
+              <div className="p-3.5 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)] space-y-1">
+                <span className="text-caption font-semibold uppercase text-text-muted">Total Enrolled</span>
+                <div className="text-xl font-semibold text-text-main">{sequenceOverview.totalEnrolled}</div>
+                <div className="text-caption text-text-muted">All contacts targeted</div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-surface-hover/50 border border-border/40 space-y-1">
-                <span className="text-[10px] font-bold uppercase text-text-muted">Active in Sequence</span>
-                <div className="text-xl font-bold text-primary">{sequenceOverview.activeInSequence}</div>
-                <div className="text-[10px] text-text-muted">Awaiting replies or next step</div>
+              <div className="p-3.5 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)] space-y-1">
+                <span className="text-caption font-semibold uppercase text-text-muted">Active in Sequence</span>
+                <div className="text-xl font-semibold text-[var(--text-main)]">{sequenceOverview.activeInSequence}</div>
+                <div className="text-caption text-text-muted">Awaiting replies or next step</div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-emerald-500/5 border border-emerald-500/20 space-y-1">
-                <span className="text-[10px] font-bold uppercase text-emerald-400">Stopped on Reply</span>
-                <div className="text-xl font-bold text-emerald-400">{sequenceOverview.stoppedOnReply}</div>
-                <div className="text-[10px] text-emerald-500/80">Replied & safely exited</div>
+              <div className="p-3.5 rounded-xl bg-[var(--ds-success-bg)] border border-transparent space-y-1">
+                <span className="text-caption font-semibold uppercase text-[var(--ds-success)]">Stopped on Reply</span>
+                <div className="text-xl font-semibold text-[var(--ds-success)]">{sequenceOverview.stoppedOnReply}</div>
+                <div className="text-caption text-[var(--ds-success)]">Replied & safely exited</div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-surface-hover/50 border border-border/40 space-y-1">
-                <span className="text-[10px] font-bold uppercase text-text-muted">Completed All Steps</span>
-                <div className="text-xl font-bold text-text-main">{sequenceOverview.completedSequence}</div>
-                <div className="text-[10px] text-text-muted">Finished cadence</div>
+              <div className="p-3.5 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)] space-y-1">
+                <span className="text-caption font-semibold uppercase text-text-muted">Completed All Steps</span>
+                <div className="text-xl font-semibold text-text-main">{sequenceOverview.completedSequence}</div>
+                <div className="text-caption text-text-muted">Finished cadence</div>
               </div>
             </div>
 
             {/* Step-by-Step Cadence Funnel */}
             <div className="space-y-3">
-              <h4 className="text-xs font-bold text-text-muted uppercase tracking-wider">
+              <h4 className="text-xs font-semibold text-text-muted uppercase tracking-wider">
                 Step-by-Step Delivery & Response Funnel
               </h4>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {sequenceOverview.steps.map((st: any, idx: number) => (
                   <div
                     key={st.stepNumber}
-                    className="p-4 rounded-xl bg-surface border border-border/60 shadow-sm space-y-3"
+                    className="p-4 rounded-xl bg-surface border border-[var(--border)] space-y-3"
                   >
-                    <div className="flex items-center justify-between border-b border-border/40 pb-2">
-                      <span className="w-6 h-6 rounded-full bg-primary/10 text-primary font-black text-xs flex items-center justify-center">
+                    <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
+                      <span className="w-6 h-6 rounded-full bg-[var(--surface-hover)] text-[var(--text-main)] font-semibold text-xs flex items-center justify-center">
                         {st.stepNumber}
                       </span>
-                      <span className="text-[11px] text-text-muted font-medium">
+                      <span className="text-caption text-text-muted font-medium">
                         {idx === 0 ? 'Initial Send' : `+${st.delayDays}d delay`}
                       </span>
                     </div>
@@ -596,18 +569,18 @@ export default function CampaignAnalytics() {
                       {st.subject}
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 text-center text-xs pt-1 border-t border-border/30">
+                    <div className="grid grid-cols-3 gap-2 text-center text-xs pt-1 border-t border-[var(--border)]">
                       <div>
-                        <div className="text-[10px] text-text-muted">Sent</div>
-                        <div className="font-bold text-text-main">{st.sentCount}</div>
+                        <div className="text-caption text-text-muted">Sent</div>
+                        <div className="font-semibold text-text-main">{st.sentCount}</div>
                       </div>
                       <div>
-                        <div className="text-[10px] text-text-muted">Opens</div>
-                        <div className="font-bold text-accent-green">{st.openedCount}</div>
+                        <div className="text-caption text-text-muted">Opens</div>
+                        <div className="font-semibold text-[var(--ds-success)]">{st.openedCount}</div>
                       </div>
                       <div>
-                        <div className="text-[10px] text-text-muted">Clicks</div>
-                        <div className="font-bold text-text-main">{st.clickedCount}</div>
+                        <div className="text-caption text-text-muted">Clicks</div>
+                        <div className="font-semibold text-text-main">{st.clickedCount}</div>
                       </div>
                     </div>
                   </div>
@@ -617,19 +590,19 @@ export default function CampaignAnalytics() {
 
             {/* Non-Responders Cadence Queue */}
             {sequenceOverview.nonResponders && sequenceOverview.nonResponders.length > 0 && (
-              <div className="space-y-3 pt-4 border-t border-border/50">
+              <div className="space-y-3 pt-4 border-t border-[var(--border)]">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-text-muted uppercase tracking-wider">
+                  <h4 className="text-xs font-semibold text-text-muted uppercase tracking-wider">
                     Non-Responder Cadence Queue ({sequenceOverview.nonResponders.length})
                   </h4>
-                  <span className="text-[11px] text-text-muted">
+                  <span className="text-caption text-text-muted">
                     Contacts who have not replied yet
                   </span>
                 </div>
 
-                <div className="rounded-xl border border-border/60 overflow-hidden">
+                <div className="rounded-xl border border-[var(--border)] overflow-hidden">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-surface-hover/80 border-b border-border/50 text-text-muted font-semibold">
+                    <thead className="sticky top-0 z-10 bg-[var(--sidebar-bg)] text-[var(--sidebar-text-muted)]">
                       <tr>
                         <th className="p-2.5 pl-4">Contact</th>
                         <th className="p-2.5">Email</th>
@@ -640,11 +613,11 @@ export default function CampaignAnalytics() {
                     </thead>
                     <tbody>
                       {sequenceOverview.nonResponders.slice(0, 10).map((nr: any) => (
-                        <tr key={nr.contactId} className="border-b border-border/30 hover:bg-surface-hover/30 transition-colors">
+                        <tr key={nr.contactId} className="border-b border-[var(--border)] hover:bg-[var(--surface-hover)] transition-colors">
                           <td className="p-2.5 pl-4 font-medium text-text-main">{nr.name}</td>
                           <td className="p-2.5 text-text-muted">{nr.email}</td>
                           <td className="p-2.5">
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
+                            <span className="px-2 py-0.5 rounded text-caption font-semibold bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent">
                               Step {nr.currentStep} of {sequenceOverview.steps.length}
                             </span>
                           </td>
@@ -652,14 +625,14 @@ export default function CampaignAnalytics() {
                             {nr.daysSinceLastTouch === 0 ? 'Today' : `${nr.daysSinceLastTouch} day${nr.daysSinceLastTouch !== 1 ? 's' : ''} ago`}
                           </td>
                           <td className="p-2.5 pr-4 text-right">
-                            <button
+                            <Button
                               onClick={() => markReplyMutation.mutate(nr.contactId)}
                               disabled={markReplyMutation.isPending}
-                              className="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[11px] font-semibold transition-all"
+                              className="px-2.5 py-1 rounded-lg bg-[var(--ds-success-bg)] hover:bg-[var(--ds-success-bg)] text-[var(--ds-success)] border border-transparent text-caption font-semibold transition-all"
                               title="Mark as replied to stop future sequence follow-ups"
                             >
                               Mark Replied
-                            </button>
+                            </Button>
                           </td>
                         </tr>
                       ))}
@@ -673,38 +646,38 @@ export default function CampaignAnalytics() {
 
         {/* ── Recipient Activity Log with Variant Filter ── */}
         {recipientActivity.length > 0 && (
-          <div className="bg-transparent border-t border-border/50 overflow-hidden flex flex-col">
-            <div className="px-6 py-4 border-b border-border/50 bg-surface/80 backdrop-blur-md flex items-center justify-between flex-wrap gap-3">
-              <span className="text-[13px] font-bold text-text-main uppercase tracking-wider">
-                Recipient Activity & Variant Tracking
+          <div className="bg-transparent border-t border-[var(--border)] overflow-hidden flex flex-col">
+            <div className="px-6 py-4 border-b border-[var(--border)] bg-[var(--surface)] flex items-center justify-between flex-wrap gap-3">
+              <span className="text-body font-semibold text-text-main uppercase tracking-wider">
+                Recipients
               </span>
 
               {isAbTest && (
-                <div className="flex items-center gap-1 bg-surface-hover/60 p-1 rounded-xl border border-border/50 text-xs">
+                <div className="flex items-center gap-1 bg-[var(--surface-hover)] p-1 rounded-xl border border-[var(--border)] text-xs">
                   {[
                     { id: 'ALL', label: 'All Recipients' },
                     { id: 'A', label: 'Variant A' },
                     { id: 'B', label: 'Variant B' },
                     ...(ab.heldCount > 0 ? [{ id: 'HOLD', label: 'Held in Reserve' }] : []),
                   ].map(f => (
-                    <button
+                    <Button
                       key={f.id}
                       onClick={() => setRecipientVariantFilter(f.id as any)}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                      className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
                         recipientVariantFilter === f.id
-                          ? 'bg-primary text-white shadow-sm'
+                          ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)]'
                           : 'text-text-muted hover:text-text-main'
                       }`}
                     >
                       {f.label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
             </div>
 
             <table className="w-full text-left">
-              <thead className="border-b border-border/50 bg-surface/80 text-text-muted text-[12px] font-semibold">
+              <thead className="sticky top-0 z-10 bg-[var(--sidebar-bg)] text-[var(--sidebar-text-muted)]">
                 <tr>
                   <th className="p-3 pl-6">Recipient ID</th>
                   {isAbTest && <th className="p-3">Variant</th>}
@@ -715,17 +688,17 @@ export default function CampaignAnalytics() {
               </thead>
               <tbody>
                 {pagedRecipients.rows.map((r: any) => (
-                  <tr key={r.id} className="border-b border-border/50 text-[13px] hover:bg-black/5 transition-colors">
+                  <tr key={r.id} className="border-b border-[var(--border)] text-body hover:bg-[var(--surface-hover)] transition-colors">
                     <td className="p-3 pl-6 font-mono text-xs text-text-muted">{r.contactId.slice(0, 16)}...</td>
                     {isAbTest && (
                       <td className="p-3">
                         {r.status === 'HOLD' ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-surface-hover text-text-muted border border-border/50">
+                          <span className="px-2 py-0.5 rounded text-caption font-semibold bg-surface-hover text-text-muted border border-[var(--border)]">
                             HELD
                           </span>
                         ) : (
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                            r.variant === 'B' ? 'bg-primary/10 text-primary border border-primary/20' : 'bg-primary/10 text-primary border border-primary/20'
+                          <span className={`px-2 py-0.5 rounded text-caption font-semibold ${
+                            r.variant === 'B' ? 'bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent' : 'bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent'
                           }`}>
                             Variant {r.variant || 'A'}
                           </span>
@@ -733,15 +706,15 @@ export default function CampaignAnalytics() {
                       </td>
                     )}
                     <td className="p-3">
-                      <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
-                        r.status === 'SENT' ? 'text-accent-green bg-accent-green/10' : 'text-text-muted bg-surface-hover'
+                      <span className={`px-2 py-0.5 rounded text-caption font-semibold ${
+                        r.status === 'SENT' ? 'text-[var(--ds-success)] bg-[var(--ds-success-bg)]' : 'text-text-muted bg-surface-hover'
                       }`}>
                         {r.status}
                       </span>
                     </td>
                     <td className="p-3">
                       {r.opened ? (
-                        <span className="text-accent-green text-xs font-bold">
+                        <span className="text-[var(--ds-success)] text-xs font-semibold">
                           Opened
                         </span>
                       ) : (
@@ -750,7 +723,7 @@ export default function CampaignAnalytics() {
                     </td>
                     <td className="p-3 pr-6">
                       {r.clicked ? (
-                        <span className="text-text-main text-xs font-bold">
+                        <span className="text-text-main text-xs font-semibold">
                           Clicked
                         </span>
                       ) : (
@@ -762,8 +735,8 @@ export default function CampaignAnalytics() {
               </tbody>
             </table>
             {pagedRecipients.totalPages > 1 && (
-              <div className="px-6 py-3 border-t border-border/50 flex items-center justify-between">
-                <span className="text-[12px] text-text-muted">
+              <div className="px-6 py-3 border-t border-[var(--border)] flex items-center justify-between">
+                <span className="text-caption text-text-muted">
                   Showing {pagedRecipients.from}–{pagedRecipients.to} of {pagedRecipients.totalItems} recipients
                 </span>
                 <Pagination page={pagedRecipients.page} totalPages={pagedRecipients.totalPages} onPageChange={setRecipientPage} label="Recipient pages" />
@@ -773,12 +746,12 @@ export default function CampaignAnalytics() {
         )}
 
         {/* ── Sent Campaigns Overview Table Container ── */}
-        <div className="bg-transparent border-t border-border/50 overflow-hidden flex flex-col">
-          <div className="px-6 py-4 border-b border-border/50 bg-surface/80 backdrop-blur-md flex items-center justify-between">
-            <span className="text-[13px] font-bold text-text-main uppercase tracking-wider">
+        <div className="bg-transparent border-t border-[var(--border)] overflow-hidden flex flex-col">
+          <div className="px-6 py-4 border-b border-[var(--border)] bg-[var(--surface)] flex items-center justify-between">
+            <span className="text-body font-semibold text-text-main uppercase tracking-wider">
               All Sent Campaigns
             </span>
-            <span className="text-[11px] text-text-muted font-medium">
+            <span className="text-caption text-text-muted font-medium">
               {pagedSent.totalItems === 0
                 ? '0 Sent Campaigns'
                 : `Showing ${pagedSent.from}–${pagedSent.to} of ${pagedSent.totalItems} Sent Campaigns`}
@@ -786,11 +759,11 @@ export default function CampaignAnalytics() {
           </div>
 
           <table className="w-full text-left">
-            <thead className="border-b border-border/50 bg-surface/80 text-text-muted text-[12px] font-semibold">
+            <thead className="sticky top-0 z-10 bg-[var(--sidebar-bg)] text-[var(--sidebar-text-muted)]">
               <tr>
                 <th className="p-3 pl-6">Campaign</th>
                 <th className="p-3">Type</th>
-                <th className="p-3">Delivered</th>
+                <th className="p-3">Delivered est.</th>
                 <th className="p-3">Unique Opens</th>
                 <th className="p-3">Open Rate</th>
                 <th className="p-3">Click Rate</th>
@@ -810,31 +783,31 @@ export default function CampaignAnalytics() {
                   <tr 
                     key={c.id} 
                     onClick={() => setSearchParams({ campaign: c.id })}
-                    className={`border-b border-border/50 text-[13px] transition-colors cursor-pointer ${isSelected ? 'bg-primary/10' : 'hover:bg-black/5'}`}
+                    className={`border-b border-[var(--border)] text-body transition-colors cursor-pointer ${isSelected ? 'bg-[var(--surface-hover)]' : 'hover:bg-[var(--surface-hover)]'}`}
                   >
                     <td className="p-3 pl-6 font-semibold text-text-main">{c.name}</td>
                     <td className="p-3">
                       {hasAb ? (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
+                        <span className="px-2 py-0.5 rounded text-caption font-semibold bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent">
                           A/B SPLIT
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-surface-hover text-text-muted">
+                        <span className="px-2 py-0.5 rounded text-caption font-semibold bg-surface-hover text-text-muted">
                           BROADCAST
                         </span>
                       )}
                     </td>
                     <td className="p-3 text-text-muted">{delivered.toLocaleString()}</td>
                     <td className="p-3 text-text-muted">{uniqueOpens.toLocaleString()}</td>
-                    <td className="p-3 font-semibold text-accent-green">{pct(openRate)}</td>
+                    <td className="p-3 font-semibold text-[var(--ds-success)]">{pct(openRate)}</td>
                     <td className="p-3 font-semibold text-text-main">{pct(clickRate)}</td>
                     <td className="p-3 pr-6 text-right">
-                      <button 
+                      <Button 
                         onClick={() => setSearchParams({ campaign: c.id })}
-                        className="px-3 py-1 bg-primary/10 border border-primary/20 text-primary rounded-lg text-xs font-bold hover:bg-primary/20 transition-all"
+                        className="px-3 py-1 bg-[var(--surface-hover)] border border-transparent text-[var(--text-main)] rounded-lg text-xs font-semibold hover:bg-[var(--surface-hover)] transition-all"
                       >
                         View Report
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 );
@@ -848,17 +821,17 @@ export default function CampaignAnalytics() {
 
       {/* ── WINNER SELECTION CONFIRMATION MODAL ── */}
       {showWinnerConfirmModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="bg-surface border border-border/60 rounded-2xl w-full max-w-md p-6 shadow-luxury space-y-5">
-            <div className="flex items-center justify-between border-b border-border/50 pb-3">
+        <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4">
+          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-panel)] w-full max-w-md p-6 space-y-5">
+            <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-text-main text-base">
+                <h3 className="font-semibold text-text-main text-base">
                   Declare Variant {selectedWinnerVariant} as Winner?
                 </h3>
               </div>
-              <button onClick={() => setShowWinnerConfirmModal(false)} className="text-text-muted hover:text-text-main">
+              <Button onClick={() => setShowWinnerConfirmModal(false)} className="text-text-muted hover:text-text-main">
                 <X className="w-5 h-5" />
-              </button>
+              </Button>
             </div>
 
             <p className="text-xs text-text-muted leading-relaxed">
@@ -871,36 +844,28 @@ export default function CampaignAnalytics() {
             </p>
 
             <div className="flex justify-end gap-2 pt-2">
-              <button onClick={() => setShowWinnerConfirmModal(false)} className="btn-secondary text-xs">
+              <Button onClick={() => setShowWinnerConfirmModal(false)} className="btn-secondary text-xs">
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={() => selectWinnerMutation.mutate(selectedWinnerVariant)}
                 disabled={selectWinnerMutation.isPending}
                 className="btn-primary text-xs"
               >
                 {selectWinnerMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
                 Confirm & Rollout Winner
-              </button>
+              </Button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Footer Controls & Counter */}
-      <div 
-        className="pr-8 pl-8 py-4 border-t flex items-center justify-between text-[13px] shrink-0 z-10 sticky bottom-0 shadow-[0_-4px_16px_rgba(0,0,0,0.1)]"
-        style={{ 
-          background: 'var(--sidebar-bg)', 
-          borderColor: 'var(--sidebar-border)',
-          color: 'var(--sidebar-text-main)',
-        } as React.CSSProperties}
-      >
-        <span className="text-[12px] text-text-muted font-medium">
-          Analytics synchronized live with email tracking events
-        </span>
-        <Pagination page={pagedSent.page} totalPages={pagedSent.totalPages} onPageChange={setSentPage} label="Sent campaign pages" />
-      </div>
-    </div>
+      {pagedSent.totalPages > 1 && (
+        <div className="flex items-center justify-between px-4 py-3">
+          <span className="text-caption text-[var(--text-muted)]">Showing {pagedSent.from}–{pagedSent.to} of {pagedSent.totalItems} sent campaigns</span>
+          <Pagination page={pagedSent.page} totalPages={pagedSent.totalPages} onPageChange={setSentPage} label="Sent campaign pages" />
+        </div>
+      )}
+    </PageFrame>
   );
 }

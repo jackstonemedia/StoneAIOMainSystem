@@ -5,6 +5,7 @@
  * nodes / triggerConfig state and are saved by the canvas Save button.
  */
 import type { Node } from '@xyflow/react';
+import { Button } from '../../components/shared/Button';
 import {
   defaultStepConfig,
   defaultTriggerConfig,
@@ -144,9 +145,9 @@ export default function AutomationConfigPanel({
             {isTrigger ? 'When this runs' : String((node.data as any)?.label || stepType)}
           </div>
         </div>
-        <button onClick={onClose} className="px-2 py-1 rounded-lg border border-border/60 text-text-muted hover:text-text-main" title="Close panel">
+        <Button onClick={onClose} className="px-2 py-1 rounded-lg border border-border/60 text-text-muted hover:text-text-main" title="Close panel">
           ✕
-        </button>
+        </Button>
       </div>
 
       {isTrigger ? (
@@ -570,12 +571,12 @@ export default function AutomationConfigPanel({
             </p>
           )}
 
-          <button
+          <Button
             onClick={onDeleteNode}
             className="mt-2 px-3 py-2 rounded-lg border border-red-500/50 text-red-400 text-xs font-semibold hover:bg-red-500/10"
           >
             Delete this step
-          </button>
+          </Button>
         </>
       )}
     </div>

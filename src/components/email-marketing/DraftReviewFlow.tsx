@@ -12,6 +12,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { Button } from '../shared/Button';
 import DraftEditor from './DraftEditor';
 import ReviewSend from './ReviewSend';
 import SequenceGraph from './SequenceGraph';
@@ -125,21 +126,21 @@ export default function DraftReviewFlow({
   if (loading)
     return (
       <div className="space-y-4" data-testid="artifact-loading">
-        <p className="text-xs text-[#8A8A8D]">Loading your email…</p>
-        <div className="rounded-xl border border-[#343437] bg-[#242426] p-5 space-y-4 animate-pulse" aria-hidden="true">
-          <div className="h-4 w-2/3 rounded bg-[#343437]" />
-          <div className="h-3 w-1/2 rounded bg-[#343437]" />
+        <p className="text-xs text-[var(--text-muted)]">Loading your email…</p>
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4 animate-pulse" aria-hidden="true">
+          <div className="h-4 w-2/3 rounded bg-[var(--border)]" />
+          <div className="h-3 w-1/2 rounded bg-[var(--border)]" />
           <div className="space-y-2 pt-2">
-            <div className="h-3 w-full rounded bg-[#343437]" />
-            <div className="h-3 w-full rounded bg-[#343437]" />
-            <div className="h-3 w-11/12 rounded bg-[#343437]" />
-            <div className="h-3 w-4/5 rounded bg-[#343437]" />
+            <div className="h-3 w-full rounded bg-[var(--border)]" />
+            <div className="h-3 w-full rounded bg-[var(--border)]" />
+            <div className="h-3 w-11/12 rounded bg-[var(--border)]" />
+            <div className="h-3 w-4/5 rounded bg-[var(--border)]" />
           </div>
           <div className="space-y-2 pt-2">
-            <div className="h-3 w-full rounded bg-[#343437]" />
-            <div className="h-3 w-3/4 rounded bg-[#343437]" />
+            <div className="h-3 w-full rounded bg-[var(--border)]" />
+            <div className="h-3 w-3/4 rounded bg-[var(--border)]" />
           </div>
-          <div className="h-8 w-32 rounded-lg bg-[#343437]" />
+          <div className="h-8 w-32 rounded-lg bg-[var(--border)]" />
         </div>
       </div>
     );
@@ -160,8 +161,8 @@ export default function DraftReviewFlow({
     return (
       <div className="space-y-4">
         {error && (
-          <div className="border border-red-500/50 rounded-lg p-3 bg-red-500/10">
-            <p className="text-sm text-red-400">{error}</p>
+          <div className="border border-transparent rounded-lg p-3 bg-[var(--ds-danger-bg)]">
+            <p className="text-sm text-[var(--ds-danger)]">{error}</p>
           </div>
         )}
 
@@ -183,50 +184,50 @@ export default function DraftReviewFlow({
             />
           )
         ) : (
-          <div className="border border-border rounded-lg p-4 bg-surface/40 space-y-2">
+          <div className="border border-border rounded-lg p-4 bg-[var(--surface)] space-y-2">
             <p className="text-sm font-semibold text-text-main">
               Sequence — {planEmails.length} email{planEmails.length === 1 ? '' : 's'}
               {spanDays > 0 ? ` over ${spanDays} day${spanDays === 1 ? '' : 's'}` : ''}
             </p>
             <p className="text-sm text-text-muted">{chainSummary}</p>
-            <button type="button" onClick={() => onEnterSequence?.()} className="btn-secondary text-sm">
+            <Button type="button" onClick={() => onEnterSequence?.()} className="btn-secondary text-sm">
               View sequence
-            </button>
+            </Button>
           </div>
         )}
 
         {!sequenceStep && emails.length === 0 && (
-          <div className="border border-border rounded-lg p-4 bg-surface/40 space-y-2">
+          <div className="border border-border rounded-lg p-4 bg-[var(--surface)] space-y-2">
             <p className="text-sm text-text-main">{createWithAiCopy.draft.opening}</p>
             <p className="text-sm text-text-muted">
               Your sequence is confirmed. Generate all {Number(sequence.count)} emails for this campaign — each one gets
               3 subject options, preview text, HTML + plain-text bodies, and a fact map validated by code. Later emails
               build on the earlier ones so the series reads as one story.
             </p>
-            <button type="button" onClick={handleGenerateSequence} className="btn-primary text-sm" disabled={generating}>
+            <Button type="button" onClick={handleGenerateSequence} className="btn-primary text-sm" disabled={generating}>
               {generating ? createWithAiCopy.draft.generating : `Generate all ${Number(sequence.count)} emails`}
-            </button>
+            </Button>
           </div>
         )}
 
         {!sequenceStep && emails.length > 0 && view === 'draft' && (
           <>
-            <div className="border border-border rounded-lg p-4 bg-surface/40 space-y-2">
+            <div className="border border-border rounded-lg p-4 bg-[var(--surface)] space-y-2">
               <p className="text-sm font-semibold text-text-main">Emails in this sequence</p>
               <div className="flex flex-wrap gap-2">
                 {scheduledEmails.map((e) => (
-                  <button
+                  <Button
                     key={e.id}
                     type="button"
                     onClick={() => setEmail(e)}
                     className={
                       email?.id === e.id
-                        ? 'px-3 py-1 rounded-full bg-primary text-white text-sm font-semibold'
+                        ? 'px-3 py-1 rounded-full bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-sm font-semibold'
                         : 'px-3 py-1 rounded-full bg-surface text-text-main text-sm'
                     }
                   >
                     Email {e.order} · {e.status}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -241,9 +242,9 @@ export default function DraftReviewFlow({
               profile={profile}
               onGenerated={load}
             />
-            <button type="button" onClick={() => setView('review')} className="btn-primary text-sm">
+            <Button type="button" onClick={() => setView('review')} className="btn-primary text-sm">
               Continue to Review and Send
-            </button>
+            </Button>
           </>
         )}
 
@@ -258,21 +259,21 @@ export default function DraftReviewFlow({
   return (
     <div className="space-y-4">
       {error && (
-        <div className="border border-red-500/50 rounded-lg p-3 bg-red-500/10">
-          <p className="text-sm text-red-400">{error}</p>
+        <div className="border border-transparent rounded-lg p-3 bg-[var(--ds-danger-bg)]">
+          <p className="text-sm text-[var(--ds-danger)]">{error}</p>
         </div>
       )}
 
       {!email && (
-        <div className="border border-border rounded-lg p-4 bg-surface/40 space-y-2">
+        <div className="border border-border rounded-lg p-4 bg-[var(--surface)] space-y-2">
           <p className="text-sm text-text-main">{createWithAiCopy.draft.opening}</p>
           <p className="text-sm text-text-muted">
             Your Brief is confirmed. Generate the single email for this campaign — 3 subject options, preview text, HTML + plain-text
             bodies, and a fact map validated by code.
           </p>
-          <button type="button" onClick={handleGenerate} className="btn-primary text-sm" disabled={generating}>
+          <Button type="button" onClick={handleGenerate} className="btn-primary text-sm" disabled={generating}>
             {generating ? createWithAiCopy.draft.generating : createWithAiCopy.draft.generate}
-          </button>
+          </Button>
         </div>
       )}
 

@@ -10,6 +10,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { Button } from '../shared/Button';
 import ReactionPaths from './ReactionPaths';
 import CampaignResults from './CampaignResults';
 import { createWithAiCopy } from '../../lib/createWithAiCopy';
@@ -148,12 +149,12 @@ export default function SequenceReview({
   return (
     <div className="space-y-4" data-testid="sequence-review">
       {error && (
-        <div className="border border-red-500/50 rounded-lg p-3 bg-red-500/10">
-          <p className="text-sm text-red-400">{error}</p>
+        <div className="border border-transparent rounded-lg p-3 bg-[var(--ds-danger-bg)]">
+          <p className="text-sm text-[var(--ds-danger)]">{error}</p>
         </div>
       )}
 
-      <div className="border border-border rounded-lg p-4 bg-surface/40 space-y-2">
+      <div className="border border-border rounded-lg p-4 bg-[var(--surface)] space-y-2">
         <p className="text-sm font-semibold text-text-main">Emails in this sequence</p>
         <ol className="space-y-2">
           {emails.map((e) => {
@@ -163,17 +164,17 @@ export default function SequenceReview({
                 <span className="font-semibold text-text-main">Email {e.order}</span>
                 <span className="text-text-muted"> — {e.subjectVariants[e.subjectSelected] || e.name} · {e.status}</span>
                 {!launched && (
-                  <button type="button" onClick={() => handleChecks(e)} className="btn-secondary text-xs ml-2" disabled={busy}>
+                  <Button type="button" onClick={() => handleChecks(e)} className="btn-secondary text-xs ml-2" disabled={busy}>
                     Run checks
-                  </button>
+                  </Button>
                 )}
                 {c && (
                   <div className="mt-1 ml-4 space-y-1">
                     {c.blocking.map((b, i) => (
-                      <p key={i} className="text-xs text-red-400">Blocking: {b}</p>
+                      <p key={i} className="text-xs text-[var(--ds-danger)]">Blocking: {b}</p>
                     ))}
                     {c.warnings.map((w, i) => (
-                      <p key={i} className="text-xs text-amber-400">Warning: {w}</p>
+                      <p key={i} className="text-xs text-[var(--ds-warning)]">Warning: {w}</p>
                     ))}
                     {c.blocking.length === 0 && c.warnings.length === 0 && (
                       <p className="text-xs text-green-400">Checks pass.</p>
@@ -188,7 +189,7 @@ export default function SequenceReview({
 
       {!launched && (
         <>
-          <div className="border border-border rounded-lg p-4 bg-surface/40 space-y-2">
+          <div className="border border-border rounded-lg p-4 bg-[var(--surface)] space-y-2">
             <p className="text-sm font-semibold text-text-main">Recipients (CSV)</p>
             <p className="text-sm text-text-muted">{createWithAiCopy.review.csvHint}</p>
             <textarea
@@ -199,9 +200,9 @@ export default function SequenceReview({
               aria-label="CSV upload"
               placeholder="email,first_name,last_name"
             />
-            <button type="button" onClick={handleResolve} className="btn-secondary text-sm" disabled={busy || !csvText.trim()}>
+            <Button type="button" onClick={handleResolve} className="btn-secondary text-sm" disabled={busy || !csvText.trim()}>
               Resolve recipients
-            </button>
+            </Button>
             {resolution && (
               <div className="text-sm space-y-1">
                 <p className="text-text-main">Selected: {resolution.selected.length} recipients</p>
@@ -220,7 +221,7 @@ export default function SequenceReview({
             )}
           </div>
 
-          <div className="border border-border rounded-lg p-4 bg-surface/40 space-y-2">
+          <div className="border border-border rounded-lg p-4 bg-[var(--surface)] space-y-2">
             <p className="text-sm font-semibold text-text-main">Confirm the whole sequence</p>
             <p className="text-sm text-text-muted">
               Confirming sends Email 1 at the scheduled start; later emails then send automatically per recipient, timed
@@ -247,35 +248,35 @@ export default function SequenceReview({
               />
             )}
             <div className="flex gap-2">
-              <button type="button" onClick={handleConfirm} className="btn-primary text-sm" disabled={busy || !resolution}>
+              <Button type="button" onClick={handleConfirm} className="btn-primary text-sm" disabled={busy || !resolution}>
                 Confirm all emails
-              </button>
-              <button type="button" onClick={onBack} className="btn-secondary text-sm">
+              </Button>
+              <Button type="button" onClick={onBack} className="btn-secondary text-sm">
                 Back to drafts
-              </button>
+              </Button>
             </div>
           </div>
         </>
       )}
 
       {launched && statusData && (
-        <div className="border border-border rounded-lg p-4 bg-surface/40 space-y-3">
+        <div className="border border-border rounded-lg p-4 bg-[var(--surface)] space-y-3">
           <p className="text-sm font-semibold text-text-main">
             Sequence launched — campaign {statusData.campaign?.status || 'unknown'}
           </p>
           <div className="flex gap-2">
-            <button type="button" onClick={() => handleCampaignAction('pause')} className="btn-secondary text-sm" disabled={busy}>
+            <Button type="button" onClick={() => handleCampaignAction('pause')} className="btn-secondary text-sm" disabled={busy}>
               Pause
-            </button>
-            <button type="button" onClick={() => handleCampaignAction('resume')} className="btn-secondary text-sm" disabled={busy}>
+            </Button>
+            <Button type="button" onClick={() => handleCampaignAction('resume')} className="btn-secondary text-sm" disabled={busy}>
               Resume
-            </button>
-            <button type="button" onClick={() => handleCampaignAction('cancel')} className="btn-secondary text-sm" disabled={busy}>
+            </Button>
+            <Button type="button" onClick={() => handleCampaignAction('cancel')} className="btn-secondary text-sm" disabled={busy}>
               Cancel
-            </button>
-            <button type="button" onClick={loadStatus} className="btn-secondary text-sm" disabled={busy}>
+            </Button>
+            <Button type="button" onClick={loadStatus} className="btn-secondary text-sm" disabled={busy}>
               Refresh progress
-            </button>
+            </Button>
           </div>
           <div className="space-y-2">
             {statusData.states.map((s) => (
@@ -297,9 +298,9 @@ export default function SequenceReview({
                       <option value="booked">booked</option>
                       <option value="unsubscribed">unsubscribed</option>
                     </select>
-                    <button type="button" onClick={() => handleExit(s.contactId)} className="btn-secondary text-xs" disabled={busy}>
+                    <Button type="button" onClick={() => handleExit(s.contactId)} className="btn-secondary text-xs" disabled={busy}>
                       Exit contact
-                    </button>
+                    </Button>
                   </>
                 )}
               </div>
@@ -312,9 +313,9 @@ export default function SequenceReview({
           {statusData.campaign?.id && (
             <CampaignResults campaignId={statusData.campaign.id} sampleContent={emails[0]?.bodyText || undefined} />
           )}
-          <button type="button" onClick={onBack} className="btn-secondary text-sm">
+          <Button type="button" onClick={onBack} className="btn-secondary text-sm">
             Back to drafts
-          </button>
+          </Button>
         </div>
       )}
     </div>

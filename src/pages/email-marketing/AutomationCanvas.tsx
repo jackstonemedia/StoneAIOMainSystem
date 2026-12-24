@@ -13,6 +13,7 @@
  */
 
 import { useCallback, useState, useEffect, useMemo } from 'react';
+import { Button } from '../../components/shared/Button';
 import {
   ReactFlow, Background, Controls, MiniMap, Panel,
   addEdge, useNodesState, useEdgesState,
@@ -35,26 +36,26 @@ import AutomationConfigPanel from './AutomationConfigPanel';
 import {
   Mail, Clock, GitBranch, Tag, Target, Globe,
   LogOut, Plus, Save, ArrowLeft, Zap, List,
-  UserMinus, UserPlus, Edit3, Loader2, Sparkles, Check, ClipboardList, UserCheck, Bell
+  UserMinus, UserPlus, Edit3, Loader2, Check, ClipboardList, UserCheck, Bell
 } from 'lucide-react';
 
 // ── Custom Node styles ────────────────────────────────────────────────────────
 
 const NODE_STYLES: Record<string, { bg: string; border: string; icon: any; label: string }> = {
   TRIGGER:          { bg: 'bg-purple-950/80',  border: 'border-purple-500/60',  icon: Zap,         label: 'Trigger' },
-  SEND_EMAIL:       { bg: 'bg-blue-950/80',    border: 'border-blue-500/60',    icon: Mail,        label: 'Send Email' },
-  WAIT:             { bg: 'bg-amber-950/80',   border: 'border-amber-500/60',   icon: Clock,       label: 'Wait Delay' },
+  SEND_EMAIL:       { bg: 'bg-[var(--surface-hover)]',    border: 'border-transparent',    icon: Mail,        label: 'Send Email' },
+  WAIT:             { bg: 'bg-[var(--ds-warning-bg)]',   border: 'border-transparent',   icon: Clock,       label: 'Wait Delay' },
   CONDITION_BRANCH: { bg: 'bg-orange-950/80',  border: 'border-orange-500/60',  icon: GitBranch,   label: 'If / Else' },
-  ADD_TAG:          { bg: 'bg-emerald-950/80', border: 'border-emerald-500/60', icon: Tag,         label: 'Add Tag' },
+  ADD_TAG:          { bg: 'bg-[var(--ds-success-bg)]', border: 'border-transparent', icon: Tag,         label: 'Add Tag' },
   REMOVE_TAG:       { bg: 'bg-rose-950/80',    border: 'border-rose-500/60',    icon: Tag,         label: 'Remove Tag' },
   UPDATE_FIELD:     { bg: 'bg-indigo-950/80',  border: 'border-indigo-500/60',  icon: Edit3,       label: 'Update Field' },
   ADD_TO_LIST:      { bg: 'bg-teal-950/80',    border: 'border-teal-500/60',    icon: UserPlus,    label: 'Add to List' },
   REMOVE_FROM_LIST: { bg: 'bg-pink-950/80',    border: 'border-pink-500/60',    icon: UserMinus,   label: 'Remove from List' },
   CREATE_TASK:      { bg: 'bg-sky-950/80',     border: 'border-sky-500/60',     icon: ClipboardList, label: 'Create Task' },
   ASSIGN_OWNER:     { bg: 'bg-violet-950/80',  border: 'border-violet-500/60',  icon: UserCheck,   label: 'Assign Owner' },
-  INTERNAL_NOTIFICATION: { bg: 'bg-amber-950/80', border: 'border-amber-500/60', icon: Bell,    label: 'Notify Team' },
+  INTERNAL_NOTIFICATION: { bg: 'bg-[var(--ds-warning-bg)]', border: 'border-transparent', icon: Bell,    label: 'Notify Team' },
   WEBHOOK_CALL:     { bg: 'bg-cyan-950/80',    border: 'border-cyan-500/60',    icon: Globe,       label: 'Webhook' },
-  GOAL_CHECK:       { bg: 'bg-emerald-950/80', border: 'border-emerald-500/60', icon: Target,      label: 'Goal Check' },
+  GOAL_CHECK:       { bg: 'bg-[var(--ds-success-bg)]', border: 'border-transparent', icon: Target,      label: 'Goal Check' },
   EXIT_AUTOMATION:  { bg: 'bg-surface/90',     border: 'border-border/80',      icon: LogOut,      label: 'Exit' },
 };
 
@@ -68,10 +69,10 @@ function AutomationNode({ data, selected }: { data: any; selected?: boolean }) {
   const isBranch = data.stepType === 'CONDITION_BRANCH';
 
   return (
-    <div className={`min-w-52 rounded-2xl border-2 ${cfg.border} ${cfg.bg} ${selected ? 'ring-2 ring-primary shadow-luxury' : ''} backdrop-blur-md shadow-card overflow-hidden transition-all hover:border-primary`}>
+    <div className={`min-w-52 rounded-[var(--radius-panel)] border-2 ${cfg.border} ${cfg.bg} ${selected ? 'ring-2 ring-primary' : ''} overflow-hidden transition-all hover:border-[var(--text-muted)]`}>
       {/* Input handle */}
       {data.stepType !== 'TRIGGER' && (
-        <Handle type="target" position={Position.Top} className="!bg-primary !border-white/60 !w-3 !h-3" />
+        <Handle type="target" position={Position.Top} className="!bg-[var(--ds-button-bg)] !border-white/60 !w-3 !h-3" />
       )}
 
       <div className="px-4 py-3.5">
@@ -79,12 +80,12 @@ function AutomationNode({ data, selected }: { data: any; selected?: boolean }) {
           <div className="w-5 h-5 rounded-md bg-white/10 flex items-center justify-center">
             <Icon className="w-3.5 h-3.5 text-white" />
           </div>
-          <span className="text-[10px] font-bold text-white/70 uppercase tracking-wider">{cfg.label}</span>
+          <span className="text-caption font-semibold text-white/70 uppercase tracking-wider">{cfg.label}</span>
         </div>
-        <div className="text-white font-bold text-xs leading-snug">{data.label || cfg.label}</div>
-        {data.description && <div className="text-white/60 text-[11px] mt-1 leading-relaxed">{data.description}</div>}
+        <div className="text-white font-semibold text-xs leading-snug">{data.label || cfg.label}</div>
+        {data.description && <div className="text-white/60 text-caption mt-1 leading-relaxed">{data.description}</div>}
         {data.stepType !== 'TRIGGER' && configSummary(data.stepType, data.config) && (
-          <div className="text-white/80 text-[11px] mt-1 leading-relaxed">{configSummary(data.stepType, data.config)}</div>
+          <div className="text-white/80 text-caption mt-1 leading-relaxed">{configSummary(data.stepType, data.config)}</div>
         )}
       </div>
 
@@ -92,14 +93,14 @@ function AutomationNode({ data, selected }: { data: any; selected?: boolean }) {
       {isBranch ? (
         <>
           <div className="flex justify-between px-4 pb-2.5 pt-1 border-t border-white/10">
-            <span className="text-[10px] font-bold text-emerald-400">Yes (True)</span>
-            <span className="text-[10px] font-bold text-rose-400">No (False)</span>
+            <span className="text-caption font-semibold text-[var(--ds-success)]">Yes (True)</span>
+            <span className="text-caption font-semibold text-rose-400">No (False)</span>
           </div>
           <Handle id="TRUE_PATH"  type="source" position={Position.Bottom} style={{ left: '30%' }}  className="!bg-emerald-400 !border-white !w-3 !h-3" />
           <Handle id="FALSE_PATH" type="source" position={Position.Bottom} style={{ left: '70%' }}  className="!bg-rose-400 !border-white !w-3 !h-3" />
         </>
       ) : data.stepType !== 'EXIT_AUTOMATION' ? (
-        <Handle type="source" position={Position.Bottom} className="!bg-primary !border-white !w-3 !h-3" />
+        <Handle type="source" position={Position.Bottom} className="!bg-[var(--ds-button-bg)] !border-white !w-3 !h-3" />
       ) : null}
     </div>
   );
@@ -304,7 +305,7 @@ export default function AutomationCanvas() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-full py-24 text-text-muted">
-        <Loader2 className="w-6 h-6 animate-spin mr-3 text-primary" /> Loading workflow canvas…
+        <Loader2 className="w-6 h-6 animate-spin mr-3 text-[var(--text-main)]" /> Loading workflow canvas…
       </div>
     );
   }
@@ -312,33 +313,33 @@ export default function AutomationCanvas() {
   return (
     <div className="flex flex-col h-full w-full bg-bg text-text-main">
       {/* Top Bar / Toolbar */}
-      <div className="flex items-center justify-between px-6 py-3 bg-surface/90 border-b border-border/60 backdrop-blur-md shrink-0 shadow-sm z-20">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 min-h-[var(--ds-topbar-h)] py-1.5 bg-[var(--sidebar-bg)] border-b border-[var(--border)] shrink-0 z-20">
         <div className="flex items-center gap-4">
-          <button
+          <Button
             onClick={() => navigate('/email-marketing/automations')}
-            className="p-1.5 rounded-lg border border-border/60 hover:bg-surface text-text-muted hover:text-text-main transition-colors"
+            className="p-1.5 rounded-lg border border-[var(--border)] hover:bg-surface text-text-muted hover:text-text-main transition-colors"
             title="Back to Automations"
           >
             <ArrowLeft className="w-4 h-4" />
-          </button>
+          </Button>
 
           <div>
             <input
               value={automationName}
               onChange={e => setAutomationName(e.target.value)}
-              className="bg-transparent text-text-main font-bold text-base border-b border-transparent hover:border-border/60 focus:border-primary outline-none px-1 transition-all"
+              className="bg-transparent text-text-main font-semibold text-base border-b border-transparent hover:border-[var(--border)] focus:border-[var(--text-muted)] outline-none px-1 transition-all"
               placeholder="Automation Name"
             />
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-semibold text-text-muted bg-surface-hover/80 px-3 py-1.5 rounded-full border border-border/50">
-            <Zap className="w-3.5 h-3.5 text-primary" />
+          <div className="flex items-center gap-2 text-xs font-semibold text-text-muted bg-[var(--surface-hover)] px-3 py-1.5 rounded-full border border-[var(--border)]">
+            <Zap className="w-3.5 h-3.5 text-[var(--text-main)]" />
             <span>Trigger:</span>
             <select
               value={triggerType}
               onChange={e => setTriggerType(e.target.value)}
               disabled={!isNew}
-              className="bg-transparent text-text-main font-bold focus:outline-none cursor-pointer"
+              className="bg-transparent text-text-main font-semibold focus:outline-none cursor-pointer"
             >
               {FIREABLE_TRIGGER_TYPES.map((k) => (
                 <option key={k} value={k} className="bg-surface text-text-main">{TRIGGER_LABELS[k]}</option>
@@ -348,14 +349,14 @@ export default function AutomationCanvas() {
         </div>
 
         <div className="flex items-center gap-3">
-          <button
+          <Button
             onClick={() => saveMutation.mutate()}
             disabled={saveMutation.isPending}
-            className="flex items-center gap-1.5 px-4 py-1.5 bg-primary hover:bg-primary-hover text-white rounded-full text-xs font-bold transition-all shadow-interactive cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-1.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-full text-xs font-semibold transition-all cursor-pointer"
           >
             {saveMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
             Save Automation
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -374,30 +375,30 @@ export default function AutomationCanvas() {
           className="bg-bg"
         >
           <Background color="rgba(255,255,255,0.08)" gap={24} size={1} />
-          <Controls className="!bg-surface !border-border/60 !shadow-luxury !rounded-xl overflow-hidden" />
-          <MiniMap className="!bg-surface !border-border/60 !rounded-xl shadow-luxury" nodeColor="#6366f1" />
+          <Controls className="!bg-surface !border-[var(--border)] !shadow-luxury !rounded-xl overflow-hidden" />
+          <MiniMap className="!bg-surface !border-[var(--border)] !rounded-xl" nodeColor="var(--text-muted)" />
 
           {/* Step type palette panel */}
           <Panel position="top-left" className="!left-5 !top-5">
-            <div className="bg-surface/90 border border-border/60 rounded-2xl p-4 shadow-luxury backdrop-blur-md w-56">
-              <div className="text-[11px] font-bold text-text-muted uppercase tracking-wider mb-2.5 flex items-center justify-between">
+            <div className="bg-surface/90 border border-[var(--border)] rounded-[var(--radius-panel)] p-4 w-56">
+              <div className="text-caption font-semibold text-text-muted uppercase tracking-wider mb-2.5 flex items-center justify-between">
                 <span>Add Node Step</span>
-                <Sparkles className="w-3 h-3 text-primary" />
+                
               </div>
               <div className="space-y-1 max-h-[60vh] overflow-y-auto pr-1">
                 {STEP_PALETTE.map(stepType => {
                   const cfg = NODE_STYLES[stepType];
                   const Icon = cfg.icon;
                   return (
-                    <button
+                    <Button
                       key={stepType}
                       onClick={() => addStepNode(stepType)}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-text-muted hover:bg-surface-hover hover:text-text-main transition-all text-left font-medium border border-transparent hover:border-border/40"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-text-muted hover:bg-surface-hover hover:text-text-main transition-all text-left font-medium border border-transparent hover:border-[var(--border)]"
                     >
-                      <Plus className="w-3 h-3 text-primary" />
+                      <Plus className="w-3 h-3 text-[var(--text-main)]" />
                       <Icon className="w-3.5 h-3.5 text-text-muted" />
                       <span>{cfg.label}</span>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>

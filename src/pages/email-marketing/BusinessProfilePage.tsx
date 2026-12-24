@@ -11,6 +11,8 @@ import { getProfile, saveProfile } from '../../lib/createWithAiApi';
 import { createWithAiCopy } from '../../lib/createWithAiCopy';
 import { extractApiError } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
+import { PageFrame } from '../../components/shared/PageFrame';
+import { EmptyState } from '../../components/shared/panels';
 
 export default function BusinessProfilePage() {
   const { toast } = useToast();
@@ -48,11 +50,12 @@ export default function BusinessProfilePage() {
     }
   };
 
-  if (isLoading) return <div className="p-6 text-text-muted">Loading profile…</div>;
-  if (error) return <div className="p-6 text-red-400">Failed to load profile: {extractApiError(error)}</div>;
+  if (isLoading) return <PageFrame title="Profile"><p className="px-4 py-10 text-body text-[var(--text-muted)]">Loading profile…</p></PageFrame>;
+  if (error) return <PageFrame title="Profile"><EmptyState title="Could not load profile" description={extractApiError(error)} /></PageFrame>;
 
   return (
-    <div className="flex flex-col h-full w-full relative overflow-y-auto z-0 bg-bg pb-12">
+    <PageFrame title="Profile" count="Sender identity, postal address, and writing samples">
+      <div className="flex-1 overflow-y-auto min-h-0 pb-12">
       <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-6">
         <ProfileForm
           initial={profileToFormValues(data?.profile || null)}
@@ -72,6 +75,7 @@ export default function BusinessProfilePage() {
           </p>
         )}
       </div>
-    </div>
+      </div>
+    </PageFrame>
   );
 }

@@ -8,6 +8,7 @@
  */
 
 import React, { useState } from 'react';
+import { Button } from '../shared/Button';
 import { Globe, Check } from 'lucide-react';
 import { createWithAiCopy } from '../../lib/createWithAiCopy';
 import { prefillFromWebsite, type BusinessProfile } from '../../lib/createWithAiApi';
@@ -97,16 +98,16 @@ function FormField({
 }) {
   return (
     <div className={`space-y-1.5 ${className}`}>
-      <label className="flex items-center justify-between text-[13px] font-semibold text-text-main">
+      <label className="flex items-center justify-between text-body font-semibold text-text-main">
         <span className="flex items-center gap-1.5">
           <span>{label}</span>
-          {required && <span className="text-red-400 font-bold">*</span>}
+          {required && <span className="text-[var(--ds-danger)] font-semibold">*</span>}
         </span>
-        {hint && <span className="text-[11px] text-text-muted font-normal">{hint}</span>}
+        {hint && <span className="text-caption text-text-muted font-normal">{hint}</span>}
       </label>
       {children}
       {error && (
-        <p className="flex items-center gap-1 text-xs text-red-400 font-medium animate-in fade-in">
+        <p className="flex items-center gap-1 text-xs text-[var(--ds-danger)] font-medium animate-in fade-in">
           <span>{error}</span>
         </p>
       )}
@@ -115,7 +116,7 @@ function FormField({
 }
 
 const inputCls =
-  'w-full border border-border bg-surface-hover/80 text-text-main rounded-[10px] px-3.5 py-2.5 text-[13px] hover:border-primary/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all placeholder:text-text-muted/60 shadow-inner-sm';
+  'w-full border border-border bg-[var(--surface-hover)] text-text-main rounded-[10px] px-3.5 py-2.5 text-body hover:border-[var(--text-muted)] focus:outline-none focus:border-[var(--text-muted)] focus:ring-2 focus:ring-transparent transition-all placeholder:text-text-muted/60 shadow-inner-sm';
 
 export default function ProfileForm({
   initial,
@@ -283,32 +284,32 @@ export default function ProfileForm({
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-3 pt-3 border-t border-border/50">
+        <div className="flex items-center justify-between gap-3 pt-3 border-t border-[var(--border)]">
           <div>
             {screen > 1 && (
-              <button type="button" onClick={() => setScreen(screen - 1)} className="btn-secondary text-xs">
+              <Button type="button" onClick={() => setScreen(screen - 1)} className="btn-secondary text-xs">
                 {copy.buttons.back}
-              </button>
+              </Button>
             )}
           </div>
           <div className="flex gap-2">
             {onCancel && (
-              <button type="button" onClick={onCancel} className="btn-secondary text-xs">
+              <Button type="button" onClick={onCancel} className="btn-secondary text-xs">
                 Cancel
-              </button>
+              </Button>
             )}
             {screen < 3 ? (
-              <button type="button" onClick={next} className="btn-primary text-xs">
+              <Button type="button" onClick={next} className="btn-primary text-xs">
                 {copy.buttons.continue}
-              </button>
+              </Button>
             ) : (
               <>
-                <button type="button" onClick={() => onSave(values)} disabled={saving} className="btn-secondary text-xs">
+                <Button type="button" onClick={() => onSave(values)} disabled={saving} className="btn-secondary text-xs">
                   {copy.buttons.skip}
-                </button>
-                <button type="button" onClick={() => onSave(values)} disabled={saving} className="btn-primary text-xs">
+                </Button>
+                <Button type="button" onClick={() => onSave(values)} disabled={saving} className="btn-primary text-xs">
                   {saving ? copy.buttons.saving : submitLabel || copy.buttons.save}
-                </button>
+                </Button>
               </>
             )}
           </div>
@@ -320,9 +321,9 @@ export default function ProfileForm({
   return (
     <div className="w-full max-w-5xl mx-auto py-8 px-4 sm:px-6 space-y-8 animate-in fade-in duration-300">
       {/* Top Banner / Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border/60">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[var(--border)]">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-primary/10 border border-primary/25 rounded-full text-primary text-[12px] font-semibold mb-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 bg-[var(--surface-hover)] border border-transparent rounded-full text-[var(--text-main)] text-caption font-semibold mb-2">
             <span>AI Business Profile Setup</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-text-main tracking-tight">
@@ -334,13 +335,13 @@ export default function ProfileForm({
         </div>
 
         {onCancel && (
-          <button 
+          <Button 
             type="button" 
             onClick={onCancel} 
-            className="self-start sm:self-center px-4 py-2 border border-border bg-surface-hover rounded-[10px] text-[13px] font-semibold text-text-muted hover:text-text-main transition-colors"
+            className="self-start sm:self-center px-4 py-2 border border-border bg-surface-hover rounded-[10px] text-body font-semibold text-text-muted hover:text-text-main transition-colors"
           >
             Cancel
-          </button>
+          </Button>
         )}
       </div>
 
@@ -356,19 +357,19 @@ export default function ProfileForm({
                 if (isDone) setScreen(st.num);
               }}
               className={`flex items-center gap-3.5 p-4 rounded-[12px] border transition-all ${
-                isDone ? 'cursor-pointer hover:border-primary/50' : ''
+                isDone ? 'cursor-pointer hover:border-[var(--text-muted)]' : ''
               } ${
                 isActive
-                  ? 'bg-surface/70 border-primary/50 shadow-luxury ring-1 ring-primary/20'
+                  ? 'bg-surface/70 border-transparent ring-1 ring-transparent'
                   : isDone
-                  ? 'bg-surface/40 border-border/70 text-text-muted'
-                  : 'bg-surface/20 border-border/30 text-text-muted/60 opacity-70'
+                  ? 'bg-[var(--surface)] border-border/70 text-text-muted'
+                  : 'bg-surface/20 border-[var(--border)] text-text-muted/60 opacity-70'
               }`}
             >
               <div
-                className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm shrink-0 transition-colors ${
+                className={`w-9 h-9 rounded-full flex items-center justify-center font-semibold text-sm shrink-0 transition-colors ${
                   isActive
-                    ? 'bg-primary text-white shadow-interactive'
+                    ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)]'
                     : isDone
                     ? 'bg-green-500/15 border border-green-500/30 text-green-400'
                     : 'bg-surface border border-border text-text-muted'
@@ -377,10 +378,10 @@ export default function ProfileForm({
                 {isDone ? <Check className="w-4 h-4 stroke-[3]" /> : st.num}
               </div>
               <div className="min-w-0">
-                <p className={`text-[13px] font-bold truncate ${isActive ? 'text-text-main' : isDone ? 'text-text-main' : 'text-text-muted'}`}>
+                <p className={`text-body font-semibold truncate ${isActive ? 'text-text-main' : isDone ? 'text-text-main' : 'text-text-muted'}`}>
                   {st.title}
                 </p>
-                <p className="text-[11px] text-text-muted truncate">{st.subtitle}</p>
+                <p className="text-caption text-text-muted truncate">{st.subtitle}</p>
               </div>
             </div>
           );
@@ -391,12 +392,12 @@ export default function ProfileForm({
       {screen === 1 && (
         <div className="space-y-6">
           {/* Smart Website Auto-Fill Hero Card */}
-          <div className="p-6 rounded-[16px] bg-gradient-to-br from-surface/60 via-surface/40 to-primary/5 border border-primary/20 shadow-luxury backdrop-blur-md relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-96 h-96 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
+          <div className="p-6 rounded-[16px] bg-gradient-to-br from-surface/60 via-surface/40 to-primary/5 border border-transparent relative overflow-hidden">
+            <div className="absolute top-0 right-0 w-96 h-96 bg-[var(--surface-hover)] rounded-full blur-3xl pointer-events-none" />
             <div className="relative z-10 space-y-4">
               <div className="flex items-center gap-2.5">
                 <div>
-                  <h3 className="text-[15px] font-bold text-text-main">Instant Auto-Fill From Website</h3>
+                  <h3 className="text-body-lg font-semibold text-text-main">Instant Auto-Fill From Website</h3>
                   <p className="text-xs text-text-muted">Enter your business URL and our crawler will automatically detect your business name, services, and location.</p>
                 </div>
               </div>
@@ -412,24 +413,24 @@ export default function ProfileForm({
                     className={`${inputCls} pl-10 h-11 text-sm`}
                   />
                 </div>
-                <button
+                <Button
                   type="button"
                   onClick={runPrefill}
                   disabled={prefillBusy || !prefillUrl.trim()}
-                  className="px-5 h-11 bg-primary hover:bg-primary-hover text-white rounded-[10px] text-[13px] font-bold shadow-interactive transition-all flex items-center justify-center gap-2 shrink-0 disabled:opacity-50 cursor-pointer"
+                  className="px-5 h-11 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-[10px] text-body font-semibold transition-all flex items-center justify-center gap-2 shrink-0 disabled:opacity-50 cursor-pointer"
                 >
                   <span>{prefillBusy ? 'Analyzing Website…' : 'Scan & Auto-Fill'}</span>
-                </button>
+                </Button>
               </div>
 
               {prefillError && (
-                <div className="flex items-center gap-2 text-xs text-red-400 bg-red-500/10 border border-red-500/20 px-3 py-2 rounded-lg">
+                <div className="flex items-center gap-2 text-xs text-[var(--ds-danger)] bg-[var(--ds-danger-bg)] border border-transparent px-3 py-2 rounded-lg">
                   <span>{prefillError}</span>
                 </div>
               )}
 
               {prefillInfo && (
-                <div className="flex items-center gap-2 text-xs text-text-muted bg-surface/60 border border-border/50 px-3 py-2 rounded-lg">
+                <div className="flex items-center gap-2 text-xs text-text-muted bg-[var(--surface)] border border-[var(--border)] px-3 py-2 rounded-lg">
                   <span>{prefillInfo}</span>
                 </div>
               )}
@@ -437,18 +438,18 @@ export default function ProfileForm({
               {suggestions && (
                 <div className="mt-4 p-4 rounded-[12px] bg-bg/80 border border-border space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-text-main uppercase tracking-wider">Detected Business Information</span>
-                    <button
+                    <span className="text-xs font-semibold text-text-main uppercase tracking-wider">Detected Business Information</span>
+                    <Button
                       type="button"
                       onClick={applySuggestions}
-                      className="px-3 py-1 bg-green-500/15 border border-green-500/30 text-green-400 hover:bg-green-500/25 rounded-full text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-1 bg-green-500/15 border border-green-500/30 text-green-400 hover:bg-green-500/25 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
                       <span>Apply All Suggestions</span>
-                    </button>
+                    </Button>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                     {Object.entries(suggestions).map(([key, value]) => (
-                      <div key={key} className="p-2.5 rounded-lg bg-surface/50 border border-border/40">
+                      <div key={key} className="p-2.5 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
                         <span className="text-text-muted font-medium block">
                           {(copy.fields as unknown as Record<string, { label: string }>)[key]?.label || key}
                         </span>
@@ -462,8 +463,8 @@ export default function ProfileForm({
           </div>
 
           {/* Core Information Card Grid */}
-          <div className="p-7 rounded-[16px] bg-surface/30 border border-border/50 shadow-luxury backdrop-blur-md space-y-6">
-            <h3 className="text-base font-bold text-text-main">Core Business Details</h3>
+          <div className="p-7 rounded-[16px] bg-surface/30 border border-[var(--border)] space-y-6">
+            <h3 className="text-base font-semibold text-text-main">Core Business Details</h3>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <FormField 
@@ -527,10 +528,10 @@ export default function ProfileForm({
       {/* Screen 2: Sending & Compliance */}
       {screen === 2 && (
         <div className="space-y-6">
-          <div className="p-7 rounded-[16px] bg-surface/30 border border-border/50 shadow-luxury backdrop-blur-md space-y-6">
+          <div className="p-7 rounded-[16px] bg-surface/30 border border-[var(--border)] space-y-6">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-text-main">Sending Identity & CAN-SPAM Compliance</h3>
-              <span className="text-[11px] text-text-muted bg-surface px-2.5 py-1 rounded-full border border-border/60">
+              <h3 className="text-base font-semibold text-text-main">Sending Identity & CAN-SPAM Compliance</h3>
+              <span className="text-caption text-text-muted bg-surface px-2.5 py-1 rounded-full border border-[var(--border)]">
                 Required for real-world email deliverability
               </span>
             </div>
@@ -626,10 +627,10 @@ export default function ProfileForm({
       {/* Screen 3: Voice & Strategy */}
       {screen === 3 && (
         <div className="space-y-6">
-          <div className="p-7 rounded-[16px] bg-surface/30 border border-border/50 shadow-luxury backdrop-blur-md space-y-6">
+          <div className="p-7 rounded-[16px] bg-surface/30 border border-[var(--border)] space-y-6">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-text-main">Brand Voice, Audience & Differentiators</h3>
-              <span className="text-[11px] text-text-muted bg-surface px-2.5 py-1 rounded-full border border-border/60">
+              <h3 className="text-base font-semibold text-text-main">Brand Voice, Audience & Differentiators</h3>
+              <span className="text-caption text-text-muted bg-surface px-2.5 py-1 rounded-full border border-[var(--border)]">
                 Optional · Enhances copy nuance
               </span>
             </div>
@@ -719,16 +720,16 @@ export default function ProfileForm({
       )}
 
       {/* Floating Bottom Control Bar */}
-      <div className="sticky bottom-6 z-20 p-4 rounded-[14px] bg-surface/85 backdrop-blur-xl border border-border/80 shadow-luxury flex items-center justify-between gap-4">
+      <div className="sticky bottom-6 z-20 p-4 rounded-[14px] bg-surface/85 backdrop-blur-xl border border-border/80 flex items-center justify-between gap-4">
         <div>
           {screen > 1 ? (
-            <button
+            <Button
               type="button"
               onClick={() => setScreen(screen - 1)}
-              className="flex items-center gap-1.5 px-4 py-2 border border-border bg-surface-hover rounded-[10px] text-[13px] font-semibold text-text-main hover:bg-surface transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-4 py-2 border border-border bg-surface-hover rounded-[10px] text-body font-semibold text-text-main hover:bg-surface transition-colors cursor-pointer"
             >
               <span>{copy.buttons.back}</span>
-            </button>
+            </Button>
           ) : (
             <span className="text-xs text-text-muted px-2">Step 1 of 3: Core Business Details</span>
           )}
@@ -736,31 +737,31 @@ export default function ProfileForm({
 
         <div className="flex items-center gap-3">
           {screen < 3 ? (
-            <button
+            <Button
               type="button"
               onClick={next}
-              className="flex items-center gap-2 px-6 py-2.5 bg-primary hover:bg-primary-hover text-white rounded-[10px] text-[13px] font-bold shadow-interactive transition-all cursor-pointer"
+              className="flex items-center gap-2 px-6 py-2.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-[10px] text-body font-semibold transition-all cursor-pointer"
             >
               <span>{copy.buttons.continue}</span>
-            </button>
+            </Button>
           ) : (
             <>
-              <button
+              <Button
                 type="button"
                 onClick={() => onSave(values)}
                 disabled={saving}
-                className="px-4 py-2 border border-border bg-surface-hover rounded-[10px] text-[13px] font-semibold text-text-muted hover:text-text-main transition-colors cursor-pointer"
+                className="px-4 py-2 border border-border bg-surface-hover rounded-[10px] text-body font-semibold text-text-muted hover:text-text-main transition-colors cursor-pointer"
               >
                 {copy.buttons.skip}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={() => onSave(values)}
                 disabled={saving}
-                className="flex items-center gap-2 px-6 py-2.5 bg-primary hover:bg-primary-hover text-white rounded-[10px] text-[13px] font-bold shadow-interactive transition-all cursor-pointer"
+                className="flex items-center gap-2 px-6 py-2.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-[10px] text-body font-semibold transition-all cursor-pointer"
               >
                 <span>{saving ? copy.buttons.saving : submitLabel || 'Save Profile & Launch Studio'}</span>
-              </button>
+              </Button>
             </>
           )}
         </div>

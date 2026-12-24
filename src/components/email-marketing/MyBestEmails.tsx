@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from 'react';
+import { Button } from '../shared/Button';
 import { createWithAiCopy } from '../../lib/createWithAiCopy';
 import {
   addSamplePaste,
@@ -93,7 +94,7 @@ export default function MyBestEmails({
   };
 
   return (
-    <div className="border border-border rounded-lg p-4 bg-surface/40 space-y-4">
+    <div className="border border-border rounded-lg p-4 bg-[var(--surface)] space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-semibold text-text-main">{copy.title}</h3>
@@ -102,28 +103,28 @@ export default function MyBestEmails({
             {samples.length} of 10 samples · {copy.limit}
           </p>
         </div>
-        <button type="button" onClick={() => setShowAdd(!showAdd)} className="btn-secondary whitespace-nowrap">
+        <Button type="button" onClick={() => setShowAdd(!showAdd)} className="btn-secondary whitespace-nowrap">
           {copy.link}
-        </button>
+        </Button>
       </div>
 
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      {error && <p className="text-sm text-[var(--ds-danger)]">{error}</p>}
 
       {showAdd && (
         <div className="border border-border rounded-lg p-3 space-y-3 bg-bg">
           <div className="flex gap-2">
-            <button type="button" onClick={() => setAddMode('paste')} className={addMode === 'paste' ? 'btn-primary text-xs' : 'btn-secondary text-xs'}>
+            <Button type="button" onClick={() => setAddMode('paste')} className={addMode === 'paste' ? 'btn-primary text-xs' : 'btn-secondary text-xs'}>
               {copy.addPaste}
-            </button>
-            <button type="button" onClick={() => setAddMode('upload')} className={addMode === 'upload' ? 'btn-primary text-xs' : 'btn-secondary text-xs'}>
+            </Button>
+            <Button type="button" onClick={() => setAddMode('upload')} className={addMode === 'upload' ? 'btn-primary text-xs' : 'btn-secondary text-xs'}>
               {copy.addUpload}
-            </button>
+            </Button>
           </div>
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Title (e.g. Spring promo email)"
-            className="w-full border border-border bg-surface text-text-main rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary placeholder:text-text-muted"
+            className="w-full border border-border bg-surface text-text-main rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[var(--text-muted)] placeholder:text-text-muted"
           />
           {addMode === 'paste' ? (
             <div>
@@ -132,7 +133,7 @@ export default function MyBestEmails({
                 onChange={(e) => setPasteText(e.target.value)}
                 placeholder="Paste an email you wrote…"
                 rows={6}
-                className="w-full border border-border bg-surface text-text-main rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary placeholder:text-text-muted"
+                className="w-full border border-border bg-surface text-text-main rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[var(--text-muted)] placeholder:text-text-muted"
               />
               <p className="text-xs text-text-muted mt-1">{pasteText.length.toLocaleString()} / 10,000 characters</p>
             </div>
@@ -144,9 +145,9 @@ export default function MyBestEmails({
               className="w-full text-sm text-text-muted"
             />
           )}
-          <button type="button" onClick={add} disabled={busy} className="btn-primary text-sm">
+          <Button type="button" onClick={add} disabled={busy} className="btn-primary text-sm">
             {busy ? 'Adding…' : 'Add sample'}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -157,9 +158,9 @@ export default function MyBestEmails({
           {samples.map((s) => (
             <li key={s.id} className="border border-border rounded-lg p-3 bg-bg space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <button type="button" onClick={() => setExpanded(expanded === s.id ? null : s.id)} className="text-sm font-medium text-text-main text-left">
+                <Button type="button" onClick={() => setExpanded(expanded === s.id ? null : s.id)} className="text-sm font-medium text-text-main text-left">
                   {s.title} <span className="text-text-muted font-normal">({s.source} · {s.content.length.toLocaleString()} chars)</span>
-                </button>
+                </Button>
                 <span className={`text-xs px-2 py-0.5 rounded-full ${s.approved ? 'bg-green-500/15 text-green-400' : 'bg-yellow-500/15 text-yellow-400'}`}>
                   {s.approved ? copy.approved : copy.pending}
                 </span>
@@ -177,10 +178,10 @@ export default function MyBestEmails({
                             value={summaryDraft}
                             onChange={(e) => setSummaryDraft(e.target.value)}
                             rows={6}
-                            className="w-full border border-border bg-surface text-text-main rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-primary"
+                            className="w-full border border-border bg-surface text-text-main rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[var(--text-muted)]"
                           />
                           <div className="flex gap-2">
-                            <button
+                            <Button
                               type="button"
                               disabled={busy}
                               onClick={() =>
@@ -193,10 +194,10 @@ export default function MyBestEmails({
                               className="btn-primary text-xs"
                             >
                               Save + approve
-                            </button>
-                            <button type="button" onClick={() => setEditingSummary(null)} className="btn-secondary text-xs">
+                            </Button>
+                            <Button type="button" onClick={() => setEditingSummary(null)} className="btn-secondary text-xs">
                               Cancel
-                            </button>
+                            </Button>
                           </div>
                         </div>
                       ) : (
@@ -211,11 +212,11 @@ export default function MyBestEmails({
                           </dl>
                           <div className="flex gap-2 pt-1">
                             {!s.approved && (
-                              <button type="button" disabled={busy} onClick={() => act(() => updateSample(s.id, { approved: true }), 'Sample approved')} className="btn-primary text-xs">
+                              <Button type="button" disabled={busy} onClick={() => act(() => updateSample(s.id, { approved: true }), 'Sample approved')} className="btn-primary text-xs">
                                 {copy.approve}
-                              </button>
+                              </Button>
                             )}
-                            <button
+                            <Button
                               type="button"
                               onClick={() => {
                                 setSummaryDraft(JSON.stringify(s.styleSummary, null, 2));
@@ -224,23 +225,23 @@ export default function MyBestEmails({
                               className="btn-secondary text-xs"
                             >
                               {copy.editSummary}
-                            </button>
+                            </Button>
                           </div>
                         </>
                       )}
                     </div>
                   ) : (
-                    <button
+                    <Button
                       type="button"
                       disabled={busy}
                       onClick={() => act(() => generateStyleSummary(s.id), 'Style summary generated — approve it to use it')}
                       className="btn-secondary text-xs"
                     >
                       {copy.generate}
-                    </button>
+                    </Button>
                   )}
                   <div className="flex gap-2">
-                    <button
+                    <Button
                       type="button"
                       disabled={busy}
                       onClick={() => {
@@ -250,8 +251,8 @@ export default function MyBestEmails({
                       className="btn-secondary text-xs"
                     >
                       Rename
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
                       disabled={busy}
                       onClick={() => {
@@ -260,7 +261,7 @@ export default function MyBestEmails({
                       className="btn-secondary text-xs"
                     >
                       Delete
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
