@@ -97,6 +97,7 @@
     --ds-focus-ring: rgba(232,234,237,0.45);
     /* Solid borderless buttons (Jack 2026-12-23), one fill every variant,
        visible on the sidebar-colored top bar. Backdrop/tags unchanged. */
+    --ds-card-border: #454B55;
     --ds-button-bg: #2C3037; --ds-button-hover: #343943; --ds-button-text: #F4F5F7;
     --ds-tag-alpha: 34%; --ds-tag-alpha-selected: 46%; --ds-tag-text-base: #FFFFFF; --ds-tag-text-pct: 50%;
     --shadow-luxury: 0 1px 3px rgba(0,0,0,0.45), 0 4px 12px rgba(0,0,0,0.35), 0 16px 40px rgba(0,0,0,0.28);
@@ -153,6 +154,7 @@
     --ds-warning: #F59E0B; --ds-warning-bg: rgba(245,158,11,0.14);
     --ds-selected: rgba(79,127,170,0.22); --ds-overlay: rgba(0,0,0,0.55);
     --ds-focus-ring: rgba(79,127,170,0.65);
+    --ds-card-border: #3A4048;
     --ds-button-bg: #2C3036; --ds-button-hover: #363C44; --ds-button-text: #FFFFFF;
     --ds-tag-alpha: 34%; --ds-tag-alpha-selected: 46%; --ds-tag-text-base: #FFFFFF; --ds-tag-text-pct: 50%;
 
@@ -184,6 +186,7 @@
     --ds-selected: rgba(43,47,54,0.08); --ds-overlay: rgba(25,27,31,0.45);
     --ds-focus-ring: rgba(43,47,54,0.40);
     /* Darker than sidebar #E4E7EB so solid buttons read on the top bar. */
+    --ds-card-border: #C6CCD5;
     --ds-button-bg: #D3D8DF; --ds-button-hover: #C6CCD5; --ds-button-text: #22252A;
     --ds-tag-alpha: 30%; --ds-tag-alpha-selected: 42%; --ds-tag-text-base: #000000; --ds-tag-text-pct: 58%;
     --shadow-luxury: 0 1px 3px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.06), 0 16px 40px rgba(0,0,0,0.04);
