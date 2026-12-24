@@ -15,9 +15,12 @@ import { AssistantLauncher, type AssistantLauncherProps } from '../assistant/Ass
  * sidebar (e.g. no smart-list tabs on Contacts; Smart Lists is its own
  * page). Jack 2026-12-23: the frame's left slot is the portable
  * Ask Stone AI button on every migrated page (same neutral button
- * color/type as Add/Menu, Sparkles icon, opens the AssistantPanel with
+ * color/type as Add/Menu, small robot (Bot) icon, opens the AssistantPanel with
  * the page's surface/context) — no page title beside it; the count
- * stays for context. Where real
+ * stays for context. Frame colors (Jack 2026-12-23): the top bar wears
+ * the former backdrop color and the content backdrop wears the former
+ * top-bar color (--ds-frame-bar / --ds-frame-backdrop); buttons are
+ * solid and borderless, tags translucent highlight pills. Where real
  * tabs do not fit (narrow frame, including phones) they move into the
  * Menu under View; a title-only page gets no View group. Long lists load more
  * rows as you scroll (the page owns the sentinel); "select all" covers every
@@ -91,8 +94,8 @@ export function PageFrame({
       : menuGroups;
 
   return (
-    <div ref={rootRef} className="flex flex-col h-full w-full min-h-0 bg-[var(--bg)]">
-      <div className="h-[var(--ds-topbar-h)] shrink-0 flex items-center gap-2 px-3 sm:px-4 border-b border-[var(--border)] bg-[var(--surface)] relative z-20">
+    <div ref={rootRef} className="flex flex-col h-full w-full min-h-0 bg-[var(--ds-frame-backdrop)]">
+      <div className="h-[var(--ds-topbar-h)] shrink-0 flex items-center gap-2 px-3 sm:px-4 border-b border-[var(--ds-frame-border)] bg-[var(--ds-frame-bar)] relative z-20">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {assistant && <AssistantLauncher {...assistant} variant="frame" />}
           {showTabs ? (

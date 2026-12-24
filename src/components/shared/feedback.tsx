@@ -21,7 +21,7 @@ export function LoadingState({ label = 'Loading…' }: { label?: string }) {
 export function SkeletonRows({ rows = 8 }: { rows?: number }) {
   return (
     <div aria-hidden className="flex-1 overflow-hidden">
-      <div className="h-[37px] bg-[var(--surface)] shadow-[0_1px_0_var(--border)]" />
+      <div className="h-[37px] bg-[var(--ds-frame-bar)] shadow-[0_1px_0_var(--ds-frame-border)]" />
       {Array.from({ length: rows }).map((_, i) => (
         <div
           key={i}

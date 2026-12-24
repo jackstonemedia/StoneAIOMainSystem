@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Bot } from 'lucide-react';
 import { AssistantPanel, type AssistantEntityContext } from './AssistantPanel';
 import type { AccessMode } from './AssistantComposer';
 import { Button } from '../shared/Button';
@@ -42,7 +42,8 @@ export function AssistantLauncher({
   };
 
   // PageFrame standard (Jack 2026-12-23): the portable AI button sits in
-  // the frame's left slot on every migrated page, same neutral Button
+  // the frame's left slot on every migrated page (small robot Bot icon,
+  // Jack 2026-12-23 — never sparkles), same neutral Button
   // color/type as Add/Menu — no accent fill. Label shortens on phones.
   if (variant === 'frame') {
     return (
@@ -50,7 +51,7 @@ export function AssistantLauncher({
         <Button
           variant="secondary"
           onClick={() => setIsOpen(true)}
-          icon={<Sparkles className="w-4 h-4 shrink-0" aria-hidden />}
+          icon={<Bot className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden />}
           title={label}
           aria-label={label}
           className={className}
@@ -78,7 +79,7 @@ export function AssistantLauncher({
         className={`${getButtonStyles()} ${className}`}
         title={label}
       >
-        <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" />
+        <Bot className="w-3.5 h-3.5 text-primary shrink-0" strokeWidth={1.75} aria-hidden />
         {variant !== 'icon' && <span>{label}</span>}
       </button>
 
