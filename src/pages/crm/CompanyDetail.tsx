@@ -13,6 +13,7 @@ import { useToast } from '../../components/ui/Toast';
 import { NotionEditor } from '../../components/editor/NotionEditor';
 import { AssistantLauncher } from '../../components/assistant/AssistantLauncher';
 import LeadScoreRing from '../../components/crm/LeadScoreRing';
+import { SalesQuickActions } from '../sales/SalesQuickActions';
 import CrmTimeline from '../../components/crm/CrmTimeline';
 import CustomFieldValues from '../../components/crm/CustomFieldValues';
 
@@ -406,6 +407,10 @@ export default function CompanyDetail() {
                       : `From ${company.healthDetail?.openDealCount ?? 0} open opportunit${(company.healthDetail?.openDealCount ?? 0) !== 1 ? 'ies' : 'y'}`}
                 </span>
               </div>
+            </div>
+
+            <div className="px-4 py-3 border-b border-border/50">
+              <SalesQuickActions companyId={id} />
             </div>
 
             {/* Hide Empty Fields Toggle */}

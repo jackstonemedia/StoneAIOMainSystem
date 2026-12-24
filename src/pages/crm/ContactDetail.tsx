@@ -18,6 +18,7 @@ import { getTagColor } from '../../lib/tagColors';
 import { apiFetch } from '../../lib/apiClient';
 import { NotionEditor } from '../../components/editor/NotionEditor';
 import LeadScoreRing from '../../components/crm/LeadScoreRing';
+import { SalesQuickActions } from '../sales/SalesQuickActions';
 import * as Dialog from '@radix-ui/react-dialog';
 
 
@@ -377,6 +378,10 @@ export default function ContactDetail() {
                     : 'Score computed from recent activity, email engagement, deals, and profile completeness.'}
               </span>
             </div>
+          </div>
+
+          <div className="px-4 py-3 border-b border-border/50">
+            <SalesQuickActions contactId={id} />
           </div>
 
           <div className="p-4 flex items-center gap-2 border-b border-border/50 cursor-pointer hover:bg-surface-hover/30 transition-colors" onClick={() => setHideEmptyFields(!hideEmptyFields)}>

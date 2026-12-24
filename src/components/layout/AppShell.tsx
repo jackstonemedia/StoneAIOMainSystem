@@ -111,6 +111,7 @@ export default function AppShell() {
             style={{ background: 'var(--bg)' }}
           >
             {!location.pathname.startsWith('/crm') &&
+             !location.pathname.startsWith('/sales') &&
              !location.pathname.startsWith('/conversations') &&
              !location.pathname.startsWith('/inbox') &&
              !location.pathname.startsWith('/marketing') &&

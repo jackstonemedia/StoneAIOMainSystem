@@ -97,6 +97,40 @@ const createInvoiceSchema = {
   }),
 };
 
+
+const updateEstimateSchema = {
+  body: z.object({
+    contactId: z.string().min(1).nullish(),
+    companyId: z.string().min(1).nullish(),
+    title: z.string().min(1).max(300).optional(),
+    notes: z.string().max(5000).nullish(),
+    taxRateBps: z.number().int().min(0).max(10_000).optional(),
+    expiresAt: z.string().datetime().nullish(),
+    lineItems: z.array(lineItem).min(1).max(100).optional(),
+  }),
+};
+const updateInvoiceSchema = {
+  body: z.object({
+    contactId: z.string().min(1).nullish(),
+    companyId: z.string().min(1).nullish(),
+    title: z.string().min(1).max(300).optional(),
+    notes: z.string().max(5000).nullish(),
+    taxRateBps: z.number().int().min(0).max(10_000).optional(),
+    dueDate: z.string().datetime().nullish(),
+    lineItems: z.array(lineItem).min(1).max(100).optional(),
+  }),
+};
+const updateJobDetailsSchema = {
+  body: z.object({
+    title: z.string().min(1).max(300).optional(),
+    contactId: z.string().min(1).nullish(),
+    companyId: z.string().min(1).nullish(),
+    scheduledStart: z.string().datetime().nullish(),
+    scheduledEnd: z.string().datetime().nullish(),
+    notes: z.string().max(5000).nullish(),
+  }),
+};
+
 const decisionSchema = {
   body: z.object({
     name: z.string().max(200).optional(),
@@ -143,6 +177,14 @@ router.post('/estimates', validate(createEstimateSchema), async (req, res) => {
   try { res.status(201).json(await svc.createEstimate(ws(req), user(req), req.body)); }
   catch (e) { sendErr(res, e); }
 });
+router.patch('/estimates/:id', validate(updateEstimateSchema), async (req, res) => {
+  try { res.json(await svc.updateEstimate(ws(req), user(req), req.params.id, req.body)); }
+  catch (e) { sendErr(res, e); }
+});
+router.delete('/estimates/:id', async (req, res) => {
+  try { res.json(await svc.deleteEstimate(ws(req), req.params.id)); }
+  catch (e) { sendErr(res, e); }
+});
 router.post('/estimates/:id/send', async (req, res) => {
   try { res.json(await svc.sendEstimate(ws(req), user(req), req.params.id)); }
   catch (e) { sendErr(res, e); }
@@ -154,6 +196,10 @@ router.get('/jobs', async (req, res) => {
 });
 router.post('/jobs', validate(createJobSchema), async (req, res) => {
   try { res.status(201).json(await svc.createJob(ws(req), user(req), req.body)); }
+  catch (e) { sendErr(res, e); }
+});
+router.patch('/jobs/:id', validate(updateJobDetailsSchema), async (req, res) => {
+  try { res.json(await svc.updateJob(ws(req), user(req), req.params.id, req.body)); }
   catch (e) { sendErr(res, e); }
 });
 router.patch('/jobs/:id/status', validate(updateJobSchema), async (req, res) => {
@@ -191,6 +237,14 @@ router.get('/invoices', async (req, res) => {
 });
 router.post('/invoices', validate(createInvoiceSchema), async (req, res) => {
   try { res.status(201).json(await svc.createInvoice(ws(req), user(req), req.body)); }
+  catch (e) { sendErr(res, e); }
+});
+router.patch('/invoices/:id', validate(updateInvoiceSchema), async (req, res) => {
+  try { res.json(await svc.updateInvoice(ws(req), user(req), req.params.id, req.body)); }
+  catch (e) { sendErr(res, e); }
+});
+router.delete('/invoices/:id', async (req, res) => {
+  try { res.json(await svc.deleteInvoice(ws(req), req.params.id)); }
   catch (e) { sendErr(res, e); }
 });
 router.post('/invoices/:id/send', async (req, res) => {

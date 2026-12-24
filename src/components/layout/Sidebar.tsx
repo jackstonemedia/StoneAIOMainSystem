@@ -8,7 +8,7 @@ import {
   LogOut, ChevronsUpDown, List, PanelLeftClose, PanelLeftOpen,
   Building2, Briefcase, AlignEndVertical, ListFilter, Mail, MessageSquareText,
   AppWindow, Share2, CheckSquare, LayoutList, Sparkles, Megaphone,
-  Shield, History, Package, Bot, Network, Lock, PaintBucket, Key, Link2, Table2, GitMerge, Play, Target, MailOpen, CreditCard, Check, Plus, Copy, LifeBuoy
+  Shield, History, Package, Bot, Receipt, Network, Lock, PaintBucket, Key, Link2, Table2, GitMerge, Play, Target, MailOpen, CreditCard, Check, Plus, Copy, LifeBuoy
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../../lib/apiClient';
@@ -135,6 +135,16 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
             { name: 'Smart Lists', path: '/crm/smart-lists' }
           ]
         },
+        {
+          name: 'Sales',
+          path: '/sales/estimates',
+          icon: Receipt,
+          subItems: [
+            { name: 'Estimates', path: '/sales/estimates' },
+            { name: 'Jobs', path: '/sales/jobs' },
+            { name: 'Invoices', path: '/sales/invoices' }
+          ]
+        },
         { 
           name: 'Inbox',
           path: '/conversations',      
@@ -211,6 +221,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
       if (itemPath === '/business') return location.pathname === itemPath;
       if (itemPath === '#') return false;
       if (itemPath.startsWith('/crm/')) return location.pathname.startsWith('/crm/');
+      if (itemPath.startsWith('/sales/')) return location.pathname.startsWith('/sales/');
       if (itemPath.startsWith('/email-marketing')) return location.pathname.startsWith('/email-marketing');
       if (itemPath === '/ads/overview') return location.pathname.startsWith('/ads');
       if (itemPath === '/conversations') return location.pathname.startsWith('/conversations');
