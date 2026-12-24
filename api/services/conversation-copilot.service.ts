@@ -8,11 +8,14 @@ import {
   budgetExhaustedMessage,
 } from './agent/metering.js';
 
-// Conversations-module copilot (Phase 0). This is a SEPARATE domain from the
-// Inbox copilot: it reads Conversation/ConversationMessage rows, not
-// InboxConversation rows. Real Qwen calls only — generateAI() throws when
-// Qwen is unconfigured, and that honest failure is surfaced, never
-// replaced with canned text.
+// Conversations-module copilot (Phase 0). Reads legacy
+// Conversation/ConversationMessage rows by default; with
+// source='live' (Inbox rebuild) it reads InboxConversation/InboxMessage
+// through the same metered path, so live-chat threads get the same
+// draft/summarize/action-items. Real Qwen calls only — generateAI()
+// throws when Qwen is unconfigured, and that honest failure is
+// surfaced, never replaced with canned text. Drafts only: nothing
+// here sends.
 
 function historyText(messages: { sender: string; direction: string; body: string }[]): string {
   return messages.map((m) => `${m.direction} (${m.sender}): ${m.body}`).join('\n');
@@ -34,7 +37,34 @@ async function meteredGenerate(workspaceId: string, prompt: string, systemInstru
   return out.text;
 }
 
-async function loadConversation(conversationId: string, workspaceId: string) {
+export type CopilotSource = 'legacy' | 'live';
+
+async function loadConversation(
+  conversationId: string,
+  workspaceId: string,
+  source: CopilotSource = 'legacy',
+): Promise<{ messages: { sender: string; direction: string; body: string }[]; contactName: string }> {
+  if (source === 'live') {
+    const conversation = await db.inboxConversation.findUnique({
+      where: { id: conversationId },
+      include: { inboxContact: true },
+    });
+    if (!conversation) throw new Error('Conversation not found');
+    if (conversation.workspaceId !== workspaceId) throw new Error('Unauthorized');
+    const rows = await db.inboxMessage.findMany({
+      where: { conversationId, private: false },
+      orderBy: { createdAt: 'asc' },
+      take: 20,
+    });
+    return {
+      messages: rows.map((m: any) => ({
+        sender: m.senderType === 'contact' ? conversation.inboxContact?.name ?? 'Customer' : 'agent',
+        direction: m.senderType === 'contact' ? 'inbound' : 'outbound',
+        body: m.content,
+      })),
+      contactName: conversation.inboxContact?.name?.trim() || 'there',
+    };
+  }
   const conversation = await db.conversation.findUnique({
     where: { id: conversationId },
     include: {
@@ -48,16 +78,19 @@ async function loadConversation(conversationId: string, workspaceId: string) {
 
   if (!conversation) throw new Error('Conversation not found');
   if (conversation.workspaceId !== workspaceId) throw new Error('Unauthorized');
-  return conversation;
+  return {
+    messages: conversation.messages,
+    contactName: conversation.contact
+      ? `${conversation.contact.firstName ?? ''} ${conversation.contact.lastName ?? ''}`.trim() || 'there'
+      : 'there',
+  };
 }
 
 export class ConversationCopilotService {
-  async generateDraftReply(conversationId: string, workspaceId: string): Promise<string> {
-    const conversation = await loadConversation(conversationId, workspaceId);
+  async generateDraftReply(conversationId: string, workspaceId: string, source: CopilotSource = 'legacy'): Promise<string> {
+    const conversation = await loadConversation(conversationId, workspaceId, source);
     const history = historyText(conversation.messages);
-    const name = conversation.contact
-      ? `${conversation.contact.firstName ?? ''} ${conversation.contact.lastName ?? ''}`.trim()
-      : 'there';
+    const name = conversation.contactName;
     return meteredGenerate(workspaceId, 
       `Draft a reply to ${name}'s last message based on this conversation history. Do not include placeholders like [Your Name]. Just the raw message.\n\n${history}`,
       'You are a helpful, professional customer support agent.',
@@ -65,8 +98,8 @@ export class ConversationCopilotService {
     );
   }
 
-  async summarizeConversation(conversationId: string, workspaceId: string): Promise<string> {
-    const conversation = await loadConversation(conversationId, workspaceId);
+  async summarizeConversation(conversationId: string, workspaceId: string, source: CopilotSource = 'legacy'): Promise<string> {
+    const conversation = await loadConversation(conversationId, workspaceId, source);
     const history = historyText(conversation.messages);
     return meteredGenerate(workspaceId, 
       `Summarize this conversation thread into 2-3 sentences, covering only what actually happened in it.\n\n${history}`,
@@ -75,8 +108,8 @@ export class ConversationCopilotService {
     );
   }
 
-  async extractActionItems(conversationId: string, workspaceId: string): Promise<string> {
-    const conversation = await loadConversation(conversationId, workspaceId);
+  async extractActionItems(conversationId: string, workspaceId: string, source: CopilotSource = 'legacy'): Promise<string> {
+    const conversation = await loadConversation(conversationId, workspaceId, source);
     const history = historyText(conversation.messages);
     return meteredGenerate(workspaceId, 
       `Extract the concrete action items from this conversation thread as a short numbered list. Only list actions actually implied by the thread; if there are none, say so.\n\n${history}`,

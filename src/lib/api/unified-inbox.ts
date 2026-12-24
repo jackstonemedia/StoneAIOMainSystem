@@ -17,6 +17,12 @@ export interface UnifiedThread {
   status: string;
   assignedUserId: string | null;
   snoozedUntil: string | null;
+  /** Contact tags (legacy) / conversation labels (live). */
+  tags?: string[];
+  /** When the customer last spoke and is still waiting on a reply. */
+  waitingSince?: string | null;
+  contactAvatarUrl?: string | null;
+  priority?: string | null;
 }
 
 export interface UnifiedMessage {
@@ -34,6 +40,7 @@ export interface UnifiedListParams {
   status?: string;
   unreadOnly?: boolean;
   assignedUserId?: string;
+  channel?: 'email' | 'live_chat';
   page?: number;
   pageSize?: number;
 }
@@ -52,13 +59,18 @@ export const unifiedInboxApi = {
       .get<{ thread: UnifiedThread; messages: UnifiedMessage[] }>(`/inbox/unified/${source}/${id}`)
       .then((r) => r.data),
 
-  sendMessage: (source: UnifiedSource, id: string, body: string) =>
-    apiClient.post(`/inbox/unified/${source}/${id}/messages`, { body }).then((r) => r.data),
+  sendMessage: (source: UnifiedSource, id: string, body: string, opts?: { private?: boolean }) =>
+    apiClient
+      .post(`/inbox/unified/${source}/${id}/messages`, { body, private: opts?.private === true })
+      .then((r) => r.data),
 
   markRead: (source: UnifiedSource, id: string) =>
     apiClient.post(`/inbox/unified/${source}/${id}/mark-read`).then((r) => r.data),
 
-  // Assign / snooze / archive / status (Phase 2 Slice 5).
+  markUnread: (source: UnifiedSource, id: string) =>
+    apiClient.post(`/inbox/unified/${source}/${id}/mark-unread`).then((r) => r.data),
+
+  // Assign / snooze / archive / status / contact link.
   patchThread: (
     source: UnifiedSource,
     id: string,

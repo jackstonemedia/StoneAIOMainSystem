@@ -125,6 +125,7 @@ router.get('/unified', async (req, res) => {
     q,
     status,
     unreadOnly: req.query.unreadOnly === 'true',
+    channel: typeof req.query.channel === 'string' ? req.query.channel : undefined,
     assignedUserId,
     callerUserId: (req as any).userId,
     page: Number(req.query.page || 1),
@@ -157,6 +158,7 @@ router.post('/unified/:source/:id/messages', async (req, res) => {
       subject: req.body.subject,
       htmlBody: req.body.htmlBody,
       includeSignature: req.body.includeSignature === true,
+      private: req.body.private === true,
     });
     res.json(msg);
   } catch (e: any) {
@@ -197,6 +199,19 @@ router.post('/unified/:source/:id/mark-read', async (req, res) => {
   if (source !== 'legacy' && source !== 'live') return res.status(400).json({ error: 'source must be legacy or live' });
   await markUnifiedRead((req as any).workspaceId, source, req.params.id);
   res.json({ success: true });
+});
+
+router.post('/unified/:source/:id/mark-unread', async (req, res) => {
+  const { markUnifiedUnread, UnifiedPatchError } = await import('../services/inbox/unified-inbox.service.js');
+  const source = req.params.source as 'legacy' | 'live';
+  if (source !== 'legacy' && source !== 'live') return res.status(400).json({ error: 'source must be legacy or live' });
+  try {
+    await markUnifiedUnread((req as any).workspaceId, source, req.params.id);
+    res.json({ success: true });
+  } catch (e: any) {
+    if (e instanceof UnifiedPatchError) return res.status(e.status).json({ error: e.message });
+    res.status(500).json({ error: e.message || 'Failed to mark unread' });
+  }
 });
 
 // Labels

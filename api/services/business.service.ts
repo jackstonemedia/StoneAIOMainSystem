@@ -1123,7 +1123,7 @@ export async function listConversations(workspaceId: string, filters: Record<str
 
   const include = {
     contact: {
-      select: { id: true, firstName: true, lastName: true, email: true, phone: true, color: true, avatarUrl: true },
+      select: { id: true, firstName: true, lastName: true, email: true, phone: true, color: true, avatarUrl: true, tagsJson: true },
     },
     messages: { take: 1, orderBy: { createdAt: 'desc' as const } },
   };
