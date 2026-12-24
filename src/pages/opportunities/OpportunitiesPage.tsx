@@ -754,7 +754,7 @@ export default function OpportunitiesPage() {
                                 ref={stageDraggableProvided.innerRef}
                                 {...stageDraggablePropsWithoutStyle}
                                 style={stageStyle as React.CSSProperties}
-                                className={`w-80 h-full flex flex-col bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] overflow-hidden shrink-0 select-none ${
+                                className={`w-80 h-full flex flex-col bg-transparent border border-transparent rounded-[var(--radius-panel)] overflow-hidden shrink-0 select-none ${
                                   stageSnapshot.isDragging
                                     ? 'ring-2 ring-[var(--text-muted)] shadow-[var(--shadow-luxury)] z-50'
                                     : ''
@@ -763,10 +763,10 @@ export default function OpportunitiesPage() {
                                 {/* Column Header (Stage Drag Handle) */}
                                 <div
                                   {...stageDraggableProvided.dragHandleProps}
-                                  className="px-3 py-2.5 bg-[var(--sidebar-bg)] flex items-center justify-between shrink-0 cursor-grab active:cursor-grabbing"
+                                  className="px-3 py-2.5 bg-transparent flex items-center justify-between shrink-0 cursor-grab active:cursor-grabbing"
                                 >
                                   <div className="flex items-center gap-2 min-w-0 flex-1">
-                                    <GripVertical className="w-3.5 h-3.5 text-[var(--sidebar-text-muted)] shrink-0" aria-hidden />
+                                    <GripVertical className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" aria-hidden />
                                     <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stage.color }} />
                                     {editingStageId === stage.id ? (
                                       <input
@@ -797,19 +797,19 @@ export default function OpportunitiesPage() {
                                           e.stopPropagation();
                                           setEditingStageId(stage.id);
                                         }}
-                                        className="text-body font-semibold text-[var(--sidebar-text-main)] truncate cursor-pointer"
+                                        className="text-body font-semibold text-[var(--text-main)] truncate cursor-pointer"
                                         title="Click to rename stage"
                                       >
                                         {stage.name}
                                       </h3>
                                     )}
-                                    <span className="text-caption text-[var(--sidebar-text-muted)] tabular-nums">
+                                    <span className="text-caption text-[var(--text-muted)] tabular-nums">
                                       {stageDeals.length}
                                     </span>
                                   </div>
 
                                   <div className="flex items-center gap-1.5 shrink-0" onClick={e => e.stopPropagation()}>
-                                    <span className="text-body font-semibold text-[var(--sidebar-text-main)] tabular-nums mr-0.5">
+                                    <span className="text-body font-semibold text-[var(--text-main)] tabular-nums mr-0.5">
                                       ${stageTotalVal.toLocaleString()}
                                     </span>
                                     <button
@@ -895,14 +895,14 @@ export default function OpportunitiesPage() {
                     {stageDroppableProvided.placeholder}
 
                 {/* ── Add Stage Column (Same size as other columns) ─────────────── */}
-                <div className="w-80 h-full shrink-0 flex flex-col bg-[var(--surface)] border border-dashed border-[var(--border)] rounded-[var(--radius-panel)] overflow-hidden">
+                <div className="w-80 h-full shrink-0 flex flex-col bg-transparent border border-dashed border-[var(--border)] rounded-[var(--radius-panel)] overflow-hidden">
                   {isAddingNewStage ? (
-                    <div className="flex flex-col h-full bg-[var(--surface)]">
+                    <div className="flex flex-col h-full bg-transparent">
                       {/* Column Header */}
-                      <div className="px-3 py-2.5 bg-[var(--sidebar-bg)] flex items-center justify-between shrink-0">
+                      <div className="px-3 py-2.5 bg-transparent flex items-center justify-between shrink-0">
                         <div className="flex items-center gap-2">
                           <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: newStageColor }} />
-                          <h3 className="text-body font-semibold text-[var(--sidebar-text-main)]">New Stage</h3>
+                          <h3 className="text-body font-semibold text-[var(--text-main)]">New Stage</h3>
                         </div>
                         <button
                           onClick={() => {
@@ -1163,7 +1163,7 @@ export default function OpportunitiesPage() {
 
                       {/* Stage table: sidebar header strip, no line under headers */}
                       {!isCollapsed && (
-                        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] overflow-hidden">
+                        <div className="bg-transparent border border-transparent rounded-[var(--radius-panel)] overflow-hidden">
                           <table className="w-full text-left border-collapse text-body">
                             <thead className="bg-[var(--sidebar-bg)] text-caption font-semibold text-[var(--sidebar-text-muted)] uppercase tracking-[0.06em]">
                               <tr>

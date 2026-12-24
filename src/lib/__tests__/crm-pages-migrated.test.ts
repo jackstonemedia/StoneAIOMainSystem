@@ -29,6 +29,14 @@ describe('CRM pages on the Contacts standard', () => {
     expect(modal).not.toContain('Owner Avatar');
   });
 
+  it('Opportunities stage columns are transparent, no lighter panel', () => {
+    const src = readFileSync(join(process.cwd(), 'src/pages/opportunities/OpportunitiesPage.tsx'), 'utf8');
+    expect(src).toContain('w-80 h-full flex flex-col bg-transparent border border-transparent');
+    expect(src).toContain('px-3 py-2.5 bg-transparent flex items-center justify-between shrink-0 cursor-grab');
+    expect(src).not.toContain('w-80 h-full flex flex-col bg-[var(--surface)]');
+    expect(src).not.toContain('w-80 h-full shrink-0 flex flex-col bg-[var(--surface)]');
+  });
+
   it('CrmLayout bypasses the legacy bar on migrated routes only', () => {
     const src = readFileSync(join(process.cwd(), 'src/pages/crm/CrmLayout.tsx'), 'utf8');
     for (const route of ['/crm/opportunities', '/crm/companies', '/crm/tasks', '/crm/documents', '/crm/smart-lists']) {
