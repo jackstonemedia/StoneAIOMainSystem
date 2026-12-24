@@ -3,8 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { channelConnectionsApi } from '../../../lib/api/conversations';
 import { queryKeys } from '../../../lib/queryKeys';
 import {
-  Mail, MessageSquare, Plus, Loader2, CheckCircle2, AlertCircle,
-  RefreshCw, Trash2, ChevronDown, ChevronUp, Search, Phone,
+  Mail, Plus, Loader2, CheckCircle2, AlertCircle,
+  RefreshCw, Trash2, ChevronDown, ChevronUp,
 } from 'lucide-react';
 import type { ChannelConnection } from '../../../types/conversation';
 import { useToast } from '../../../components/ui/Toast';
@@ -33,13 +33,13 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
 
   if (connections.length === 0) {
     return (
-      <div className="text-center p-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl border-dashed">
-        <Mail className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
-        <p className="text-[14px] font-semibold text-slate-700 dark:text-slate-300 mb-1">No Gmail accounts connected</p>
-        <p className="text-[13px] text-slate-500 mb-4">Connect a Gmail account to send and receive emails in Conversations.</p>
+      <div className="text-center p-8 bg-surface border border-border rounded-xl border-dashed">
+        <Mail className="w-8 h-8 text-text-muted mx-auto mb-3" />
+        <p className="text-[14px] font-semibold text-text-main mb-1">No Gmail accounts connected</p>
+        <p className="text-[13px] text-text-muted mb-4">Connect a Gmail account to send and receive emails in Conversations.</p>
         <button
           onClick={() => channelConnectionsApi.connectGmail()}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-[13px] font-semibold transition-colors"
+          className="inline-flex items-center gap-2 px-4 btn-primary rounded-xl text-[13px] font-semibold transition-colors"
         >
           <Mail className="w-4 h-4" /> Connect Gmail
         </button>
@@ -53,18 +53,18 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
         const isExpanded = expandedId === conn.id;
         const isHealthy = conn.isActive && conn.status !== 'expired';
         return (
-          <div key={conn.id} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+          <div key={conn.id} className="bg-surface border border-border rounded-xl overflow-hidden">
             <div className="flex items-center justify-between p-4">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-500 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-lg bg-red/10 text-red flex items-center justify-center">
                   <Mail className="w-4 h-4" />
                 </div>
                 <div>
-                  <p className="text-[13px] font-semibold text-slate-900 dark:text-white">{conn.email ?? conn.label ?? 'Gmail Account'}</p>
+                  <p className="text-[13px] font-semibold text-text-main">{conn.email ?? conn.label ?? 'Gmail Account'}</p>
                   <div className="flex items-center gap-1.5 mt-0.5">
                     {isHealthy
-                      ? <><CheckCircle2 className="w-3 h-3 text-emerald-500" /><span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">Connected</span></>
-                      : <><AlertCircle className="w-3 h-3 text-red-500" /><span className="text-[11px] text-red-500 font-medium">Expired</span></>}
+                      ? <><CheckCircle2 className="w-3 h-3 text-green" /><span className="text-[11px] text-green font-medium">Connected</span></>
+                      : <><AlertCircle className="w-3 h-3 text-red" /><span className="text-[11px] text-red font-medium">Expired</span></>}
                   </div>
                 </div>
               </div>
@@ -72,20 +72,20 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
                 {!isHealthy && (
                   <button
                     onClick={() => onReconnect(conn.id)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-[12px] font-semibold rounded-lg transition-colors"
+                    className="flex items-center gap-1.5 px-3 btn-primary text-[12px] font-semibold rounded-lg transition-colors"
                   >
                     <RefreshCw className="w-3.5 h-3.5" /> Reconnect
                   </button>
                 )}
                 <button
                   onClick={() => setExpandedId(isExpanded ? null : conn.id)}
-                  className="p-1.5 text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+                  className="p-1.5 text-text-muted hover:text-text-main transition-colors"
                 >
                   {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                 </button>
                 <button
                   onClick={() => onDisconnect(conn.id)}
-                  className="p-1.5 text-slate-400 hover:text-red-500 transition-colors"
+                  className="p-1.5 text-text-muted hover:text-red transition-colors"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -93,18 +93,18 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
             </div>
 
             {isExpanded && (
-              <div className="border-t border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-slate-50 dark:bg-slate-950">
+              <div className="border-t border-border p-4 space-y-3 bg-bg">
                 {/* Cold inbound (complete-platform item 3): the Gmail poller
                     only processes mail from senders this workspace has emailed
                     first. The filter is stated here, the opt-in lives below,
                     and filtered mail is counted, not silently dropped. */}
-                <div className="rounded-lg bg-slate-100 dark:bg-slate-800/60 px-3 py-2.5">
-                  <p className="text-[12px] font-semibold text-slate-900 dark:text-white">Cold inbound</p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
+                <div className="rounded-lg bg-surface-hover px-3 py-2.5">
+                  <p className="text-[12px] font-semibold text-text-main">Cold inbound</p>
+                  <p className="text-[11px] text-text-muted mt-0.5">
                     Only email from people you've emailed first arrives in the inbox. Mail from new senders is filtered out.
                   </p>
                   {(conn.filteredColdCount ?? 0) > 0 && (
-                    <p className="text-[11px] text-slate-500 mt-1">
+                    <p className="text-[11px] text-text-muted mt-1">
                       {conn.filteredColdCount} cold message{conn.filteredColdCount === 1 ? '' : 's'} filtered
                       {conn.lastFilteredColdAt ? ` · last ${new Date(conn.lastFilteredColdAt).toLocaleString()}` : ''}
                     </p>
@@ -117,40 +117,40 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
                 ].map(opt => (
                   <div key={opt.key} className="flex items-start justify-between gap-4">
                     <div>
-                      <p className="text-[13px] font-semibold text-slate-900 dark:text-white">{opt.label}</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">{opt.desc}</p>
+                      <p className="text-[13px] font-semibold text-text-main">{opt.label}</p>
+                      <p className="text-[11px] text-text-muted mt-0.5">{opt.desc}</p>
                     </div>
                     <button
                       onClick={() => update.mutate({ id: conn.id, data: { [opt.key]: !(conn as any)[opt.key] } })}
                       className={`relative w-9 h-5 rounded-full transition-colors shrink-0 mt-0.5 ${
-                        (conn as any)[opt.key] ? 'bg-primary' : 'bg-slate-300 dark:bg-slate-700'
+                        (conn as any)[opt.key] ? 'bg-text-main' : 'bg-surface-hover border border-border'
                       }`}
                     >
-                      <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${(conn as any)[opt.key] ? 'translate-x-4' : 'translate-x-0'}`} />
+                      <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full shadow transition-transform ${(conn as any)[opt.key] ? 'translate-x-4 bg-bg' : 'translate-x-0 bg-text-muted'}`} />
                     </button>
                   </div>
                 ))}
 
                 {conn.autoReply && (
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Auto-reply message</label>
+                    <label className="block text-[11px] font-semibold text-text-muted mb-1">Auto-reply message</label>
                     <textarea
                       defaultValue={conn.autoReplyText ?? ''}
                       onBlur={e => update.mutate({ id: conn.id, data: { autoReplyText: e.target.value } })}
                       rows={2}
-                      className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-[13px] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/20 resize-none"
+                      className="input-luxury resize-none"
                     />
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Signature</label>
+                  <label className="block text-[11px] font-semibold text-text-muted mb-1">Signature</label>
                   <textarea
                     defaultValue={conn.signature ?? ''}
                     onBlur={e => update.mutate({ id: conn.id, data: { signature: e.target.value } })}
                     rows={3}
                     placeholder="Your email signature…"
-                    className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-[13px] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/20 resize-none"
+                    className="input-luxury resize-none"
                   />
                 </div>
               </div>
@@ -178,20 +178,20 @@ export default function ConversationsChannelsSettings() {
 
   const gmailConns = connections.filter(c => c.provider === 'gmail' || c.provider === 'outlook');
 
-  if (isLoading) return <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-slate-400" /></div>;
+  if (isLoading) return <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-text-muted" /></div>;
 
   return (
     <div className="max-w-3xl space-y-10">
       {/* Gmail */}
       <section>
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
-            <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">Email — Gmail</h2>
-            <p className="text-[13px] text-slate-500 mt-0.5">Connected Gmail and Outlook mailboxes.</p>
+            <h2 className="text-[16px] font-bold text-text-main">Email — Gmail</h2>
+            <p className="text-[13px] text-text-muted mt-0.5">Connected Gmail and Outlook mailboxes.</p>
           </div>
           <button
             onClick={() => channelConnectionsApi.connectGmail()}
-            className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-[13px] font-semibold transition-colors"
+            className="flex items-center gap-2 px-4 btn-primary rounded-xl text-[13px] font-semibold transition-colors"
           >
             <Plus className="w-4 h-4" /> Connect Gmail
           </button>
