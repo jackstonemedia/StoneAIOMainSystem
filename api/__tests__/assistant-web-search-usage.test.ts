@@ -16,7 +16,7 @@ import {
   resetDailyAiUsage,
   getAiCostState,
   WEB_SEARCH_BURST_PER_MINUTE,
-} from '../services/agent/metering.js';
+} from '../services/assistant/metering.js';
 import { buildSystemPrompt } from '../../packages/ai/prompts/assistant.v1.js';
 
 const ctx = {

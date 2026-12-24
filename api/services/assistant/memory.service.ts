@@ -8,7 +8,7 @@ import { assistantRepo } from './assistant.repo.js';
 import { hasMinimumRole } from './modes.js';
 import { tryGenerateAI, isAIConfigured } from '../../../packages/ai/generate.js';
 import { db } from '../../../infrastructure/database/client.js';
-import { recordUsage, extractUsage } from '../agent/metering.js';
+import { recordUsage, extractUsage } from './metering.js';
 import type { AssistantMemory } from '@prisma/client';
 
 /**

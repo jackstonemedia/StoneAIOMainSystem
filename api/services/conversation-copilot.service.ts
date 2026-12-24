@@ -6,7 +6,7 @@ import {
   recordUsage,
   extractUsage,
   budgetExhaustedMessage,
-} from './agent/metering.js';
+} from './assistant/metering.js';
 
 // Conversations-module copilot (Phase 0). This is a SEPARATE domain from the
 // Inbox copilot: it reads Conversation/ConversationMessage rows, not

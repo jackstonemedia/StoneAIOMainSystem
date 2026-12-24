@@ -15,7 +15,7 @@ import { memoryService } from '../services/assistant/memory.service.js';
 import { scheduledTaskService } from '../services/assistant/scheduled-task.service.js';
 import { projectService } from '../services/assistant/project.service.js';
 import { db } from '../../infrastructure/database/client.js';
-import { checkAssistantBudget, recordUsage } from '../services/agent/metering.js';
+import { checkAssistantBudget, recordUsage } from '../services/assistant/metering.js';
 
 const router = Router();
 

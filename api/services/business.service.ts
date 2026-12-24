@@ -17,7 +17,6 @@ import {
   type BookingHours,
 } from './capture/booking-time.js';
 import { captureLead, type CaptureSourceRow } from './capture/capture.service.js';
-import { FEATURES } from '../../infrastructure/config/features.js';
 import {
   getWorkspaceConfig,
   resolveWorkspaceTimezone,
@@ -1436,11 +1435,10 @@ async function todayDealsNeedingNextStep(workspaceId: string, now: Date) {
 }
 
 async function todayApprovals(workspaceId: string) {
-  // AssistantToolCall pending is the real queue. Legacy AIAction rows are
-  // only counted when the legacy AI surface is actually enabled — with
-  // the flag off those routes don't exist, so counting them would send
-  // the owner to approve something they cannot reach.
-  const [count, rows, legacyCount] = await Promise.all([
+  // AssistantToolCall pending is the approvals queue. (Legacy AIAction
+  // rows were dropped from this count when the legacy AI surface was
+  // deleted in Step 4.4.)
+  const [count, rows] = await Promise.all([
     db.assistantToolCall.count({ where: { workspaceId, status: 'pending' } }),
     db.assistantToolCall.findMany({
       where: { workspaceId, status: 'pending' },
@@ -1448,17 +1446,14 @@ async function todayApprovals(workspaceId: string) {
       take: TODAY_ITEM_LIMIT,
       select: { id: true, toolName: true, risk: true, createdAt: true },
     }),
-    FEATURES.legacyAi
-      ? db.aIAction.count({ where: { workspaceId, status: 'pending' } })
-      : Promise.resolve(0),
   ]);
-  return sectionOk(count + legacyCount, (rows as any[]).map((r) => ({
+  return sectionOk(count, (rows as any[]).map((r) => ({
     id: r.id,
     toolName: r.toolName,
     risk: r.risk,
     createdAt: r.createdAt,
     link: '/assistant',
-  })), { assistantCount: count, legacyCount });
+  })), { assistantCount: count });
 }
 
 async function todayCaptureHealth(workspaceId: string, now: Date) {

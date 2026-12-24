@@ -9,7 +9,7 @@ import { chatEngine } from '../../../packages/ai/engine/chat-engine.js';
 import { toolRegistry } from './tools/registry.js';
 import { buildSystemPrompt } from '../../../packages/ai/prompts/assistant.v1.js';
 import { db } from '../../../infrastructure/database/client.js';
-import { checkAssistantBudget, recordUsage } from '../agent/metering.js';
+import { checkAssistantBudget, recordUsage } from './metering.js';
 import type { AssistantScheduledTask, AssistantTaskRun } from '@prisma/client';
 
 /**

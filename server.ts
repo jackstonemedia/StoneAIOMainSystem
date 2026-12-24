@@ -34,10 +34,6 @@ import notificationsRouter from './api/routes/notifications.routes.js';
 import billingRouter, { stripeWebhookHandler } from './api/routes/billing.routes.js';
 import workflowRouter      from './api/routes/workflows.routes.js';
 import tablesRouter        from './api/routes/tables.routes.js';
-import workflowAiRouter    from './api/routes/workflow-ai.routes.js';
-import aiRouter            from './api/routes/ai.routes.js';
-import aiActionsRouter     from './api/routes/ai-actions.routes.js';
-import chatRouter          from './api/routes/chat.routes.js';
 import assistantRouter     from './api/routes/assistant.routes.js';
 import crmActionsRouter    from './api/routes/crm-actions.routes.js';
 import integrationsRouter  from './api/routes/integrations.routes.js';
@@ -71,7 +67,6 @@ import { parkedGate } from './api/middleware/parked-gate.js';
 // ── Inbox ─────────────────────────────────────────────────────────────────────
 import inboxRouter from './api/routes/inbox.routes.js';
 import inboxWidgetRouter from './api/routes/inbox-widget.routes.js';
-import inboxCopilotRouter from './api/routes/inbox-copilot.routes.js';
 import conversationCopilotRouter from './api/routes/conversation-copilot.routes.js';
 import searchRouter from './api/routes/search.routes.js';
 import outboxRouter from './api/routes/outbox.routes.js';
@@ -390,20 +385,16 @@ async function startServer() {
   // public widget, and requests with no resolved user (see middleware).
   app.use('/api', requireTwoFactorVerified);
 
-  // ── AI / Agent routes (rate-limited more aggressively — AI calls) ──
-  if (FEATURES.legacyAi) app.use('/api/ai',             aiLimiter, aiRouter);
-  if (FEATURES.legacyAi) app.use('/api/ai/actions',     aiActionsRouter);
-  if (FEATURES.legacyAi) app.use('/api/workflow-ai',    aiLimiter, workflowAiRouter);
+  // ── AI routes (rate-limited more aggressively — AI calls) ──
   // Conversations copilot (Unified Slice A): mounted unconditionally —
-  // the in-thread UI calls it regardless of the legacy-AI flag, and it
-  // must precede the legacy chat router mounted at /api/conversations.
+  // the in-thread UI calls it. (The legacy AI routers that used to sit
+  // behind the legacy-AI flag were deleted in Step 4.4.)
   app.use('/api/conversations/copilot', aiLimiter, conversationCopilotRouter);
   // Global search (Cmd-K): workspace-scoped, see search.service.ts.
   app.use('/api/search', searchRouter);
   app.use('/api/outbox', outboxRouter); // Slice E event-outbox visibility/retry
   // Background-job visibility + retry (Unified Slice H).
   app.use('/api/jobs', jobsRouter);
-  if (FEATURES.legacyAi) app.use('/api/conversations',  aiLimiter, chatRouter);
   app.use('/api/crm/actions',    crmActionsRouter);
   if (FEATURES.assistant) app.use('/api/assistant', aiLimiter, assistantRouter);
   app.use('/api/integrations',   integrationsRouter);
@@ -436,7 +427,6 @@ async function startServer() {
   if (FEATURES.ads)   app.use('/api/ads',            adsRouter);
   if (FEATURES.leads) app.use('/api/leads',          leadsRouter);
   app.use('/api/inbox',          resolveWorkspace, inboxRouter);
-  if (FEATURES.legacyAi) app.use('/api/inbox/copilot',  resolveWorkspace, inboxCopilotRouter);
   app.use('/api/widget',         inboxWidgetRouter);
   app.use('/api/email-marketing', emailMarketingRouter);
   if (FEATURES.sdr)   app.use('/api/sdr',            sdrRouter);

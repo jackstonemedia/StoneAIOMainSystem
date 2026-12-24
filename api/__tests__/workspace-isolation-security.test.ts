@@ -179,7 +179,6 @@ import businessRouter, { dispatchOutboundMessage } from '../routes/business.rout
 import tablesRouter from '../routes/tables.routes.js';
 import notificationsRouter from '../routes/notifications.routes.js';
 import inboxRouter from '../routes/inbox.routes.js';
-import { executeTool } from '../routes/ai-executor.js';
 import * as crm from '../services/crm.service.js';
 import * as opp from '../services/opportunities.service.js';
 import { addContactToList } from '../services/email-marketing/audience.service.js';
@@ -347,13 +346,6 @@ describe('business conversations', () => {
       .send({ targetConversationId: 'conv-b' });
     expect(res2.status).toBe(404);
     expect(table('conversation').has('conv-a')).toBe(true);
-  });
-});
-
-describe('AI executor', () => {
-  it('send_email never falls back to another workspace Gmail', async () => {
-    const out = await executeTool(A, 'send_email', { contactId: 'ct-a', subject: 'Hi', body: 'Hello' });
-    expect(out.error).toContain('No active Gmail connection');
   });
 });
 

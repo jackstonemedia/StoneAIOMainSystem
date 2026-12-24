@@ -12,7 +12,6 @@ export interface FeatureFlags {
   projects: boolean;
   reputation: boolean;
   inboxHelpCenter: boolean;
-  legacyAi: boolean;
   /** Customer landing pages + funnels — parked for launch (Lead Capture Kit instead). */
   landingFunnels: boolean;
 }
@@ -28,6 +27,5 @@ export const FEATURES: FeatureFlags = {
   projects: env.VITE_FEATURE_PROJECTS === 'true',
   reputation: env.VITE_FEATURE_REPUTATION === 'true',
   inboxHelpCenter: env.VITE_FEATURE_HELP_CENTER === 'true',
-  legacyAi: env.VITE_FEATURE_LEGACY_AI === 'true',
   landingFunnels: env.VITE_FEATURE_LANDING_FUNNELS === 'true',
 };

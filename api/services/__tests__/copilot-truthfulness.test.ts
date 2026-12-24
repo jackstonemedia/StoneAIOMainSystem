@@ -1,16 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Phase 0 truthfulness regression test: when the AI client cannot be built
-// (Qwen unconfigured), the copilots must fail honestly — never substitute the
+// (Qwen unconfigured), the copilot must fail honestly — never substitute the
 // old hardcoded mock replies.
 
 // Mock the database client
 vi.mock('../../../infrastructure/database/client.js', () => {
   return {
     db: {
-      inboxConversation: {
-        findUnique: vi.fn(),
-      },
       conversation: {
         findUnique: vi.fn(),
       },
@@ -39,7 +36,6 @@ vi.mock('../../../packages/ai/client.js', () => ({
 }));
 
 import { db } from '../../../infrastructure/database/client.js';
-import { copilotService } from '../inbox/copilot.service';
 import { conversationCopilotService } from '../conversation-copilot.service';
 
 const OLD_MOCK_PHRASES = /look into that|billing issue|Support Team|Stone AIO Team/;
@@ -47,15 +43,6 @@ const OLD_MOCK_PHRASES = /look into that|billing issue|Support Team|Stone AIO Te
 describe('Copilot truthfulness (Phase 0)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    (db.inboxConversation.findUnique as any).mockResolvedValue({
-      id: 'conv-inbox-1',
-      workspaceId: 'ws-test',
-      inboxContact: { name: 'Jane' },
-      messages: [
-        { senderType: 'customer', content: 'Hi, I need help with my order.' },
-        { senderType: 'agent', content: 'Of course — what seems to be the problem?' },
-      ],
-    });
     (db.conversation.findUnique as any).mockResolvedValue({
       id: 'conv-1',
       workspaceId: 'ws-test',
@@ -65,23 +52,6 @@ describe('Copilot truthfulness (Phase 0)', () => {
         { sender: 'Support', direction: 'outbound', body: 'Of course — what seems to be the problem?' },
       ],
     });
-  });
-
-  it('inbox copilot draft fails honestly without a key, with no mock text', async () => {
-    const err = await copilotService.generateDraftReply('conv-inbox-1', 'ws-test').catch((e) => e);
-    expect(err.message).toMatch('not configured');
-    expect(err.message).not.toMatch(OLD_MOCK_PHRASES);
-  });
-
-  it('inbox copilot summary + action items fail honestly without a key', async () => {
-    for (const fn of [
-      () => copilotService.summarizeConversation('conv-inbox-1', 'ws-test'),
-      () => copilotService.extractActionItems('conv-inbox-1', 'ws-test'),
-    ]) {
-      const err = await fn().catch((e) => e);
-      expect(err.message).toMatch('not configured');
-      expect(err.message).not.toMatch(OLD_MOCK_PHRASES);
-    }
   });
 
   it('conversations copilot draft/summary/action-items fail honestly without a key', async () => {
@@ -97,7 +67,6 @@ describe('Copilot truthfulness (Phase 0)', () => {
   });
 
   it('workspace guard still fires before any AI call', async () => {
-    await expect(copilotService.generateDraftReply('conv-inbox-1', 'ws-other')).rejects.toThrow('Unauthorized');
     await expect(conversationCopilotService.generateDraftReply('conv-1', 'ws-other')).rejects.toThrow('Unauthorized');
   });
 });

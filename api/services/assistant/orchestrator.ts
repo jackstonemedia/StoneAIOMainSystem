@@ -18,7 +18,7 @@ import {
   budgetExhaustedMessage,
   budgetWarningMessage,
   type BudgetCheck,
-} from '../agent/metering.js';
+} from './metering.js';
 import type { Response } from 'express';
 
 export interface OrchestratorRunOptions {

@@ -32,7 +32,7 @@ import {
   recordUsage,
   extractUsage,
   type TokenUsage,
-} from '../agent/metering.js';
+} from '../assistant/metering.js';
 
 export class DraftError extends Error {
   status: number;

@@ -147,12 +147,14 @@ describe('global search', () => {
 
 describe('server.ts mounts', () => {
   const server = readFileSync(path.join(process.cwd(), 'server.ts'), 'utf8');
-  it('copilot is mounted unconditionally (not behind legacyAi) before the legacy chat router', () => {
+  it('copilot is mounted unconditionally and legacy AI routers are gone (Step 4.4)', () => {
     const mount = server.indexOf("app.use('/api/conversations/copilot'");
     expect(mount).toBeGreaterThan(-1);
-    expect(server.slice(Math.max(0, mount - 200), mount)).not.toContain('FEATURES.legacyAi) app.use(\'/api/conversations/copilot\'');
-    const legacyChat = server.indexOf("app.use('/api/conversations',");
-    if (legacyChat > -1) expect(mount).toBeLessThan(legacyChat);
+    expect(server).not.toContain('FEATURE_LEGACY_AI');
+    expect(server).not.toContain('legacyAi');
+    for (const gone of ["app.use('/api/ai'", "app.use('/api/workflow-ai'", "app.use('/api/inbox/copilot'", "app.use('/api/conversations',"]) {
+      expect(server).not.toContain(gone);
+    }
   });
   it('search is mounted', () => {
     expect(server).toContain("app.use('/api/search', searchRouter)");

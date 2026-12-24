@@ -1,7 +1,7 @@
 /**
  * Token usage helpers — shared by the API metering layer and the AI engine.
  *
- * Lives in packages/ai (not api/services/agent/metering.ts) so the engine
+ * Lives in packages/ai (not api/services/assistant/metering.ts) so the engine
  * can compute a call's usage without importing the API layer: the engine
  * talks to the Qwen endpoint, and the metering layer re-exports
  * these (see metering.ts) so every existing import keeps working.

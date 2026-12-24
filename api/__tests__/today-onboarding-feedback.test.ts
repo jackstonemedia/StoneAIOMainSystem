@@ -4,8 +4,7 @@
  * Pins: true awaiting-reply count across both conversation stores (not
  * capped at 5), timezone day boundary, cancelled appointments excluded,
  * deals with an open task excluded, per-section error isolation (one
- * failure never zeros the rest), approvals true total with legacy
- * AIAction excluded while the legacy flag is off, onboarding type/progress
+ * failure never zeros the rest), approvals true total, onboarding type/progress
  * persistence, honest skip ≠ complete, save failure ≠ complete, settings
  * workspace error honesty + validated type + seeded stage flags, and
  * feedback create/list workspace scope.
@@ -15,7 +14,6 @@ import express from 'express';
 import request from 'supertest';
 
 process.env.CHANNEL_ENCRYPTION_KEY = 'ab'.repeat(32);
-delete process.env.FEATURE_LEGACY_AI;
 
 const WS = 'ws_today';
 const NOW = new Date('2026-12-17T06:30:00Z'); // Dec 16, 22:30 in Los Angeles
@@ -32,7 +30,6 @@ const state = vi.hoisted(() => ({
   appointments: [] as any[],
   deals: [] as any[],
   toolCalls: [] as any[],
-  legacyActions: 0,
   captureEvents: [] as any[],
   captureSources: [] as any[],
   automations: [] as any[],
@@ -123,7 +120,6 @@ vi.mock('../../infrastructure/database/client.js', () => ({
           .filter((t) => t.workspaceId === where.workspaceId && t.status === where.status)
           .slice(0, take ?? 100)),
     },
-    aIAction: { count: vi.fn(async () => state.legacyActions) },
     captureEvent: {
       findMany: vi.fn(async ({ where }: any) =>
         state.captureEvents.filter((e) => e.workspaceId === where.workspaceId && e.createdAt >= where.createdAt.gte)),
@@ -234,7 +230,6 @@ function seedToday() {
   state.toolCalls = Array.from({ length: 8 }, (_, i) => ({
     id: `tc_${i}`, workspaceId: WS, status: 'pending', toolName: 'send_email', risk: 'send', createdAt: hoursAgo(i),
   }));
-  state.legacyActions = 3;
   state.captureEvents = [
     { id: 'ce_1', workspaceId: WS, kind: 'form', status: 'accepted', createdAt: hoursAgo(2), contactId: 'ct_1' },
     { id: 'ce_2', workspaceId: WS, kind: 'form', status: 'duplicate', createdAt: hoursAgo(3), contactId: null },
@@ -287,10 +282,9 @@ describe('getTodayQueue', () => {
     expect(s.items.map((d: any) => d.id)).toEqual(['dl_open', 'dl_done_task']);
   });
 
-  it('approvals: true total, legacy AIAction excluded while legacy flag is off', async () => {
+  it('approvals: true total from AssistantToolCall queue', async () => {
     const today = await getTodayQueue(WS, 'America/Los_Angeles', NOW);
     expect(today.sections.approvals.count).toBe(8);
-    expect(today.sections.approvals.legacyCount).toBe(0);
     expect(today.sections.approvals.items).toHaveLength(5);
   });
 

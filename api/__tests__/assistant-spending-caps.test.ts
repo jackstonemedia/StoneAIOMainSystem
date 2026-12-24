@@ -5,7 +5,7 @@ import {
   checkBudget,
   checkAssistantBudget,
   monthKey,
-} from '../services/agent/metering.js';
+} from '../services/assistant/metering.js';
 
 // Spending caps, slice 1: the monthly bridge between the new assistant's
 // daily per-user table and the existing metering path. Each test builds a

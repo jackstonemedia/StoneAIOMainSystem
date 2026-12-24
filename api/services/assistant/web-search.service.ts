@@ -18,7 +18,7 @@
 import {
   checkAndRecordWebSearch,
   webSearchDailyCap,
-} from '../agent/metering.js';
+} from './metering.js';
 
 export const EXA_SEARCH_URL = 'https://api.exa.ai/search';
 /** Exa Lite list price: $4 per 1,000 searches. */

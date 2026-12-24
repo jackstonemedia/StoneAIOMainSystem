@@ -13,7 +13,7 @@ import {
 } from '../services/billing/plans.js';
 import { getActiveGrant, resolveWorkspaceEntitlement } from '../services/billing/entitlement.js';
 import { markGrantConverted } from '../services/billing/access.js';
-import { getUsage, budgetForWorkspace, isTrialingWorkspace, monthKey } from '../services/agent/metering.js';
+import { getUsage, budgetForWorkspace, isTrialingWorkspace, monthKey } from '../services/assistant/metering.js';
 import { notifyBillingProblem } from '../services/notifications/producers.service.js';
 import { createInvoice, sendInvoice, handleCustomerInvoiceStripeEvent, CustomerWorkflowError } from '../services/customer-workflows.service.js';
 import {

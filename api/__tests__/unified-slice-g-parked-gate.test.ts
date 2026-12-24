@@ -97,8 +97,8 @@ describe('parked landing/funnel gate (Slice G)', () => {
     ]) {
       expect(fs.existsSync(path.join(root, gone)), gone).toBe(false);
     }
-    // The live agent services behind the assistant must survive.
-    expect(fs.existsSync(path.join(root, 'api/services/agent/metering.ts'))).toBe(true);
+    // The live metering service behind the assistant must survive (moved out of the deleted legacy agent dir).
+    expect(fs.existsSync(path.join(root, 'api/services/assistant/metering.ts'))).toBe(true);
     const scanDirs = ['src', 'api', 'infrastructure'];
     const offenders: string[] = [];
     const walk = (dir: string) => {

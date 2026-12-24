@@ -1487,7 +1487,7 @@ export function isExpired(draft: DraftState, nowMs: number): boolean {
 /* ── Qwen provider + DB wrapper ─────────────────────────────────────────── */
 
 import { db } from '../../../infrastructure/database/client.js';
-import { checkAssistantBudget, recordUsage, extractUsage } from '../agent/metering.js';
+import { checkAssistantBudget, recordUsage, extractUsage } from '../assistant/metering.js';
 import { getProfile } from './business-profile.service.js';
 
 export class InterviewError extends Error {

@@ -56,7 +56,7 @@ vi.mock('../services/assistant/project-context.service.js', () => ({
   getProjectContextBlock: vi.fn().mockResolvedValue(''),
 }));
 vi.mock('../../infrastructure/database/client.js', () => ({ db: {} }));
-vi.mock('../services/agent/metering.js', () => ({
+vi.mock('../services/assistant/metering.js', () => ({
   checkBudget: vi.fn().mockResolvedValue({ allowed: true, used: 0, budget: 1_000_000 }),
   crossedWarningThreshold: vi.fn().mockReturnValue(false),
   budgetExhaustedMessage: vi.fn().mockReturnValue('budget exhausted'),
