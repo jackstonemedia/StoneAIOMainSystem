@@ -11,8 +11,9 @@ export default function CrmLayout() {
   const { count: unreadCount } = useUnreadNotificationsCount();
 
   // Migrated CRM pages render the shared PageFrame themselves, so the
-  // legacy CRM bar must not double up on those routes. Record/detail,
-  // settings, and bulk-action routes keep this bar until they migrate.
+  // legacy CRM bar must not double up on those routes. Record/detail
+  // (contact/company/opportunity) and bulk-actions migrated 2026-12-23;
+  // only CRM settings routes keep this bar until they migrate.
   const MIGRATED = new Set([
     '/crm/contacts',
     '/crm/opportunities',
@@ -20,8 +21,10 @@ export default function CrmLayout() {
     '/crm/tasks',
     '/crm/documents',
     '/crm/smart-lists',
+    '/crm/bulk-actions',
   ]);
-  if (MIGRATED.has(location.pathname)) {
+  const isRecordPage = /^\/crm\/(contacts|companies|opportunities)\/[^/]+$/.test(location.pathname);
+  if (MIGRATED.has(location.pathname) || isRecordPage) {
     return (
       <div className="flex flex-col h-full w-full text-sm font-sans relative z-0 bg-bg">
         <Outlet />

@@ -39,16 +39,16 @@ async function jsonOrThrow(res: Response) {
 
 const STATUS_STYLES: Record<string, string> = {
   draft: 'text-text-muted border-border',
-  sent: 'text-sky-300 border-sky-400/40',
-  approved: 'text-emerald-300 border-emerald-400/40',
-  paid: 'text-emerald-300 border-emerald-400/40',
-  completed: 'text-emerald-300 border-emerald-400/40',
-  declined: 'text-red-300 border-red-400/40',
-  overdue: 'text-red-300 border-red-400/40',
-  failed: 'text-red-300 border-red-400/40',
-  expired: 'text-amber-300 border-amber-400/40',
-  scheduled: 'text-sky-300 border-sky-400/40',
-  in_progress: 'text-amber-300 border-amber-400/40',
+  sent: 'text-[var(--text-main)] border-sky-400/40',
+  approved: 'text-[var(--ds-success)] border-transparent',
+  paid: 'text-[var(--ds-success)] border-transparent',
+  completed: 'text-[var(--ds-success)] border-transparent',
+  declined: 'text-[var(--ds-danger)] border-transparent',
+  overdue: 'text-[var(--ds-danger)] border-transparent',
+  failed: 'text-[var(--ds-danger)] border-transparent',
+  expired: 'text-[var(--ds-warning)] border-transparent',
+  scheduled: 'text-[var(--text-main)] border-sky-400/40',
+  in_progress: 'text-[var(--ds-warning)] border-transparent',
   cancelled: 'text-text-muted border-border',
   void: 'text-text-muted border-border',
 };
@@ -131,18 +131,18 @@ export default function CustomerWorkflowsPanel({ dealId, dealTitle }: { dealId: 
   };
 
   const busy = act.isPending;
-  const btn = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface border border-border text-[11px] font-semibold text-text-main hover:border-primary disabled:opacity-50 transition-colors';
+  const btn = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface border border-border text-[11px] font-semibold text-text-main hover:border-[var(--primary)] disabled:opacity-50 transition-colors';
 
   return (
     <div className="space-y-4 pt-5 border-t border-border/50 mt-6">
-      <div className="flex items-center gap-2 text-white">
+      <div className="flex items-center gap-2 text-[var(--text-main)]">
         <Wrench className="w-3.5 h-3.5" />
         <span className="text-[13px] font-bold">Estimate, Job &amp; Invoice</span>
         {busy && <Loader2 className="w-3.5 h-3.5 animate-spin text-text-muted" />}
       </div>
       <SalesQuickActions dealId={dealId} />
-      {notice && <p className="text-[11px] text-emerald-300 bg-emerald-400/10 border border-emerald-400/30 rounded-lg px-3 py-2">{notice}</p>}
-      {error && <p className="text-[11px] text-red-300 bg-red-400/10 border border-red-400/30 rounded-lg px-3 py-2">{error}</p>}
+      {notice && <p className="text-[11px] text-[var(--ds-success)] bg-[var(--ds-success-bg)] border border-transparent rounded-lg px-3 py-2">{notice}</p>}
+      {error && <p className="text-[11px] text-[var(--ds-danger)] bg-[var(--ds-danger-bg)] border border-transparent rounded-lg px-3 py-2">{error}</p>}
 
       {/* Estimates */}
       <div className="space-y-2">
@@ -183,7 +183,7 @@ export default function CustomerWorkflowsPanel({ dealId, dealTitle }: { dealId: 
         {estimates.isSuccess && estimates.data.length === 0 && (
           <p className="text-[11px] text-text-muted italic">No estimates yet. A new estimate copies this deal’s line items.</p>
         )}
-        {estimates.isError && <p className="text-[11px] text-red-300">Could not load estimates.</p>}
+        {estimates.isError && <p className="text-[11px] text-[var(--ds-danger)]">Could not load estimates.</p>}
       </div>
 
       {/* Jobs */}
@@ -237,7 +237,7 @@ export default function CustomerWorkflowsPanel({ dealId, dealTitle }: { dealId: 
         {jobs.isSuccess && jobs.data.length === 0 && (
           <p className="text-[11px] text-text-muted italic">No jobs yet. Approving an estimate creates one automatically.</p>
         )}
-        {jobs.isError && <p className="text-[11px] text-red-300">Could not load jobs.</p>}
+        {jobs.isError && <p className="text-[11px] text-[var(--ds-danger)]">Could not load jobs.</p>}
       </div>
 
       {/* Invoices */}
@@ -296,7 +296,7 @@ export default function CustomerWorkflowsPanel({ dealId, dealTitle }: { dealId: 
         {invoices.isSuccess && invoices.data.length === 0 && (
           <p className="text-[11px] text-text-muted italic">No customer invoices yet.</p>
         )}
-        {invoices.isError && <p className="text-[11px] text-red-300">Could not load invoices.</p>}
+        {invoices.isError && <p className="text-[11px] text-[var(--ds-danger)]">Could not load invoices.</p>}
       </div>
     </div>
   );
