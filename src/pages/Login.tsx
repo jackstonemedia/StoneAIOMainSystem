@@ -3,6 +3,7 @@ import { useAuth, useSignIn } from '@clerk/react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Loader2, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import EnterpriseAuthLayout from '../components/layout/EnterpriseAuthLayout';
+import { Button, TextField } from '../components/shared';
 import { postAuthDestination } from '../lib/accessApi';
 import { IS_GOOGLE_SSO_ENABLED } from '../lib/clerkConfig';
 
@@ -128,8 +129,8 @@ export default function Login() {
 
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-[26px] font-bold tracking-tight text-white mb-1.5">Log in</h1>
-          <p className="text-[14px] text-[#737373]">Access your Stone AIO workspace.</p>
+          <h1 className="text-page font-semibold tracking-tight text-[var(--text-main)] mb-1.5">Log in</h1>
+          <p className="text-body-lg text-[var(--text-muted)]">Access your Stone AIO workspace.</p>
         </div>
 
         {/*
@@ -145,127 +146,128 @@ export default function Login() {
         {IS_GOOGLE_SSO_ENABLED && (
           <>
           {/* Google OAuth button */}
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             id="login-google-btn"
             onClick={handleGoogleSignIn}
             disabled={oauthLoading || !isLoaded}
-            className="w-full flex items-center justify-center gap-2.5 h-11 px-4 mb-5 rounded-lg border border-[#2a2a2a] bg-[#141414] hover:bg-[#1e1e1e] text-[14px] font-medium text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            className="w-full h-11 px-4 mb-5 text-body-lg"
           >
             {oauthLoading
-              ? <Loader2 className="w-4 h-4 animate-spin text-white/60" />
+              ? <Loader2 className="w-4 h-4 animate-spin" />
               : <GoogleIcon />
             }
             <span>Continue with Google</span>
-          </button>
+          </Button>
 
           {/* Divider */}
           <div className="flex items-center gap-3 mb-5">
-            <div className="flex-1 h-px bg-[#2a2a2a]" />
-            <span className="text-[11px] uppercase tracking-[0.12em] font-medium text-[#555]">or</span>
-            <div className="flex-1 h-px bg-[#2a2a2a]" />
+            <div className="flex-1 h-px bg-[var(--border)]" />
+            <span className="text-caption uppercase tracking-[0.12em] font-medium text-[var(--text-muted)]">or</span>
+            <div className="flex-1 h-px bg-[var(--border)]" />
           </div>
           </>
         )}
 
         {/* Error alert */}
         {error && (
-          <div className="flex items-start gap-2.5 p-3 mb-5 rounded-lg bg-red-950/40 border border-red-900/50">
-            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-            <p className="text-[13px] text-red-300 leading-snug">{error}</p>
+          <div role="alert" className="flex items-start gap-2.5 p-3 mb-5 rounded-[var(--radius-control)] bg-[var(--ds-danger-bg)]">
+            <AlertCircle className="w-4 h-4 text-[var(--ds-danger)] shrink-0 mt-0.5" />
+            <p className="text-body text-[var(--ds-danger)] leading-snug">{error}</p>
           </div>
         )}
 
         {notice && (
-          <div className="flex items-start gap-2.5 p-3 mb-5 rounded-lg bg-emerald-950/40 border border-emerald-900/50">
-            <p className="text-[13px] text-emerald-300 leading-snug">{notice}</p>
+          <div role="status" className="flex items-start gap-2.5 p-3 mb-5 rounded-[var(--radius-control)] bg-[var(--ds-success-bg)]">
+            <p className="text-body text-[var(--ds-success)] leading-snug">{notice}</p>
           </div>
         )}
 
         {resetMode && resetSent ? (
           <form onSubmit={handleResetSubmit} className="space-y-4">
             <div>
-              <label htmlFor="reset-code" className="block text-[12px] font-medium text-[#888] mb-1.5">Reset code</label>
-              <input id="reset-code" required value={resetCode} onChange={e => setResetCode(e.target.value)} placeholder="Code from your email"
-                className="w-full h-11 px-3.5 rounded-lg bg-[#141414] border border-[#2a2a2a] text-[14px] text-white placeholder-[#444] focus:outline-none focus:border-[#444] transition-colors" />
+              <label htmlFor="reset-code" className="block text-caption font-medium text-[var(--text-muted)] mb-1.5">Reset code</label>
+              <TextField id="reset-code" autoComplete="one-time-code" inputMode="numeric" required value={resetCode} onChange={e => setResetCode(e.target.value)} placeholder="Code from your email"
+                className="h-11 px-3.5 text-body-lg" />
             </div>
             <div>
-              <label htmlFor="new-password" className="block text-[12px] font-medium text-[#888] mb-1.5">New password</label>
-              <input id="new-password" type="password" required value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="••••••••••••"
-                className="w-full h-11 px-3.5 rounded-lg bg-[#141414] border border-[#2a2a2a] text-[14px] text-white placeholder-[#333] focus:outline-none focus:border-[#444] transition-colors" />
+              <label htmlFor="new-password" className="block text-caption font-medium text-[var(--text-muted)] mb-1.5">New password</label>
+              <TextField id="new-password" autoComplete="new-password" type="password" required value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="••••••••••••"
+                className="h-11 px-3.5 text-body-lg" />
             </div>
-            <button type="submit" disabled={loading || !isLoaded}
-              className="w-full h-11 rounded-lg bg-white text-[#0a0a0a] text-[14px] font-semibold hover:bg-[#e5e5e5] disabled:opacity-50 transition-colors flex items-center justify-center">
-              {loading ? <Loader2 className="w-4 h-4 animate-spin text-black/60" /> : 'Reset password and log in'}
-            </button>
-            <button type="button" onClick={() => { setResetMode(false); setResetSent(false); setNotice(''); }}
-              className="w-full text-[13px] text-[#888] hover:text-white transition-colors">Back to log in</button>
+            <Button type="submit" variant="primary" disabled={loading || !isLoaded} className="w-full h-11 text-body-lg">
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Reset password and log in'}
+            </Button>
+            <Button variant="link" onClick={() => { setResetMode(false); setResetSent(false); setNotice(''); }}
+              className="w-full h-11 text-body">Back to log in</Button>
           </form>
         ) : (
         <>
         {/* Email/password form */}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="login-email" className="block text-[12px] font-medium text-[#888] mb-1.5">
+            <label htmlFor="login-email" className="block text-caption font-medium text-[var(--text-muted)] mb-1.5">
               Email address
             </label>
-            <input
-              id="login-email"
+            <TextField
+              id="login-email" autoComplete="email"
               type="email"
               required
               value={email}
               onChange={e => setEmail(e.target.value)}
               placeholder="you@company.com"
-              className="w-full h-11 px-3.5 rounded-lg bg-[#141414] border border-[#2a2a2a] text-[14px] text-white placeholder-[#444] focus:outline-none focus:border-[#444] transition-colors"
+              className="h-11 px-3.5 text-body-lg"
             />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="login-password" className="text-[12px] font-medium text-[#888]">
+              <label htmlFor="login-password" className="text-caption font-medium text-[var(--text-muted)]">
                 Password
               </label>
-              <button type="button" onClick={handleForgotPassword} disabled={loading} className="text-[12px] text-[#666] hover:text-white transition-colors disabled:opacity-50">
+              <Button variant="link" onClick={handleForgotPassword} disabled={loading} className="h-auto px-0 text-caption">
                 Forgot password?
-              </button>
+              </Button>
             </div>
             <div className="relative">
-              <input
-                id="login-password"
+              <TextField
+                id="login-password" autoComplete="current-password"
                 type={showPassword ? 'text' : 'password'}
                 required
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 placeholder="••••••••••••"
-                className="w-full h-11 pl-3.5 pr-10 rounded-lg bg-[#141414] border border-[#2a2a2a] text-[14px] text-white placeholder-[#333] focus:outline-none focus:border-[#444] transition-colors"
+                className="h-11 pl-3.5 pr-10 text-body-lg"
               />
-              <button
-                type="button"
+              <Button
+                variant="link"
+                iconOnly
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#555] hover:text-[#999] transition-colors"
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
+                icon={showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 h-8 w-8 text-[var(--text-muted)] hover:text-[var(--text-main)] hover:no-underline"
+              />
             </div>
           </div>
 
-          <button
+          <Button
+            variant="primary"
             id="login-submit-btn"
             type="submit"
             disabled={loading || !isLoaded}
-            className="w-full h-11 mt-1 rounded-lg bg-white text-[#0a0a0a] text-[14px] font-semibold hover:bg-[#e5e5e5] focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+            className="w-full h-11 mt-1 text-body-lg"
           >
-            {loading ? <Loader2 className="w-4 h-4 animate-spin text-black/60" /> : 'Log in'}
-          </button>
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Log in'}
+          </Button>
         </form>
 
         </>
         )}
 
         {/* Footer */}
-        <p className="mt-6 text-center text-[13px] text-[#555]">
+        <p className="mt-6 text-center text-body text-[var(--text-muted)]">
           Don't have an account?{' '}
-          <Link to="/signup" className="text-white font-medium hover:underline">Sign up</Link>
+          <Link to="/signup" className="text-[var(--text-main)] font-semibold underline-offset-4 hover:underline">Sign up</Link>
         </p>
       </div>
     </EnterpriseAuthLayout>

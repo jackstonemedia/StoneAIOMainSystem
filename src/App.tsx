@@ -158,11 +158,12 @@ function RedirectOpportunityDetail() {
 
 function AppRoutes({ withAuth = false }: { withAuth?: boolean }) {
   return (
+    <ThemeProvider>
     <ErrorBoundary>
       <Suspense fallback={null}>
         <Routes>
           {/* ── Public ─────────────────────────────────────────────────────── */}
-          <Route path="/"           element={<ThemeProvider><Landing /></ThemeProvider>} />
+          <Route path="/"           element={<Landing />} />
           {/* Shareable marketing URLs: pricing/beta are landing sections. */}
           <Route path="/pricing"    element={<Navigate to={{ pathname: '/', hash: '#pricing' }} replace />} />
           <Route path="/beta"       element={<Navigate to={{ pathname: '/', hash: '#beta' }} replace />} />
@@ -394,6 +395,7 @@ function AppRoutes({ withAuth = false }: { withAuth?: boolean }) {
         </Routes>
       </Suspense>
     </ErrorBoundary>
+    </ThemeProvider>
   );
 }
 

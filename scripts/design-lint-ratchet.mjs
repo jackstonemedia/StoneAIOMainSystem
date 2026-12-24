@@ -37,6 +37,22 @@ const ENFORCED = new Set([
   'src/pages/automations/AutomationsTableDetail.tsx',
   'src/pages/automations/AutomationsReleases.tsx',
   'src/pages/automations/WorkflowBuilder.tsx',
+  // Auth / onboarding / customer-public (Builder 7, 2026-12-23)
+  'src/pages/Login.tsx',
+  'src/pages/Signup.tsx',
+  'src/pages/SSOCallback.tsx',
+  'src/pages/Onboarding.tsx',
+  'src/pages/Access.tsx',
+  'src/pages/InviteAccept.tsx',
+  'src/components/layout/EnterpriseAuthLayout.tsx',
+  'src/pages/public/PublicBookingPage.tsx',
+  'src/pages/public/CustomerWorkflowPage.tsx',
+  'src/pages/public/PublicLandingPage.tsx',
+  'src/pages/public/PublicFunnelStep.tsx',
+  'src/pages/public/publicUi.tsx',
+  'src/pages/legal/TermsOfService.tsx',
+  'src/pages/legal/PrivacyPolicy.tsx',
+  'src/components/landing-pages/SectionRenderer.tsx',
 ]);
 
 const RAW = /<(button|input|select|textarea|table)[\s>]/g;

@@ -11,7 +11,7 @@ import { cn } from '../../lib/utils';
  * Hover is the same subtle solid shift for all. Height/
  * radius/type come from the design values in index.css (Step 2.2).
  */
-export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger' | 'link';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -28,6 +28,9 @@ const variantClass: Record<ButtonVariant, string> = {
   secondary: `${NEUTRAL} font-medium`,
   quiet: `${NEUTRAL} font-medium`,
   danger: `${NEUTRAL} font-semibold`,
+  // Inline text action (Forgot password, Back, Skip) — not a filled
+  // button; same text color/weight language, underline on hover.
+  link: 'bg-transparent text-[var(--text-main)] border-transparent font-medium underline-offset-4 hover:underline',
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(

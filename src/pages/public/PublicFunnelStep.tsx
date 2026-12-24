@@ -72,7 +72,7 @@ export default function PublicFunnelStep() {
 
   if (status === 'loading') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-bg text-text-muted">
+      <div className="min-h-screen flex items-center justify-center gap-2 bg-[var(--bg)] text-body-lg text-[var(--text-muted)]">
         <Loader2 className="w-5 h-5 animate-spin" /> Loading…
       </div>
     );
@@ -80,9 +80,9 @@ export default function PublicFunnelStep() {
 
   if (status === 'missing' || !stepData) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-bg text-text-main px-6 text-center">
-        <h1 className="text-2xl font-semibold mb-2">This funnel isn&apos;t available</h1>
-        <p className="text-text-muted">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg)] text-[var(--text-main)] px-4 text-center">
+        <h1 className="text-page font-semibold mb-2">This funnel isn&apos;t available</h1>
+        <p className="text-body-lg text-[var(--text-muted)]">
           It may have been unpublished, or the link may be wrong.
         </p>
       </div>
@@ -91,9 +91,9 @@ export default function PublicFunnelStep() {
 
   if (status === 'error') {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-bg text-text-main px-6 text-center">
-        <h1 className="text-2xl font-semibold mb-2">Something went wrong</h1>
-        <p className="text-text-muted">Please try again in a moment.</p>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg)] text-[var(--text-main)] px-4 text-center">
+        <h1 className="text-page font-semibold mb-2">Something went wrong</h1>
+        <p className="text-body-lg text-[var(--text-muted)]">Please try again in a moment.</p>
       </div>
     );
   }
@@ -127,16 +127,16 @@ export default function PublicFunnelStep() {
   };
 
   return (
-    <div className="min-h-screen bg-bg text-text-main">
-      <div className="max-w-3xl mx-auto px-6 pt-6 text-center">
-        <p className="text-text-muted text-xs">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text-main)]">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 text-center">
+        <p className="text-[var(--text-muted)] text-body">
           {stepData.funnelName} — Step {stepData.stepNumber} of {stepData.totalSteps}
         </p>
         {stepData.offerTitle && (
-          <h1 className="text-2xl font-semibold mt-2">{stepData.offerTitle}</h1>
+          <h1 className="text-page font-semibold mt-2">{stepData.offerTitle}</h1>
         )}
         {stepData.offerBody && (
-          <p className="text-text-muted mt-2 whitespace-pre-wrap">{stepData.offerBody}</p>
+          <p className="text-body-lg text-[var(--text-muted)] leading-relaxed mt-2 whitespace-pre-wrap">{stepData.offerBody}</p>
         )}
       </div>
       <SectionRenderer sections={stepData.page.sectionsJson} onSubmit={submitForm} />

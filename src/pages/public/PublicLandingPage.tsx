@@ -62,7 +62,7 @@ export default function PublicLandingPage() {
 
   if (status === 'loading') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-bg text-text-muted">
+      <div className="min-h-screen flex items-center justify-center gap-2 bg-[var(--bg)] text-body-lg text-[var(--text-muted)]">
         <Loader2 className="w-5 h-5 animate-spin" /> Loading…
       </div>
     );
@@ -70,9 +70,9 @@ export default function PublicLandingPage() {
 
   if (status === 'missing' || !page) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-bg text-text-main px-6 text-center">
-        <h1 className="text-2xl font-semibold mb-2">This page isn&apos;t available</h1>
-        <p className="text-text-muted">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg)] text-[var(--text-main)] px-4 text-center">
+        <h1 className="text-page font-semibold mb-2">This page isn&apos;t available</h1>
+        <p className="text-body-lg text-[var(--text-muted)]">
           It may have been unpublished, or the link may be wrong.
         </p>
       </div>
@@ -81,9 +81,9 @@ export default function PublicLandingPage() {
 
   if (status === 'error') {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-bg text-text-main px-6 text-center">
-        <h1 className="text-2xl font-semibold mb-2">Something went wrong</h1>
-        <p className="text-text-muted">Please try again in a moment.</p>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg)] text-[var(--text-main)] px-4 text-center">
+        <h1 className="text-page font-semibold mb-2">Something went wrong</h1>
+        <p className="text-body-lg text-[var(--text-muted)]">Please try again in a moment.</p>
       </div>
     );
   }
@@ -107,7 +107,7 @@ export default function PublicLandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-bg text-text-main">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text-main)]">
       <SectionRenderer sections={page.sectionsJson} onSubmit={submitForm} />
     </div>
   );

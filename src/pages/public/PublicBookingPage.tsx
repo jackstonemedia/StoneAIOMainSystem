@@ -13,8 +13,6 @@ import {
   Calendar as CalendarIcon,
   Clock,
   User,
-  Mail,
-  Phone,
   CheckCircle2,
   CalendarPlus,
   Download,
@@ -22,8 +20,9 @@ import {
   Loader2,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
 } from 'lucide-react';
+import { Button, TextAreaField, TextField } from '../../components/shared';
+import { publicBtnClass } from './publicUi';
 
 interface BookingInfo {
   workspaceId: string;
@@ -71,6 +70,7 @@ export default function PublicBookingPage() {
   const [slots, setSlots] = useState<string[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [isLoadingSlots, setIsLoadingSlots] = useState<boolean>(false);
+  const [slotsFailed, setSlotsFailed] = useState<boolean>(false);
   const [isLoadingInfo, setIsLoadingInfo] = useState<boolean>(true);
   const [infoFailed, setInfoFailed] = useState<boolean>(false);
 
@@ -88,7 +88,7 @@ export default function PublicBookingPage() {
   useEffect(() => {
     async function fetchInfo() {
       // No slug = no business: honest unavailable, never a generic
-      // "Discovery Session" calendar that cannot actually book.
+      // generic session calendar that cannot actually book.
       if (!slug) {
         setInfoFailed(true);
         setIsLoadingInfo(false);
@@ -119,6 +119,7 @@ export default function PublicBookingPage() {
     let isCancelled = false;
     async function fetchSlots() {
       setIsLoadingSlots(true);
+      setSlotsFailed(false);
       setSelectedSlot(null);
       setErrorMessage(null);
       try {
@@ -132,6 +133,7 @@ export default function PublicBookingPage() {
       } catch {
         if (!isCancelled) {
           setSlots([]);
+          setSlotsFailed(true);
         }
       } finally {
         if (!isCancelled) setIsLoadingSlots(false);
@@ -246,10 +248,10 @@ export default function PublicBookingPage() {
 
   if (isLoadingInfo) {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-[var(--bg)] text-[var(--text-main)] flex items-center justify-center p-4">
         <div className="flex flex-col items-center gap-3">
-          <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-          <p className="text-sm text-slate-400 font-medium">Loading scheduling calendar...</p>
+          <Loader2 className="w-6 h-6 animate-spin text-[var(--text-muted)]" />
+          <p className="text-body-lg text-[var(--text-muted)]">Loading scheduling calendar…</p>
         </div>
       </div>
     );
@@ -258,11 +260,11 @@ export default function PublicBookingPage() {
   // ── Unavailable State (no slug / unknown or disabled booking link) ───────
   if (infoFailed || !bookingInfo) {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 text-center">
-          <AlertCircle className="w-10 h-10 text-slate-500 mx-auto mb-4" />
-          <h1 className="text-lg font-bold text-white mb-2">This booking link is not available</h1>
-          <p className="text-sm text-slate-400 leading-relaxed">
+      <div className="min-h-screen bg-[var(--bg)] text-[var(--text-main)] flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] p-8 text-center">
+          <AlertCircle className="w-8 h-8 text-[var(--text-muted)] mx-auto mb-4" />
+          <h1 className="text-title font-semibold mb-2">This booking link is not available</h1>
+          <p className="text-body-lg text-[var(--text-muted)] leading-relaxed">
             The link may be incomplete, expired, or turned off. Please check
             the link, or ask the business for a fresh booking link.
           </p>
@@ -286,35 +288,34 @@ export default function PublicBookingPage() {
     });
 
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4 selection:bg-blue-600 selection:text-white">
-        <div className="max-w-xl w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 sm:p-10 shadow-2xl relative overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="min-h-screen bg-[var(--bg)] text-[var(--text-main)] flex items-center justify-center p-4">
+        <div className="max-w-xl w-full bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] p-6 sm:p-8 shadow-[var(--shadow-card)]">
           <div className="flex flex-col items-center text-center">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center mb-6 shadow-inner">
-              <CheckCircle2 className="w-10 h-10" />
+            <div className="w-12 h-12 rounded-[var(--radius-panel)] bg-[var(--ds-success-bg)] text-[var(--ds-success)] flex items-center justify-center mb-5">
+              <CheckCircle2 className="w-7 h-7" />
             </div>
 
-            <span className="text-xs uppercase tracking-widest font-bold text-blue-400 mb-2">Booking Confirmed</span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white mb-3">You're on the calendar!</h1>
-            <p className="text-slate-400 text-sm max-w-md mb-8">
+            <span className="text-caption uppercase tracking-widest font-semibold text-[var(--text-muted)] mb-2">Booking confirmed</span>
+            <h1 className="text-page font-semibold mb-2">You're on the calendar</h1>
+            <p className="text-[var(--text-muted)] text-body-lg leading-relaxed max-w-md mb-6">
               {bookingConfirmation.confirmationEmail === 'sent' ? (
-                <>A confirmation email is on its way to <strong className="text-slate-200">{email}</strong>.</>
+                <>A confirmation email is on its way to <strong className="text-[var(--text-main)]">{email}</strong>.</>
               ) : (
-                <>You're booked, <strong className="text-slate-200">{name}</strong>. Add it to your calendar below so you don't miss it.</>
+                <>You're booked, <strong className="text-[var(--text-main)]">{name}</strong>. Add it to your calendar below so you don't miss it.</>
               )}
             </p>
 
-            <div className="w-full bg-slate-950/60 border border-slate-800/80 rounded-2xl p-5 mb-8 text-left space-y-3">
-              <div className="flex items-center gap-3 text-slate-200 text-sm">
-                <CalendarIcon className="w-4 h-4 text-blue-400 shrink-0" />
+            <div className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-[var(--radius-panel)] p-5 mb-6 text-left space-y-3">
+              <div className="flex items-center gap-3 text-body-lg">
+                <CalendarIcon className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                 <span className="font-semibold">{dateFormatted}</span>
               </div>
-              <div className="flex items-center gap-3 text-slate-200 text-sm">
-                <Clock className="w-4 h-4 text-blue-400 shrink-0" />
+              <div className="flex items-center gap-3 text-body-lg">
+                <Clock className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                 <span>{timeFormatted} ({appt.durationMinutes} minutes)</span>
               </div>
-              <div className="flex items-center gap-3 text-slate-200 text-sm">
-                <User className="w-4 h-4 text-blue-400 shrink-0" />
+              <div className="flex items-center gap-3 text-body-lg">
+                <User className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                 <span>{bookingInfo?.workspaceName || 'Your host'}</span>
               </div>
             </div>
@@ -325,18 +326,18 @@ export default function PublicBookingPage() {
                   href={getGoogleCalendarUrl()}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 py-3 px-4 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-semibold border border-slate-700 transition-all hover:scale-[1.01]"
+                  className={publicBtnClass}
                 >
-                  <CalendarPlus className="w-4 h-4 text-blue-400" />
+                  <CalendarPlus className="w-4 h-4" />
                   Add to Google Calendar
                 </a>
                 <a
                   href={getOutlookCalendarUrl()}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 py-3 px-4 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-semibold border border-slate-700 transition-all hover:scale-[1.01]"
+                  className={publicBtnClass}
                 >
-                  <CalendarPlus className="w-4 h-4 text-text-muted" />
+                  <CalendarPlus className="w-4 h-4" />
                   Add to Outlook
                 </a>
               </div>
@@ -345,23 +346,24 @@ export default function PublicBookingPage() {
                 <a
                   href={bookingConfirmation.icsUrl}
                   download
-                  className="flex items-center justify-center gap-2 py-3 px-4 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold shadow-lg shadow-blue-600/20 transition-all hover:scale-[1.01]"
+                  className={`${publicBtnClass} w-full`}
                 >
                   <Download className="w-4 h-4" />
-                  Download .ics Calendar Invite
+                  Download .ics calendar invite
                 </a>
               )}
             </div>
 
-            <button
+            <Button
+              variant="link"
               onClick={() => {
                 setBookingConfirmation(null);
                 setSelectedSlot(null);
               }}
-              className="mt-8 text-xs text-slate-500 hover:text-slate-300 transition-colors"
+              className="mt-6 h-11 px-2 text-body-lg"
             >
-              &larr; Book another session
-            </button>
+              &larr; Book another time
+            </Button>
           </div>
         </div>
       </div>
@@ -370,78 +372,72 @@ export default function PublicBookingPage() {
 
   // ── Scheduling Interface ───────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between p-4 sm:p-6 lg:p-10 selection:bg-blue-600 selection:text-white">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text-main)] flex flex-col justify-between px-4 py-6 sm:p-6 lg:p-10">
       <main className="max-w-5xl mx-auto w-full my-auto">
-        <div className="bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-card)] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
           
           {/* Left Column: Meeting Details & Duration */}
-          <div className="lg:col-span-5 p-6 sm:p-8 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col justify-between bg-slate-900/50">
+          <div className="lg:col-span-5 p-6 sm:p-8 border-b lg:border-b-0 lg:border-r border-[var(--border)] flex flex-col justify-between bg-[var(--sidebar-bg)] text-[var(--sidebar-text-main)]">
             <div>
               <div className="flex items-center gap-2.5 mb-6">
-                <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center font-black text-white text-base shadow-md">
+                <div className="stone-logo w-9 h-9 text-body-lg shrink-0" aria-hidden>
                   {(bookingInfo?.workspaceName || 'B').trim().charAt(0).toUpperCase()}
                 </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white tracking-wide">{bookingInfo?.workspaceName || 'Book a time'}</h3>
-                  <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    Available to book
-                  </div>
-                </div>
+                <h3 className="text-body-lg font-semibold tracking-tight">{bookingInfo?.workspaceName || 'Book a time'}</h3>
               </div>
 
-              <h1 className="text-xl sm:text-2xl font-black text-white mb-2 leading-tight">
-                {bookingInfo?.bookingTitle || 'Discovery Session'}
+              <h1 className="text-page font-semibold mb-2 leading-tight">
+                {bookingInfo?.bookingTitle || 'Book a time'}
               </h1>
-              <p className="text-slate-400 text-xs sm:text-sm leading-relaxed mb-6">
-                {bookingInfo?.bookingDescription || 'Choose a time below to connect with our team.'}
-              </p>
+              {bookingInfo?.bookingDescription && (
+                <p className="text-[var(--sidebar-text-muted)] text-body-lg leading-relaxed mb-6">
+                  {bookingInfo.bookingDescription}
+                </p>
+              )}
 
               {/* Duration Selector */}
               <div className="space-y-2 mb-6">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Meeting Length
-                </label>
+                <span className="block text-caption font-semibold text-[var(--sidebar-text-muted)]">Meeting length</span>
                 <div className="grid grid-cols-4 gap-2">
                   {(bookingInfo?.availableDurations || [15, 30, 45, 60]).map((dur) => (
-                    <button
+                    <Button
                       key={dur}
-                      type="button"
+                      variant="secondary"
+                      aria-pressed={selectedDuration === dur}
                       onClick={() => setSelectedDuration(dur)}
-                      className={`py-2 px-1 text-center rounded-xl text-xs font-bold border transition-all ${
-                        selectedDuration === dur
-                          ? 'bg-blue-600 border-blue-500 text-white shadow-md shadow-blue-600/30'
-                          : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                      className={`h-11 px-1 text-body-lg ${
+                        selectedDuration === dur ? 'font-semibold outline-2 outline-[var(--text-muted)]' : ''
                       }`}
                     >
                       {dur}m
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
 
-              <div className="space-y-3 pt-4 border-t border-slate-800/80 text-xs text-slate-400">
+              <div className="space-y-2.5 pt-4 border-t border-[var(--border)] text-body-lg text-[var(--sidebar-text-muted)]">
                 <div className="flex items-center gap-2.5">
-                  <Clock className="w-4 h-4 text-blue-400" />
-                  <span>{selectedDuration} Minutes Strategy Call</span>
+                  <Clock className="w-4 h-4 shrink-0" />
+                  <span>{selectedDuration} minutes</span>
                 </div>
-                <div className="flex items-center gap-2.5">
-                  <Sparkles className="w-4 h-4 text-text-muted" />
-                  <span>Video Conference Details Provided Upon Booking</span>
-                </div>
+                {bookingInfo?.timezone && (
+                  <div className="flex items-center gap-2.5">
+                    <CalendarIcon className="w-4 h-4 shrink-0" />
+                    <span>Times in {bookingInfo.timezone.replace(/_/g, ' ')}</span>
+                  </div>
+                )}
               </div>
             </div>
 
-            <div className="pt-8 text-[11px] text-slate-500 flex items-center justify-between">
+            <div className="pt-8 text-body text-[var(--sidebar-text-muted)]">
               <span>{bookingInfo?.workspaceName || ''}</span>
-              <span>{bookingInfo?.timezone ? `Times in ${bookingInfo.timezone.replace(/_/g, ' ')}` : ''}</span>
             </div>
           </div>
 
           {/* Right Column: Date Picker, Slots, and Guest Form */}
           <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between">
             {errorMessage && (
-              <div className="mb-6 p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-2.5 animate-in fade-in">
+              <div role="alert" className="mb-6 p-3.5 rounded-[var(--radius-control)] bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] text-body-lg flex items-center gap-2.5">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{errorMessage}</span>
               </div>
@@ -451,36 +447,39 @@ export default function PublicBookingPage() {
               <div className="space-y-6">
                 {/* Month header & navigation */}
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-                    <CalendarIcon className="w-4 h-4 text-blue-400" />
+                  <h2 className="text-title font-semibold flex items-center gap-2">
+                    <CalendarIcon className="w-4 h-4 text-[var(--text-muted)]" />
                     {monthNames[month]} {year}
                   </h2>
-                  <div className="flex items-center gap-1 bg-slate-950 rounded-xl p-1 border border-slate-800">
-                    <button
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      variant="secondary"
+                      iconOnly
+                      aria-label="Previous month"
+                      disabled={year === new Date().getFullYear() && month <= new Date().getMonth()}
                       onClick={prevMonth}
-                      className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
-                      title="Previous Month"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
-                    <button
+                      icon={<ChevronLeft className="w-4 h-4" />}
+                      className="h-10 w-10"
+                    />
+                    <Button
+                      variant="secondary"
+                      iconOnly
+                      aria-label="Next month"
                       onClick={nextMonth}
-                      className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
-                      title="Next Month"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
+                      icon={<ChevronRight className="w-4 h-4" />}
+                      className="h-10 w-10"
+                    />
                   </div>
                 </div>
 
                 {/* Day grid */}
                 <div>
-                  <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-500 mb-2 uppercase">
+                  <div className="grid grid-cols-7 gap-1 text-center text-caption font-semibold text-[var(--text-muted)] mb-2">
                     <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
                   </div>
                   <div className="grid grid-cols-7 gap-1.5">
                     {Array.from({ length: firstDay }).map((_, i) => (
-                      <div key={`empty-${i}`} className="h-9" />
+                      <div key={`empty-${i}`} className="h-10" />
                     ))}
                     {Array.from({ length: daysInMonth }).map((_, i) => {
                       const dayNumber = i + 1;
@@ -491,59 +490,64 @@ export default function PublicBookingPage() {
                       const isSelected = selectedDate === dateStr;
 
                       return (
-                        <button
+                        <Button
                           key={dayNumber}
-                          type="button"
+                          variant="secondary"
                           disabled={isPast}
+                          aria-pressed={isSelected}
+                          aria-label={dayDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
                           onClick={() => setSelectedDate(dateStr)}
-                          className={`h-9 rounded-xl text-xs font-semibold flex items-center justify-center transition-all ${
+                          className={`h-10 px-0 text-body-lg ${
                             isSelected
-                              ? 'bg-blue-600 text-white font-bold shadow-md shadow-blue-600/30 ring-2 ring-blue-400'
-                              : isPast
-                              ? 'text-slate-600 cursor-not-allowed opacity-40'
-                              : 'text-slate-300 hover:bg-slate-800 hover:text-white bg-slate-950/40'
+                              ? 'font-semibold outline-2 outline-[var(--text-muted)]'
+                              : 'bg-transparent text-[var(--text-main)] hover:bg-[var(--surface-hover)]'
                           }`}
                         >
                           {dayNumber}
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>
                 </div>
 
                 {/* Available Slots */}
-                <div className="pt-4 border-t border-slate-800/80">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-bold text-slate-300">
-                      Available Slots for {new Date(selectedDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                <div className="pt-4 border-t border-[var(--border)]">
+                  <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between mb-3">
+                    <span className="text-body-lg font-semibold">
+                      Available times for {new Date(selectedDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                     </span>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-body text-[var(--text-muted)]">
                       {slots.length} available{bookingInfo?.timezone ? ` · ${bookingInfo.timezone.replace(/_/g, ' ')}` : ''}
                     </span>
                   </div>
 
                   {isLoadingSlots ? (
                     <div className="flex items-center justify-center py-10">
-                      <Loader2 className="w-5 h-5 animate-spin text-blue-500" />
+                      <Loader2 className="w-5 h-5 animate-spin text-[var(--text-muted)]" />
+                    </div>
+                  ) : slotsFailed ? (
+                    <div role="alert" className="text-center py-8 bg-[var(--bg)] rounded-[var(--radius-panel)] border border-[var(--border)] p-4">
+                      <p className="text-body-lg font-medium">Available times could not be loaded.</p>
+                      <p className="text-body text-[var(--text-muted)] mt-1">Pick another day, or reload this page to try again.</p>
                     </div>
                   ) : slots.length === 0 ? (
-                    <div className="text-center py-8 bg-slate-950/40 rounded-2xl border border-slate-800/60 p-4">
-                      <CalendarIcon className="w-8 h-8 text-slate-600 mx-auto mb-2 opacity-50" />
-                      <p className="text-xs text-slate-400 font-medium">No open slots on this date.</p>
-                      <p className="text-[11px] text-slate-500 mt-1">Please select another day on the calendar.</p>
+                    <div className="text-center py-8 bg-[var(--bg)] rounded-[var(--radius-panel)] border border-[var(--border)] p-4">
+                      <CalendarIcon className="w-7 h-7 text-[var(--text-muted)] mx-auto mb-2" />
+                      <p className="text-body-lg font-medium">No open slots on this date.</p>
+                      <p className="text-body text-[var(--text-muted)] mt-1">Please select another day on the calendar.</p>
                     </div>
                   ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-1">
                       {slots.map((slot) => (
-                        <button
+                        <Button
                           key={slot}
-                          type="button"
+                          variant="secondary"
                           onClick={() => setSelectedSlot(slot)}
-                          className="py-2.5 px-3 rounded-xl text-xs font-semibold bg-slate-950 border border-slate-800 hover:border-blue-500 hover:text-blue-400 transition-all text-slate-300 flex items-center justify-center gap-1.5 group"
+                          className="h-11 px-3 text-body-lg"
                         >
-                          <Clock className="w-3.5 h-3.5 text-slate-500 group-hover:text-blue-400 transition-colors" />
+                          <Clock className="w-4 h-4" />
                           {formatSlotDisplay(slot)}
-                        </button>
+                        </Button>
                       ))}
                     </div>
                   )}
@@ -551,100 +555,93 @@ export default function PublicBookingPage() {
               </div>
             ) : (
               /* Contact details step once slot is selected */
-              <form onSubmit={handleBookingSubmit} className="space-y-4 animate-in fade-in duration-150">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-                  <button
-                    type="button"
+              <form onSubmit={handleBookingSubmit} className="space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
+                  <Button
+                    variant="link"
                     onClick={() => setSelectedSlot(null)}
-                    className="text-xs text-blue-400 hover:underline flex items-center gap-1 font-medium"
+                    className="h-11 px-0 text-body-lg"
                   >
-                    &larr; Change time slot
-                  </button>
-                  <div className="text-right text-xs">
-                    <span className="text-slate-400">Selected: </span>
-                    <strong className="text-white">
+                    &larr; Change time
+                  </Button>
+                  <div className="text-right text-body-lg">
+                    <span className="text-[var(--text-muted)]">Selected: </span>
+                    <strong className="text-[var(--text-main)]">
                       {new Date(selectedDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at {formatSlotDisplay(selectedSlot)}
                     </strong>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                    Your Full Name <span className="text-rose-400">*</span>
+                  <label className="block text-caption font-semibold text-[var(--text-muted)] mb-1.5">
+                    Your full name <span className="text-[var(--ds-danger)]">*</span>
                   </label>
-                  <div className="relative">
-                    <User className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
+                  <TextField
                       type="text"
                       required
-                      placeholder="Jane Doe"
+                      placeholder="Jane Doe" autoComplete="name" aria-label="Your full name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-3 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+                      className="h-11 px-3.5 text-body-lg"
                     />
-                  </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                    Work Email <span className="text-rose-400">*</span>
+                  <label className="block text-caption font-semibold text-[var(--text-muted)] mb-1.5">
+                    Work email <span className="text-[var(--ds-danger)]">*</span>
                   </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
+                  <TextField
                       type="email"
                       required
-                      placeholder="jane@company.com"
+                      placeholder="jane@company.com" autoComplete="email" aria-label="Work email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-3 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+                      className="h-11 px-3.5 text-body-lg"
                     />
-                  </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                    Phone Number (Optional)
+                  <label className="block text-caption font-semibold text-[var(--text-muted)] mb-1.5">
+                    Phone number (optional)
                   </label>
-                  <div className="relative">
-                    <Phone className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
+                  <TextField
                       type="tel"
-                      placeholder="+1 (555) 000-0000"
+                      placeholder="+1 (555) 000-0000" autoComplete="tel" aria-label="Phone number (optional)"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-3 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+                      className="h-11 px-3.5 text-body-lg"
                     />
-                  </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                  <label className="block text-caption font-semibold text-[var(--text-muted)] mb-1.5">
                     What would you like to discuss?
                   </label>
-                  <textarea
-                    rows={2}
-                    placeholder="Briefly tell us about your project or questions..."
+                  <TextAreaField
+                    rows={3}
+                    placeholder="Briefly tell us about your project or questions…"
+                    aria-label="What would you like to discuss?"
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+                    className="px-3.5 py-2.5 text-body-lg"
                   />
                 </div>
 
-                <button
+                <Button
                   type="submit"
+                  variant="primary"
                   disabled={isSubmitting}
-                  className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-blue-600/25 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="w-full h-11 px-4 text-body-lg"
                 >
                   {isSubmitting ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      Reserving Your Session...
+                      Reserving your time…
                     </>
                   ) : (
-                    'Confirm Booking'
+                    'Confirm booking'
                   )}
-                </button>
+                </Button>
               </form>
             )}
           </div>
