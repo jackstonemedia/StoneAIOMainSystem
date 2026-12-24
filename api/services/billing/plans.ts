@@ -15,13 +15,19 @@ export interface PlanConfig {
   creditsLimit: number;
   /** Monthly agent token budget (Phase 5 metering). */
   tokenBudget: number;
+  /** Web searches (Exa) per workspace per UTC day. Tiered so search
+   *  cost stays a small fraction of the plan price (Stream 4,
+   *  2026-12-23): at ~$0.004/search the worst case is ~$0.60/mo on
+   *  Free and ~12-13% of price on paid tiers. Complete keeps the
+   *  previous flat 100/day. */
+  webSearchDailyCap: number;
 }
 
 export const PLAN_CONFIGS: Record<CanonicalPlan, PlanConfig> = {
-  free: { name: 'Free Plan', amount: 0, creditsLimit: 500, tokenBudget: 100_000 },
-  basic: { name: 'Basic Plan', amount: 1900, creditsLimit: 5000, tokenBudget: 500_000 },
-  plus: { name: 'Plus Plan', amount: 4900, creditsLimit: 25000, tokenBudget: 2_500_000 },
-  complete: { name: 'Complete Plan', amount: 9900, creditsLimit: 100000, tokenBudget: 10_000_000 },
+  free: { name: 'Free Plan', amount: 0, creditsLimit: 500, tokenBudget: 100_000, webSearchDailyCap: 5 },
+  basic: { name: 'Basic Plan', amount: 1900, creditsLimit: 5000, tokenBudget: 500_000, webSearchDailyCap: 20 },
+  plus: { name: 'Plus Plan', amount: 4900, creditsLimit: 25000, tokenBudget: 2_500_000, webSearchDailyCap: 50 },
+  complete: { name: 'Complete Plan', amount: 9900, creditsLimit: 100000, tokenBudget: 10_000_000, webSearchDailyCap: 100 },
 };
 
 /** Legacy plan strings → canonical. Unknown strings fall back to free. */
@@ -77,6 +83,11 @@ export const EMAIL_AND_AUTOMATION_PLAN: CanonicalPlan = 'plus';
 export const ACCESS_GRANT_FEATURE_PLAN: CanonicalPlan = 'complete';
 export const ACCESS_GRANT_DURATION_DAYS = 30;
 export const ACCESS_GRANT_AI_TOKEN_CAP = 2_500_000;
+/** While a beta grant is active its web-search cap follows the bounded
+ *  (Plus-level) budget, not the Complete feature level — the same rule
+ *  as ACCESS_GRANT_AI_TOKEN_CAP. A paid plan above Plus keeps its
+ *  higher paid cap (metering takes the max). */
+export const ACCESS_GRANT_WEB_SEARCH_PLAN: CanonicalPlan = 'plus';
 
 export function meetsPlan(plan: string | null | undefined, required: CanonicalPlan): boolean {
   return planRank(plan) >= PLAN_RANKS[required];
