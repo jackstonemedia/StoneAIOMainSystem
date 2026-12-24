@@ -158,7 +158,28 @@ export function StatCard({
   );
 }
 
-/** Tag — fully round neutral grey pill (Jack 2026-12-23: no colored tags). */
+/**
+ * Tag palette (Jack 2026-12-23): exact Pastel Dream + Nordic Minimal
+ * hexes (mirrored as --ds-tag-* tokens in index.css), applied as a
+ * translucent highlight — background is the exact palette color at
+ * --ds-tag-alpha (38% dark/inbox, 85% light), never a solid fill, no
+ * outline. Color is deterministic per tag name (stable hash), so the
+ * same tag is the same color everywhere. Selected (tag picker) =
+ * stronger alpha + semibold, aria-pressed on the button.
+ */
+export const TAG_PALETTE = [
+  '#FFE4E1', '#FFD1DC', '#FFF6D7', '#D1F0E0', '#D6E4FF', // Pastel Dream
+  '#F1F5F9', '#E2E8F0', '#CBD5E1', '#EAF2F8', '#F8FAFC', // Nordic Minimal
+] as const;
+
+export function tagColorFor(name: string): string {
+  const key = name.trim().toLowerCase();
+  let hash = 5381;
+  for (let i = 0; i < key.length; i++) hash = ((hash << 5) + hash + key.charCodeAt(i)) >>> 0;
+  return TAG_PALETTE[hash % TAG_PALETTE.length];
+}
+
+/** Tag — fully round pill, translucent palette highlight. */
 export function Tag({
   children,
   tone = 'neutral',
@@ -171,26 +192,33 @@ export function Tag({
   children: ReactNode;
   tone?: 'neutral' | 'success' | 'warning' | 'danger';
   onClick?: () => void;
-  /** Chosen in a tag picker: darker neutral fill + semibold. */
+  /** Chosen in a tag picker: stronger highlight alpha + semibold. */
   selected?: boolean;
   onRemove?: () => void;
   removeLabel?: string;
   title?: string;
 }) {
+  const paletteHex = typeof children === 'string' ? tagColorFor(children) : TAG_PALETTE[0];
   const toneClass = {
-    neutral: selected
-      ? 'bg-[var(--border)] text-[var(--text-main)] border-[var(--border)] font-semibold'
-      : 'bg-[var(--surface-hover)] text-[var(--text-muted)] border-[var(--border)]',
-    success: 'bg-[var(--ds-success-bg)] text-[var(--ds-success)] border-[color-mix(in_srgb,var(--ds-success)_35%,transparent)]',
-    warning: 'bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] border-[color-mix(in_srgb,var(--ds-warning)_35%,transparent)]',
-    danger: 'bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] border-[color-mix(in_srgb,var(--ds-danger)_35%,transparent)]',
+    neutral: `text-[var(--text-main)] border-transparent ${selected ? 'font-semibold' : ''}`,
+    success: 'bg-[var(--ds-success-bg)] text-[var(--ds-success)] border-transparent',
+    warning: 'bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] border-transparent',
+    danger: 'bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] border-transparent',
   }[tone];
   const cls = cn(
     'inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-caption font-medium whitespace-nowrap',
     toneClass,
   );
+  const style =
+    tone === 'neutral'
+      ? {
+          backgroundColor: selected
+            ? `color-mix(in srgb, ${paletteHex} calc(var(--ds-tag-alpha) + 25%), transparent)`
+            : `color-mix(in srgb, ${paletteHex} var(--ds-tag-alpha), transparent)`,
+        }
+      : undefined;
   return (
-    <span title={title} className={cls}>
+    <span title={title} className={cls} style={style} data-tag-color={tone === 'neutral' ? paletteHex : undefined}>
       {onClick ? (
         <button
           type="button"
