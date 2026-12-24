@@ -39,46 +39,66 @@ export interface MergeTagContext {
     first_name?: string | null;
     last_name?: string | null;
     email?: string | null;
+    phone?: string | null;
     custom?: Record<string, string | number | boolean | null | undefined>;
   };
+  /** Recipient's company/business name ({{business_name}} / {{company}}). */
+  businessName?: string | null;
   unsubscribeUrl?: string;
   mailingAddress?: string;
 }
 
 // ── Merge tag resolution ──────────────────────────────────────────────────────
 
-/**
- * Resolves all merge tags in a string against the given context.
- * Syntax: {{contact.first_name}} or {{contact.first_name | fallback:"there"}}
- */
-export function resolveMergeTags(text: string, ctx: MergeTagContext): string {
-  if (!text) return text;
+function mergeTagValue(
+  tagPath: string,
+  ctx: MergeTagContext,
+): { known: boolean; value: string | number | boolean | null | undefined } {
+  const cleanTag = tagPath.replace(/^contact\./, '');
+  const fullName = [ctx.contact.first_name, ctx.contact.last_name].filter(Boolean).join(' ');
+  switch (cleanTag) {
+    case 'first_name':
+    case 'firstName':
+      return { known: true, value: ctx.contact.first_name };
+    case 'last_name':
+    case 'lastName':
+      return { known: true, value: ctx.contact.last_name };
+    case 'name':
+    case 'full_name':
+    case 'fullName':
+      // The RECIPIENT's name — never use this as a sign-off (item 1.9).
+      return { known: true, value: fullName || null };
+    case 'email':
+      return { known: true, value: ctx.contact.email };
+    case 'phone':
+      return { known: true, value: ctx.contact.phone };
+    case 'business_name':
+    case 'businessName':
+    case 'company':
+      return { known: true, value: ctx.businessName };
+    case 'unsubscribe':
+    case 'unsubscribe_url':
+    case 'unsubscribe_link':
+      return { known: true, value: ctx.unsubscribeUrl };
+    default:
+      if (tagPath.startsWith('contact.custom.')) {
+        const key = tagPath.slice('contact.custom.'.length);
+        return { known: true, value: ctx.contact.custom?.[key] };
+      }
+      return { known: false, value: undefined };
+  }
+}
 
-  return text.replace(/\{\{([^}]+)\}\}/g, (_match, raw) => {
+function resolveTags(text: string, ctx: MergeTagContext, unknown: 'blank' | 'keep'): string {
+  if (!text) return text;
+  return text.replace(/\{\{([^}]+)\}\}/g, (match, raw) => {
     const parts = raw.split('|');
     const tagPath = parts[0].trim(); // e.g. "contact.first_name"
     const fallbackStr = parts[1]?.trim(); // e.g. 'fallback:"there"'
-
-    // Resolve tag value (supports contact.first_name, first_name, etc.)
-    let value: string | number | boolean | null | undefined;
-    const cleanTag = tagPath.replace(/^contact\./, '');
-    if (cleanTag === 'first_name' || cleanTag === 'firstName') {
-      value = ctx.contact.first_name;
-    } else if (cleanTag === 'last_name' || cleanTag === 'lastName') {
-      value = ctx.contact.last_name;
-    } else if (cleanTag === 'email') {
-      value = ctx.contact.email;
-    } else if (tagPath.startsWith('contact.custom.')) {
-      const key = tagPath.slice('contact.custom.'.length);
-      value = ctx.contact.custom?.[key];
-    } else {
-      value = undefined;
-    }
-
-    // Resolve fallback
+    const { known, value } = mergeTagValue(tagPath, ctx);
+    if (!known) return unknown === 'keep' ? match : '';
     if (value == null || value === '') {
       if (fallbackStr) {
-        // Extract quoted fallback value: fallback:"there" → "there"
         const fallbackMatch = fallbackStr.match(/^fallback:\s*"([^"]*)"/) ||
                               fallbackStr.match(/^fallback:\s*'([^']*)'/) ||
                               fallbackStr.match(/^fallback:\s*(\S+)/);
@@ -86,9 +106,27 @@ export function resolveMergeTags(text: string, ctx: MergeTagContext): string {
       }
       return '';
     }
-
     return String(value);
   });
+}
+
+/**
+ * Resolves all merge tags in a string against the given context.
+ * Syntax: {{contact.first_name}} or {{contact.first_name | fallback:"there"}}
+ * Unknown tags render empty (MJML/compiler contract).
+ */
+export function resolveMergeTags(text: string, ctx: MergeTagContext): string {
+  return resolveTags(text, ctx, 'blank');
+}
+
+/**
+ * Sender/preview/test placeholder replacement (item 1.8): resolves the same
+ * known tags — including {{contact.first_name | fallback:"there"}} — but
+ * leaves unknown tags untouched so user-authored placeholders are never
+ * silently deleted from a campaign body.
+ */
+export function replaceEmailPlaceholders(text: string, ctx: MergeTagContext): string {
+  return resolveTags(text, ctx, 'keep');
 }
 
 // ── Block → MJML converters ───────────────────────────────────────────────────
@@ -270,6 +308,7 @@ export function compileBlockJsonToHtml(
     ${resolvedBody}
     <div class="footer">
       <p>Sent via Stone AIO</p>
+      ${mergeTagContext.mailingAddress ? `<p>${mergeTagContext.mailingAddress}</p>` : ''}
       <p><a href="${unsubUrl}">Unsubscribe from future emails</a></p>
     </div>
   </div>

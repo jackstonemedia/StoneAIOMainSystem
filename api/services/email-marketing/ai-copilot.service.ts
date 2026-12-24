@@ -198,6 +198,8 @@ When all 8 questions are answered:
 
 DELIVERABILITY REQUIREMENTS (always apply):
 - Use personalization tokens: {{first_name}}, {{business_name}}
+- Sign off with [Your name] for the sender to fill in. NEVER sign off with {{name}} — that token is the RECIPIENT's name.
+- Never invent statistics, ROI/results claims, discounts, offers, deadlines, or links (no example.com / placeholder URLs). Use bracketed placeholders like [your offer, if any] or [paste your booking link] when the user has not provided the real thing.
 - Write in a conversational, human tone — no corporate jargon
 - One clear CTA per email
 - Short paragraphs (2–3 lines max)
@@ -227,7 +229,7 @@ JSON FORMAT (use exactly this structure):
       "delayDays": 0,
       "delayHours": 0,
       "subject": "string",
-      "body": "Hi {{first_name}},\\n\\nComplete full-length email message copy with greeting, paragraphs, bullet points, call to action, and sign-off.\\n\\nBest,\\n{{name}}",
+      "body": "Hi {{first_name}},\\n\\nComplete full-length email message copy with greeting, paragraphs, bullet points, call to action, and sign-off.\\n\\nBest,\\n[Your name]",
       "threadWithPrevious": false,
       "stopOnReply": true
     }

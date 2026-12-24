@@ -11,6 +11,7 @@ const fakeDb = vi.hoisted(() => {
   const appointments: any[] = [];
   const stages: any[] = [];
   const emailEvents: any[] = [];
+  const businessProfiles: any[] = [{ id: 'bp1', workspaceId: 'ws1', businessName: 'Bright Plumbing', physicalAddress: '1 Main St, Austin, TX 78701' }];
   const contactEvents: any[] = [];
   let seq = 0;
   const nextId = () => `id-${++seq}`;
@@ -69,8 +70,9 @@ const fakeDb = vi.hoisted(() => {
     contactEvent: table(contactEvents),
     campaignRecipient: { findMany: async () => [], update: async () => ({}) },
     suppressionEntry: { findFirst: async () => null },
+    businessProfile: { findUnique: async ({ where }: any) => businessProfiles.find((b) => b.workspaceId === where.workspaceId) ?? null },
   };
-  return { db, workspaces, automations, enrollments, contacts, appointments, stages, emailEvents, contactEvents };
+  return { db, workspaces, automations, enrollments, contacts, appointments, stages, emailEvents, contactEvents, businessProfiles };
 });
 
 vi.mock('../../infrastructure/database/client.js', () => ({ db: fakeDb.db }));
@@ -138,6 +140,8 @@ beforeEach(() => {
   mailCtl.mailbox = { id: 'mb1', provider: 'gmail', email: 'owner@example.com' };
   mailCtl.capacity = { activeMailboxes: 1, remainingToday: 100, connectedMailboxes: 1, totalDailyLimit: 100, sentToday: 0, mailboxes: [] };
   gmailCtl.calls.splice(0);
+  fakeDb.businessProfiles.splice(0, fakeDb.businessProfiles.length,
+    { id: 'bp1', workspaceId: 'ws1', businessName: 'Bright Plumbing', physicalAddress: '1 Main St, Austin, TX 78701' });
   vi.clearAllMocks();
 });
 
@@ -314,6 +318,15 @@ describe('preview + send-test', () => {
     expect(gmailCtl.calls).toHaveLength(1);
     expect(gmailCtl.calls[0][1]).toBe('owner@example.com');
     expect(gmailCtl.calls[0][2]).toMatch(/^\[TEST\] /);
+    expect(gmailCtl.calls[0][3]).toContain('Bright Plumbing · 1 Main St, Austin, TX 78701');
+  });
+
+  it('send-test without a postal address is blocked with the settings path (1.7)', async () => {
+    const { automations } = await activateRecipe('ws1', 'reactivation', {});
+    fakeDb.businessProfiles.splice(0);
+    await expect(sendAutomationTestToMe('ws1', automations[0].id))
+      .rejects.toThrow(/\/email-marketing\/profile/);
+    expect(gmailCtl.calls).toHaveLength(0);
   });
 
   it('send-test without a mailbox is an honest error', async () => {
@@ -324,9 +337,29 @@ describe('preview + send-test', () => {
   });
 });
 
+describe('beta recipe is platform-admin only (1.2)', () => {
+  it('non-admin: absent from list, preview/activate not found, nothing created', async () => {
+    const listed = await listRecipes('ws1');
+    expect(listed.recipes.map((r: any) => r.key)).not.toContain('beta-onboarding');
+    expect(() => previewRecipe('beta-onboarding', {})).toThrow('Recipe not found.');
+    await expect(activateRecipe('ws1', 'beta-onboarding', {})).rejects.toThrow('Recipe not found.');
+    expect(fakeDb.automations).toHaveLength(0);
+  });
+
+  it('platform admin: listed, previewable, activatable', async () => {
+    const listed = await listRecipes('ws1', { isPlatformAdmin: true });
+    expect(listed.recipes.map((r: any) => r.key)).toContain('beta-onboarding');
+    expect(previewRecipe('beta-onboarding', {}, { isPlatformAdmin: true })[0].emails.length).toBe(4);
+    const { automations } = await activateRecipe('ws1', 'beta-onboarding', {}, { isPlatformAdmin: true });
+    expect(automations).toHaveLength(1);
+    // Non-admin still cannot ride the already-installed shortcut.
+    await expect(activateRecipe('ws1', 'beta-onboarding', {})).rejects.toThrow('Recipe not found.');
+  });
+});
+
 describe('beta onboarding chain (dogfood)', () => {
   it('welcome, then day-21/25/30 waits; converted tag exits via goal', async () => {
-    await activateRecipe('ws1', 'beta-onboarding', { discordInvite: 'https://discord.gg/example' });
+    await activateRecipe('ws1', 'beta-onboarding', { discordInvite: 'https://discord.gg/example' }, { isPlatformAdmin: true });
     const staying = seedContact({ email: 'beta1@example.com' });
     const converting = seedContact({ email: 'beta2@example.com' });
     await evaluateAutomationTrigger('ws1', { type: 'contact.tag_added', contactId: staying.id, tag: 'beta-trial' });

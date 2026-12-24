@@ -31,6 +31,14 @@ vi.mock('../../../../infrastructure/database/client.js', () => ({
     emailEvent: {
       create: vi.fn(),
     },
+    // Item 1.7: campaign sends require a postal address on file; this
+    // workspace has one, so the send reaches the mailbox check below.
+    businessProfile: {
+      findUnique: vi.fn().mockResolvedValue({
+        businessName: 'Victim Corp',
+        physicalAddress: '1 Main St, Austin, TX 78701',
+      }),
+    },
   },
 }));
 

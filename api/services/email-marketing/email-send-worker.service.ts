@@ -287,59 +287,79 @@ async function processEmailSendJob(job: Job<EmailSendJobData>): Promise<void> {
       rawBody = emailSubject || campaign.subject || 'Campaign Message';
     }
 
-    const firstName = contact.firstName || 'there';
-    const lastName = contact.lastName || '';
-    const fullName = `${contact.firstName || ''} ${contact.lastName || ''}`.trim() || 'Valued Contact';
-    const email = contact.email || '';
-    const businessName = (contact as any).company?.name || (contact as any).businessName || '';
-    const phone = contact.phone || '';
-
+    // Item 1.8: shared placeholder replacement, incl.
+    // {{contact.first_name | fallback:"there"}} in subject and body.
+    // A known first name wins; otherwise the author's fallback applies
+    // (legacy {{first_name}} with no fallback keeps the old 'there').
+    const { replaceEmailPlaceholders } = await import('./mjml-compiler.service.js');
     const unsubscribeUrl = buildUnsubscribeUrl(workspaceId, contactId);
-
-    emailHtml = rawBody
-      .replace(/\{\{first_name\}\}/gi, firstName)
-      .replace(/\{\{firstName\}\}/gi, firstName)
-      .replace(/\{\{last_name\}\}/gi, lastName)
-      .replace(/\{\{lastName\}\}/gi, lastName)
-      .replace(/\{\{name\}\}/gi, fullName)
-      .replace(/\{\{full_name\}\}/gi, fullName)
-      .replace(/\{\{email\}\}/gi, email)
-      .replace(/\{\{business_name\}\}/gi, businessName)
-      .replace(/\{\{businessName\}\}/gi, businessName)
-      .replace(/\{\{company\}\}/gi, businessName)
-      .replace(/\{\{phone\}\}/gi, phone)
-      .replace(/\{\{unsubscribe_url\}\}/gi, unsubscribeUrl)
-      .replace(/\{\{unsubscribe\}\}/gi, unsubscribeUrl);
-
-    emailSubject = emailSubject
-      .replace(/\{\{first_name\}\}/gi, firstName)
-      .replace(/\{\{firstName\}\}/gi, firstName)
-      .replace(/\{\{last_name\}\}/gi, lastName)
-      .replace(/\{\{lastName\}\}/gi, lastName)
-      .replace(/\{\{name\}\}/gi, fullName)
-      .replace(/\{\{full_name\}\}/gi, fullName)
-      .replace(/\{\{email\}\}/gi, email)
-      .replace(/\{\{business_name\}\}/gi, businessName)
-      .replace(/\{\{businessName\}\}/gi, businessName)
-      .replace(/\{\{company\}\}/gi, businessName)
-      .replace(/\{\{phone\}\}/gi, phone);
+    const placeholderCtx = {
+      contact: {
+        first_name: contact.firstName || null,
+        last_name: contact.lastName || null,
+        email: contact.email || null,
+        phone: contact.phone || null,
+      },
+      businessName: (contact as any).company?.name || (contact as any).businessName || null,
+      unsubscribeUrl,
+    };
+    const withLegacyFirstName = (text: string) =>
+      replaceEmailPlaceholders(
+        text.replace(
+          /\{\{\s*(?:contact\.)?(?:first_name|firstName)\s*\}\}/gi,
+          '{{contact.first_name | fallback:"there"}}',
+        ),
+        placeholderCtx,
+      );
+    emailHtml = withLegacyFirstName(rawBody);
+    emailSubject = withLegacyFirstName(emailSubject);
 
     if (!emailHtml.includes('<') || !emailHtml.includes('>')) {
       emailHtml = `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 15px; color: #111827; line-height: 1.6;">${emailHtml.replace(/\n/g, '<br/>')}</div>`;
     }
 
-    if (type === 'CAMPAIGN' && !emailHtml.includes(unsubscribeUrl)) {
-      const footer = `<p style="font-size: 12px; color: #9ca3af; margin-top: 24px;"><a href="${unsubscribeUrl}" style="color: #9ca3af; text-decoration: underline;">Unsubscribe</a></p>`;
-      if (emailHtml.includes('</body>')) {
-        emailHtml = emailHtml.replace('</body>', `${footer}</body>`);
-      } else {
-        emailHtml = `${emailHtml}${footer}`;
+    if (type === 'CAMPAIGN') {
+      // Item 1.7 final guard: no business postal address = no send, even
+      // for resumed/scheduled/queued recipients. Footer carries the real
+      // address (once) plus the unsubscribe link.
+      const { getWorkspaceMailingAddress, appendMailingAddressFooterHtml, MissingMailingAddressError } =
+        await import('./mailing-address.js');
+      const mailingAddress = await getWorkspaceMailingAddress(workspaceId);
+      if (!mailingAddress) {
+        await markRecipientFailed(campaignRecipientId, new MissingMailingAddressError().message);
+        return;
+      }
+      emailHtml = appendMailingAddressFooterHtml(emailHtml, mailingAddress);
+      if (!emailHtml.includes(unsubscribeUrl)) {
+        const footer = `<p style="font-size: 12px; color: #9ca3af; margin-top: 24px;"><a href="${unsubscribeUrl}" style="color: #9ca3af; text-decoration: underline;">Unsubscribe</a></p>`;
+        if (emailHtml.includes('</body>')) {
+          emailHtml = emailHtml.replace('</body>', `${footer}</body>`);
+        } else {
+          emailHtml = `${emailHtml}${footer}`;
+        }
       }
     }
   } else {
-    // Automation step email — subject and HTML passed directly
-    emailHtml = overrideHtml || overrideBody || '<p>Automation email content unavailable</p>';
-    emailSubject = overrideSubject || 'Message from Stone AIO';
+    // Automation step email — subject and HTML passed directly, with the
+    // same placeholder replacement as campaigns (item 1.8) and the postal
+    // address appended when on file (item 1.7).
+    const { replaceEmailPlaceholders } = await import('./mjml-compiler.service.js');
+    const autoCtx = {
+      contact: {
+        first_name: contact.firstName || null,
+        last_name: contact.lastName || null,
+        email: contact.email || null,
+        phone: contact.phone || null,
+      },
+      unsubscribeUrl: buildUnsubscribeUrl(workspaceId, contactId),
+    };
+    emailHtml = replaceEmailPlaceholders(
+      overrideHtml || overrideBody || '<p>Automation email content unavailable</p>', autoCtx);
+    emailSubject = replaceEmailPlaceholders(overrideSubject || 'Message from Stone AIO', autoCtx);
+    const { getWorkspaceMailingAddress, appendMailingAddressFooterHtml } =
+      await import('./mailing-address.js');
+    const autoAddress = await getWorkspaceMailingAddress(workspaceId).catch(() => null);
+    if (autoAddress) emailHtml = appendMailingAddressFooterHtml(emailHtml, autoAddress);
   }
 
   // ── 4b. Inject Open & Click Tracking ────────────────────────────────────

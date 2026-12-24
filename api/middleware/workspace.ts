@@ -2,6 +2,62 @@ import { Request, Response, NextFunction } from 'express';
 import { db } from '../../infrastructure/database/client.js';
 
 /**
+ * First sign-in provisioning (item 1.3) — race-safe.
+ *
+ * Simultaneous first requests for one user must create exactly ONE
+ * workspace and all succeed with the same id. Two layers:
+ *  1. In-process per-user in-flight dedup (same instance shares one
+ *     provisioning promise).
+ *  2. A Postgres advisory transaction lock keyed by userId + a membership
+ *     re-check inside the lock, so concurrent instances/processes also
+ *     converge: the loser finds the winner's membership and returns it
+ *     instead of creating a second workspace or erroring. (No unique
+ *     constraint can do this — a user may belong to many workspaces.)
+ */
+const provisioningInFlight = new Map<string, Promise<string>>();
+
+export function ensureWorkspaceForUser(userId: string): Promise<string> {
+  const inFlight = provisioningInFlight.get(userId);
+  if (inFlight) return inFlight;
+  const promise = (async () => {
+    const existing = await db.workspaceMember.findFirst({
+      where: { userId },
+      select: { workspaceId: true },
+    });
+    if (existing) return existing.workspaceId;
+    return db.$transaction(async (tx: any) => {
+      if (typeof tx.$executeRaw === 'function') {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`workspace-provision:${userId}`}, 0))`;
+      }
+      // Re-check inside the lock: a concurrent first request may have won.
+      const winner = await tx.workspaceMember.findFirst({
+        where: { userId },
+        select: { workspaceId: true },
+      });
+      if (winner) return winner.workspaceId;
+      await tx.user.upsert({
+        where: { clerkId: userId },
+        update: {},
+        create: { clerkId: userId },
+      });
+      const workspace = await tx.workspace.create({
+        data: { name: 'My Stone AIO Workspace', ownerId: userId, plan: 'free' },
+      });
+      await tx.workspaceMember.create({
+        data: { workspaceId: workspace.id, userId, role: 'admin' },
+      });
+      return workspace.id as string;
+    });
+  })();
+  provisioningInFlight.set(userId, promise);
+  promise.then(
+    () => provisioningInFlight.delete(userId),
+    () => provisioningInFlight.delete(userId),
+  );
+  return promise;
+}
+
+/**
  * Resolves the workspaceId for the incoming request.
  *
  * Dev mode  (no CLERK_SECRET_KEY): uses a hardcoded dev workspace so local
@@ -143,38 +199,7 @@ export async function resolveWorkspace(req: Request, res: Response, next: NextFu
       if (process.env.NODE_ENV !== 'production') console.log(`[resolveWorkspace] New user detected (${userId}). Initializing workspace...`);
 
       try {
-        // ── Atomic initialization of User, Workspace, and Membership ───────────
-        const result = await db.$transaction(async (tx) => {
-          // 1. Ensure User record exists
-          await tx.user.upsert({
-            where: { clerkId: userId },
-            update: {},
-            create: { clerkId: userId },
-          });
-
-          // 2. Create default workspace for the user (starts on Free plan)
-          const workspace = await tx.workspace.create({
-            data: {
-              name: 'My Stone AIO Workspace',
-              ownerId: userId,
-              plan: 'free',
-            },
-          });
-
-          // 3. Establish membership as admin
-          await tx.workspaceMember.create({
-            data: {
-              workspaceId: workspace.id,
-              userId: userId,
-              role: 'admin',
-            },
-          });
-
-          return { workspaceId: workspace.id };
-        });
-
-
-        req.workspaceId = result.workspaceId;
+        req.workspaceId = await ensureWorkspaceForUser(userId);
         return next();
       } catch (err: any) {
         console.error('[resolveWorkspace] Initialization failed:', err.message);

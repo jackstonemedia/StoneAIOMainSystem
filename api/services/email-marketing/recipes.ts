@@ -533,7 +533,16 @@ export interface InstalledRecipe {
   status: string;
 }
 
-export async function listRecipes(workspaceId: string) {
+export interface RecipeAccessOptions {
+  /** Internal recipes (beta onboarding) are platform-admin only (item 1.2). */
+  isPlatformAdmin?: boolean;
+}
+
+function visibleRecipe(recipe: Recipe, opts?: RecipeAccessOptions): boolean {
+  return !recipe.internal || opts?.isPlatformAdmin === true;
+}
+
+export async function listRecipes(workspaceId: string, opts?: RecipeAccessOptions) {
   const automations = (await db.automation.findMany({
     where: { workspaceId },
     select: { id: true, name: true, status: true, triggerType: true, triggerConfig: true },
@@ -559,7 +568,7 @@ export async function listRecipes(workspaceId: string) {
       mailboxCapacity: base.mailboxCapacity,
       requiredPlan: EMAIL_AND_AUTOMATION_PLAN,
     },
-    recipes: RECIPES.map((r) => ({
+    recipes: RECIPES.filter((r) => visibleRecipe(r, opts)).map((r) => ({
       key: r.key,
       name: r.name,
       who: r.who,
@@ -587,9 +596,11 @@ export class RecipePreflightError extends Error {
  * create the automation(s) ACTIVE. Already installed → returns the
  * existing automation(s) with alreadyInstalled, creating nothing.
  */
-export async function activateRecipe(workspaceId: string, key: string, cfg: RecipeConfig) {
+export async function activateRecipe(workspaceId: string, key: string, cfg: RecipeConfig, opts?: RecipeAccessOptions) {
   const recipe = getRecipe(key);
-  if (!recipe) throw new Error('Recipe not found.');
+  // Internal recipes do not exist for non-platform-admins (item 1.2) —
+  // checked before the already-installed shortcut so it cannot leak.
+  if (!recipe || !visibleRecipe(recipe, opts)) throw new Error('Recipe not found.');
 
   const existing = (await db.automation.findMany({ where: { workspaceId } })) as any[];
   const already = existing.filter((a) => (a.triggerConfig as any)?.recipeKey === key);
@@ -639,9 +650,9 @@ export function renderCanvasEmailSteps(
 }
 
 /** Preview a recipe's emails with sample data. Renders only — never sends. */
-export function previewRecipe(key: string, cfg: RecipeConfig) {
+export function previewRecipe(key: string, cfg: RecipeConfig, opts?: RecipeAccessOptions) {
   const recipe = getRecipe(key);
-  if (!recipe) throw new Error('Recipe not found.');
+  if (!recipe || !visibleRecipe(recipe, opts)) throw new Error('Recipe not found.');
   return recipe.build(cfg).map((b) => ({
     automationName: b.name,
     emails: renderCanvasEmailSteps(b.canvasJson, null),
@@ -671,6 +682,11 @@ export async function sendAutomationTestToMe(workspaceId: string, automationId: 
   if (emails.length === 0) throw new Error('This automation has no email step to test.');
   const { subject, body } = emails[0];
   if (!subject.trim() || !body.trim()) throw new Error('The first email step has no subject or body yet.');
+  // Item 1.7: test emails carry the business postal address, and are
+  // blocked (with the settings path) when none is on file.
+  const { requireWorkspaceMailingAddress, appendMailingAddressFooterText } =
+    await import('./mailing-address.js');
+  const mailingAddress = await requireWorkspaceMailingAddress(workspaceId);
 
   const { selectNextMailbox, recordSendSuccess, recordSendAuthError } = await import('./mailbox-pool.service.js');
   const mailbox = await selectNextMailbox(workspaceId);
@@ -678,7 +694,10 @@ export async function sendAutomationTestToMe(workspaceId: string, automationId: 
     throw new Error('No available sending mailbox (Gmail or Outlook) in this workspace, or today’s send limit is reached. Check Settings → Email Outreach.');
   }
   const testSubject = `[TEST] ${subject}`;
-  const testBody = `This is a test of "${automation.name}" sent to your own inbox. Sample data was used for the name.\n\n---\n\n${body}`;
+  const testBody = appendMailingAddressFooterText(
+    `This is a test of "${automation.name}" sent to your own inbox. Sample data was used for the name.\n\n---\n\n${body}`,
+    mailingAddress,
+  );
   try {
     if (mailbox.provider === 'gmail') {
       const { sendGmailMessage } = await import('../channels/gmail.service.js');
