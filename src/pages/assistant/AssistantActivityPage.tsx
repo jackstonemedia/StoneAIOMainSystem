@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft, ShieldCheck, Clock, CheckCircle2, AlertTriangle,
+  Clock, CheckCircle2, AlertTriangle,
   Play, RefreshCw, X, Check, Loader2,
   ExternalLink, MessageSquare, Mic, CalendarClock,
   AlertCircle
@@ -10,6 +10,7 @@ import {
   assistantApi,
   type AssistantToolCall
 } from '../../lib/api/assistant';
+import { PageFrame, Button, SearchInput } from '../../components/shared';
 
 export default function AssistantActivityPage() {
   const navigate = useNavigate();
@@ -121,9 +122,9 @@ export default function AssistantActivityPage() {
   const getSourceIcon = (source: string) => {
     switch (source) {
       case 'voice':
-        return <Mic className="w-3.5 h-3.5 text-primary" />;
+        return <Mic className="w-3.5 h-3.5 text-text-main" />;
       case 'scheduled':
-        return <CalendarClock className="w-3.5 h-3.5 text-amber-500" />;
+        return <CalendarClock className="w-3.5 h-3.5 text-[var(--ds-warning)]" />;
       default:
         return <MessageSquare className="w-3.5 h-3.5 text-text-muted" />;
     }
@@ -133,42 +134,42 @@ export default function AssistantActivityPage() {
     switch (status) {
       case 'done':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-caption font-medium bg-[var(--ds-success-bg)] text-[var(--ds-success)] border border-transparent">
             <CheckCircle2 className="w-3 h-3" />
             <span>Done</span>
           </span>
         );
       case 'pending':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/10 text-amber-500 border border-amber-500/20">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-caption font-medium bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] border border-transparent">
             <Clock className="w-3 h-3" />
             <span>Pending</span>
           </span>
         );
       case 'rejected':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-zinc-500/10 text-zinc-400 border border-zinc-500/20">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-caption font-medium bg-surface-hover  border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)]">
             <X className="w-3 h-3" />
             <span>Rejected</span>
           </span>
         );
       case 'failed':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-rose-500/10 text-rose-500 border border-rose-500/20">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-caption font-medium bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] border border-transparent">
             <AlertTriangle className="w-3 h-3" />
             <span>Failed</span>
           </span>
         );
       case 'blocked':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-red-500/10 text-red-500 border border-red-500/20">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-caption font-medium bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] border border-transparent">
             <AlertCircle className="w-3 h-3" />
             <span>Blocked</span>
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-bg-secondary text-text-muted border border-border">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-caption font-medium bg-surface-hover  border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)]">
             <span>{status}</span>
           </span>
         );
@@ -176,57 +177,26 @@ export default function AssistantActivityPage() {
   };
 
   return (
-    <div className="min-h-screen bg-bg text-text-main flex flex-col">
-      {/* Top Bar */}
-      <header className="border-b border-border/60 bg-bg-card/40 backdrop-blur sticky top-0 z-20 px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => navigate('/assistant')}
-            className="p-2 rounded-xl text-text-muted hover:text-text-main hover:bg-bg-secondary transition"
-            aria-label="Back to Assistant"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-lg font-semibold leading-tight">Assistant Activity & Approvals</h1>
-            <p className="text-xs text-text-muted">
-              Governance log, pending execution gates, and full platform action history
-            </p>
-          </div>
+    <PageFrame
+      title="Activity & Approvals"
+      count={`${pendingApprovals.length} pending`}
+      search={<SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Filter by action" className="w-40 sm:w-56" />}
+      mainAction={<Button variant="primary" onClick={loadData} icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden />}>Refresh</Button>}
+      menuGroups={[
+        {label:'Filter and sort',items:[
+          ...['all','done','pending','rejected','failed','blocked'].map((v)=>({id:`status-${v}`,label:`Status: ${v==='all'?'All':v}`,checked:statusFilter===v,onSelect:()=>setStatusFilter(v)})),
+          ...['all','chat','voice','scheduled'].map((v)=>({id:`source-${v}`,label:`Source: ${v==='all'?'All':v}`,checked:sourceFilter===v,onSelect:()=>setSourceFilter(v)})),
+        ]},
+        {label:'Setup',items:[{id:'back',label:'Back to AI Agent',onSelect:()=>navigate('/assistant')}]},
+      ]}
+    >
+      <div className="flex-1 min-h-0 overflow-y-auto bg-bg text-text-main">
+      {feedback && (
+        <div className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-3 py-2 rounded-[var(--radius-control)] text-caption font-medium ${feedback.type === 'error' ? 'bg-[var(--ds-danger-bg)] text-[var(--ds-danger)]' : 'bg-[var(--ds-success-bg)] text-[var(--ds-success)]'}`} role="status">
+          <span>{feedback.message}</span>
         </div>
+      )}
 
-        <div className="flex items-center gap-3">
-          {feedback && (
-            <div
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium animate-in fade-in ${
-                feedback.type === 'error'
-                  ? 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
-                  : 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
-              }`}
-            >
-              {feedback.type === 'error' ? (
-                <AlertTriangle className="w-3.5 h-3.5" />
-              ) : (
-                <Check className="w-3.5 h-3.5" />
-              )}
-              <span>{feedback.message}</span>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={loadData}
-            className="p-2 rounded-xl text-text-muted hover:text-text-main hover:bg-bg-secondary transition"
-            title="Refresh Activity"
-          >
-            <RefreshCw className="w-4 h-4" />
-          </button>
-        </div>
-      </header>
 
       {/* Main Container */}
       <main className="flex-1 max-w-6xl w-full mx-auto p-6 space-y-8">
@@ -235,7 +205,7 @@ export default function AssistantActivityPage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold text-text-main">Pending Approvals</h2>
-              <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-500">
+              <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--ds-warning-bg)] text-[var(--ds-warning)]">
                 {pendingApprovals.length}
               </span>
             </div>
@@ -244,12 +214,12 @@ export default function AssistantActivityPage() {
 
           {loading ? (
             <div className="py-8 flex items-center justify-center text-text-muted gap-2 text-xs">
-              <Loader2 className="w-5 h-5 animate-spin text-primary" />
+              <Loader2 className="w-5 h-5 animate-spin text-text-main" />
               <span>Loading approvals...</span>
             </div>
           ) : pendingApprovals.length === 0 ? (
-            <div className="p-6 rounded-2xl bg-bg-card border border-border/80 flex items-center justify-center gap-3 text-text-muted">
-              <div className="w-8 h-8 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
+            <div className="p-6 rounded-[var(--radius-panel)] bg-surface border border-border/80 flex items-center justify-center gap-3 text-text-muted">
+              <div className="w-8 h-8 rounded-full bg-[var(--ds-success-bg)] text-[var(--ds-success)] flex items-center justify-center">
                 <Check className="w-4 h-4" />
               </div>
               <span className="text-xs">No pending approvals. You're completely caught up!</span>
@@ -262,23 +232,23 @@ export default function AssistantActivityPage() {
                 return (
                   <div
                     key={call.id}
-                    className="p-4 rounded-2xl bg-bg-card border border-amber-500/30 shadow-xs space-y-3 flex flex-col justify-between"
+                    className="p-4 rounded-[var(--radius-panel)] bg-surface border border-transparent  space-y-3 flex flex-col justify-between"
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-text-main font-mono">{call.toolName}</span>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/10 text-amber-500 border border-amber-500/20 uppercase tracking-wide">
+                          <span className="text-xs font-semibold text-text-main font-mono">{call.toolName}</span>
+                          <span className="px-2 py-0.5 rounded-full text-caption font-medium bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] border border-transparent uppercase tracking-wide">
                             {call.risk}
                           </span>
                         </div>
-                        <span className="text-[11px] text-text-muted flex items-center gap-1">
+                        <span className="text-caption text-text-muted flex items-center gap-1">
                           {getSourceIcon(call.source)}
                           <span>{new Date(call.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                         </span>
                       </div>
 
-                      <div className="p-3 rounded-xl bg-bg/80 border border-border/40 text-xs font-mono text-text-muted space-y-1 max-h-32 overflow-y-auto">
+                      <div className="p-3 rounded-[var(--radius-panel)] bg-bg/80 border border-border/40 text-xs font-mono text-text-muted space-y-1 max-h-32 overflow-y-auto">
                         {Object.entries(call.args).map(([k, v]) => (
                           <div key={k} className="flex gap-1.5 truncate">
                             <span className="font-semibold text-text-main/80 shrink-0">{k}:</span>
@@ -294,7 +264,7 @@ export default function AssistantActivityPage() {
                         type="button"
                         disabled={isWorking}
                         onClick={() => handleReject(call.id)}
-                        className="px-3 py-1.5 rounded-xl border border-border text-xs font-medium text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition"
+                        className="px-3 py-1.5 rounded-[var(--radius-panel)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-xs font-medium  hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] transition"
                       >
                         Discard
                       </button>
@@ -304,7 +274,7 @@ export default function AssistantActivityPage() {
                           type="button"
                           disabled={isWorking}
                           onClick={() => handleOpenEdit(call)}
-                          className="px-3 py-1.5 rounded-xl border border-border text-xs font-medium text-text-main hover:bg-bg-secondary transition"
+                          className="px-3 py-1.5 rounded-[var(--radius-panel)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-xs font-medium text-text-main  transition"
                         >
                           Edit
                         </button>
@@ -312,7 +282,7 @@ export default function AssistantActivityPage() {
                           type="button"
                           disabled={isWorking}
                           onClick={() => handleApprove(call.id)}
-                          className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-primary text-white text-xs font-medium hover:bg-primary/90 transition shadow-xs disabled:opacity-50"
+                          className="flex items-center gap-1.5 px-4 py-1.5 rounded-[var(--radius-panel)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs font-medium hover:bg-[var(--ds-button-hover)] transition  disabled:opacity-50"
                         >
                           {isWorking ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -339,51 +309,13 @@ export default function AssistantActivityPage() {
                 Audit trail of assistant executions, queries, and background actions
               </p>
             </div>
-
-            {/* Filter controls */}
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* Status Filter */}
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-1.5 rounded-xl bg-bg-card border border-border text-xs text-text-main focus:outline-none focus:ring-1 focus:ring-primary"
-              >
-                <option value="all">All Statuses</option>
-                <option value="done">Done</option>
-                <option value="pending">Pending</option>
-                <option value="rejected">Rejected</option>
-                <option value="failed">Failed</option>
-                <option value="blocked">Blocked</option>
-              </select>
-
-              {/* Source Filter */}
-              <select
-                value={sourceFilter}
-                onChange={(e) => setSourceFilter(e.target.value)}
-                className="px-3 py-1.5 rounded-xl bg-bg-card border border-border text-xs text-text-main focus:outline-none focus:ring-1 focus:ring-primary"
-              >
-                <option value="all">All Sources</option>
-                <option value="chat">Chat</option>
-                <option value="voice">Voice</option>
-                <option value="scheduled">Scheduled</option>
-              </select>
-
-              {/* Search filter */}
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filter by action..."
-                className="px-3 py-1.5 rounded-xl bg-bg-card border border-border text-xs text-text-main placeholder:text-text-muted/60 focus:outline-none focus:ring-1 focus:ring-primary w-36 sm:w-44"
-              />
-            </div>
           </div>
 
           {/* Table */}
-          <div className="rounded-2xl border border-border/80 bg-bg-card overflow-hidden shadow-xs">
+          <div className="rounded-[var(--radius-panel)] border border-border/80 bg-surface overflow-hidden ">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-bg/80 border-b border-border/80 text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+                <thead className="bg-bg/80 border-b border-border/80 text-caption font-semibold text-text-muted uppercase tracking-wider">
                   <tr>
                     <th className="py-3 px-4">Time</th>
                     <th className="py-3 px-4">Source</th>
@@ -407,7 +339,7 @@ export default function AssistantActivityPage() {
                         onClick={() => setInspectCall(call)}
                         className="hover:bg-bg/60 transition cursor-pointer"
                       >
-                        <td className="py-3 px-4 text-text-muted whitespace-nowrap">
+                        <td className="py-3 px-4  whitespace-nowrap">
                           {new Date(call.createdAt).toLocaleDateString(undefined, {
                             month: 'short',
                             day: 'numeric',
@@ -427,7 +359,7 @@ export default function AssistantActivityPage() {
                         <td className="py-3 px-4">
                           {getStatusBadge(call.status)}
                         </td>
-                        <td className="py-3 px-4 capitalize text-text-muted">
+                        <td className="py-3 px-4 capitalize ">
                           {call.risk}
                         </td>
                         <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
@@ -435,7 +367,7 @@ export default function AssistantActivityPage() {
                             <button
                               type="button"
                               onClick={() => navigate(`/assistant/c/${call.conversationId}`)}
-                              className="inline-flex items-center gap-1 text-primary hover:underline text-xs font-medium"
+                              className="inline-flex items-center gap-1 text-text-main hover:underline text-xs font-medium"
                             >
                               <span>Open chat</span>
                               <ExternalLink className="w-3 h-3" />
@@ -456,12 +388,12 @@ export default function AssistantActivityPage() {
 
       {/* Edit & Run Modal (Spec Section 1.14) */}
       {editingCall && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in">
-          <div className="w-full max-w-lg rounded-2xl bg-bg-card border border-border p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 bg-[var(--ds-overlay)] -xs z-50 flex items-center justify-center p-4 animate-in fade-in">
+          <div className="w-full max-w-lg rounded-[var(--radius-panel)] bg-surface border border-border p-6  space-y-4">
             <div className="flex items-center justify-between border-b border-border/60 pb-3">
               <div>
                 <h3 className="text-sm font-semibold text-text-main">Edit Action Arguments</h3>
-                <span className="text-[11px] font-mono text-text-muted">{editingCall.toolName}</span>
+                <span className="text-caption font-mono text-text-muted">{editingCall.toolName}</span>
               </div>
               <button
                 type="button"
@@ -473,7 +405,7 @@ export default function AssistantActivityPage() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
+              <label className="text-caption font-medium text-text-muted uppercase tracking-wider">
                 Arguments (JSON)
               </label>
               <textarea
@@ -483,10 +415,10 @@ export default function AssistantActivityPage() {
                   setEditArgsJson(e.target.value);
                   setEditError(null);
                 }}
-                className="w-full px-3 py-2 rounded-xl bg-bg border border-border text-xs font-mono text-text-main focus:outline-none focus:ring-1 focus:ring-primary resize-none leading-relaxed"
+                className="w-full px-3 py-2 rounded-[var(--radius-panel)] bg-bg border border-border text-xs font-mono text-text-main focus:outline-none  resize-none leading-relaxed"
               />
               {editError && (
-                <p className="text-[11px] text-rose-500">{editError}</p>
+                <p className="text-caption text-[var(--ds-danger)]">{editError}</p>
               )}
             </div>
 
@@ -494,7 +426,7 @@ export default function AssistantActivityPage() {
               <button
                 type="button"
                 onClick={() => setEditingCall(null)}
-                className="px-3.5 py-1.5 rounded-xl border border-border text-xs font-medium text-text-muted hover:text-text-main hover:bg-bg-secondary transition"
+                className="px-3.5 py-1.5 rounded-[var(--radius-panel)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-xs font-medium  hover:text-text-main  transition"
               >
                 Cancel
               </button>
@@ -502,7 +434,7 @@ export default function AssistantActivityPage() {
                 type="button"
                 disabled={actionLoadingId === editingCall.id}
                 onClick={handleSaveAndRunEdit}
-                className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-primary text-white text-xs font-medium hover:bg-primary/90 transition shadow-xs disabled:opacity-50"
+                className="flex items-center gap-1.5 px-4 py-1.5 rounded-[var(--radius-panel)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs font-medium hover:bg-[var(--ds-button-hover)] transition  disabled:opacity-50"
               >
                 {actionLoadingId === editingCall.id ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -518,12 +450,12 @@ export default function AssistantActivityPage() {
 
       {/* Detail / Inspection Modal */}
       {inspectCall && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in">
-          <div className="w-full max-w-lg rounded-2xl bg-bg-card border border-border p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
+        <div className="fixed inset-0 bg-[var(--ds-overlay)] -xs z-50 flex items-center justify-center p-4 animate-in fade-in">
+          <div className="w-full max-w-lg rounded-[var(--radius-panel)] bg-surface border border-border p-6  space-y-4 max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between border-b border-border/60 pb-3">
               <div>
                 <h3 className="text-sm font-semibold text-text-main font-mono">{inspectCall.toolName}</h3>
-                <span className="text-[11px] text-text-muted">
+                <span className="text-caption text-text-muted">
                   {new Date(inspectCall.createdAt).toLocaleString()}
                 </span>
               </div>
@@ -554,10 +486,10 @@ export default function AssistantActivityPage() {
 
               {/* Arguments */}
               <div className="space-y-1">
-                <span className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
+                <span className="text-caption font-medium text-text-muted uppercase tracking-wider">
                   Parameters
                 </span>
-                <pre className="p-3 rounded-xl bg-bg border border-border/40 font-mono text-[11px] text-text-main whitespace-pre-wrap overflow-x-auto">
+                <pre className="p-3 rounded-[var(--radius-panel)] bg-bg border border-border/40 font-mono text-caption text-text-main whitespace-pre-wrap overflow-x-auto">
                   {JSON.stringify(inspectCall.args, null, 2)}
                 </pre>
               </div>
@@ -565,10 +497,10 @@ export default function AssistantActivityPage() {
               {/* Result / Error */}
               {inspectCall.error && (
                 <div className="space-y-1">
-                  <span className="text-[11px] font-medium text-rose-500 uppercase tracking-wider">
+                  <span className="text-caption font-medium text-[var(--ds-danger)] uppercase tracking-wider">
                     Error Output
                   </span>
-                  <pre className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 font-mono text-[11px] text-rose-500 whitespace-pre-wrap">
+                  <pre className="p-3 rounded-[var(--radius-panel)] bg-[var(--ds-danger-bg)] border border-transparent font-mono text-caption text-[var(--ds-danger)] whitespace-pre-wrap">
                     {inspectCall.error}
                   </pre>
                 </div>
@@ -576,10 +508,10 @@ export default function AssistantActivityPage() {
 
               {inspectCall.result !== undefined && (
                 <div className="space-y-1">
-                  <span className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
+                  <span className="text-caption font-medium text-text-muted uppercase tracking-wider">
                     Execution Result
                   </span>
-                  <pre className="p-3 rounded-xl bg-bg border border-border/40 font-mono text-[11px] text-text-main whitespace-pre-wrap overflow-x-auto max-h-48">
+                  <pre className="p-3 rounded-[var(--radius-panel)] bg-bg border border-border/40 font-mono text-caption text-text-main whitespace-pre-wrap overflow-x-auto max-h-48">
                     {JSON.stringify(inspectCall.result, null, 2)}
                   </pre>
                 </div>
@@ -594,7 +526,7 @@ export default function AssistantActivityPage() {
                     navigate(`/assistant/c/${inspectCall.conversationId}`);
                     setInspectCall(null);
                   }}
-                  className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline font-medium"
+                  className="inline-flex items-center gap-1.5 text-xs text-text-main hover:underline font-medium"
                 >
                   <span>Go to chat thread</span>
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -604,7 +536,7 @@ export default function AssistantActivityPage() {
               <button
                 type="button"
                 onClick={() => setInspectCall(null)}
-                className="px-3.5 py-1.5 rounded-xl bg-bg-secondary text-text-main text-xs font-medium hover:bg-bg-secondary/80 transition"
+                className="px-3.5 py-1.5 rounded-[var(--radius-panel)] bg-surface-hover text-text-main text-xs font-medium  transition"
               >
                 Close
               </button>
@@ -612,6 +544,7 @@ export default function AssistantActivityPage() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </PageFrame>
   );
 }

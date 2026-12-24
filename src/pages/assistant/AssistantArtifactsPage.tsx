@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft, Search, Plus, Layers, FileText, Table, Mail,
-  Sparkles, Download, Copy, Check, Trash2, Edit3, Eye,
-  Clock, X, ChevronRight, FileDown, ExternalLink, RefreshCw
+  Plus, Layers, FileText, Table, Mail,
+  Sparkles, Download, Copy, Check, Trash2, Edit3,
+  X
 } from 'lucide-react';
 import { MarkdownRenderer } from '../../components/assistant/MarkdownRenderer';
+import { PageFrame, Button, SearchInput, Tag } from '../../components/shared';
 
 export type ArtifactType = 'document' | 'proposal' | 'email' | 'table' | 'research';
 
@@ -24,11 +25,11 @@ export interface ArtifactItem {
 
 
 const TYPE_CONFIG: Record<ArtifactType, { label: string; color: string; icon: any }> = {
-  document: { label: 'Document', color: 'bg-blue-500/10 text-blue-400 border-blue-500/30', icon: FileText },
-  proposal: { label: 'Proposal', color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30', icon: Sparkles },
-  email: { label: 'Email Draft', color: 'bg-amber-500/10 text-amber-400 border-amber-500/30', icon: Mail },
-  table: { label: 'Data Table', color: 'bg-purple-500/10 text-purple-400 border-purple-500/30', icon: Table },
-  research: { label: 'Deep Research', color: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30', icon: Layers },
+  document: { label: 'Document', color: 'bg-[var(--primary-light)] text-[var(--accent-blue)] border-transparent', icon: FileText },
+  proposal: { label: 'Proposal', color: 'bg-[var(--ds-success-bg)] text-[var(--ds-success)] border-transparent', icon: Sparkles },
+  email: { label: 'Email Draft', color: 'bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] border-transparent', icon: Mail },
+  table: { label: 'Data Table', color: 'bg-[var(--primary-light)] text-[var(--accent-blue)] border-transparent', icon: Table },
+  research: { label: 'Deep Research', color: 'bg-[var(--primary-light)] text-[var(--accent-blue)] border-transparent', icon: Layers },
 };
 
 export default function AssistantArtifactsPage() {
@@ -131,106 +132,44 @@ export default function AssistantArtifactsPage() {
     URL.revokeObjectURL(url);
   };
 
+  const handleCreateArtifact = () => {
+    const newArt: ArtifactItem = {
+      id: `art-${Date.now()}`,
+      title: 'Untitled Document',
+      type: 'document',
+      version: 1,
+      content: '# Untitled Document\n\nStart drafting your content here...',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      tags: ['Draft'],
+    };
+    setArtifacts((prev) => [newArt, ...prev]);
+    handleOpenArtifact(newArt);
+    setIsEditing(true);
+  };
+
   return (
-    <div className="flex-1 flex flex-col h-full bg-surface text-text-main font-inter overflow-hidden select-none">
-      {/* Top Header Bar */}
-      <div className="h-14 border-b border-border px-6 flex items-center justify-between shrink-0 bg-surface">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => navigate('/assistant')}
-            className="p-1.5 rounded-lg text-text-muted hover:text-text-main hover:bg-surface transition-colors cursor-pointer"
-            title="Back to Chat"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-primary" />
-            <h1 className="text-sm font-semibold text-text-main tracking-tight">Artifacts</h1>
-            <span className="text-xs text-text-muted px-2 py-0.5 rounded-full bg-surface border border-border">
-              {artifacts.length} items
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              const newArt: ArtifactItem = {
-                id: `art-${Date.now()}`,
-                title: 'Untitled Document',
-                type: 'document',
-                version: 1,
-                content: '# Untitled Document\n\nStart drafting your content here...',
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-                tags: ['Draft'],
-              };
-              setArtifacts((prev) => [newArt, ...prev]);
-              handleOpenArtifact(newArt);
-              setIsEditing(true);
-            }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-black hover:bg-neutral-200 transition-colors shadow-sm cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Create Artifact</span>
-          </button>
-        </div>
-      </div>
-
+    <PageFrame
+      tabs={[{id:'all',label:`All (${artifacts.length})`},{id:'document',label:'Document'},{id:'proposal',label:'Proposal'},{id:'email',label:'Email'},{id:'table',label:'Table'},{id:'research',label:'Research'}]}
+      activeTab={selectedType}
+      onTabChange={(id)=>setSelectedType(id as ArtifactType | 'all')}
+      count={`${artifacts.length} artifacts`}
+      search={<SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search artifacts" className="w-40 sm:w-56" />}
+      mainAction={<Button variant="primary" onClick={handleCreateArtifact} icon={<Plus className="w-3.5 h-3.5" aria-hidden />}>Create Artifact</Button>}
+      menuGroups={[{label:'Setup',items:[{id:'back',label:'Back to AI Agent',onSelect:()=>navigate('/assistant')}]}]}
+    >
+      <div className="flex-1 flex flex-col min-h-0 bg-bg text-text-main overflow-hidden select-none">
       {/* Main Content Area */}
       <div className="flex-1 flex overflow-hidden">
         {/* Left Column: Filter & List */}
         <div className={`flex flex-col h-full border-r border-border transition-all ${selectedArtifact ? 'w-[360px] md:w-[420px]' : 'w-full max-w-5xl mx-auto px-6 py-6'}`}>
-          {/* Search & Filter Header */}
-          <div className="p-4 border-b border-border space-y-3">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search artifacts by title, tag, or content..."
-                className="w-full pl-9 pr-3 py-1.5 rounded-lg text-xs bg-bg text-text-main placeholder:text-text-muted border border-border outline-none focus:border-primary transition-colors"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-main"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-
-            {/* Type Filters */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scrollbar text-[11px]">
-              {(['all', 'document', 'proposal', 'email', 'table', 'research'] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setSelectedType(t)}
-                  className={`px-2.5 py-1 rounded-md capitalize transition-colors whitespace-nowrap cursor-pointer ${
-                    selectedType === t
-                      ? 'bg-white text-black font-semibold'
-                      : 'text-text-muted hover:text-text-main hover:bg-surface'
-                  }`}
-                >
-                  {t === 'all' ? `All (${artifacts.length})` : t}
-                </button>
-              ))}
-            </div>
-          </div>
-
           {/* Artifact Cards Scroll Area */}
           <div className="flex-1 overflow-y-auto p-4 space-y-2.5 custom-scrollbar">
             {filteredArtifacts.length === 0 ? (
               <div className="text-center py-12 text-text-muted">
                 <Layers className="w-8 h-8 mx-auto mb-2 opacity-40" />
                 <p className="text-xs font-medium">No artifacts found</p>
-                <p className="text-[11px] opacity-70">Artifacts created during conversations appear here.</p>
+                <p className="text-caption opacity-70">Artifacts created during conversations appear here.</p>
               </div>
             ) : (
               filteredArtifacts.map((art) => {
@@ -242,19 +181,19 @@ export default function AssistantArtifactsPage() {
                   <div
                     key={art.id}
                     onClick={() => handleOpenArtifact(art)}
-                    className={`group p-3.5 rounded-xl border transition-all cursor-pointer ${
+                    className={`group p-3.5 rounded-[var(--radius-panel)] border transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-surface border-primary/60 shadow-sm'
+                        ? 'bg-surface border-transparent '
                         : 'bg-surface border-border hover:border-border hover:bg-surface'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2 mb-1.5">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium border ${conf.color}`}>
+                        <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-caption font-medium border ${conf.color}`}>
                           <Icon className="w-3 h-3" />
                           <span>{conf.label}</span>
                         </span>
-                        <span className="text-[10px] font-mono text-text-muted">v{art.version}</span>
+                        <span className="text-caption font-mono text-text-muted">v{art.version}</span>
                       </div>
 
                       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
@@ -262,15 +201,15 @@ export default function AssistantArtifactsPage() {
                           type="button"
                           onClick={() => handleCopyContent(art.id, art.content)}
                           title="Copy content"
-                          className="p-1 rounded hover:bg-white/10 text-text-muted hover:text-text-main transition-colors"
+                          className="p-1 rounded hover:bg-[var(--ds-button-bg)]/10 text-text-muted hover:text-text-main transition-colors"
                         >
-                          {copiedId === art.id ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedId === art.id ? <Check className="w-3.5 h-3.5 text-[var(--ds-success)]" /> : <Copy className="w-3.5 h-3.5" />}
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDownloadFile(art)}
                           title="Download file"
-                          className="p-1 rounded hover:bg-white/10 text-text-muted hover:text-text-main transition-colors"
+                          className="p-1 rounded hover:bg-[var(--ds-button-bg)]/10 text-text-muted hover:text-text-main transition-colors"
                         >
                           <Download className="w-3.5 h-3.5" />
                         </button>
@@ -278,7 +217,7 @@ export default function AssistantArtifactsPage() {
                           type="button"
                           onClick={() => handleDeleteArtifact(art.id)}
                           title="Delete artifact"
-                          className="p-1 rounded hover:bg-rose-500/20 text-text-muted hover:text-rose-400 transition-colors"
+                          className="p-1 rounded hover:bg-[var(--ds-danger-bg)] text-text-muted hover:text-[var(--ds-danger)] transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -288,17 +227,15 @@ export default function AssistantArtifactsPage() {
                     <h3 className="text-xs font-semibold text-text-main truncate mb-1">{art.title}</h3>
 
                     {/* Preview line */}
-                    <p className="text-[11px] text-text-muted line-clamp-2 leading-relaxed font-normal">
+                    <p className="text-caption text-text-muted line-clamp-2 leading-relaxed font-normal">
                       {art.content.replace(/[#*`|]/g, '').trim()}
                     </p>
 
                     {/* Footer Tags & Timestamp */}
-                    <div className="flex items-center justify-between pt-2.5 mt-2 border-t border-border/60 text-[10px] text-text-muted">
+                    <div className="flex items-center justify-between pt-2.5 mt-2 border-t border-border/60 text-caption text-text-muted">
                       <div className="flex items-center gap-1.5 truncate">
                         {(art.tags || []).map((tag, idx) => (
-                          <span key={idx} className="px-1.5 py-0.5 rounded bg-surface text-text-main">
-                            {tag}
-                          </span>
+                          <Tag key={idx}>{tag}</Tag>
                         ))}
                       </div>
                       <span className="shrink-0">{new Date(art.updatedAt).toLocaleDateString()}</span>
@@ -312,17 +249,17 @@ export default function AssistantArtifactsPage() {
 
         {/* Right Column: Slide-Over Interactive Viewer & Editor */}
         {selectedArtifact && (
-          <div className="flex-1 flex flex-col h-full bg-surface overflow-hidden animate-in fade-in slide-in-from-right-4">
+          <div className="flex-1 flex flex-col h-full bg-bg overflow-hidden animate-in fade-in slide-in-from-right-4">
             {/* Viewer Top Bar */}
-            <div className="h-12 border-b border-border px-5 flex items-center justify-between shrink-0 bg-surface">
+            <div className="h-[var(--ds-topbar-h)] border-b border-[var(--border)] px-3 sm:px-4 flex items-center justify-between shrink-0 bg-[var(--sidebar-bg)]">
               <div className="flex items-center gap-2 min-w-0">
-                <span className={`px-2 py-0.5 rounded text-[10px] font-medium border ${TYPE_CONFIG[selectedArtifact.type].color}`}>
+                <span className={`px-2 py-0.5 rounded text-caption font-medium border ${TYPE_CONFIG[selectedArtifact.type].color}`}>
                   {TYPE_CONFIG[selectedArtifact.type].label}
                 </span>
                 <span className="text-xs font-semibold text-text-main truncate max-w-[280px]">
                   {selectedArtifact.title}
                 </span>
-                <span className="text-[10px] font-mono text-text-muted px-1.5 py-0.5 rounded bg-surface">
+                <span className="text-caption font-mono  px-1.5 py-0.5 rounded bg-surface">
                   v{selectedArtifact.version}
                 </span>
               </div>
@@ -333,7 +270,7 @@ export default function AssistantArtifactsPage() {
                   <button
                     type="button"
                     onClick={handleSaveEdit}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold bg-emerald-500 text-white hover:bg-emerald-600 transition-colors shadow-sm cursor-pointer"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-bg)] transition-colors  cursor-pointer"
                   >
                     <Check className="w-3.5 h-3.5" />
                     <span>Save Version</span>
@@ -342,7 +279,7 @@ export default function AssistantArtifactsPage() {
                   <button
                     type="button"
                     onClick={() => setIsEditing(true)}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium border border-border hover:bg-surface text-text-main transition-colors cursor-pointer"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] hover:bg-surface text-text-main transition-colors cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                     <span>Edit</span>
@@ -355,7 +292,7 @@ export default function AssistantArtifactsPage() {
                   title="Copy content"
                   className="p-1.5 rounded hover:bg-surface text-text-muted hover:text-text-main transition-colors"
                 >
-                  {copiedId === selectedArtifact.id ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedId === selectedArtifact.id ? <Check className="w-3.5 h-3.5 text-[var(--ds-success)]" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
 
                 <button
@@ -381,7 +318,7 @@ export default function AssistantArtifactsPage() {
             {/* Version Switcher Bar */}
             {selectedArtifact.versions && selectedArtifact.versions.length > 1 && (
               <div className="px-5 py-2 border-b border-border bg-bg flex items-center gap-2 text-xs">
-                <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider">Version History:</span>
+                <span className="text-caption uppercase font-semibold text-text-muted tracking-wider">Version History:</span>
                 <div className="flex items-center gap-1.5">
                   {selectedArtifact.versions.map((ver) => (
                     <button
@@ -391,10 +328,10 @@ export default function AssistantArtifactsPage() {
                         setEditContent(ver.content);
                         setSelectedArtifact({ ...selectedArtifact, content: ver.content, version: ver.version });
                       }}
-                      className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors cursor-pointer ${
+                      className={`px-2 py-0.5 rounded text-caption font-mono transition-colors cursor-pointer ${
                         selectedArtifact.version === ver.version
-                          ? 'bg-primary text-white font-semibold'
-                          : 'bg-surface text-text-muted hover:text-text-main'
+                          ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] font-semibold'
+                          : 'bg-surface  hover:text-text-main'
                       }`}
                     >
                       v{ver.version}
@@ -410,7 +347,7 @@ export default function AssistantArtifactsPage() {
                 <textarea
                   value={editContent}
                   onChange={(e) => setEditContent(e.target.value)}
-                  className="w-full h-full bg-bg text-text-main font-mono text-xs p-4 rounded-xl border border-border outline-none focus:border-primary resize-none leading-relaxed"
+                  className="w-full h-full bg-bg text-text-main font-mono text-xs p-4 rounded-[var(--radius-panel)] border border-border outline-none focus:border-[var(--ds-focus-ring)] resize-none leading-relaxed"
                 />
               ) : (
                 <div className="max-w-3xl mx-auto prose prose-sm text-text-main [--tw-prose-body:var(--text-main)] [--tw-prose-headings:var(--text-main)] [--tw-prose-bold:var(--text-main)] [--tw-prose-code:var(--text-main)] [--tw-prose-links:var(--accent-blue)] [--tw-prose-bullets:var(--text-muted)] [--tw-prose-counters:var(--text-muted)] [--tw-prose-quotes:var(--text-muted)] [--tw-prose-hr:var(--border)]">
@@ -421,6 +358,7 @@ export default function AssistantArtifactsPage() {
           </div>
         )}
       </div>
-    </div>
+      </div>
+    </PageFrame>
   );
 }

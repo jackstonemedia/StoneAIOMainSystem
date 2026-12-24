@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft, Shield, Sliders, Brain,
-  AlertTriangle, Check, Loader2, Sparkles, Download, Trash2
+  Shield, Sliders, Brain,
+  AlertTriangle, Check, Loader2, Download, Trash2
 } from 'lucide-react';
 import {
   assistantApi,
   type AssistantSettings,
   type AssistantWorkspaceSettings
 } from '../../lib/api/assistant';
+import { PageFrame } from '../../components/shared';
 
 export default function AssistantSettingsPage() {
   const navigate = useNavigate();
@@ -161,58 +162,21 @@ export default function AssistantSettingsPage() {
 
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-bg-main text-text-muted">
-        <Loader2 className="w-6 h-6 animate-spin text-primary" />
+      <div className="flex h-screen items-center justify-center bg-bg text-text-muted">
+        <Loader2 className="w-6 h-6 animate-spin text-text-main" />
         <span className="ml-2 text-sm">Loading assistant settings...</span>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-bg-main text-text-main flex flex-col">
-      {/* Header */}
-      <header className="h-14 border-b border-border/40 px-6 flex items-center justify-between shrink-0 bg-bg-card/40 backdrop-blur-md">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => navigate('/assistant')}
-            className="p-1.5 rounded-lg hover:bg-bg-secondary text-text-muted hover:text-text-main transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-primary" />
-            <h1 className="font-semibold text-sm">AI Assistant Settings</h1>
-          </div>
-        </div>
-
-        {/* Tab Switcher */}
-        <div className="flex items-center bg-bg-secondary/70 p-0.5 rounded-lg border border-border/40 text-xs font-medium">
-          <button
-            type="button"
-            onClick={() => setActiveTab('personal')}
-            className={`px-3 py-1 rounded-md transition-all ${
-              activeTab === 'personal'
-                ? 'bg-bg-card text-text-main shadow-xs'
-                : 'text-text-muted hover:text-text-main'
-            }`}
-          >
-            Personal
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('workspace')}
-            className={`px-3 py-1 rounded-md transition-all flex items-center gap-1.5 ${
-              activeTab === 'workspace'
-                ? 'bg-bg-card text-text-main shadow-xs'
-                : 'text-text-muted hover:text-text-main'
-            }`}
-          >
-            <Shield className="w-3 h-3" />
-            <span>Workspace Governance</span>
-          </button>
-        </div>
-      </header>
+    <PageFrame
+      tabs={[{id:'personal',label:'Personal'},{id:'workspace',label:'Workspace Governance'}]}
+      activeTab={activeTab}
+      onTabChange={(id)=>setActiveTab(id as typeof activeTab)}
+      menuGroups={[{label:'Setup',items:[{id:'back',label:'Back to AI Agent',onSelect:()=>navigate('/assistant')}]}]}
+    >
+      <div className="flex-1 min-h-0 overflow-y-auto bg-bg text-text-main">
 
       {/* Body Content */}
       <main className="flex-1 max-w-4xl w-full mx-auto p-6 md:p-8 space-y-8">
@@ -220,14 +184,14 @@ export default function AssistantSettingsPage() {
           /* ── PERSONAL SETTINGS TAB ───────────────────────────────────────── */
           <div className="space-y-6">
             <div>
-              <h2 className="text-lg font-semibold tracking-tight">Personal Preferences</h2>
+              <h2 className="text-title font-semibold tracking-tight">Personal Preferences</h2>
               <p className="text-xs text-text-muted mt-0.5">
                 Configure your default interactions, autonomy, and memory for Stone AI.
               </p>
             </div>
 
             {/* Default Access Mode */}
-            <section className="bg-bg-card rounded-2xl border border-border/60 p-5 space-y-4">
+            <section className="bg-surface rounded-[var(--radius-panel)] border border-border/60 p-5 space-y-4">
               <div className="flex items-start justify-between">
                 <div>
                   <h3 className="text-sm font-medium">Default Access Mode</h3>
@@ -249,14 +213,14 @@ export default function AssistantSettingsPage() {
                     key={item.id}
                     type="button"
                     onClick={() => setPersonalSettings({ ...personalSettings, defaultMode: item.id as any })}
-                    className={`p-3 rounded-xl border text-left transition-all ${
+                    className={`p-3 rounded-[var(--radius-panel)] border text-left transition-all ${
                       personalSettings.defaultMode === item.id
-                        ? 'border-primary bg-primary/5 ring-1 ring-primary/20'
-                        : 'border-border/60 hover:bg-bg-secondary/60'
+                        ? 'border-transparent bg-[var(--ds-selected)] '
+                        : 'border-border/60 hover:bg-surface-hover/60'
                     }`}
                   >
                     <div className="font-medium text-xs text-text-main">{item.label}</div>
-                    <div className="text-[11px] text-text-muted mt-1 leading-snug">{item.desc}</div>
+                    <div className="text-caption text-text-muted mt-1 leading-snug">{item.desc}</div>
                   </button>
                 ))}
               </div>
@@ -265,9 +229,9 @@ export default function AssistantSettingsPage() {
             {/* Thinking */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {/* Thinking Mode */}
-              <section className="bg-bg-card rounded-2xl border border-border/60 p-5 space-y-4">
+              <section className="bg-surface rounded-[var(--radius-panel)] border border-border/60 p-5 space-y-4">
                 <div className="flex items-center gap-2">
-                  <Brain className="w-4 h-4 text-primary" />
+                  <Brain className="w-4 h-4 text-text-main" />
                   <h3 className="text-sm font-medium">Thinking Mode</h3>
                 </div>
                 <p className="text-xs text-text-muted leading-relaxed">
@@ -279,10 +243,10 @@ export default function AssistantSettingsPage() {
                       key={t}
                       type="button"
                       onClick={() => setPersonalSettings({ ...personalSettings, thinking: t })}
-                      className={`flex-1 py-2 px-3 rounded-xl border text-xs font-medium capitalize transition-all ${
+                      className={`flex-1 py-2 px-3 rounded-[var(--radius-panel)] border text-xs font-medium capitalize transition-all ${
                         personalSettings.thinking === t
-                          ? 'border-primary bg-primary/10 text-primary'
-                          : 'border-border/60 text-text-muted hover:bg-bg-secondary/60'
+                          ? 'border-transparent bg-[var(--ds-selected)] text-text-main'
+                          : 'border-border/60  '
                       }`}
                     >
                       {t} Thinking
@@ -294,7 +258,7 @@ export default function AssistantSettingsPage() {
             </div>
 
             {/* Memory & Past Chat Search */}
-            <section className="bg-bg-card rounded-2xl border border-border/60 p-5 space-y-4">
+            <section className="bg-surface rounded-[var(--radius-panel)] border border-border/60 p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-medium">Memory & Context</h3>
@@ -306,10 +270,10 @@ export default function AssistantSettingsPage() {
               </div>
 
               <div className="space-y-3 pt-1">
-                <label className="flex items-center justify-between p-3 rounded-xl bg-bg-secondary/40 border border-border/40 cursor-pointer">
+                <label className="flex items-center justify-between p-3 rounded-[var(--radius-panel)] bg-surface-hover/40 border border-border/40 cursor-pointer">
                   <div>
                     <div className="text-xs font-medium text-text-main">Cross-Session Memory</div>
-                    <div className="text-[11px] text-text-muted">
+                    <div className="text-caption text-text-muted">
                       Remember key facts and user preferences across conversations
                     </div>
                   </div>
@@ -325,7 +289,7 @@ export default function AssistantSettingsPage() {
             </section>
 
             {/* Data Controls & Privacy */}
-            <section className="bg-bg-card rounded-2xl border border-border/60 p-5 space-y-4">
+            <section className="bg-surface rounded-[var(--radius-panel)] border border-border/60 p-5 space-y-4">
               <h3 className="text-sm font-medium">Data Controls & Retention</h3>
               <p className="text-xs text-text-muted leading-relaxed">
                 Your conversations remain stored securely until you delete them. Deleting a chat permanently deletes its messages and uploaded attachments. Immutable audit logs of executed platform actions are retained for workspace security.
@@ -335,7 +299,7 @@ export default function AssistantSettingsPage() {
                 <button
                   type="button"
                   onClick={handleExportChats}
-                  className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-bg-secondary hover:bg-bg-secondary/80 border border-border text-xs font-medium transition-colors"
+                  className="flex items-center gap-2 px-3.5 py-2 rounded-[var(--radius-panel)] bg-surface-hover  border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-xs font-medium transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Export my chats</span>
@@ -344,7 +308,7 @@ export default function AssistantSettingsPage() {
                 <button
                   type="button"
                   onClick={() => setDeleteConfirmOpen(true)}
-                  className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 border border-rose-500/20 text-xs font-medium transition-colors"
+                  className="flex items-center gap-2 px-3.5 py-2 rounded-[var(--radius-panel)] bg-[var(--ds-danger-bg)] hover:bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] border border-transparent text-xs font-medium transition-colors"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Delete all my chats</span>
@@ -353,10 +317,10 @@ export default function AssistantSettingsPage() {
             </section>
 
             {(personalLoadError || personalSaveError) && (
-              <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-5 py-4">
-                <p className="text-xs text-red-400">{personalLoadError || personalSaveError}</p>
+              <div className="rounded-[var(--radius-panel)] border border-transparent bg-[var(--ds-danger-bg)] px-5 py-4">
+                <p className="text-xs text-[var(--ds-danger)]">{personalLoadError || personalSaveError}</p>
                 {personalLoadError && (
-                  <p className="text-[11px] text-text-muted mt-1">Saving is disabled until your real settings load, so defaults can't overwrite them. Refresh to retry.</p>
+                  <p className="text-caption text-text-muted mt-1">Saving is disabled until your real settings load, so defaults can't overwrite them. Refresh to retry.</p>
                 )}
               </div>
             )}
@@ -364,7 +328,7 @@ export default function AssistantSettingsPage() {
             {/* Save Button */}
             <div className="flex items-center justify-end gap-3 pt-2">
               {personalSaved && (
-                <span className="flex items-center gap-1.5 text-xs text-emerald-500 font-medium animate-in fade-in">
+                <span className="flex items-center gap-1.5 text-xs text-[var(--ds-success)] font-medium animate-in fade-in">
                   <Check className="w-3.5 h-3.5" /> Saved successfully
                 </span>
               )}
@@ -372,7 +336,7 @@ export default function AssistantSettingsPage() {
                 type="button"
                 onClick={handleSavePersonal}
                 disabled={savingPersonal || !!personalLoadError}
-                className="flex items-center gap-2 px-5 py-2 rounded-xl bg-primary text-white text-xs font-medium hover:bg-primary/90 transition-colors shadow-xs disabled:opacity-60"
+                className="flex items-center gap-2 px-5 py-2 rounded-[var(--radius-panel)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs font-medium hover:bg-[var(--ds-button-hover)] transition-colors  disabled:opacity-60"
               >
                 {savingPersonal ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
                 <span>Save Preferences</span>
@@ -384,8 +348,8 @@ export default function AssistantSettingsPage() {
           <div className="space-y-6">
             <div>
               <div className="flex items-center gap-2">
-                <Shield className="w-5 h-5 text-amber-500" />
-                <h2 className="text-lg font-semibold tracking-tight">Enterprise Assistant Governance</h2>
+                <Shield className="w-5 h-5 text-[var(--ds-warning)]" />
+                <h2 className="text-title font-semibold tracking-tight">Enterprise Assistant Governance</h2>
               </div>
               <p className="text-xs text-text-muted mt-0.5">
                 Set boundaries, maximum autonomous capabilities, and confirmation policies for all workspace members.
@@ -393,8 +357,8 @@ export default function AssistantSettingsPage() {
             </div>
 
             {!workspaceAdminAllowed ? (
-              <div className="p-6 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-text-main space-y-2">
-                <div className="flex items-center gap-2 font-medium text-sm text-amber-500">
+              <div className="p-6 rounded-[var(--radius-panel)] bg-[var(--ds-warning-bg)] border border-transparent text-text-main space-y-2">
+                <div className="flex items-center gap-2 font-medium text-sm text-[var(--ds-warning)]">
                   <AlertTriangle className="w-4 h-4" />
                   <span>Admin Access Required</span>
                 </div>
@@ -406,7 +370,7 @@ export default function AssistantSettingsPage() {
             ) : (
               <>
                 {/* Master Assistant Toggle */}
-                <section className="bg-bg-card rounded-2xl border border-border/60 p-5 flex items-center justify-between">
+                <section className="bg-surface rounded-[var(--radius-panel)] border border-border/60 p-5 flex items-center justify-between">
                   <div>
                     <h3 className="text-sm font-medium">Stone AI Status for Workspace</h3>
                     <p className="text-xs text-text-muted mt-0.5">
@@ -420,12 +384,12 @@ export default function AssistantSettingsPage() {
                       onChange={(e) => setWorkspaceSettings({ ...workspaceSettings, enabled: e.target.checked })}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-bg-secondary border border-border peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                    <div className="w-11 h-6 bg-surface-hover border border-border peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[var(--ds-button-bg)] after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--ds-success)]"></div>
                   </label>
                 </section>
 
                 {/* Maximum Mode Cap */}
-                <section className="bg-bg-card rounded-2xl border border-border/60 p-5 space-y-4">
+                <section className="bg-surface rounded-[var(--radius-panel)] border border-border/60 p-5 space-y-4">
                   <div>
                     <h3 className="text-sm font-medium">Maximum Access Mode Ceiling</h3>
                     <p className="text-xs text-text-muted mt-0.5">
@@ -443,21 +407,21 @@ export default function AssistantSettingsPage() {
                         key={cap.id}
                         type="button"
                         onClick={() => setWorkspaceSettings({ ...workspaceSettings, maxMode: cap.id })}
-                        className={`p-3.5 rounded-xl border text-left transition-all ${
+                        className={`p-3.5 rounded-[var(--radius-panel)] border text-left transition-all ${
                           workspaceSettings.maxMode === cap.id
-                            ? 'border-primary bg-primary/5 ring-1 ring-primary/20'
-                            : 'border-border/60 hover:bg-bg-secondary/60'
+                            ? 'border-transparent bg-[var(--ds-selected)] '
+                            : 'border-border/60 hover:bg-surface-hover/60'
                         }`}
                       >
                         <div className="font-medium text-xs text-text-main">{cap.label}</div>
-                        <div className="text-[11px] text-text-muted mt-1 leading-snug">{cap.desc}</div>
+                        <div className="text-caption text-text-muted mt-1 leading-snug">{cap.desc}</div>
                       </button>
                     ))}
                   </div>
                 </section>
 
                 {/* Bulk Threshold */}
-                <section className="bg-bg-card rounded-2xl border border-border/60 p-5 space-y-3">
+                <section className="bg-surface rounded-[var(--radius-panel)] border border-border/60 p-5 space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
                       <h3 className="text-sm font-medium">Bulk Action Threshold</h3>
@@ -465,7 +429,7 @@ export default function AssistantSettingsPage() {
                         Any operation impacting more than this number of records requires a bulk confirmation card.
                       </p>
                     </div>
-                    <span className="font-mono text-sm font-bold text-primary px-3 py-1 bg-primary/10 rounded-lg">
+                    <span className="font-mono text-sm font-semibold text-text-main px-3 py-1 bg-[var(--ds-selected)] rounded-[var(--radius-control)]">
                       {workspaceSettings.bulkThreshold} records
                     </span>
                   </div>
@@ -487,10 +451,10 @@ export default function AssistantSettingsPage() {
                 </section>
 
                 {(workspaceLoadError || workspaceSaveError) && (
-                  <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-5 py-4">
-                    <p className="text-xs text-red-400">{workspaceLoadError || workspaceSaveError}</p>
+                  <div className="rounded-[var(--radius-panel)] border border-transparent bg-[var(--ds-danger-bg)] px-5 py-4">
+                    <p className="text-xs text-[var(--ds-danger)]">{workspaceLoadError || workspaceSaveError}</p>
                     {workspaceLoadError && (
-                      <p className="text-[11px] text-text-muted mt-1">Saving is disabled until the real governance settings load. Refresh to retry.</p>
+                      <p className="text-caption text-text-muted mt-1">Saving is disabled until the real governance settings load. Refresh to retry.</p>
                     )}
                   </div>
                 )}
@@ -498,7 +462,7 @@ export default function AssistantSettingsPage() {
                 {/* Save Button */}
                 <div className="flex items-center justify-end gap-3 pt-2">
                   {workspaceSaved && (
-                    <span className="flex items-center gap-1.5 text-xs text-emerald-500 font-medium animate-in fade-in">
+                    <span className="flex items-center gap-1.5 text-xs text-[var(--ds-success)] font-medium animate-in fade-in">
                       <Check className="w-3.5 h-3.5" /> Workspace governance saved
                     </span>
                   )}
@@ -506,7 +470,7 @@ export default function AssistantSettingsPage() {
                     type="button"
                     onClick={handleSaveWorkspace}
                     disabled={savingWorkspace || !!workspaceLoadError}
-                    className="flex items-center gap-2 px-5 py-2 rounded-xl bg-primary text-white text-xs font-medium hover:bg-primary/90 transition-colors shadow-xs disabled:opacity-60"
+                    className="flex items-center gap-2 px-5 py-2 rounded-[var(--radius-panel)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs font-medium hover:bg-[var(--ds-button-hover)] transition-colors  disabled:opacity-60"
                   >
                     {savingWorkspace ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
                     <span>Save Governance</span>
@@ -520,25 +484,25 @@ export default function AssistantSettingsPage() {
 
       {/* Delete All Chats Confirmation Dialog */}
       {deleteConfirmOpen && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 animate-in fade-in">
-          <div className="w-full max-w-sm rounded-2xl bg-bg-card border border-border p-5 shadow-xl space-y-4">
-            <h3 className="text-base font-semibold text-text-main flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-rose-500" />
+        <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4 animate-in fade-in">
+          <div className="w-full max-w-sm rounded-[var(--radius-panel)] bg-surface border border-border p-5  space-y-4">
+            <h3 className="text-body-lg font-semibold text-text-main flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-[var(--ds-danger)]" />
               <span>Delete all conversations?</span>
             </h3>
             <p className="text-xs text-text-muted leading-relaxed">
               This will permanently delete all your assistant chat history across all sessions. This action cannot be undone.
             </p>
             <div>
-              <label className="text-[11px] text-text-muted block mb-1">
-                Type <strong className="text-rose-500">DELETE</strong> to confirm:
+              <label className="text-caption text-text-muted block mb-1">
+                Type <strong className="text-[var(--ds-danger)]">DELETE</strong> to confirm:
               </label>
               <input
                 type="text"
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
                 placeholder="DELETE"
-                className="w-full bg-bg-secondary border border-border rounded-xl px-3 py-1.5 text-xs text-text-main outline-none focus:border-rose-500"
+                className="w-full bg-surface-hover border border-border rounded-[var(--radius-panel)] px-3 py-1.5 text-xs text-text-main outline-none focus:border-[var(--ds-focus-ring)]"
               />
             </div>
             <div className="flex items-center justify-end gap-2.5 pt-2">
@@ -548,7 +512,7 @@ export default function AssistantSettingsPage() {
                   setDeleteConfirmOpen(false);
                   setDeleteConfirmText('');
                 }}
-                className="px-3.5 py-1.5 rounded-xl border border-border text-xs font-medium hover:bg-bg-secondary text-text-muted hover:text-text-main transition-colors"
+                className="px-3.5 py-1.5 rounded-[var(--radius-panel)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-xs font-medium   hover:text-text-main transition-colors"
               >
                 Cancel
               </button>
@@ -556,7 +520,7 @@ export default function AssistantSettingsPage() {
                 type="button"
                 onClick={handleDeleteAllChats}
                 disabled={deleteConfirmText.trim() !== 'DELETE' || deletingChats}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-rose-500 text-white text-xs font-medium hover:bg-rose-600 transition-colors disabled:opacity-40"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--radius-panel)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs font-medium hover:bg-[var(--ds-button-bg)] transition-colors disabled:opacity-40"
               >
                 {deletingChats ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
                 <span>Permanently Delete</span>
@@ -565,6 +529,7 @@ export default function AssistantSettingsPage() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </PageFrame>
   );
 }

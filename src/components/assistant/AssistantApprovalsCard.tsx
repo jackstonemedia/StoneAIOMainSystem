@@ -59,22 +59,22 @@ export function AssistantApprovalsCard() {
   };
 
   return (
-    <div className="rounded-2xl border border-border/60 bg-bg-card p-5 space-y-4 shadow-xs">
+    <div className="rounded-[var(--radius-panel)] border border-border/60 bg-surface p-5 space-y-4 ">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center">
+          <div className="w-7 h-7 rounded-[var(--radius-control)] bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] flex items-center justify-center">
             <ShieldAlert className="w-4 h-4" />
           </div>
           <div>
             <h3 className="text-sm font-semibold text-text-main flex items-center gap-2">
               <span>Assistant Approvals</span>
               {!loadError && total != null && total > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-500 text-[10px] font-mono font-bold">
+                <span className="px-1.5 py-0.2 rounded-full bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] text-caption font-mono font-semibold">
                   {total}
                 </span>
               )}
             </h3>
-            <p className="text-[11px] text-text-muted mt-0.5">
+            <p className="text-caption text-text-muted mt-0.5">
               Review and authorize high-risk actions requested by Stone AI
             </p>
           </div>
@@ -83,7 +83,7 @@ export function AssistantApprovalsCard() {
         <button
           type="button"
           onClick={() => navigate('/assistant')}
-          className="text-xs text-primary hover:underline flex items-center gap-1 font-medium"
+          className="text-xs text-text-main hover:underline flex items-center gap-1 font-medium"
         >
           <span>Open Assistant</span>
           <ExternalLink className="w-3 h-3" />
@@ -92,29 +92,29 @@ export function AssistantApprovalsCard() {
 
       {loading ? (
         <div className="py-6 flex items-center justify-center text-text-muted gap-2 text-xs">
-          <Loader2 className="w-4 h-4 animate-spin text-primary" />
+          <Loader2 className="w-4 h-4 animate-spin text-text-main" />
           <span>Checking pending approvals...</span>
         </div>
       ) : loadError ? (
-        <div className="py-6 rounded-xl bg-rose-500/5 border border-rose-500/20 flex flex-col items-center justify-center text-center p-4">
-          <AlertTriangle className="w-6 h-6 text-rose-400 mb-2" />
+        <div className="py-6 rounded-[var(--radius-panel)] bg-[var(--ds-danger-bg)] border border-transparent flex flex-col items-center justify-center text-center p-4">
+          <AlertTriangle className="w-6 h-6 text-[var(--ds-danger)] mb-2" />
           <p className="text-xs font-medium text-text-main">Approvals could not be loaded</p>
-          <p className="text-[11px] text-text-muted mt-0.5">
+          <p className="text-caption text-text-muted mt-0.5">
             There may be actions waiting — this is an error, not an all-clear.
           </p>
           <button
             type="button"
             onClick={() => { setLoading(true); loadPending(); }}
-            className="mt-3 text-xs font-semibold text-primary hover:underline"
+            className="mt-3 text-xs font-semibold text-text-main hover:underline"
           >
             Retry
           </button>
         </div>
       ) : pendingCalls.length === 0 ? (
-        <div className="py-6 rounded-xl bg-bg-secondary/30 border border-border/40 flex flex-col items-center justify-center text-center p-4">
-          <CheckCircle2 className="w-6 h-6 text-emerald-500/80 mb-2" />
+        <div className="py-6 rounded-[var(--radius-panel)] bg-surface-hover/30 border border-border/40 flex flex-col items-center justify-center text-center p-4">
+          <CheckCircle2 className="w-6 h-6 text-[var(--ds-success)] mb-2" />
           <p className="text-xs font-medium text-text-main">All actions authorized</p>
-          <p className="text-[11px] text-text-muted mt-0.5">
+          <p className="text-caption text-text-muted mt-0.5">
             No pending action approvals require your attention right now.
           </p>
         </div>
@@ -125,17 +125,17 @@ export function AssistantApprovalsCard() {
             return (
               <div
                 key={call.id}
-                className="p-3 rounded-xl border border-border/60 bg-bg-secondary/40 flex items-center justify-between gap-3 text-xs"
+                className="p-3 rounded-[var(--radius-panel)] border border-border/60 bg-surface-hover/40 flex items-center justify-between gap-3 text-xs"
               >
                 <div className="min-w-0">
                   <div className="font-semibold text-text-main flex items-center gap-1.5 truncate">
-                    <Sparkles className="w-3 h-3 text-primary shrink-0" />
+                    <Sparkles className="w-3 h-3 text-text-main shrink-0" />
                     <span className="capitalize">{call.toolName.replace(/_/g, ' ')}</span>
-                    <span className="text-[10px] uppercase font-mono px-1 rounded bg-amber-500/10 text-amber-500">
+                    <span className="text-caption uppercase font-mono px-1 rounded bg-[var(--ds-warning-bg)] text-[var(--ds-warning)]">
                       {call.risk}
                     </span>
                   </div>
-                  <div className="text-[11px] text-text-muted truncate mt-0.5 font-mono">
+                  <div className="text-caption text-text-muted truncate mt-0.5 font-mono">
                     {JSON.stringify(call.args)}
                   </div>
                 </div>
@@ -145,7 +145,7 @@ export function AssistantApprovalsCard() {
                     type="button"
                     onClick={() => handleReject(call.id)}
                     disabled={isLoadingThis}
-                    className="p-1.5 rounded-lg border border-border/60 hover:bg-rose-500/10 text-text-muted hover:text-rose-500 transition-colors disabled:opacity-50"
+                    className="p-1.5 rounded-[var(--radius-control)] border border-border/60 hover:bg-[var(--ds-danger-bg)] text-text-muted hover:text-[var(--ds-danger)] transition-colors disabled:opacity-50"
                     title="Reject"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -154,7 +154,7 @@ export function AssistantApprovalsCard() {
                     type="button"
                     onClick={() => handleApprove(call.id)}
                     disabled={isLoadingThis}
-                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-white text-xs font-medium transition-colors shadow-xs disabled:opacity-50"
+                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] text-xs font-medium transition-colors  disabled:opacity-50"
                   >
                     {isLoadingThis ? (
                       <Loader2 className="w-3 h-3 animate-spin" />
@@ -171,7 +171,7 @@ export function AssistantApprovalsCard() {
             <button
               type="button"
               onClick={() => navigate('/assistant')}
-              className="text-xs font-semibold text-primary hover:underline"
+              className="text-xs font-semibold text-text-main hover:underline"
             >
               And {total - pendingCalls.length} more waiting — review all {total}
             </button>

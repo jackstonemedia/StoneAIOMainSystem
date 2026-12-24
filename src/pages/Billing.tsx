@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, CreditCard, Download, Zap, Clock, ExternalLink, Loader2, Sparkles, ShieldCheck } from 'lucide-react';
 import { apiClient } from '../lib/apiClient';
 import {
@@ -169,7 +169,7 @@ export default function Billing() {
       period: '/month',
       desc: 'For solo service businesses getting organized.',
       features: ['Everyday daily AI allowance', 'AI Agent on every tier', 'CRM access', 'Email support'],
-      color: 'border-primary',
+      color: 'border-transparent',
       popular: true,
     },
     {
@@ -179,7 +179,7 @@ export default function Billing() {
       period: '/month',
       desc: 'For professionals and growing businesses.',
       features: ['Higher daily AI allowance', 'Everything in Basic', 'Email marketing + automations', 'Priority support', 'Advanced analytics'],
-      color: 'border-primary',
+      color: 'border-transparent',
     },
     {
       id: 'complete',
@@ -188,7 +188,7 @@ export default function Billing() {
       period: '/month',
       desc: 'For teams that need everything.',
       features: ['Highest daily AI allowance', 'Everything in Plus', 'Team workspaces', 'Dedicated support'],
-      color: 'border-primary',
+      color: 'border-transparent',
     },
   ];
 
@@ -205,8 +205,8 @@ export default function Billing() {
         {/* Header with Customer Portal button */}
         <header className="flex flex-wrap items-center justify-between gap-4 pb-2 border-b border-border/40">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-text-main flex items-center gap-2">
-              <Sparkles className="w-6 h-6 text-primary" /> Billing & Subscriptions
+            <h1 className="text-page font-semibold tracking-tight text-text-main flex items-center gap-2">
+              <Sparkles className="w-6 h-6 text-text-main" /> Billing & Subscriptions
             </h1>
             <p className="text-sm text-text-muted mt-0.5">
               Manage your workspace subscription, Stripe payment methods, and live AI token usage.
@@ -216,21 +216,21 @@ export default function Billing() {
           <button
             onClick={handleOpenPortal}
             disabled={isOpeningPortal}
-            className="px-4 py-2 bg-surface hover:bg-surface-hover border border-border text-text-main rounded-[6px] text-[13px] font-semibold flex items-center gap-2 transition-colors shadow-2xs disabled:opacity-50"
+            className="px-4 py-2 bg-surface  border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-text-main rounded-[var(--radius-control)] text-body font-semibold flex items-center gap-2 transition-colors shadow-2xs disabled:opacity-50"
           >
-            {isOpeningPortal ? <Loader2 className="w-4 h-4 animate-spin text-primary" /> : <ShieldCheck className="w-4 h-4 text-primary" />}
+            {isOpeningPortal ? <Loader2 className="w-4 h-4 animate-spin text-text-main" /> : <ShieldCheck className="w-4 h-4 text-text-main" />}
             Manage in Stripe Portal <ExternalLink className="w-3.5 h-3.5 text-text-muted" />
           </button>
         </header>
 
         {isStatusError && (
-          <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[13px] text-red-400">
+          <div className="rounded-[var(--radius-panel)] border border-transparent bg-[var(--ds-danger-bg)] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-body text-[var(--ds-danger)]">
               Couldn't load your billing status. Your plan is unchanged — this is a loading error, not a downgrade.
             </p>
             <button
               onClick={() => refetchStatus()}
-              className="px-3 py-1.5 rounded-[6px] border border-red-500/40 text-[12px] font-semibold text-red-400 hover:bg-red-500/10"
+              className="px-3 py-1.5 rounded-[var(--radius-control)] border border-transparent text-caption font-semibold text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)]"
             >
               Retry
             </button>
@@ -238,24 +238,24 @@ export default function Billing() {
         )}
 
         {grantActive && accessStatus?.grant && (
-          <div className="rounded-xl border border-primary/30 bg-primary/10 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="rounded-[var(--radius-panel)] border border-transparent bg-[var(--ds-selected)] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-[14px] font-bold text-text-main">
+              <p className="text-body-lg font-semibold text-text-main">
                 Beta access active — {planLabel(accessStatus.grant.featurePlan)}-level features, {daysLeftLabel(grantDaysLeft)}
               </p>
-              <p className="text-[12px] text-text-muted mt-0.5">
+              <p className="text-caption text-text-muted mt-0.5">
                 Free until {grantEndsLabel}, no card on file. When it ends this workspace moves to the
                 Free plan unless you pick a paid plan — your data stays intact either way. Need more
                 time? Ask us in the community; extensions are granted case by case.
               </p>
             </div>
-            <a href="#billing-plans" className="btn-primary px-4 py-2 text-[13px] shrink-0">Pick a plan</a>
+            <a href="#billing-plans" className="inline-flex items-center justify-center rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] font-semibold px-4 py-2 text-body shrink-0">Pick a plan</a>
           </div>
         )}
 
         {!grantActive && betaExpired && (
-          <div className="rounded-xl border border-border bg-surface px-5 py-4">
-            <p className="text-[13px] text-text-main">
+          <div className="rounded-[var(--radius-panel)] border border-border bg-surface px-5 py-4">
+            <p className="text-body text-text-main">
               Your beta access has ended and this workspace is on the Free plan. Your data is intact —
               upgrade any time below to restore full access.
             </p>
@@ -263,15 +263,15 @@ export default function Billing() {
         )}
 
         {pastDue && (
-          <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[13px] text-red-400">
+          <div className="rounded-[var(--radius-panel)] border border-transparent bg-[var(--ds-danger-bg)] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-body text-[var(--ds-danger)]">
               Your last payment did not go through, so paid features are paused until billing is
               resolved. Your data is intact. Update your payment method in the Stripe portal to restore access.
             </p>
             <button
               onClick={handleOpenPortal}
               disabled={isOpeningPortal}
-              className="px-3 py-1.5 rounded-[6px] border border-red-500/40 text-[12px] font-semibold text-red-400 hover:bg-red-500/10 disabled:opacity-50 shrink-0"
+              className="px-3 py-1.5 rounded-[var(--radius-control)] border border-transparent text-caption font-semibold text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] disabled:opacity-50 shrink-0"
             >
               Fix payment method
             </button>
@@ -282,37 +282,37 @@ export default function Billing() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           
           {/* AI Token Usage Card (the enforced meter) */}
-          <div className="bg-surface/80 border border-border rounded-xl p-5 shadow-xs">
+          <div className="bg-surface/80 border border-border rounded-[var(--radius-panel)] p-5 ">
             <div className="flex items-center justify-between text-text-muted mb-3">
               <div className="flex items-center gap-2">
-                <Zap className="w-4 h-4 text-primary" />
+                <Zap className="w-4 h-4 text-text-main" />
                 <span className="text-xs font-semibold uppercase tracking-wider">AI Allowance Used{tokenUsage?.month ? ` · ${tokenUsage.month}` : ''}</span>
               </div>
-              <span className="text-xs font-bold text-primary">{usagePercentage}%</span>
+              <span className="text-xs font-semibold text-text-main">{usagePercentage}%</span>
             </div>
-            <div className="text-2xl font-bold text-text-main mb-2">
+            <div className="text-page font-semibold text-text-main mb-2">
               {usagePercentage}%
               <span className="text-sm font-normal text-text-muted"> of this month's AI allowance</span>
             </div>
             <div className="w-full bg-bg border border-border/50 rounded-full h-2 overflow-hidden">
               <div
-                className="bg-primary h-2 rounded-full transition-all duration-500"
+                className="bg-[var(--ds-button-bg)] h-2 rounded-full transition-all duration-500"
                 style={{ width: `${usagePercentage}%` }}
               />
             </div>
           </div>
 
           {/* Billing Cycle Card */}
-          <div className="bg-surface/80 border border-border rounded-xl p-5 shadow-xs">
+          <div className="bg-surface/80 border border-border rounded-[var(--radius-panel)] p-5 ">
             <div className="flex items-center gap-2 text-text-muted mb-3">
-              <Clock className="w-4 h-4 text-amber-500" />
+              <Clock className="w-4 h-4 text-[var(--ds-warning)]" />
               <span className="text-xs font-semibold uppercase tracking-wider">Current Plan Tier</span>
             </div>
-            <div className="text-2xl font-bold text-text-main capitalize mb-1">
+            <div className="text-page font-semibold text-text-main capitalize mb-1">
               {grantActive ? `${planLabel(effectivePlan)} (beta access)` : billingStatus?.planName || currentPlan}
             </div>
             <div className="text-xs text-text-muted flex items-center gap-1.5">
-              <span className={`w-2 h-2 rounded-full inline-block ${currentPlan === 'free' ? 'bg-zinc-400' : 'bg-emerald-500 animate-pulse'}`} />
+              <span className={`w-2 h-2 rounded-full inline-block ${currentPlan === 'free' ? 'bg-surface-hover' : 'bg-[var(--ds-button-bg)] animate-pulse'}`} />
               {grantActive
                 ? `Beta access ends ${grantEndsLabel} · ${daysLeftLabel(grantDaysLeft)} · paid plan: ${planLabel(currentPlan)}`
                 : pastDue
@@ -324,16 +324,16 @@ export default function Billing() {
           </div>
 
           {/* Payment Method Card */}
-          <div className="bg-surface/80 border border-border rounded-xl p-5 shadow-xs">
+          <div className="bg-surface/80 border border-border rounded-[var(--radius-panel)] p-5 ">
             <div className="flex items-center justify-between text-text-muted mb-3">
               <div className="flex items-center gap-2">
-                <CreditCard className="w-4 h-4 text-emerald-500" />
+                <CreditCard className="w-4 h-4 text-[var(--ds-success)]" />
                 <span className="text-xs font-semibold uppercase tracking-wider">Payment Method</span>
               </div>
               {billingStatus?.paymentMethod && (
                 <button
                   onClick={handleOpenPortal}
-                  className="text-xs text-primary hover:underline font-semibold"
+                  className="text-xs text-text-main hover:underline font-semibold"
                 >
                   Update
                 </button>
@@ -341,7 +341,7 @@ export default function Billing() {
             </div>
             {billingStatus?.paymentMethod ? (
               <>
-                <div className="text-lg font-bold text-text-main mb-1 flex items-center gap-2 font-mono">
+                <div className="text-title font-semibold text-text-main mb-1 flex items-center gap-2 font-mono">
                   •••• {billingStatus.paymentMethod.last4}
                 </div>
                 <div className="text-xs text-text-muted capitalize">
@@ -366,7 +366,7 @@ export default function Billing() {
         {/* Available Plans */}
         <div className="space-y-4" id="billing-plans">
           <div>
-            <h2 className="text-lg font-bold text-text-main">Subscription Plans</h2>
+            <h2 className="text-title font-semibold text-text-main">Subscription Plans</h2>
             <p className="text-xs text-text-muted">Choose the plan that best fits your workflow and AI agent demands.</p>
           </div>
 
@@ -382,25 +382,25 @@ export default function Billing() {
               return (
                 <div
                   key={plan.id}
-                  className={`bg-surface/90 border-2 rounded-xl p-6 relative transition-all flex flex-col justify-between ${
-                    isCurrent ? `${plan.color} ring-1 ring-primary shadow-luxury` : 'border-border/60 hover:border-primary/50'
+                  className={`bg-surface/90 border-2 rounded-[var(--radius-panel)] p-6 relative transition-all flex flex-col justify-between ${
+                    isCurrent ? `${plan.color}  shadow-luxury` : 'border-border/60 hover:border-transparent'
                   }`}
                 >
                   {isCurrent && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-primary text-white text-[10px] font-bold uppercase tracking-wider rounded-full shadow-sm">
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-caption font-semibold uppercase tracking-wider rounded-full ">
                       {grantActive ? 'Paid Plan' : 'Active Plan'}
                     </div>
                   )}
                   {isBetaEffective && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wider rounded-full shadow-sm">
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-caption font-semibold uppercase tracking-wider rounded-full ">
                       Beta Access · {daysLeftLabel(grantDaysLeft)}
                     </div>
                   )}
 
                   <div>
-                    <h3 className="font-bold text-lg text-text-main mb-1">{plan.name}</h3>
+                    <h3 className="font-semibold text-title text-text-main mb-1">{plan.name}</h3>
                     <div className="mb-3">
-                      <span className="text-3xl font-extrabold text-text-main">{plan.price}</span>
+                      <span className="text-page font-extrabold text-text-main">{plan.price}</span>
                       <span className="text-text-muted text-sm ml-1">{plan.period}</span>
                     </div>
                     <p className="text-xs text-text-muted mb-5 min-h-[32px]">{plan.desc}</p>
@@ -408,7 +408,7 @@ export default function Billing() {
                     <ul className="space-y-2.5 mb-6">
                       {plan.features.map((f, i) => (
                         <li key={i} className="flex items-center gap-2 text-xs text-text-main">
-                          <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                          <Check className="w-3.5 h-3.5 text-[var(--ds-success)] shrink-0" />
                           <span>{f}</span>
                         </li>
                       ))}
@@ -418,10 +418,10 @@ export default function Billing() {
                   <button
                     onClick={() => handleUpgrade(plan.id)}
                     disabled={isCurrent || isLoading}
-                    className={`w-full py-2.5 rounded-[6px] text-[13px] font-bold transition-all shadow-xs flex items-center justify-center gap-1.5 ${
+                    className={`w-full py-2.5 rounded-[var(--radius-control)] text-body font-semibold transition-all  flex items-center justify-center gap-1.5 ${
                       isCurrent
                         ? 'bg-surface border border-border text-text-muted cursor-default'
-                        : 'bg-primary text-white hover:bg-primary-hover active:scale-[0.99]'
+                        : 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] active:scale-[0.99]'
                     }`}
                   >
                     {isLoading ? (
@@ -446,20 +446,20 @@ export default function Billing() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold text-text-main">Invoice History</h2>
+              <h2 className="text-title font-semibold text-text-main">Invoice History</h2>
               <p className="text-xs text-text-muted">Download receipts and view past monthly billing statements.</p>
             </div>
             <button
               onClick={handleOpenPortal}
-              className="text-xs text-primary hover:underline font-semibold flex items-center gap-1"
+              className="text-xs text-text-main hover:underline font-semibold flex items-center gap-1"
             >
               View all in Stripe <ExternalLink className="w-3 h-3" />
             </button>
           </div>
 
-          <div className="bg-surface/80 border border-border rounded-xl overflow-hidden shadow-xs">
+          <div className="bg-surface/80 border border-border rounded-[var(--radius-panel)] overflow-hidden ">
             <table className="w-full text-left text-sm">
-              <thead className="bg-surface border-b border-border text-text-muted text-[11px] uppercase tracking-wider font-semibold">
+              <thead className="bg-surface border-b border-border text-text-muted text-caption uppercase tracking-wider font-semibold">
                 <tr>
                   <th className="px-6 py-3 font-semibold">Invoice Number</th>
                   <th className="px-6 py-3 font-semibold">Billing Date</th>
@@ -472,10 +472,10 @@ export default function Billing() {
                 {isInvoicesError && (
                   <tr>
                     <td colSpan={5} className="px-6 py-10 text-center">
-                      <p className="text-[13px] font-semibold text-red-400">Couldn't load invoices</p>
+                      <p className="text-body font-semibold text-[var(--ds-danger)]">Couldn't load invoices</p>
                       <button
                         onClick={() => refetchInvoices()}
-                        className="mt-2 px-3 py-1.5 rounded-[6px] border border-red-500/40 text-[12px] font-semibold text-red-400 hover:bg-red-500/10"
+                        className="mt-2 px-3 py-1.5 rounded-[var(--radius-control)] border border-transparent text-caption font-semibold text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)]"
                       >
                         Retry
                       </button>
@@ -485,18 +485,18 @@ export default function Billing() {
                 {!isInvoicesError && invoices.length === 0 && (
                   <tr>
                     <td colSpan={5} className="px-6 py-10 text-center">
-                      <p className="text-[13px] font-semibold text-text-main">No invoices yet</p>
-                      <p className="text-[12px] text-text-muted mt-1">Your first invoice appears here after your first payment.</p>
+                      <p className="text-body font-semibold text-text-main">No invoices yet</p>
+                      <p className="text-caption text-text-muted mt-1">Your first invoice appears here after your first payment.</p>
                     </td>
                   </tr>
                 )}
                 {invoices.map((inv: any) => (
                   <tr key={inv.id} className="hover:bg-surface-hover/60 transition-colors">
                     <td className="px-6 py-4 font-semibold font-mono text-xs text-text-main">{inv.id}</td>
-                    <td className="px-6 py-4 text-xs text-text-muted">{inv.date}</td>
-                    <td className="px-6 py-4 font-bold text-xs text-text-main">{inv.amount}</td>
+                    <td className="px-6 py-4 text-xs ">{inv.date}</td>
+                    <td className="px-6 py-4 font-semibold text-xs text-text-main">{inv.amount}</td>
                     <td className="px-6 py-4">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 uppercase tracking-wider">
+                      <span className="px-2 py-0.5 rounded-full text-caption font-semibold bg-[var(--ds-success-bg)] text-[var(--ds-success)] border border-transparent uppercase tracking-wider">
                         {inv.status}
                       </span>
                     </td>
@@ -506,14 +506,14 @@ export default function Billing() {
                           href={inv.pdfUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-primary hover:underline text-xs font-semibold inline-flex items-center gap-1"
+                          className="text-text-main hover:underline text-xs font-semibold inline-flex items-center gap-1"
                         >
                           <Download className="w-3 h-3" /> PDF
                         </a>
                       ) : (
                         <button
                           onClick={handleOpenPortal}
-                          className="text-primary hover:underline text-xs font-semibold inline-flex items-center gap-1"
+                          className="text-text-main hover:underline text-xs font-semibold inline-flex items-center gap-1"
                         >
                           <Download className="w-3 h-3" /> View
                         </button>

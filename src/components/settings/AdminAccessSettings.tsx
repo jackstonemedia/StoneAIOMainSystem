@@ -149,8 +149,8 @@ export default function AdminAccessSettings() {
     }
   };
 
-  const inputCls = 'px-3 py-2 rounded-[8px] border border-border bg-bg text-[13px] text-text-main w-full';
-  const sectionCls = 'bg-surface border border-border rounded-[12px] overflow-hidden';
+  const inputCls = 'px-3 py-2 rounded-[var(--radius-control)] border border-border bg-bg text-body text-text-main w-full';
+  const sectionCls = 'bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden';
   const headCls = 'px-6 py-4 border-b border-border bg-surface-hover/20';
   const thCls = 'px-4 py-2.5 font-semibold text-left';
   const tdCls = 'px-4 py-2.5';
@@ -158,8 +158,8 @@ export default function AdminAccessSettings() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-[18px] font-bold text-text-main mb-0.5">Beta Access (Admin)</h2>
-        <p className="text-[13px] text-text-muted">
+        <h2 className="text-title font-semibold text-text-main mb-0.5">Beta Access (Admin)</h2>
+        <p className="text-body text-text-muted">
           Create special access links that grant 30 days of Complete-level features with no card.
           Every create, redemption, extension, and revoke is written to the audit trail below.
         </p>
@@ -167,51 +167,51 @@ export default function AdminAccessSettings() {
 
       {/* Create link */}
       <div className={sectionCls}>
-        <div className={headCls}><h3 className="text-[13px] font-bold text-text-main">Create access link</h3></div>
+        <div className={headCls}><h3 className="text-body font-semibold text-text-main">Create access link</h3></div>
         <div className="p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1.5">Label (who is this for?)</label>
+              <label className="text-caption font-semibold text-text-muted uppercase tracking-wider block mb-1.5">Label (who is this for?)</label>
               <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Acme Plumbing — beta" className={inputCls} maxLength={200} />
             </div>
             <div>
-              <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1.5">Restrict to email (optional)</label>
+              <label className="text-caption font-semibold text-text-muted uppercase tracking-wider block mb-1.5">Restrict to email (optional)</label>
               <input value={allowedEmail} onChange={(e) => setAllowedEmail(e.target.value)} placeholder="owner@business.com" className={inputCls} />
             </div>
             <div>
-              <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1.5">Duration (days)</label>
+              <label className="text-caption font-semibold text-text-muted uppercase tracking-wider block mb-1.5">Duration (days)</label>
               <input type="number" min={1} max={90} value={durationDays} onChange={(e) => setDurationDays(Number(e.target.value))} className={inputCls} />
             </div>
             <div>
-              <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1.5">Max redemptions</label>
+              <label className="text-caption font-semibold text-text-muted uppercase tracking-wider block mb-1.5">Max redemptions</label>
               <input type="number" min={1} max={1000} value={maxRedemptions} onChange={(e) => setMaxRedemptions(Number(e.target.value))} className={inputCls} />
             </div>
           </div>
           <button
             onClick={() => createLink.mutate()}
             disabled={createLink.isPending}
-            className="btn-primary px-4 py-2 text-[13px] disabled:opacity-50 flex items-center gap-2"
+            className="inline-flex items-center justify-center rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] font-semibold px-4 py-2 text-body disabled:opacity-50 flex items-center gap-2"
           >
             {createLink.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
             Create link
           </button>
 
           {createdUrl && (
-            <div className="rounded-[8px] border border-amber-500/40 bg-amber-500/10 p-4">
-              <p className="text-[13px] font-bold text-text-main flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 text-amber-500" /> Copy this link now — it will not be shown again
+            <div className="rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-warning-bg)] p-4">
+              <p className="text-body font-semibold text-text-main flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 text-[var(--ds-warning)]" /> Copy this link now — it will not be shown again
               </p>
-              <p className="text-[12px] text-text-muted mt-1">
+              <p className="text-caption text-text-muted mt-1">
                 Only a hash of the token is stored, so this URL cannot be recovered later. If you lose it, revoke the link and create a new one.
               </p>
               <div className="flex items-center gap-2 mt-3">
-                <input readOnly value={createdUrl} onFocus={(e) => e.target.select()} className={`${inputCls} font-mono text-[12px]`} />
-                <button onClick={copyCreated} className="btn-primary px-3 py-2 text-[13px] shrink-0 flex items-center gap-1.5">
+                <input readOnly value={createdUrl} onFocus={(e) => e.target.select()} className={`${inputCls} font-mono text-caption`} />
+                <button onClick={copyCreated} className="inline-flex items-center justify-center rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] font-semibold px-3 py-2 text-body shrink-0 flex items-center gap-1.5">
                   {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                   {copied ? 'Copied' : 'Copy'}
                 </button>
               </div>
-              <button onClick={() => setCreatedUrl(null)} className="text-[12px] font-semibold text-text-muted hover:text-text-main mt-2">
+              <button onClick={() => setCreatedUrl(null)} className="text-caption font-semibold text-text-muted hover:text-text-main mt-2">
                 I have copied it — hide
               </button>
             </div>
@@ -221,10 +221,10 @@ export default function AdminAccessSettings() {
 
       {/* Links table */}
       <div className={sectionCls}>
-        <div className={headCls}><h3 className="text-[13px] font-bold text-text-main">Access links</h3></div>
+        <div className={headCls}><h3 className="text-body font-semibold text-text-main">Access links</h3></div>
         <div className="overflow-x-auto">
-          <table className="w-full text-[13px]">
-            <thead className="text-text-muted text-[11px] uppercase tracking-wider border-b border-border">
+          <table className="w-full text-body">
+            <thead className="text-text-muted text-caption uppercase tracking-wider border-b border-border">
               <tr>
                 <th className={thCls}>Label</th><th className={thCls}>Level</th><th className={thCls}>Duration</th>
                 <th className={thCls}>Redeemed</th><th className={thCls}>Status</th><th className={thCls}>Created</th><th className={thCls}></th>
@@ -232,7 +232,7 @@ export default function AdminAccessSettings() {
             </thead>
             <tbody className="divide-y divide-border/60">
               {linksQuery.isLoading && <tr><td colSpan={7} className={`${tdCls} text-text-muted`}>Loading links…</td></tr>}
-              {linksQuery.isError && <tr><td colSpan={7} className={`${tdCls} text-red-400`}>{(linksQuery.error as Error)?.message}</td></tr>}
+              {linksQuery.isError && <tr><td colSpan={7} className={`${tdCls} text-[var(--ds-danger)]`}>{(linksQuery.error as Error)?.message}</td></tr>}
               {!linksQuery.isLoading && (linksQuery.data ?? []).length === 0 && (
                 <tr><td colSpan={7} className={`${tdCls} text-text-muted`}>No access links yet. Create the first one above.</td></tr>
               )}
@@ -241,7 +241,7 @@ export default function AdminAccessSettings() {
                   <td className={tdCls}>
                     <div className="font-semibold text-text-main">{link.label || 'Unlabelled link'}</div>
                     {(link.allowedEmail || link.allowedDomain) && (
-                      <div className="text-[11px] text-text-muted">Restricted to {link.allowedEmail || `@${link.allowedDomain}`}</div>
+                      <div className="text-caption text-text-muted">Restricted to {link.allowedEmail || `@${link.allowedDomain}`}</div>
                     )}
                   </td>
                   <td className={tdCls}>{planLabel(link.featurePlan)}</td>
@@ -254,7 +254,7 @@ export default function AdminAccessSettings() {
                       <button
                         onClick={() => revokeLink.mutate(link.id)}
                         disabled={revokeLink.isPending}
-                        className="text-[12px] font-semibold text-red-400 hover:opacity-80 disabled:opacity-50"
+                        className="text-caption font-semibold text-[var(--ds-danger)] hover:opacity-80 disabled:opacity-50"
                       >
                         Revoke
                       </button>
@@ -269,10 +269,10 @@ export default function AdminAccessSettings() {
 
       {/* Grants table */}
       <div className={sectionCls}>
-        <div className={headCls}><h3 className="text-[13px] font-bold text-text-main">Beta access grants</h3></div>
+        <div className={headCls}><h3 className="text-body font-semibold text-text-main">Beta access grants</h3></div>
         <div className="overflow-x-auto">
-          <table className="w-full text-[13px]">
-            <thead className="text-text-muted text-[11px] uppercase tracking-wider border-b border-border">
+          <table className="w-full text-body">
+            <thead className="text-text-muted text-caption uppercase tracking-wider border-b border-border">
               <tr>
                 <th className={thCls}>Workspace</th><th className={thCls}>Level</th><th className={thCls}>Status</th>
                 <th className={thCls}>Ends</th><th className={thCls}>Extend</th><th className={thCls}></th>
@@ -280,7 +280,7 @@ export default function AdminAccessSettings() {
             </thead>
             <tbody className="divide-y divide-border/60">
               {grantsQuery.isLoading && <tr><td colSpan={6} className={`${tdCls} text-text-muted`}>Loading grants…</td></tr>}
-              {grantsQuery.isError && <tr><td colSpan={6} className={`${tdCls} text-red-400`}>{(grantsQuery.error as Error)?.message}</td></tr>}
+              {grantsQuery.isError && <tr><td colSpan={6} className={`${tdCls} text-[var(--ds-danger)]`}>{(grantsQuery.error as Error)?.message}</td></tr>}
               {!grantsQuery.isLoading && (grantsQuery.data ?? []).length === 0 && (
                 <tr><td colSpan={6} className={`${tdCls} text-text-muted`}>No grants yet — nobody has redeemed a link.</td></tr>
               )}
@@ -288,7 +288,7 @@ export default function AdminAccessSettings() {
                 const extendable = grant.status === 'active' || grant.status === 'expired';
                 return (
                   <tr key={grant.id}>
-                    <td className={`${tdCls} font-mono text-[11px]`}>{grant.workspaceId}</td>
+                    <td className={`${tdCls} font-mono text-caption`}>{grant.workspaceId}</td>
                     <td className={tdCls}>{planLabel(grant.featurePlan)}</td>
                     <td className={`${tdCls} capitalize`}>
                       {grant.status}
@@ -306,7 +306,7 @@ export default function AdminAccessSettings() {
                           <select
                             value={extendDays[grant.id] ?? 7}
                             onChange={(e) => setExtendDays((prev) => ({ ...prev, [grant.id]: Number(e.target.value) }))}
-                            className="px-2 py-1.5 rounded-[6px] border border-border bg-bg text-[12px]"
+                            className="px-2 py-1.5 rounded-[var(--radius-control)] border border-border bg-bg text-caption"
                             aria-label="Extension days"
                           >
                             {EXTEND_OPTIONS.map((d) => <option key={d} value={d}>+{d}d</option>)}
@@ -315,12 +315,12 @@ export default function AdminAccessSettings() {
                             value={extendReason[grant.id] ?? ''}
                             onChange={(e) => setExtendReason((prev) => ({ ...prev, [grant.id]: e.target.value }))}
                             placeholder="Reason (required)"
-                            className="px-2 py-1.5 rounded-[6px] border border-border bg-bg text-[12px] w-[150px]"
+                            className="px-2 py-1.5 rounded-[var(--radius-control)] border border-border bg-bg text-caption w-[150px]"
                           />
                           <button
                             onClick={() => extendGrant.mutate(grant.id)}
                             disabled={extendGrant.isPending}
-                            className="text-[12px] font-semibold text-primary hover:opacity-80 disabled:opacity-50"
+                            className="text-caption font-semibold text-text-main hover:opacity-80 disabled:opacity-50"
                           >
                             Extend
                           </button>
@@ -334,7 +334,7 @@ export default function AdminAccessSettings() {
                         <button
                           onClick={() => revokeGrant.mutate(grant.id)}
                           disabled={revokeGrant.isPending}
-                          className="text-[12px] font-semibold text-red-400 hover:opacity-80 disabled:opacity-50"
+                          className="text-caption font-semibold text-[var(--ds-danger)] hover:opacity-80 disabled:opacity-50"
                         >
                           Revoke
                         </button>
@@ -350,19 +350,19 @@ export default function AdminAccessSettings() {
 
       {/* Audit trail */}
       <div className={sectionCls}>
-        <div className={headCls}><h3 className="text-[13px] font-bold text-text-main">Audit trail</h3></div>
+        <div className={headCls}><h3 className="text-body font-semibold text-text-main">Audit trail</h3></div>
         <div className="divide-y divide-border/60">
-          {auditQuery.isLoading && <p className="px-6 py-4 text-[13px] text-text-muted">Loading audit events…</p>}
-          {auditQuery.isError && <p className="px-6 py-4 text-[13px] text-red-400">{(auditQuery.error as Error)?.message}</p>}
+          {auditQuery.isLoading && <p className="px-6 py-4 text-body ">Loading audit events…</p>}
+          {auditQuery.isError && <p className="px-6 py-4 text-body text-[var(--ds-danger)]">{(auditQuery.error as Error)?.message}</p>}
           {!auditQuery.isLoading && (auditQuery.data ?? []).length === 0 && (
-            <p className="px-6 py-4 text-[13px] text-text-muted">No audit events yet.</p>
+            <p className="px-6 py-4 text-body ">No audit events yet.</p>
           )}
           {(auditQuery.data ?? []).map((event) => (
-            <div key={event.id} className="px-6 py-3 text-[13px] flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <div key={event.id} className="px-6 py-3 text-body flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
               <span className="font-semibold text-text-main">{event.eventType.replace(/_/g, ' ')}</span>
-              <span className="text-text-muted text-[12px]">{new Date(event.createdAt).toLocaleString()}</span>
+              <span className="text-text-muted text-caption">{new Date(event.createdAt).toLocaleString()}</span>
               {event.reason && <span className="text-text-muted">“{event.reason}”</span>}
-              {event.workspaceId && <span className="font-mono text-[11px] text-text-muted">{event.workspaceId}</span>}
+              {event.workspaceId && <span className="font-mono text-caption text-text-muted">{event.workspaceId}</span>}
             </div>
           ))}
         </div>

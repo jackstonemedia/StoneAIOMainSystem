@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
   Menu,
-  Clock, Share2, Upload, PanelRight, ChevronDown, Layers
+  Upload, PanelRight, Layers
 } from 'lucide-react';
 import { AssistantSidebar } from '../../components/assistant/AssistantSidebar';
 import { AssistantThread } from '../../components/assistant/AssistantThread';
@@ -634,10 +634,10 @@ export default function AssistantPage() {
   }
 
   return (
-    <div className="flex h-full w-full text-sm font-sans relative z-0 bg-surface text-text-main overflow-hidden">
+    <div className="flex h-full w-full text-body-lg font-sans relative z-0 bg-bg text-text-main overflow-hidden">
       {/* Toast */}
       {copyToast && (
-        <div className="fixed top-4 right-4 z-50 px-3.5 py-2 rounded-xl bg-surface border border-border text-xs font-semibold text-text-main shadow-luxury animate-in fade-in slide-in-from-top-2 flex items-center gap-2">
+        <div className="fixed top-4 right-4 z-50 px-3.5 py-2 rounded-[var(--radius-panel)] bg-surface border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-xs font-semibold text-text-main shadow-luxury animate-in fade-in slide-in-from-top-2 flex items-center gap-2">
           <span>Chat link copied to clipboard</span>
         </div>
       )}
@@ -646,7 +646,7 @@ export default function AssistantPage() {
       {mobileSidebarOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in"
+            className="fixed inset-0 bg-[var(--ds-overlay)]  animate-in fade-in"
             onClick={() => setMobileSidebarOpen(false)}
           />
           <div className="relative w-[240px] h-full bg-surface border-r border-border z-10 animate-in slide-in-from-left">
@@ -687,25 +687,22 @@ export default function AssistantPage() {
         </div>
 
         {/* Right Detail Chat Thread & Composer Canvas */}
-        <div className="flex-1 flex flex-col h-full min-w-0 bg-surface overflow-hidden relative">
+        <div className="flex-1 flex flex-col h-full min-w-0 bg-bg overflow-hidden relative">
           {/* Top Bar matching Claude */}
-          <div className="h-12 px-5 flex items-center justify-between shrink-0 z-20 select-none border-b border-transparent">
+          <div className="h-[var(--ds-topbar-h)] px-3 sm:px-4 flex items-center justify-between shrink-0 z-20 select-none bg-[var(--sidebar-bg)] border-b border-[var(--border)]">
             {/* Left: Mobile trigger & Conversation Title Dropdown */}
             <div className="flex items-center gap-2 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileSidebarOpen(true)}
                 aria-label="Open conversation menu"
-                className="lg:hidden p-1.5 rounded-lg text-text-main hover:text-text-main hover:bg-surface-hover transition-colors"
+                className="lg:hidden p-1.5 rounded-[var(--radius-control)] text-text-main hover:text-text-main hover:bg-surface-hover transition-colors"
               >
                 <Menu className="w-4 h-4" />
               </button>
 
               {currentConversation && (
-                <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-surface-hover text-[13.5px] font-medium text-text-main transition-colors max-w-[280px] md:max-w-[460px] truncate cursor-pointer">
-                  <span className="truncate">{currentConversation.title || 'Greeting'}</span>
-                  <ChevronDown className="w-3.5 h-3.5 text-text-main shrink-0" />
-                </div>
+                <span className="px-2 py-1 text-body font-medium text-text-main max-w-[280px] md:max-w-[460px] truncate">{currentConversation.title || 'Greeting'}</span>
               )}
             </div>
 
@@ -717,10 +714,10 @@ export default function AssistantPage() {
                   onClick={() => setIsArtifactPanelOpen(!isArtifactPanelOpen)}
                   aria-label="Toggle Artifact panel"
                   title="Toggle Artifact panel"
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors shadow-xs cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-control)] border text-xs font-medium transition-colors  cursor-pointer ${
                     isArtifactPanelOpen
-                      ? 'border-primary/50 bg-primary/10 text-primary'
-                      : 'border-border bg-surface hover:bg-surface-hover text-text-main'
+                      ? 'border-transparent bg-[var(--ds-selected)] text-text-main'
+                      : 'border-border bg-surface  text-text-main'
                   }`}
                 >
                   <Layers className="w-3.5 h-3.5" />
@@ -733,7 +730,7 @@ export default function AssistantPage() {
                 onClick={() => setActivityModalOpen(true)}
                 aria-label="Activity & Artifacts"
                 title="Activity & Approvals"
-                className="p-1.5 rounded-lg text-text-main hover:text-text-main hover:bg-surface-hover transition-colors cursor-pointer"
+                className="p-1.5 rounded-[var(--radius-control)] text-text-main hover:text-text-main hover:bg-surface-hover transition-colors cursor-pointer"
               >
                 <PanelRight className="w-4 h-4" />
               </button>
@@ -747,7 +744,7 @@ export default function AssistantPage() {
                 }}
                 aria-label="Share chat link"
                 title="Share chat"
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-surface hover:bg-surface-hover text-xs font-medium text-text-main transition-colors shadow-xs cursor-pointer"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] bg-surface  text-xs font-medium text-text-main transition-colors  cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5" />
                 <span>Share</span>
@@ -760,7 +757,7 @@ export default function AssistantPage() {
             <div className="flex-1 overflow-y-auto px-4 py-12 flex flex-col items-center justify-center select-none animate-in fade-in custom-scrollbar">
               <div className="max-w-2xl md:max-w-3xl w-full flex flex-col items-center">
                 {/* Clean Claude serif heading */}
-                <h1 className="font-serif text-3xl md:text-4xl text-text-main font-normal tracking-tight mb-7 text-center select-none">
+                <h1 className="text-page font-semibold text-text-main tracking-tight mb-7 text-center select-none">
                   What are we working on?
                 </h1>
 

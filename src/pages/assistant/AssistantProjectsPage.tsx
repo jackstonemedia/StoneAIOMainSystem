@@ -1,15 +1,16 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft, Search, Plus, Folder, LayoutGrid, List,
+  Plus, Folder,
   MoreVertical, Edit2, Copy, Share2, Archive, Trash2,
   FileText, MessageSquare, Link as LinkIcon, Lock, Users,
-  Clock, AlertTriangle, Check, Loader2, Sparkles, X, RefreshCw
+  Clock, AlertTriangle, Check, Loader2, X
 } from 'lucide-react';
 import {
   assistantApi,
   type AssistantProject,
 } from '../../lib/api/assistant';
+import { PageFrame, Button, SearchInput } from '../../components/shared';
 
 const COLOR_OPTIONS = [
   { label: 'Blue', value: '#2563eb' },
@@ -236,14 +237,36 @@ export default function AssistantProjectsPage() {
   }, [projects, sortBy]);
 
   return (
-    <div className="flex flex-col h-full w-full bg-bg overflow-y-auto">
+    <PageFrame
+      tabs={[{id:'all',label:'All'},{id:'mine',label:'Mine'},{id:'shared',label:'Shared'},{id:'archived',label:'Archived'}]}
+      activeTab={activeFilter}
+      onTabChange={(id)=>setActiveFilter(id as typeof activeFilter)}
+      count={`${projects.length} projects`}
+      search={<SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search projects" className="w-40 sm:w-56" />}
+      mainAction={<Button variant="primary" onClick={()=>openCreateModal()} icon={<Plus className="w-3.5 h-3.5" aria-hidden />}>New project</Button>}
+      menuGroups={[
+        {label:'View',items:[
+          {id:'grid',label:'Grid view',checked:viewMode==='grid',onSelect:()=>setViewMode('grid')},
+          {id:'list',label:'List view',checked:viewMode==='list',onSelect:()=>setViewMode('list')},
+        ]},
+        {label:'Filter and sort',items:[
+          {id:'recent',label:'Sort: Recent activity',checked:sortBy==='recent',onSelect:()=>setSortBy('recent')},
+          {id:'name',label:'Sort: Name (A-Z)',checked:sortBy==='name',onSelect:()=>setSortBy('name')},
+        ]},
+        {label:'Setup',items:[
+          {id:'back',label:'Back to AI Agent',onSelect:()=>navigate('/assistant')},
+          {id:'refresh',label:'Refresh',onSelect:()=>loadProjects()},
+        ]},
+      ]}
+    >
+      <div className="flex-1 min-h-0 overflow-y-auto bg-bg">
       {/* Toast Feedback */}
       {feedback && (
         <div
-          className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium shadow-md transition-all ${
+          className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-3 py-2 rounded-[var(--radius-control)] text-xs font-medium  transition-all ${
             feedback.type === 'error'
-              ? 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
-              : 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
+              ? 'bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] border border-transparent'
+              : 'bg-[var(--ds-success-bg)] text-[var(--ds-success)] border border-transparent'
           }`}
         >
           {feedback.type === 'error' ? <AlertTriangle className="w-4 h-4" /> : <Check className="w-4 h-4" />}
@@ -251,128 +274,22 @@ export default function AssistantProjectsPage() {
         </div>
       )}
 
-      {/* Header Bar */}
-      <header className="h-14 border-b border-border/50 px-6 flex items-center justify-between shrink-0 bg-bg/80 backdrop-blur-sm sticky top-0 z-10">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => navigate('/assistant')}
-            className="p-1.5 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-hover/70 transition-colors"
-            title="Back to Assistant"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
-              <Folder className="w-4 h-4" />
-            </div>
-            <div>
-              <h1 className="text-sm font-semibold text-text-main leading-tight">Projects</h1>
-              <p className="text-[11px] text-text-muted leading-none">
-                Dedicated spaces with custom instructions, files, and linked CRM records.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => openCreateModal()}
-            className="flex items-center gap-1.5 py-1.5 px-3 rounded-lg bg-primary hover:bg-primary-hover text-white font-medium text-xs shadow-xs transition-colors"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>New project</span>
-          </button>
-        </div>
-      </header>
-
       {/* Main Container */}
       <div className="flex-1 max-w-7xl w-full mx-auto p-6 space-y-6">
-        {/* Controls Bar: Search, Filters, Sort, View Toggle */}
-        <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between border-b border-border/40 pb-4">
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Filter Tabs */}
-            {(['all', 'mine', 'shared', 'archived'] as const).map((filter) => (
-              <button
-                key={filter}
-                type="button"
-                onClick={() => setActiveFilter(filter)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors ${
-                  activeFilter === filter
-                    ? 'bg-primary/10 text-primary border border-primary/30'
-                    : 'text-text-muted hover:text-text-main hover:bg-surface-hover/70 border border-transparent'
-                }`}
-              >
-                {filter}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {/* Search Input */}
-            <div className="relative w-48 sm:w-64">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted/80" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search projects..."
-                className="w-full pl-8 pr-2.5 py-1.5 rounded-lg text-xs bg-surface-hover/50 text-text-main placeholder:text-text-muted/70 border border-border/40 outline-none focus:border-primary/60 transition-colors"
-              />
-            </div>
-
-            {/* Sort Dropdown */}
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as 'recent' | 'name')}
-              aria-label="Sort projects"
-              className="py-1.5 px-2 rounded-lg text-xs bg-surface-hover/50 text-text-main border border-border/40 outline-none focus:border-primary/60 transition-colors cursor-pointer"
-            >
-              <option value="recent">Recent activity</option>
-              <option value="name">Name (A-Z)</option>
-            </select>
-
-            {/* View Mode Toggle */}
-            <div className="flex items-center rounded-lg border border-border/40 p-0.5 bg-surface-hover/30">
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                className={`p-1 rounded-md transition-colors ${
-                  viewMode === 'grid' ? 'bg-bg text-text-main shadow-xs' : 'text-text-muted hover:text-text-main'
-                }`}
-                title="Grid view"
-              >
-                <LayoutGrid className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('list')}
-                className={`p-1 rounded-md transition-colors ${
-                  viewMode === 'list' ? 'bg-bg text-text-main shadow-xs' : 'text-text-muted hover:text-text-main'
-                }`}
-                title="List view"
-              >
-                <List className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        </div>
-
         {/* Content Area */}
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center gap-2 text-text-muted text-xs">
-            <Loader2 className="w-5 h-5 animate-spin text-primary" />
+            <Loader2 className="w-5 h-5 animate-spin text-text-main" />
             <span>Loading projects...</span>
           </div>
         ) : sortedProjects.length === 0 ? (
           /* Empty State */
-          <div className="py-12 border border-border/40 rounded-xl bg-surface-hover/20 text-center px-4 max-w-2xl mx-auto space-y-6">
-            <div className="w-12 h-12 rounded-2xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center mx-auto">
+          <div className="py-12 border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)]/40 rounded-[var(--radius-panel)] bg-surface-hover/20 text-center px-4 max-w-2xl mx-auto space-y-6">
+            <div className="w-12 h-12 rounded-[var(--radius-panel)] bg-[var(--ds-selected)] border border-transparent text-text-main flex items-center justify-center mx-auto">
               <Folder className="w-6 h-6" />
             </div>
             <div className="space-y-1">
-              <h2 className="text-base font-semibold text-text-main">No projects found</h2>
+              <h2 className="text-body-lg font-semibold text-text-main">No projects found</h2>
               <p className="text-xs text-text-muted max-w-md mx-auto">
                 Projects keep your chats organized with dedicated instructions, documents, and CRM records.
               </p>
@@ -381,7 +298,7 @@ export default function AssistantProjectsPage() {
             <button
               type="button"
               onClick={() => openCreateModal()}
-              className="inline-flex items-center gap-1.5 py-2 px-4 rounded-lg bg-primary hover:bg-primary-hover text-white font-medium text-xs shadow-xs transition-colors"
+              className="inline-flex items-center gap-1.5 py-2 px-4 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] font-medium text-xs  transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Create project</span>
@@ -389,7 +306,7 @@ export default function AssistantProjectsPage() {
 
             {/* Three Starter Templates */}
             <div className="pt-4 border-t border-border/40 text-left space-y-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+              <p className="text-caption font-semibold uppercase tracking-wider text-text-muted">
                 Or start with a template
               </p>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -398,15 +315,15 @@ export default function AssistantProjectsPage() {
                     key={starter.name}
                     type="button"
                     onClick={() => openCreateModal(starter)}
-                    className="p-3.5 rounded-xl border border-border/50 bg-bg hover:border-primary/40 hover:bg-surface-hover/30 text-left transition-all space-y-1.5 group"
+                    className="p-3.5 rounded-[var(--radius-panel)] border border-border/50 bg-bg hover:border-transparent hover:bg-surface-hover/30 text-left transition-all space-y-1.5 group"
                   >
                     <div className="flex items-center gap-2">
                       <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: starter.color }} />
-                      <span className="text-xs font-semibold text-text-main group-hover:text-primary transition-colors">
+                      <span className="text-xs font-semibold text-text-main group-hover:text-text-main transition-colors">
                         {starter.name}
                       </span>
                     </div>
-                    <p className="text-[11px] text-text-muted line-clamp-2 leading-relaxed">
+                    <p className="text-caption text-text-muted line-clamp-2 leading-relaxed">
                       {starter.description}
                     </p>
                   </button>
@@ -421,7 +338,7 @@ export default function AssistantProjectsPage() {
               <div
                 key={project.id}
                 onClick={() => navigate(`/assistant/projects/${project.id}`)}
-                className="group p-4 rounded-xl border border-border/50 bg-bg hover:border-border hover:shadow-xs cursor-pointer transition-all flex flex-col justify-between relative"
+                className="group p-4 rounded-[var(--radius-panel)] border border-border/50 bg-bg hover:border-border hover: cursor-pointer transition-all flex flex-col justify-between relative"
               >
                 <div className="space-y-2.5">
                   {/* Top Bar: Color Accent & Action Menu */}
@@ -431,21 +348,21 @@ export default function AssistantProjectsPage() {
                         className="w-3 h-3 rounded-full shrink-0"
                         style={{ backgroundColor: project.color || '#2563eb' }}
                       />
-                      <h2 className="text-xs font-semibold text-text-main truncate max-w-[180px] group-hover:text-primary transition-colors">
+                      <h2 className="text-xs font-semibold text-text-main truncate max-w-[180px] group-hover:text-text-main transition-colors">
                         {project.name}
                       </h2>
                     </div>
 
                     <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                       {project.visibility === 'workspace' && (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-primary/10 text-primary border border-primary/20 flex items-center gap-1">
+                        <span className="px-1.5 py-0.5 rounded text-caption font-medium bg-[var(--ds-selected)] text-text-main border border-transparent flex items-center gap-1">
                           <Users className="w-2.5 h-2.5" />
                           <span>Shared</span>
                         </span>
                       )}
 
                       {project.archivedAt && (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/10 text-amber-500 border border-amber-500/20">
+                        <span className="px-1.5 py-0.5 rounded text-caption font-medium bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] border border-transparent">
                           Archived
                         </span>
                       )}
@@ -457,7 +374,7 @@ export default function AssistantProjectsPage() {
                             e.stopPropagation();
                             setActiveMenuId(activeMenuId === project.id ? null : project.id);
                           }}
-                          className="p-1 rounded-md text-text-muted hover:text-text-main hover:bg-surface-hover/70 transition-colors"
+                          className="p-1 rounded-[var(--radius-control)] text-text-muted hover:text-text-main hover:bg-surface-hover/70 transition-colors"
                           title="More options"
                         >
                           <MoreVertical className="w-3.5 h-3.5" />
@@ -466,7 +383,7 @@ export default function AssistantProjectsPage() {
                         {/* Dropdown Menu */}
                         {activeMenuId === project.id && (
                           <div
-                            className="absolute right-0 top-full mt-1 w-44 rounded-lg border border-border/60 bg-bg shadow-lg py-1 z-20 text-[11px]"
+                            className="absolute right-0 top-full mt-1 w-44 rounded-[var(--radius-control)] border border-border/60 bg-bg  py-1 z-20 text-caption"
                             onClick={(e) => e.stopPropagation()}
                           >
                             <button
@@ -532,7 +449,7 @@ export default function AssistantProjectsPage() {
                                 setDeleteTargetProject(project);
                                 setDeleteConfirmText('');
                               }}
-                              className="w-full flex items-center gap-2 px-3 py-1.5 text-rose-500 hover:bg-rose-500/10 text-left transition-colors"
+                              className="w-full flex items-center gap-2 px-3 py-1.5 text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] text-left transition-colors"
                             >
                               <Trash2 className="w-3 h-3" />
                               <span>Delete project</span>
@@ -544,13 +461,13 @@ export default function AssistantProjectsPage() {
                   </div>
 
                   {/* Description */}
-                  <p className="text-[11px] text-text-muted line-clamp-2 leading-relaxed min-h-[32px]">
+                  <p className="text-caption text-text-muted line-clamp-2 leading-relaxed min-h-[32px]">
                     {project.description || 'No description provided.'}
                   </p>
                 </div>
 
                 {/* Footer Metadata */}
-                <div className="pt-3 mt-3 border-t border-border/40 flex items-center justify-between text-[10px] text-text-muted">
+                <div className="pt-3 mt-3 border-t border-border/40 flex items-center justify-between text-caption text-text-muted">
                   <div className="flex items-center gap-3">
                     <span className="flex items-center gap-1" title="Chats">
                       <MessageSquare className="w-3 h-3 opacity-70" />
@@ -576,12 +493,12 @@ export default function AssistantProjectsPage() {
           </div>
         ) : (
           /* List View */
-          <div className="border border-border/40 rounded-xl bg-bg divide-y divide-border/40 overflow-hidden">
+          <div className="border border-border/40 rounded-[var(--radius-panel)] bg-bg divide-y divide-border/40 overflow-hidden">
             {sortedProjects.map((project) => (
               <div
                 key={project.id}
                 onClick={() => navigate(`/assistant/projects/${project.id}`)}
-                className="group px-4 py-3 flex items-center justify-between hover:bg-surface-hover/40 cursor-pointer transition-colors"
+                className="group px-4 py-3 flex items-center justify-between  cursor-pointer transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div
@@ -590,32 +507,32 @@ export default function AssistantProjectsPage() {
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-text-main truncate group-hover:text-primary transition-colors">
+                      <span className="text-xs font-semibold text-text-main truncate group-hover:text-text-main transition-colors">
                         {project.name}
                       </span>
                       {project.visibility === 'workspace' && (
-                        <span className="px-1.5 py-0.2 rounded text-[9px] font-medium bg-primary/10 text-primary border border-primary/20">
+                        <span className="px-1.5 py-0.2 rounded text-[9px] font-medium bg-[var(--ds-selected)] text-text-main border border-transparent">
                           Shared
                         </span>
                       )}
                       {project.archivedAt && (
-                        <span className="px-1.5 py-0.2 rounded text-[9px] font-medium bg-amber-500/10 text-amber-500 border border-amber-500/20">
+                        <span className="px-1.5 py-0.2 rounded text-[9px] font-medium bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] border border-transparent">
                           Archived
                         </span>
                       )}
                     </div>
                     {project.description && (
-                      <p className="text-[11px] text-text-muted truncate max-w-md">
+                      <p className="text-caption text-text-muted truncate max-w-md">
                         {project.description}
                       </p>
                     )}
                   </div>
                 </div>
 
-                <div className="flex items-center gap-4 shrink-0 text-text-muted text-[11px]">
+                <div className="flex items-center gap-4 shrink-0 text-text-muted text-caption">
                   <span className="hidden sm:inline">{project.chatCount || 0} chats</span>
                   <span className="hidden sm:inline">{project.files?.length || 0} files</span>
-                  <span className="text-[10px]">
+                  <span className="text-caption">
                     {new Date(project.updatedAt).toLocaleDateString()}
                   </span>
 
@@ -626,14 +543,14 @@ export default function AssistantProjectsPage() {
                         e.stopPropagation();
                         setActiveMenuId(activeMenuId === project.id ? null : project.id);
                       }}
-                      className="p-1 rounded-md text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
+                      className="p-1 rounded-[var(--radius-control)] text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
                     >
                       <MoreVertical className="w-3.5 h-3.5" />
                     </button>
 
                     {activeMenuId === project.id && (
                       <div
-                        className="absolute right-0 top-full mt-1 w-44 rounded-lg border border-border/60 bg-bg shadow-lg py-1 z-20 text-[11px]"
+                        className="absolute right-0 top-full mt-1 w-44 rounded-[var(--radius-control)] border border-border/60 bg-bg  py-1 z-20 text-caption"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <button
@@ -699,7 +616,7 @@ export default function AssistantProjectsPage() {
                             setDeleteTargetProject(project);
                             setDeleteConfirmText('');
                           }}
-                          className="w-full flex items-center gap-2 px-3 py-1.5 text-rose-500 hover:bg-rose-500/10 text-left transition-colors"
+                          className="w-full flex items-center gap-2 px-3 py-1.5 text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] text-left transition-colors"
                         >
                           <Trash2 className="w-3 h-3" />
                           <span>Delete project</span>
@@ -718,10 +635,10 @@ export default function AssistantProjectsPage() {
       {isCreateModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs animate-in fade-in"
+            className="fixed inset-0 bg-[var(--ds-overlay)] -xs animate-in fade-in"
             onClick={() => !savingForm && setIsCreateModalOpen(false)}
           />
-          <div className="relative w-full max-w-lg rounded-xl border border-border/60 bg-bg shadow-xl p-5 z-10 animate-in zoom-in-95 space-y-4">
+          <div className="relative w-full max-w-lg rounded-[var(--radius-panel)] border border-border/60 bg-bg  p-5 z-10 animate-in zoom-in-95 space-y-4">
             <div className="flex items-center justify-between border-b border-border/40 pb-3">
               <h2 className="text-sm font-semibold text-text-main">
                 {editingProject ? 'Edit Project' : 'New Project'}
@@ -729,7 +646,7 @@ export default function AssistantProjectsPage() {
               <button
                 type="button"
                 onClick={() => setIsCreateModalOpen(false)}
-                className="p-1 rounded-md text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
+                className="p-1 rounded-[var(--radius-control)] text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -747,7 +664,7 @@ export default function AssistantProjectsPage() {
                   onChange={(e) => setFormName(e.target.value)}
                   placeholder="e.g. Q4 Growth Initiatives"
                   autoFocus
-                  className="w-full px-3 py-2 rounded-lg bg-surface-hover/50 text-text-main placeholder:text-text-muted/70 border border-border/50 outline-none focus:border-primary transition-colors"
+                  className="w-full px-3 py-2 rounded-[var(--radius-control)] bg-bg text-text-main placeholder:text-text-muted border border-border outline-none focus:border-[var(--ds-focus-ring)] transition-colors"
                 />
               </div>
 
@@ -760,14 +677,14 @@ export default function AssistantProjectsPage() {
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
                   placeholder="Brief summary of what this project covers..."
-                  className="w-full px-3 py-2 rounded-lg bg-surface-hover/50 text-text-main placeholder:text-text-muted/70 border border-border/50 outline-none focus:border-primary transition-colors"
+                  className="w-full px-3 py-2 rounded-[var(--radius-control)] bg-bg text-text-main placeholder:text-text-muted border border-border outline-none focus:border-[var(--ds-focus-ring)] transition-colors"
                 />
               </div>
 
               {/* Instructions */}
               <div className="space-y-1">
                 <label className="font-medium text-text-main">Project Instructions (optional)</label>
-                <p className="text-[11px] text-text-muted">
+                <p className="text-caption text-text-muted">
                   These instructions are automatically included in every chat created inside this project.
                 </p>
                 <textarea
@@ -775,7 +692,7 @@ export default function AssistantProjectsPage() {
                   value={formInstructions}
                   onChange={(e) => setFormInstructions(e.target.value)}
                   placeholder="e.g. Focus on concise executive summaries. Always format outreach with bullet points..."
-                  className="w-full px-3 py-2 rounded-lg bg-surface-hover/50 text-text-main placeholder:text-text-muted/70 border border-border/50 outline-none focus:border-primary transition-colors resize-none leading-relaxed"
+                  className="w-full px-3 py-2 rounded-[var(--radius-control)] bg-bg text-text-main placeholder:text-text-muted border border-border outline-none focus:border-[var(--ds-focus-ring)] transition-colors resize-none leading-relaxed"
                 />
               </div>
 
@@ -789,7 +706,7 @@ export default function AssistantProjectsPage() {
                       type="button"
                       onClick={() => setFormColor(c.value)}
                       className={`w-6 h-6 rounded-full transition-transform flex items-center justify-center ${
-                        formColor === c.value ? 'scale-110 ring-2 ring-primary ring-offset-2 ring-offset-bg' : 'opacity-80 hover:opacity-100'
+                        formColor === c.value ? 'scale-110 ring-2  ring-offset-2 ring-offset-bg' : 'opacity-80 hover:opacity-100'
                       }`}
                       style={{ backgroundColor: c.value }}
                       title={c.label}
@@ -805,32 +722,32 @@ export default function AssistantProjectsPage() {
                   <button
                     type="button"
                     onClick={() => setFormVisibility('private')}
-                    className={`p-2.5 rounded-lg border text-left flex items-start gap-2 transition-colors ${
+                    className={`p-2.5 rounded-[var(--radius-control)] border text-left flex items-start gap-2 transition-colors ${
                       formVisibility === 'private'
-                        ? 'border-primary bg-primary/5 text-primary'
+                        ? 'border-transparent bg-[var(--ds-selected)] text-text-main'
                         : 'border-border/50 hover:bg-surface-hover/50 text-text-muted'
                     }`}
                   >
                     <Lock className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                     <div>
                       <p className="font-semibold text-text-main leading-tight">Private</p>
-                      <p className="text-[10px] text-text-muted leading-tight mt-0.5">Only you can view and use</p>
+                      <p className="text-caption text-text-muted leading-tight mt-0.5">Only you can view and use</p>
                     </div>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setFormVisibility('workspace')}
-                    className={`p-2.5 rounded-lg border text-left flex items-start gap-2 transition-colors ${
+                    className={`p-2.5 rounded-[var(--radius-control)] border text-left flex items-start gap-2 transition-colors ${
                       formVisibility === 'workspace'
-                        ? 'border-primary bg-primary/5 text-primary'
+                        ? 'border-transparent bg-[var(--ds-selected)] text-text-main'
                         : 'border-border/50 hover:bg-surface-hover/50 text-text-muted'
                     }`}
                   >
                     <Users className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                     <div>
                       <p className="font-semibold text-text-main leading-tight">Workspace</p>
-                      <p className="text-[10px] text-text-muted leading-tight mt-0.5">Visible to workspace members</p>
+                      <p className="text-caption text-text-muted leading-tight mt-0.5">Visible to workspace members</p>
                     </div>
                   </button>
                 </div>
@@ -842,14 +759,14 @@ export default function AssistantProjectsPage() {
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
                   disabled={savingForm}
-                  className="px-3 py-1.5 rounded-lg border border-border/50 text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors font-medium text-xs"
+                  className="px-3 py-1.5 rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)]  hover:text-text-main  transition-colors font-medium text-xs"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingForm}
-                  className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-white font-medium text-xs transition-colors disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-4 py-1.5 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] font-medium text-xs transition-colors disabled:opacity-50"
                 >
                   {savingForm && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{editingProject ? 'Save Changes' : 'Create Project'}</span>
@@ -864,11 +781,11 @@ export default function AssistantProjectsPage() {
       {deleteTargetProject && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs animate-in fade-in"
+            className="fixed inset-0 bg-[var(--ds-overlay)] -xs animate-in fade-in"
             onClick={() => !deleting && setDeleteTargetProject(null)}
           />
-          <div className="relative w-full max-w-md rounded-xl border border-rose-500/30 bg-bg shadow-xl p-5 z-10 animate-in zoom-in-95 space-y-4">
-            <div className="flex items-center gap-2.5 text-rose-500">
+          <div className="relative w-full max-w-md rounded-[var(--radius-panel)] border border-transparent bg-bg  p-5 z-10 animate-in zoom-in-95 space-y-4">
+            <div className="flex items-center gap-2.5 text-[var(--ds-danger)]">
               <AlertTriangle className="w-5 h-5 shrink-0" />
               <h2 className="text-sm font-semibold">Delete Project</h2>
             </div>
@@ -877,7 +794,7 @@ export default function AssistantProjectsPage() {
               <p>
                 Are you sure you want to delete <strong className="text-text-main font-semibold">{deleteTargetProject.name}</strong>?
               </p>
-              <p className="p-2.5 rounded-lg bg-surface-hover/50 border border-border/40 text-[11px] leading-relaxed">
+              <p className="p-2.5 rounded-[var(--radius-control)] bg-surface-hover/50 border border-border/40 text-caption leading-relaxed">
                 Project files and instructions will be deleted. Any chats filed in this project will remain intact and become unfiled conversations.
               </p>
               <div className="space-y-1 pt-1">
@@ -890,7 +807,7 @@ export default function AssistantProjectsPage() {
                   onChange={(e) => setDeleteConfirmText(e.target.value)}
                   placeholder={deleteTargetProject.name}
                   autoFocus
-                  className="w-full px-3 py-2 rounded-lg bg-surface-hover/50 text-text-main border border-border/50 outline-none focus:border-rose-500 transition-colors"
+                  className="w-full px-3 py-2 rounded-[var(--radius-control)] bg-bg text-text-main border border-border outline-none focus:border-[var(--ds-focus-ring)] transition-colors"
                 />
               </div>
             </div>
@@ -900,7 +817,7 @@ export default function AssistantProjectsPage() {
                 type="button"
                 onClick={() => setDeleteTargetProject(null)}
                 disabled={deleting}
-                className="px-3 py-1.5 rounded-lg border border-border/50 text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors font-medium text-xs"
+                className="px-3 py-1.5 rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)]  hover:text-text-main  transition-colors font-medium text-xs"
               >
                 Cancel
               </button>
@@ -908,7 +825,7 @@ export default function AssistantProjectsPage() {
                 type="button"
                 onClick={handleDeleteConfirm}
                 disabled={deleting || deleteConfirmText.trim().toLowerCase() !== deleteTargetProject.name.trim().toLowerCase()}
-                className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs transition-colors disabled:opacity-40"
+                className="flex items-center gap-1.5 px-4 py-1.5 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] font-medium text-xs transition-colors disabled:opacity-40"
               >
                 {deleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Delete Project</span>
@@ -917,6 +834,7 @@ export default function AssistantProjectsPage() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </PageFrame>
   );
 }

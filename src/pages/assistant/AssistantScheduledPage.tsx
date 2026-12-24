@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  ArrowLeft, CalendarClock, Plus, Play, Trash2, Edit3,
-  X, Check, AlertTriangle, Loader2, Clock,
+  CalendarClock, Plus, Play, Trash2, Edit3,
+  X, Check, Loader2, Clock,
   ChevronRight, Shield, RefreshCw
 } from 'lucide-react';
 import {
@@ -10,6 +10,7 @@ import {
   type AssistantScheduledTask,
   type AssistantTaskRun
 } from '../../lib/api/assistant';
+import { PageFrame, Button } from '../../components/shared';
 
 // Helper to turn common cron expressions into natural language
 function formatCronToWords(cron: string): string {
@@ -260,57 +261,22 @@ export default function AssistantScheduledPage() {
   };
 
   return (
-    <div className="min-h-screen bg-bg text-text-main flex flex-col">
-      {/* Top Bar */}
-      <header className="border-b border-border/60 bg-bg-card/40 backdrop-blur sticky top-0 z-20 px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => navigate('/assistant')}
-            className="p-2 rounded-xl text-text-muted hover:text-text-main hover:bg-bg-secondary transition"
-            aria-label="Back to Assistant"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-            <CalendarClock className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-lg font-semibold leading-tight">Scheduled Tasks</h1>
-            <p className="text-xs text-text-muted">
-              Configure background automations, recurring audits, and hands-free reporting
-            </p>
-          </div>
+    <PageFrame
+      title="Scheduled Tasks"
+      count={`${tasks.length} tasks`}
+      mainAction={<Button variant="primary" onClick={handleOpenCreate} icon={<Plus className="w-3.5 h-3.5" aria-hidden />}>New scheduled task</Button>}
+      menuGroups={[{label:'Setup',items:[
+        {id:'back',label:'Back to AI Agent',onSelect:()=>navigate('/assistant')},
+        {id:'refresh',label:'Refresh',onSelect:()=>loadTasks()},
+      ]}]}
+    >
+      <div className="flex-1 min-h-0 overflow-y-auto bg-bg text-text-main">
+      {feedback && (
+        <div className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-3 py-2 rounded-[var(--radius-control)] text-caption font-medium ${feedback.type === 'error' ? 'bg-[var(--ds-danger-bg)] text-[var(--ds-danger)]' : 'bg-[var(--ds-success-bg)] text-[var(--ds-success)]'}`} role="status">
+          <span>{feedback.message}</span>
         </div>
+      )}
 
-        <div className="flex items-center gap-3">
-          {feedback && (
-            <div
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium animate-in fade-in ${
-                feedback.type === 'error'
-                  ? 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
-                  : 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
-              }`}
-            >
-              {feedback.type === 'error' ? (
-                <AlertTriangle className="w-3.5 h-3.5" />
-              ) : (
-                <Check className="w-3.5 h-3.5" />
-              )}
-              <span>{feedback.message}</span>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={handleOpenCreate}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary text-white text-xs font-medium hover:bg-primary/90 transition shadow-xs"
-          >
-            <Plus className="w-4 h-4" />
-            <span>New scheduled task</span>
-          </button>
-        </div>
-      </header>
 
       {/* Main Content Area: Split List & Details */}
       <main className="flex-1 max-w-6xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -332,12 +298,12 @@ export default function AssistantScheduledPage() {
 
           {loading ? (
             <div className="py-20 flex flex-col items-center justify-center gap-2 text-text-muted">
-              <Loader2 className="w-7 h-7 animate-spin text-primary" />
+              <Loader2 className="w-7 h-7 animate-spin text-text-main" />
               <p className="text-xs">Loading tasks...</p>
             </div>
           ) : tasks.length === 0 ? (
-            <div className="py-16 text-center rounded-2xl border border-dashed border-border p-8 space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-bg-secondary text-text-muted mx-auto flex items-center justify-center">
+            <div className="py-16 text-center rounded-[var(--radius-panel)] border border-dashed border-border p-8 space-y-3">
+              <div className="w-12 h-12 rounded-[var(--radius-panel)] bg-surface-hover text-text-muted mx-auto flex items-center justify-center">
                 <CalendarClock className="w-6 h-6" />
               </div>
               <h3 className="text-sm font-semibold text-text-main">No scheduled tasks yet</h3>
@@ -347,7 +313,7 @@ export default function AssistantScheduledPage() {
               <button
                 type="button"
                 onClick={handleOpenCreate}
-                className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-medium hover:bg-primary/90 transition shadow-xs"
+                className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-[var(--radius-panel)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs font-medium hover:bg-[var(--ds-button-hover)] transition "
               >
                 <Plus className="w-4 h-4" />
                 <span>Create first scheduled task</span>
@@ -363,10 +329,10 @@ export default function AssistantScheduledPage() {
                   <div
                     key={task.id}
                     onClick={() => handleSelectTask(task)}
-                    className={`p-4 rounded-2xl border transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    className={`p-4 rounded-[var(--radius-panel)] border transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                       isSelected
-                        ? 'bg-primary/5 border-primary shadow-xs'
-                        : 'bg-bg-card border-border/80 hover:border-border hover:shadow-xs'
+                        ? 'bg-[var(--ds-selected)] border-transparent '
+                        : 'bg-surface border-border/80 hover:border-border hover:'
                     }`}
                   >
                     <div className="space-y-1.5 min-w-0 flex-1">
@@ -374,12 +340,12 @@ export default function AssistantScheduledPage() {
                         <h4 className="text-sm font-semibold text-text-main truncate">{task.title}</h4>
                         {/* Mode badge */}
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-medium tracking-wide uppercase shrink-0 ${
+                          className={`px-2 py-0.5 rounded-full text-caption font-medium tracking-wide uppercase shrink-0 ${
                             task.mode === 'full'
-                              ? 'bg-primary/10 text-primary border border-primary/20'
+                              ? 'bg-[var(--ds-selected)] text-text-main border border-transparent'
                               : task.mode === 'draft'
-                              ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
-                              : 'bg-primary/10 text-primary border border-primary/20'
+                              ? 'bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] border border-transparent'
+                              : 'bg-[var(--ds-selected)] text-text-main border border-transparent'
                           }`}
                         >
                           {task.mode.replace('_', ' ')}
@@ -409,11 +375,11 @@ export default function AssistantScheduledPage() {
                         onClick={(e) => handleToggleActive(task, e)}
                         title={task.status === 'active' ? 'Active (Click to pause)' : 'Paused (Click to activate)'}
                         className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                          task.status === 'active' ? 'bg-primary' : 'bg-border'
+                          task.status === 'active' ? 'bg-[var(--ds-success)]' : 'bg-border'
                         }`}
                       >
                         <span
-                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-[var(--ds-button-text)]  ring-0 transition duration-200 ease-in-out ${
                             task.status === 'active' ? 'translate-x-4' : 'translate-x-0'
                           }`}
                         />
@@ -424,11 +390,11 @@ export default function AssistantScheduledPage() {
                         type="button"
                         disabled={isRunning}
                         onClick={(e) => handleRunNow(task, e)}
-                        className="p-1.5 rounded-lg border border-border text-text-muted hover:text-text-main hover:bg-bg-secondary transition disabled:opacity-50"
+                        className="p-1.5 rounded-[var(--radius-control)] border border-border text-text-muted hover:text-text-main hover:bg-surface-hover transition disabled:opacity-50"
                         title="Run now immediately"
                       >
                         {isRunning ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-text-main" />
                         ) : (
                           <Play className="w-3.5 h-3.5" />
                         )}
@@ -438,7 +404,7 @@ export default function AssistantScheduledPage() {
                       <button
                         type="button"
                         onClick={(e) => handleOpenEdit(task, e)}
-                        className="p-1.5 rounded-lg border border-border text-text-muted hover:text-text-main hover:bg-bg-secondary transition"
+                        className="p-1.5 rounded-[var(--radius-control)] border border-border text-text-muted hover:text-text-main hover:bg-surface-hover transition"
                         title="Edit task"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
@@ -448,13 +414,13 @@ export default function AssistantScheduledPage() {
                       <button
                         type="button"
                         onClick={() => setDeleteModalId(task.id)}
-                        className="p-1.5 rounded-lg border border-border text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition"
+                        className="p-1.5 rounded-[var(--radius-control)] border border-border text-text-muted hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] transition"
                         title="Delete task"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
 
-                      <ChevronRight className={`w-4 h-4 text-text-muted transition ${isSelected ? 'text-primary rotate-90 sm:rotate-0' : ''}`} />
+                      <ChevronRight className={`w-4 h-4 text-text-muted transition ${isSelected ? 'text-text-main rotate-90 sm:rotate-0' : ''}`} />
                     </div>
                   </div>
                 );
@@ -466,7 +432,7 @@ export default function AssistantScheduledPage() {
         {/* Right Column: Task Detail & Run History (Spec Section 1.13) */}
         {selectedTask && (
           <div className="lg:col-span-5 space-y-4">
-            <div className="p-5 rounded-2xl bg-bg-card border border-border/80 shadow-xs space-y-4">
+            <div className="p-5 rounded-[var(--radius-panel)] bg-surface border border-border/80  space-y-4">
               <div className="flex items-center justify-between border-b border-border/60 pb-3">
                 <div className="space-y-0.5 min-w-0 pr-2">
                   <h3 className="text-sm font-semibold text-text-main truncate">{selectedTask.title}</h3>
@@ -475,7 +441,7 @@ export default function AssistantScheduledPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedTask(null)}
-                  className="p-1 rounded-lg text-text-muted hover:text-text-main"
+                  className="p-1 rounded-[var(--radius-control)] text-text-muted hover:text-text-main"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -483,10 +449,10 @@ export default function AssistantScheduledPage() {
 
               {/* Instructions Box */}
               <div className="space-y-1">
-                <span className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
+                <span className="text-caption font-medium text-text-muted uppercase tracking-wider">
                   Automation Prompt
                 </span>
-                <div className="p-3 rounded-xl bg-bg/70 border border-border/40 text-xs text-text-main leading-relaxed max-h-36 overflow-y-auto whitespace-pre-wrap">
+                <div className="p-3 rounded-[var(--radius-panel)] bg-bg/70 border border-border/40 text-xs text-text-main leading-relaxed max-h-36 overflow-y-auto whitespace-pre-wrap">
                   {selectedTask.prompt}
                 </div>
               </div>
@@ -497,7 +463,7 @@ export default function AssistantScheduledPage() {
                   type="button"
                   disabled={runningTaskId === selectedTask.id}
                   onClick={() => handleRunNow(selectedTask)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-medium hover:bg-primary/90 transition shadow-xs disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-panel)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs font-medium hover:bg-[var(--ds-button-hover)] transition  disabled:opacity-50"
                 >
                   {runningTaskId === selectedTask.id ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -511,7 +477,7 @@ export default function AssistantScheduledPage() {
                   <button
                     type="button"
                     onClick={() => handleOpenEdit(selectedTask)}
-                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-border text-xs text-text-muted hover:text-text-main hover:bg-bg-secondary transition"
+                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-[var(--radius-panel)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-xs  hover:text-text-main  transition"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                     <span>Edit</span>
@@ -519,7 +485,7 @@ export default function AssistantScheduledPage() {
                   <button
                     type="button"
                     onClick={() => setDeleteModalId(selectedTask.id)}
-                    className="p-1.5 rounded-xl border border-border text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition"
+                    className="p-1.5 rounded-[var(--radius-panel)] border border-border text-text-muted hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] transition"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -528,18 +494,18 @@ export default function AssistantScheduledPage() {
             </div>
 
             {/* Run History Table (Spec Section 1.13) */}
-            <div className="p-5 rounded-2xl bg-bg-card border border-border/80 shadow-xs space-y-3">
+            <div className="p-5 rounded-[var(--radius-panel)] bg-surface border border-border/80  space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-text-muted uppercase tracking-wider">
                   Run History ({runs.length})
                 </span>
-                {loadingRuns && <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />}
+                {loadingRuns && <Loader2 className="w-3.5 h-3.5 animate-spin text-text-main" />}
               </div>
 
               {runs.length === 0 ? (
                 <div className="py-8 text-center text-xs text-text-muted space-y-1">
                   <p>No runs recorded yet for this task.</p>
-                  <p className="text-[11px] opacity-70">Click "Run now" to trigger the first execution.</p>
+                  <p className="text-caption opacity-70">Click "Run now" to trigger the first execution.</p>
                 </div>
               ) : (
                 <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
@@ -547,22 +513,22 @@ export default function AssistantScheduledPage() {
                     <div
                       key={run.id}
                       onClick={() => setSelectedRunResult(run)}
-                      className="p-3 rounded-xl bg-bg/60 border border-border/40 hover:border-primary/40 transition cursor-pointer flex items-center justify-between text-xs"
+                      className="p-3 rounded-[var(--radius-panel)] bg-bg/60 border border-border/40 hover:border-transparent transition cursor-pointer flex items-center justify-between text-xs"
                     >
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2">
                           <span
                             className={`w-2 h-2 rounded-full ${
                               run.status === 'completed'
-                                ? 'bg-emerald-500'
+                                ? 'bg-[var(--ds-button-bg)]'
                                 : run.status === 'failed'
-                                ? 'bg-rose-500'
-                                : 'bg-primary animate-pulse'
+                                ? 'bg-[var(--ds-button-bg)]'
+                                : 'bg-[var(--ds-button-bg)] animate-pulse'
                             }`}
                           />
                           <span className="font-medium text-text-main capitalize">{run.status}</span>
                         </div>
-                        <span className="text-[11px] text-text-muted">
+                        <span className="text-caption text-text-muted">
                           {new Date(run.startedAt).toLocaleString(undefined, {
                             month: 'short',
                             day: 'numeric',
@@ -572,7 +538,7 @@ export default function AssistantScheduledPage() {
                         </span>
                       </div>
 
-                      <div className="text-right text-[11px] text-text-muted">
+                      <div className="text-right text-caption text-text-muted">
                         <span>{run.outputTokens ? `${run.outputTokens} tokens` : '—'}</span>
                         <ChevronRight className="w-3.5 h-3.5 inline ml-1 text-text-muted" />
                       </div>
@@ -587,10 +553,10 @@ export default function AssistantScheduledPage() {
 
       {/* New / Edit Task Modal (Spec Section 1.13) */}
       {formOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 bg-[var(--ds-overlay)] -xs z-50 flex items-center justify-center p-4 animate-in fade-in">
           <form
             onSubmit={handleSaveForm}
-            className="w-full max-w-lg rounded-2xl bg-bg-card border border-border p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+            className="w-full max-w-lg rounded-[var(--radius-panel)] bg-surface border border-border p-6  space-y-4 max-h-[90vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between border-b border-border/60 pb-3">
               <h3 className="text-sm font-semibold text-text-main">
@@ -607,7 +573,7 @@ export default function AssistantScheduledPage() {
 
             {/* Task Title */}
             <div className="space-y-1">
-              <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
+              <label className="text-caption font-medium text-text-muted uppercase tracking-wider">
                 Task Name (Required)
               </label>
               <input
@@ -616,13 +582,13 @@ export default function AssistantScheduledPage() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. Daily Morning Lead Summary"
-                className="w-full px-3 py-2 rounded-xl bg-bg border border-border text-xs text-text-main focus:outline-none focus:ring-1 focus:ring-primary"
+                className="w-full px-3 py-2 rounded-[var(--radius-panel)] bg-bg border border-border text-xs text-text-main focus:outline-none "
               />
             </div>
 
             {/* Instructions / Prompt */}
             <div className="space-y-1">
-              <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
+              <label className="text-caption font-medium text-text-muted uppercase tracking-wider">
                 Instructions (What should Stone AI do?)
               </label>
               <textarea
@@ -631,20 +597,20 @@ export default function AssistantScheduledPage() {
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 placeholder="e.g. Look up contacts added in the past 24 hours, check for high-value deal pipeline changes, and summarize urgent items."
-                className="w-full px-3 py-2 rounded-xl bg-bg border border-border text-xs text-text-main focus:outline-none focus:ring-1 focus:ring-primary leading-relaxed resize-none"
+                className="w-full px-3 py-2 rounded-[var(--radius-panel)] bg-bg border border-border text-xs text-text-main focus:outline-none  leading-relaxed resize-none"
               />
             </div>
 
             {/* Schedule Section */}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
+                <label className="text-caption font-medium text-text-muted uppercase tracking-wider">
                   Frequency
                 </label>
                 <select
                   value={frequency}
                   onChange={(e) => setFrequency(e.target.value as any)}
-                  className="w-full px-3 py-2 rounded-xl bg-bg border border-border text-xs text-text-main focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="w-full px-3 py-2 rounded-[var(--radius-panel)] bg-bg border border-border text-xs text-text-main focus:outline-none "
                 >
                   <option value="daily">Daily</option>
                   <option value="weekdays">Every Weekday (Mon–Fri)</option>
@@ -654,21 +620,21 @@ export default function AssistantScheduledPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
+                <label className="text-caption font-medium text-text-muted uppercase tracking-wider">
                   Execution Time
                 </label>
                 <input
                   type="time"
                   value={timeStr}
                   onChange={(e) => setTimeStr(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-bg border border-border text-xs text-text-main focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="w-full px-3 py-2 rounded-[var(--radius-panel)] bg-bg border border-border text-xs text-text-main focus:outline-none "
                 />
               </div>
             </div>
 
             {/* Access Mode Selector */}
             <div className="space-y-1.5">
-              <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
+              <label className="text-caption font-medium text-text-muted uppercase tracking-wider">
                 Access Mode Ceiling
               </label>
               <div className="grid grid-cols-3 gap-2">
@@ -684,14 +650,14 @@ export default function AssistantScheduledPage() {
                       setMode(m.id as any);
                       if (m.id !== 'full') setFullConfirm(false);
                     }}
-                    className={`p-2.5 rounded-xl border text-left transition ${
+                    className={`p-2.5 rounded-[var(--radius-panel)] border text-left transition ${
                       mode === m.id
-                        ? 'bg-primary/10 border-primary text-text-main'
+                        ? 'bg-[var(--ds-selected)] border-transparent text-text-main'
                         : 'bg-bg/40 border-border text-text-muted hover:border-border/80'
                     }`}
                   >
                     <div className="text-xs font-semibold">{m.label}</div>
-                    <div className="text-[10px] opacity-70">{m.desc}</div>
+                    <div className="text-caption opacity-70">{m.desc}</div>
                   </button>
                 ))}
               </div>
@@ -699,12 +665,12 @@ export default function AssistantScheduledPage() {
 
             {/* Full autonomy confirmation check */}
             {mode === 'full' && (
-              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 space-y-2 text-xs">
-                <div className="flex items-center gap-2 text-rose-500 font-semibold">
+              <div className="p-3 rounded-[var(--radius-panel)] bg-[var(--ds-danger-bg)] border border-transparent space-y-2 text-xs">
+                <div className="flex items-center gap-2 text-[var(--ds-danger)] font-semibold">
                   <Shield className="w-4 h-4 shrink-0" />
                   <span>Full Autonomy Warning</span>
                 </div>
-                <p className="text-[11px] text-text-muted leading-relaxed">
+                <p className="text-caption text-text-muted leading-relaxed">
                   Stone AI will execute CRM mutations and calendar events without manual approval during background runs.
                 </p>
                 <label className="flex items-center gap-2 cursor-pointer pt-1">
@@ -712,9 +678,9 @@ export default function AssistantScheduledPage() {
                     type="checkbox"
                     checked={fullConfirm}
                     onChange={(e) => setFullConfirm(e.target.checked)}
-                    className="rounded text-rose-600 focus:ring-rose-500"
+                    className="rounded text-[var(--ds-danger)] "
                   />
-                  <span className="text-[11px] text-text-main font-medium">
+                  <span className="text-caption text-text-main font-medium">
                     I confirm and authorize hands-free execution for this task
                   </span>
                 </label>
@@ -726,14 +692,14 @@ export default function AssistantScheduledPage() {
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
-                className="px-3.5 py-1.5 rounded-xl border border-border text-xs font-medium text-text-muted hover:text-text-main hover:bg-bg-secondary transition"
+                className="px-3.5 py-1.5 rounded-[var(--radius-panel)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-xs font-medium  hover:text-text-main  transition"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingForm || (mode === 'full' && !fullConfirm)}
-                className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-primary text-white text-xs font-medium hover:bg-primary/90 transition shadow-xs disabled:opacity-50"
+                className="flex items-center gap-1.5 px-4 py-1.5 rounded-[var(--radius-panel)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs font-medium hover:bg-[var(--ds-button-hover)] transition  disabled:opacity-50"
               >
                 {savingForm ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                 <span>{editingTask ? 'Save Changes' : 'Create Task'}</span>
@@ -745,12 +711,12 @@ export default function AssistantScheduledPage() {
 
       {/* Run Output Result Modal */}
       {selectedRunResult && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in">
-          <div className="w-full max-w-xl rounded-2xl bg-bg-card border border-border p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
+        <div className="fixed inset-0 bg-[var(--ds-overlay)] -xs z-50 flex items-center justify-center p-4 animate-in fade-in">
+          <div className="w-full max-w-xl rounded-[var(--radius-panel)] bg-surface border border-border p-6  space-y-4 max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between border-b border-border/60 pb-3">
               <div>
                 <h3 className="text-sm font-semibold text-text-main">Scheduled Run Output</h3>
-                <span className="text-[11px] text-text-muted">
+                <span className="text-caption text-text-muted">
                   Executed {new Date(selectedRunResult.startedAt).toLocaleString()}
                 </span>
               </div>
@@ -765,12 +731,12 @@ export default function AssistantScheduledPage() {
 
             <div className="flex-1 overflow-y-auto space-y-3 pr-1">
               {selectedRunResult.error ? (
-                <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-500">
+                <div className="p-3.5 rounded-[var(--radius-panel)] bg-[var(--ds-danger-bg)] border border-transparent text-xs text-[var(--ds-danger)]">
                   <div className="font-semibold mb-1">Execution Error:</div>
-                  <pre className="whitespace-pre-wrap font-mono text-[11px]">{selectedRunResult.error}</pre>
+                  <pre className="whitespace-pre-wrap font-mono text-caption">{selectedRunResult.error}</pre>
                 </div>
               ) : (
-                <div className="p-4 rounded-xl bg-bg border border-border/60 text-xs text-text-main leading-relaxed whitespace-pre-wrap font-sans">
+                <div className="p-4 rounded-[var(--radius-panel)] bg-bg border border-border/60 text-xs text-text-main leading-relaxed whitespace-pre-wrap font-sans">
                   {selectedRunResult.resultText || 'Execution completed with no return message.'}
                 </div>
               )}
@@ -781,7 +747,7 @@ export default function AssistantScheduledPage() {
               <button
                 type="button"
                 onClick={() => setSelectedRunResult(null)}
-                className="px-3 py-1.5 rounded-xl bg-bg-secondary text-text-main text-xs font-medium hover:bg-bg-secondary/80 transition"
+                className="px-3 py-1.5 rounded-[var(--radius-panel)] bg-surface-hover text-text-main text-xs font-medium  transition"
               >
                 Close
               </button>
@@ -792,8 +758,8 @@ export default function AssistantScheduledPage() {
 
       {/* Delete Confirmation Modal */}
       {deleteModalId && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in">
-          <div className="w-full max-w-sm rounded-2xl bg-bg-card border border-border p-5 shadow-xl space-y-3">
+        <div className="fixed inset-0 bg-[var(--ds-overlay)] -xs z-50 flex items-center justify-center p-4 animate-in fade-in">
+          <div className="w-full max-w-sm rounded-[var(--radius-panel)] bg-surface border border-border p-5  space-y-3">
             <h3 className="text-sm font-semibold text-text-main">Delete this scheduled task?</h3>
             <p className="text-xs text-text-muted leading-relaxed">
               This will cancel future recurring executions and remove all associated run history.
@@ -802,7 +768,7 @@ export default function AssistantScheduledPage() {
               <button
                 type="button"
                 onClick={() => setDeleteModalId(null)}
-                className="px-3 py-1.5 rounded-xl border border-border text-xs font-medium text-text-muted hover:text-text-main hover:bg-bg-secondary transition"
+                className="px-3 py-1.5 rounded-[var(--radius-panel)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-xs font-medium  hover:text-text-main  transition"
               >
                 Cancel
               </button>
@@ -810,7 +776,7 @@ export default function AssistantScheduledPage() {
                 type="button"
                 disabled={deleting}
                 onClick={handleDeleteTask}
-                className="px-3.5 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-medium hover:bg-rose-700 transition shadow-xs flex items-center gap-1.5"
+                className="px-3.5 py-1.5 rounded-[var(--radius-panel)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs font-medium hover:bg-[var(--ds-button-bg)] transition  flex items-center gap-1.5"
               >
                 {deleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                 <span>Delete Task</span>
@@ -819,6 +785,7 @@ export default function AssistantScheduledPage() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </PageFrame>
   );
 }

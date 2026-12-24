@@ -206,25 +206,25 @@ export function AssistantPanel({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs animate-in fade-in">
-      <div className="w-full sm:w-[420px] h-full bg-bg-main border-l border-border shadow-2xl flex flex-col text-text-main animate-in slide-in-from-right duration-200">
+    <div className="fixed inset-0 z-50 flex justify-end bg-[var(--ds-overlay)] -xs animate-in fade-in">
+      <div className="w-full sm:w-[420px] h-full bg-bg border-l border-border  flex flex-col text-text-main animate-in slide-in-from-right duration-200">
         {/* Header */}
-        <header className="h-14 px-4 border-b border-border/60 flex items-center justify-between shrink-0 bg-bg-card/70 backdrop-blur-md">
+        <header className="h-14 px-4 border-b border-border/60 flex items-center justify-between shrink-0 bg-surface/70 ">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 rounded-[var(--radius-control)] bg-[var(--ds-selected)] text-text-main border border-transparent flex items-center justify-center shrink-0">
               <Sparkles className="w-4 h-4" />
             </div>
             <div className="truncate">
               <div className="font-semibold text-xs text-text-main flex items-center gap-1.5">
                 <span>Stone AI</span>
                 {surface && (
-                  <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-bg-secondary text-text-muted font-normal capitalize">
+                  <span className="text-caption px-1.5 py-0.2 rounded-[var(--radius-control)] bg-surface-hover  font-normal capitalize">
                     {surface.replace('_', ' ')}
                   </span>
                 )}
               </div>
               {entity && (
-                <div className="text-[10px] text-text-muted truncate">
+                <div className="text-caption text-text-muted truncate">
                   Viewing {entity.type}: {entity.name || entity.id}
                 </div>
               )}
@@ -239,7 +239,7 @@ export function AssistantPanel({
                   onClose();
                   navigate(`/assistant/c/${conversation.id}`);
                 }}
-                className="p-1.5 rounded-lg hover:bg-bg-secondary text-text-muted hover:text-text-main transition-colors"
+                className="p-1.5 rounded-[var(--radius-control)] hover:bg-surface-hover text-text-muted hover:text-text-main transition-colors"
                 title="Open full page chat"
               >
                 <Maximize2 className="w-3.5 h-3.5" />
@@ -248,7 +248,7 @@ export function AssistantPanel({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg hover:bg-bg-secondary text-text-muted hover:text-text-main transition-colors"
+              className="p-1.5 rounded-[var(--radius-control)] hover:bg-surface-hover text-text-muted hover:text-text-main transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -259,11 +259,11 @@ export function AssistantPanel({
         <div className="flex-1 overflow-y-auto">
           {messages.length === 0 && !isStreaming ? (
             <div className="h-full flex flex-col items-center justify-center p-6 text-center text-text-muted">
-              <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-3">
+              <div className="w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--ds-selected)] text-text-main flex items-center justify-center mb-3">
                 <Sparkles className="w-5 h-5" />
               </div>
               <h3 className="text-xs font-semibold text-text-main">Ask Stone AI</h3>
-              <p className="text-[11px] text-text-muted mt-1 max-w-[240px]">
+              <p className="text-caption text-text-muted mt-1 max-w-[240px]">
                 Ask questions about this {entity?.type || surface}, draft replies, or take actions directly.
               </p>
             </div>
@@ -309,8 +309,8 @@ export function AssistantPanel({
 
           {/* Quick Apply Draft Banner if host page accepts draft callback */}
           {onApplyDraft && messages.length > 0 && (
-            <div className="p-3 bg-primary/5 border-t border-primary/20 flex items-center justify-between text-xs">
-              <span className="text-text-muted text-[11px]">Ready to use response?</span>
+            <div className="p-3 bg-[var(--ds-selected)] border-t border-transparent flex items-center justify-between text-xs">
+              <span className="text-text-muted text-caption">Ready to use response?</span>
               <button
                 type="button"
                 onClick={() => {
@@ -321,7 +321,7 @@ export function AssistantPanel({
                     onClose();
                   }
                 }}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary text-white text-[11px] font-medium hover:bg-primary/90 transition-colors"
+                className="flex items-center gap-1 px-2.5 py-1 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-caption font-medium hover:bg-[var(--ds-button-hover)] transition-colors"
               >
                 <span>Use this draft</span>
                 <ArrowRight className="w-3 h-3" />
