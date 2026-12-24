@@ -1,18 +1,53 @@
-import React, { useState } from 'react'; 
-import { 
-  Search, Filter, List as ListIcon, Plus, Download,
-  Settings, Phone, Mail, ChevronDown, Check,
-  User, Users, CheckSquare, X, Eye, EyeOff, Menu as MenuIcon, ArrowUpDown
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowUpDown,
+  Check,
+  Download,
+  Eye,
+  EyeOff,
+  Filter,
+  Mail,
+  Plus,
+  Search,
+  Settings,
+  Tag as TagIcon,
+  Trash2,
+  Upload,
+  Users,
+  X,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useToast } from '../../components/ui/Toast';
-import { HeaderPortal } from '../../components/layout/HeaderPortal';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Button,
+  ConfirmDialog,
+  DataTable,
+  EmptyState,
+  Field,
+  PageFrame,
+  Radio,
+  SearchInput,
+  SelectField,
+  SidePanel,
+  SkeletonRows,
+  Spinner,
+  Tag,
+  TextField,
+  useToast,
+  type MenuGroup,
+  type TableColumn,
+} from '../../components/shared';
 import { NewContactSlideOver } from './components/NewContactSlideOver';
 import { ImportContactsModal } from './components/ImportContactsModal';
 import { apiFetch } from '../../lib/apiClient';
+
+/**
+ * Contacts — Outline Step 2.6 proof page. Built only from the shared
+ * design system inside the shared PageFrame: tabs + count left, Search /
+ * Add Contact / Menu right, no bottom bar, infinite scroll, select-all
+ * covers every matching contact. Jack reviews this before any other page
+ * migrates (Step 3).
+ */
 
 interface Contact {
   id: string;
@@ -24,9 +59,30 @@ interface Contact {
   updatedAt: string;
   tags: string[];
   color: string;
+  totalEmailsReceived?: number;
 }
 
-const ALL_COLUMNS = ['Contact name', 'Phone', 'Email', 'Business name', 'Created (EDT)', 'Last activity (EDT)', 'Tags'];
+interface DuplicateGroup {
+  key: string;
+  matchOn: 'email' | 'phone';
+  matchedValue: string;
+  contacts: { id: string; name: string; email: string | null; phone: string | null; createdAt: string }[];
+}
+
+const ALL_COLUMNS = ['Contact name', 'Phone', 'Email', 'Business name', 'Created', 'Last activity', 'Tags'];
+const PAGE_SIZE = 50;
+
+type Panel = 'filter' | 'manage' | 'new_contact' | 'duplicates' | 'bulk_tags' | null;
+type SortField = 'name' | 'createdAt' | 'updatedAt';
+
+const formatDate = (iso: string) =>
+  new Date(iso).toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 
 export default function Contacts() {
   const qc = useQueryClient();
@@ -34,64 +90,117 @@ export default function Contacts() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [activeListId, setActiveListId] = useState<string>(() => searchParams.get('smartList') || searchParams.get('list') || 'all');
-  const [filters, setFilters] = useState<{id: string; field: string; operator: string; value: string}[]>([]);
+  const [activeListId, setActiveListId] = useState<string>(
+    () => searchParams.get('smartList') || searchParams.get('list') || 'all',
+  );
+  const [filters, setFilters] = useState<{ id: string; field: string; operator: string; value: string }[]>([]);
   const [filterMatchMode, setFilterMatchMode] = useState<'all' | 'any'>('all');
+  const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [smartListNameInput, setSmartListNameInput] = useState('');
   const [editingCell, setEditingCell] = useState<{ id: string; field: string } | null>(null);
   const [pendingEdits, setPendingEdits] = useState<Record<string, Partial<Contact>>>({});
   const [contactError, setContactError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selectingAll, setSelectingAll] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [visibleCols, setVisibleCols] = useState<Set<string>>(new Set(ALL_COLUMNS));
+  const [sortConfig, setSortConfig] = useState<{ field: SortField; direction: 'asc' | 'desc' } | null>(null);
+  const [panelOpen, setPanelOpen] = useState<Panel>(null);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [newContact, setNewContact] = useState<any>({
+    firstName: '', lastName: '', email: '', phone: '', businessName: '', title: '',
+    status: 'Lead', about: '', source: '', color: '#7dd3fc', tags: [], notes: '',
+  });
+  const [newContactTagInput, setNewContactTagInput] = useState('');
+  const [bulkTagInput, setBulkTagInput] = useState('');
 
-  // Pagination states (max 50 per page)
-  const [page, setPage] = useState<number>(1);
-  const [pageSize, setPageSize] = useState<number>(20);
-  const [pageSizeDropdownOpen, setPageSizeDropdownOpen] = useState(false);
+  // Duplicate scan state
+  const [scanGroups, setScanGroups] = useState<DuplicateGroup[]>([]);
+  const [scanStatus, setScanStatus] = useState<'idle' | 'loading' | 'error' | 'done'>('idle');
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [mergeKeep, setMergeKeep] = useState<Record<string, string>>({});
+  const [mergingGroup, setMergingGroup] = useState<string | null>(null);
+
+  // Debounce search so typing doesn't fire a request per keystroke.
+  useEffect(() => {
+    const t = setTimeout(() => setSearchQuery(searchInput.trim()), 250);
+    return () => clearTimeout(t);
+  }, [searchInput]);
 
   const { data: smartLists = [] } = useQuery<any[]>({
     queryKey: ['smart-lists'],
-    queryFn: () => apiFetch('/api/crm/smart-lists').then(r => r.ok ? r.json() : []),
+    queryFn: () => apiFetch('/api/crm/smart-lists').then((r) => (r.ok ? r.json() : [])),
   });
 
-  const { data: contactsResponse, isLoading } = useQuery<{ contacts: Contact[]; total: number; page: number; limit: number }>({
-    queryKey: ['contacts', { activeListId, filters, filterMatchMode, searchQuery, page, pageSize }],
-    placeholderData: (prev) => prev,
-    queryFn: async () => {
-      const q = new URLSearchParams();
-      q.append('page', String(page));
-      q.append('limit', String(pageSize));
-      if (searchQuery) q.append('search', searchQuery);
-      if (filters.length > 0) {
-        q.append('filtersJson', JSON.stringify({ matchMode: filterMatchMode, rules: filters }));
-      }
-      if (activeListId !== 'all') {
-        const r = await apiFetch(`/api/crm/smart-lists/${activeListId}/contacts?${q.toString()}`);
-        if (!r.ok) return { contacts: [], total: 0, page: 1, limit: pageSize };
-        const data = await r.json();
-        if (Array.isArray(data)) return { contacts: data, total: data.length, page: 1, limit: pageSize };
-        return {
-          contacts: data.contacts || [],
-          total: typeof data.total === 'number' ? data.total : (data.contacts?.length || 0),
-          page: data.page || page,
-          limit: data.limit || pageSize,
-        };
-      }
-      const r = await apiFetch(`/api/crm/contacts?${q.toString()}`);
-      if (!r.ok) return { contacts: [], total: 0, page: 1, limit: pageSize };
-      const data = await r.json();
-      if (Array.isArray(data)) return { contacts: data, total: data.length, page: 1, limit: pageSize };
-      return {
-        contacts: data.contacts || [],
-        total: typeof data.total === 'number' ? data.total : (data.contacts?.length || 0),
-        page: data.page || page,
-        limit: data.limit || pageSize,
-      };
+  const buildQuery = (extra: Record<string, string>) => {
+    const q = new URLSearchParams(extra);
+    if (searchQuery) q.append('search', searchQuery);
+    if (filters.length > 0 && activeListId === 'all') {
+      q.append('filtersJson', JSON.stringify({ matchMode: filterMatchMode, rules: filters }));
+    }
+    if (sortConfig) {
+      q.append('sort', sortConfig.field);
+      q.append('direction', sortConfig.direction);
+    }
+    return q;
+  };
+
+  const fetchPage = async (page: number) => {
+    const q = buildQuery({ page: String(page), limit: String(PAGE_SIZE) });
+    const url =
+      activeListId !== 'all'
+        ? `/api/crm/smart-lists/${activeListId}/contacts?${q.toString()}`
+        : `/api/crm/contacts?${q.toString()}`;
+    const r = await apiFetch(url);
+    if (!r.ok) return { contacts: [] as Contact[], total: 0, page, limit: PAGE_SIZE };
+    const data = await r.json();
+    if (Array.isArray(data)) return { contacts: data as Contact[], total: data.length, page: 1, limit: PAGE_SIZE };
+    return {
+      contacts: (data.contacts || []) as Contact[],
+      total: typeof data.total === 'number' ? data.total : data.contacts?.length || 0,
+      page: data.page || page,
+      limit: data.limit || PAGE_SIZE,
+    };
+  };
+
+  const {
+    data: pagesData,
+    isLoading,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: ['contacts', { activeListId, filters, filterMatchMode, searchQuery, sortConfig }],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => fetchPage(pageParam),
+    getNextPageParam: (lastPage, allPages) => {
+      const loaded = allPages.reduce((n, p) => n + p.contacts.length, 0);
+      return loaded < lastPage.total ? allPages.length + 1 : undefined;
     },
   });
 
-  const apiContacts = Array.isArray(contactsResponse?.contacts) ? contactsResponse.contacts : [];
-  const totalContacts = typeof contactsResponse?.total === 'number' ? contactsResponse.total : apiContacts.length;
-  const totalPages = Math.max(1, Math.ceil(totalContacts / pageSize));
+  const contacts = useMemo(() => pagesData?.pages.flatMap((p) => p.contacts) ?? [], [pagesData]);
+  const totalContacts = pagesData?.pages[0]?.total ?? 0;
+  const activeList = smartLists.find((l) => l.id === activeListId);
+
+  // Infinite scroll sentinel
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage) fetchNextPage();
+      },
+      { rootMargin: '400px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  const invalidateContacts = () => qc.invalidateQueries({ queryKey: ['contacts'] });
 
   const createContact = useMutation({
     mutationFn: async (data: any) => {
@@ -108,16 +217,7 @@ export default function Contacts() {
       }
       return r.json();
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['contacts'] }),
-  });
-
-  const deleteContact = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await apiFetch(`/api/crm/contacts/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete');
-      return res.json();
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['contacts'] }),
+    onSuccess: invalidateContacts,
   });
 
   const createSmartList = useMutation({
@@ -135,10 +235,7 @@ export default function Contacts() {
       qc.invalidateQueries({ queryKey: ['smartlists'] });
       setSmartListNameInput('');
       setPanelOpen(null);
-      if (created?.id) {
-        setActiveListId(created.id);
-        setPage(1);
-      }
+      if (created?.id) switchList(created.id);
       toast('success', 'Smart List Created!', `Created smart list "${created?.name || ''}"`);
     },
   });
@@ -152,8 +249,7 @@ export default function Contacts() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['smart-lists'] });
       qc.invalidateQueries({ queryKey: ['smartlists'] });
-      setActiveListId('all');
-      setPage(1);
+      switchList('all');
       toast('success', 'Smart List Deleted');
     },
   });
@@ -169,7 +265,7 @@ export default function Contacts() {
       return res.json();
     },
     onSuccess: (data: any, variables: any) => {
-      qc.invalidateQueries({ queryKey: ['contacts'] });
+      invalidateContacts();
       setSelected(new Set());
       setPanelOpen(null);
       const requested = variables.contactIds.length;
@@ -185,20 +281,24 @@ export default function Contacts() {
   });
 
   const updateContact = useMutation({
-    mutationFn: async ({ id, data }: { id: string, data: Partial<Contact> }) => {
+    mutationFn: async ({ id, data }: { id: string; data: Partial<Contact> }) => {
       const res = await apiFetch(`/api/crm/contacts/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data)
+        body: JSON.stringify(data),
       });
       if (!res.ok) throw new Error('Failed to update contact');
       return res.json();
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['contacts'] });
-    },
-    onError: () => toast('error', 'Failed to save changes')
+    onSuccess: invalidateContacts,
+    onError: () => toast('error', 'Failed to save changes'),
   });
+
+  const switchList = (id: string) => {
+    setActiveListId(id);
+    setSelected(new Set());
+    setSearchParams(id === 'all' ? {} : { smartList: id }, { replace: true });
+  };
 
   const handleSaveEdits = async () => {
     for (const [id, data] of Object.entries(pendingEdits)) {
@@ -208,13 +308,6 @@ export default function Contacts() {
     setEditingCell(null);
     toast('success', 'Changes saved successfully');
   };
-
-  const handleCancelEdits = () => {
-    setPendingEdits({});
-    setEditingCell(null);
-  };
-
-  const handleBulkDelete = () => setDeleteConfirmOpen(true);
 
   const handleBulkEmail = async () => {
     const contactIds = Array.from(selected);
@@ -231,31 +324,7 @@ export default function Contacts() {
     }
   };
 
-  const handleBulkSms = async () => {
-    if (!bulkSmsMessage.trim()) return;
-    setBulkSending(true);
-    try {
-      const res = await apiFetch('/api/crm/bulk-sms', {
-        method: 'POST',
-        body: JSON.stringify({ contactIds: Array.from(selected), message: bulkSmsMessage.trim() }),
-      });
-      const data = await res.json();
-      const parts = [`${data.sent} sent`];
-      if (data.failed) parts.push(`${data.failed} failed`);
-      if (data.skipped) parts.push(`${data.skipped} skipped (no phone number)`);
-      toast(data.failed ? 'warning' : 'success', 'Bulk SMS finished', parts.join(', ') + '.');
-      setBulkSmsMessage('');
-      setPanelOpen(null);
-    } catch (err: any) {
-      toast('error', 'Could not send SMS', err?.message || 'Request failed');
-    } finally {
-      setBulkSending(false);
-    }
-  };
-
-  // Bulk delete goes through /bulk and the toast waits for the real
-  // result — the old code fired per-contact deletes and toasted success
-  // before any of them settled.
+  // Bulk delete goes through /bulk and the toast waits for the real result.
   const handleConfirmDelete = async () => {
     const contactIds = Array.from(selected);
     try {
@@ -273,51 +342,22 @@ export default function Contacts() {
       setDeleteConfirmOpen(false);
     }
   };
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [bulkSmsMessage, setBulkSmsMessage] = useState('');
-  const [bulkSending, setBulkSending] = useState(false);
-  
-  const [visibleCols, setVisibleCols] = useState<Set<string>>(new Set(ALL_COLUMNS));
-  const [sortConfig, setSortConfig] = useState<{ field: keyof Contact, direction: 'asc' | 'desc' } | null>(null);
-  
-  // Panel states
-  const [panelOpen, setPanelOpen] = useState<'filter' | 'manage' | 'new_contact' | 'duplicates' | 'bulk_tags' | 'bulk_sms' | null>(null);
-  const [importModalOpen, setImportModalOpen] = useState(false);
 
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [toolbarMenuOpen, setToolbarMenuOpen] = useState(false);
-  const [advancedContactOptionsOpen, setAdvancedContactOptionsOpen] = useState(false);
-
-  const [newContact, setNewContact] = useState<any>({ firstName: '', lastName: '', email: '', phone: '', businessName: '', title: '', status: 'Lead', about: '', source: '', color: '#7dd3fc', tags: [], notes: '' });
-  const [newContactTagInput, setNewContactTagInput] = useState('');
-  const [bulkTagInput, setBulkTagInput] = useState('');
-
-  // Duplicate scan — server-side, workspace-wide (Tier 2 fix 7). The old
-  // client-side memo only saw the current paginated page, matched emails
-  // and phones exactly (no normalization), and had no merge action.
-  interface DuplicateGroup {
-    key: string;
-    matchOn: 'email' | 'phone';
-    matchedValue: string;
-    contacts: { id: string; name: string; email: string | null; phone: string | null; createdAt: string }[];
-  }
-  const [scanGroups, setScanGroups] = useState<DuplicateGroup[]>([]);
-  const [scanStatus, setScanStatus] = useState<'idle' | 'loading' | 'error' | 'done'>('idle');
-  const [scanError, setScanError] = useState<string | null>(null);
-  const [mergeKeep, setMergeKeep] = useState<Record<string, string>>({});
-  const [mergingGroup, setMergingGroup] = useState<string | null>(null);
-
+  // Duplicate scan — server-side, workspace-wide.
   const runDuplicateScan = async () => {
     setScanStatus('loading');
     setScanError(null);
     try {
       const res = await apiFetch('/api/crm/contacts/duplicates');
       if (!res.ok) throw new Error('Scan failed');
-      const groups: DuplicateGroup[] = await res.json();
+      const data = await res.json();
+      const groups: DuplicateGroup[] = Array.isArray(data) ? data : [];
       setScanGroups(groups);
       const keep: Record<string, string> = {};
       for (const g of groups) {
-        const earliest = [...g.contacts].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())[0];
+        const earliest = [...g.contacts].sort(
+          (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+        )[0];
         if (earliest) keep[g.key] = earliest.id;
       }
       setMergeKeep(keep);
@@ -331,7 +371,7 @@ export default function Contacts() {
   const handleMergeGroup = async (group: DuplicateGroup) => {
     const keepId = mergeKeep[group.key] || group.contacts[0]?.id;
     if (!keepId) return;
-    const duplicateIds = group.contacts.map(c => c.id).filter(id => id !== keepId);
+    const duplicateIds = group.contacts.map((c) => c.id).filter((id) => id !== keepId);
     if (duplicateIds.length === 0) return;
     setMergingGroup(group.key);
     try {
@@ -344,7 +384,7 @@ export default function Contacts() {
         throw new Error(body.error || 'Merge failed');
       }
       toast('success', 'Contacts merged', `${duplicateIds.length} duplicate${duplicateIds.length === 1 ? '' : 's'} merged into the kept contact.`);
-      qc.invalidateQueries({ queryKey: ['contacts'] });
+      invalidateContacts();
       await runDuplicateScan();
     } catch (err: any) {
       toast('error', 'Could not merge contacts', err?.message || 'Merge failed');
@@ -352,880 +392,850 @@ export default function Contacts() {
       setMergingGroup(null);
     }
   };
-  const activeList = smartLists.find(l => l.id === activeListId);
-  const baseContacts = apiContacts;
 
-  // Computations (sorting is client-side for now, DB handles filtering)
-  const processedContacts = React.useMemo(() => {
-    const result = [...baseContacts];
-
-    if (sortConfig) {
-      result.sort((a, b) => {
-        if (sortConfig.field === 'createdAt' || sortConfig.field === 'updatedAt') {
-          const timeA = new Date(a[sortConfig.field]).getTime();
-          const timeB = new Date(b[sortConfig.field]).getTime();
-          if (timeA < timeB) return sortConfig.direction === 'asc' ? -1 : 1;
-          if (timeA > timeB) return sortConfig.direction === 'asc' ? 1 : -1;
-          return 0;
-        }
-
-        const valA = String(a[sortConfig.field]).toLowerCase();
-        const valB = String(b[sortConfig.field]).toLowerCase();
-        if (valA < valB) return sortConfig.direction === 'asc' ? -1 : 1;
-        if (valA > valB) return sortConfig.direction === 'asc' ? 1 : -1;
-        return 0;
-      });
+  // Select-all covers every matching contact, not only loaded rows (Step 2.4).
+  const selectAllMatching = async () => {
+    if (totalContacts === 0) return;
+    setSelectingAll(true);
+    try {
+      const q = buildQuery({ idsOnly: '1' });
+      const url =
+        activeListId !== 'all'
+          ? `/api/crm/smart-lists/${activeListId}/contacts?${q.toString()}`
+          : `/api/crm/contacts?${q.toString()}`;
+      const r = await apiFetch(url);
+      if (!r.ok) throw new Error('Could not select all matching contacts');
+      const data = await r.json();
+      const ids: string[] = Array.isArray(data?.ids) ? data.ids : [];
+      setSelected(new Set(ids));
+      if (typeof data?.total === 'number' && data.total > ids.length) {
+        toast('warning', 'Selection capped', `Selected the first ${ids.length.toLocaleString()} of ${data.total.toLocaleString()} matching contacts.`);
+      }
+    } catch (err: any) {
+      toast('error', 'Could not select all', err?.message || 'Request failed');
+    } finally {
+      setSelectingAll(false);
     }
-
-    return result;
-  }, [baseContacts, sortConfig]);
-
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
-
-  const handleExportCSV = () => {
-    let rows = processedContacts;
-    if (selected.size > 0) {
-      rows = processedContacts.filter(c => selected.has(c.id));
-    }
-    const headers = ['Name', 'Email', 'Phone', 'Business', 'Created'];
-    const csvContent = [
-      headers.join(','),
-      ...rows.map(c => `"${c.name || ''}","${c.email || ''}","${c.phone || ''}","${c.businessName || ''}","${new Date(c.createdAt).toLocaleString()}"`)
-    ].join('\n');
-    
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `stone_crm_contacts_${new Date().toISOString().slice(0,10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast('success', 'Export Complete', `Exported ${rows.length} contacts to CSV`);
   };
 
-  const toggleSelect = (id: string) => {
-    setSelected(prev => {
+  const toggleSelect = (id: string) =>
+    setSelected((prev) => {
       const s = new Set(prev);
       if (s.has(id)) s.delete(id);
       else s.add(id);
       return s;
     });
+
+  const allMatchingSelected = totalContacts > 0 && selected.size >= totalContacts;
+  const selectAllState: 'all' | 'some' | 'none' = allMatchingSelected ? 'all' : selected.size > 0 ? 'some' : 'none';
+
+  // Export walks every page of the current view so select-all-matching
+  // exports are complete, not just the rows loaded so far.
+  const handleExportCSV = async () => {
+    setExporting(true);
+    try {
+      const rows: Contact[] = [];
+      let page = 1;
+      for (;;) {
+        const result = await fetchPage(page);
+        rows.push(...result.contacts);
+        if (rows.length >= result.total || result.contacts.length === 0 || rows.length >= 5000) break;
+        page += 1;
+      }
+      const exportRows = selected.size > 0 ? rows.filter((c) => selected.has(c.id)) : rows;
+      const headers = ['Name', 'Email', 'Phone', 'Business', 'Created'];
+      const csvContent = [
+        headers.join(','),
+        ...exportRows.map(
+          (c) =>
+            `"${c.name || ''}","${c.email || ''}","${c.phone || ''}","${c.businessName || ''}","${new Date(c.createdAt).toLocaleString()}"`,
+        ),
+      ].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `stone_crm_contacts_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast('success', 'Export Complete', `Exported ${exportRows.length} contacts to CSV`);
+    } catch (err: any) {
+      toast('error', 'Export failed', err?.message || 'Request failed');
+    } finally {
+      setExporting(false);
+    }
   };
 
-  const toggleAll = () => {
-    if (selected.size === apiContacts.length) setSelected(new Set());
-    else setSelected(new Set(apiContacts.map(c => c.id)));
-  };
+  const sortItems = [
+    { label: 'Name (A–Z)', field: 'name' as SortField, direction: 'asc' as const },
+    { label: 'Name (Z–A)', field: 'name' as SortField, direction: 'desc' as const },
+    { label: 'Newest first', field: 'createdAt' as SortField, direction: 'desc' as const },
+    { label: 'Oldest first', field: 'createdAt' as SortField, direction: 'asc' as const },
+  ];
 
-  if (isLoading) {
+  const menuGroups: MenuGroup[] = [
+    {
+      label: 'Filter and sort',
+      items: [
+        {
+          id: 'filters',
+          label: 'Advanced filters',
+          icon: <Filter className="w-4 h-4" aria-hidden />,
+          hint: filters.length > 0 ? `${filters.length} on` : undefined,
+          onSelect: () => setPanelOpen('filter'),
+        },
+        ...sortItems.map((opt) => ({
+          id: `sort-${opt.field}-${opt.direction}`,
+          label: opt.label,
+          icon: <ArrowUpDown className="w-4 h-4" aria-hidden />,
+          checked: sortConfig?.field === opt.field && sortConfig.direction === opt.direction,
+          onSelect: () => setSortConfig({ field: opt.field, direction: opt.direction }),
+        })),
+        ...(sortConfig
+          ? [{ id: 'sort-clear', label: 'Clear sort', onSelect: () => setSortConfig(null) }]
+          : []),
+      ],
+    },
+    {
+      label: 'Data',
+      items: [
+        {
+          id: 'import',
+          label: 'Import',
+          icon: <Upload className="w-4 h-4" aria-hidden />,
+          onSelect: () => setImportModalOpen(true),
+        },
+        {
+          id: 'export',
+          label: exporting ? 'Exporting…' : 'Export',
+          icon: <Download className="w-4 h-4" aria-hidden />,
+          disabled: exporting || totalContacts === 0,
+          onSelect: handleExportCSV,
+        },
+        {
+          id: 'merge',
+          label: 'Merge Duplicates',
+          icon: <Users className="w-4 h-4" aria-hidden />,
+          onSelect: () => {
+            setPanelOpen('duplicates');
+            if (scanStatus === 'idle') runDuplicateScan();
+          },
+        },
+      ],
+    },
+    {
+      label: 'Setup',
+      items: [
+        {
+          id: 'fields',
+          label: 'Manage fields',
+          icon: <Settings className="w-4 h-4" aria-hidden />,
+          onSelect: () => setPanelOpen('manage'),
+        },
+        ...(activeListId !== 'all'
+          ? [
+              {
+                id: 'delete-list',
+                label: `Delete “${activeList?.name ?? 'smart list'}”`,
+                icon: <Trash2 className="w-4 h-4" aria-hidden />,
+                danger: true,
+                onSelect: () => deleteSmartList.mutate(activeListId),
+              },
+            ]
+          : []),
+      ],
+    },
+  ];
+
+  const tabs = [
+    { id: 'all', label: 'All contacts' },
+    ...smartLists.map((l: any) => ({ id: l.id, label: l.name })),
+  ];
+
+  const editableCell = (c: Contact, field: 'phone' | 'email' | 'businessName', display: React.ReactNode) => {
+    if (editingCell?.id === c.id && editingCell.field === field) {
+      return (
+        <TextField
+          autoFocus
+          defaultValue={pendingEdits[c.id]?.[field] ?? c[field] ?? ''}
+          aria-label={`Edit ${field}`}
+          onClick={(e) => e.stopPropagation()}
+          onBlur={(e) => {
+            if (e.target.value !== (c[field] || '')) {
+              setPendingEdits((prev) => ({ ...prev, [c.id]: { ...prev[c.id], [field]: e.target.value } }));
+            }
+            setEditingCell(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+            if (e.key === 'Escape') setEditingCell(null);
+          }}
+          className="min-w-[120px]"
+        />
+      );
+    }
     return (
-      <div className="flex flex-col h-full w-full relative bg-bg">
-        <div className="px-6 flex items-center justify-between border-b border-border bg-surface h-[73px] shrink-0">
-          <div className="flex items-center gap-2">
-            <div className="skeleton h-7 w-10 rounded-lg" />
-            <div className="skeleton h-7 w-28 rounded-lg" />
-            <div className="skeleton h-7 w-16 rounded-lg" />
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="skeleton h-7 w-40 rounded-full" />
-            <div className="skeleton h-7 w-20 rounded-lg" />
-            <div className="skeleton h-8 w-28 rounded-lg" />
-          </div>
-        </div>
-        <div className="flex-1 overflow-auto w-full bg-bg">
-          <table className="w-full min-w-[960px] text-left">
-            <thead className="border-b border-border bg-surface">
-              <tr>
-                {[48, 160, 120, 180, 140, 110, 90].map((w, i) => (
-                  <th key={i} className="p-3"><div className="skeleton h-3 rounded" style={{ width: w }} /></th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {Array.from({ length: 8 }).map((_, i) => (
-                <tr key={i} className="border-b border-border/50">
-                  <td className="px-4 py-3"><div className="skeleton w-4 h-4 rounded" /></td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <div className="skeleton w-7 h-7 rounded-full" />
-                      <div className="skeleton h-3 w-32 rounded" />
-                    </div>
-                  </td>
-                  <td className="px-4 py-3"><div className="skeleton h-3 w-24 rounded" /></td>
-                  <td className="px-4 py-3"><div className="skeleton h-3 w-36 rounded" /></td>
-                  <td className="px-4 py-3"><div className="skeleton h-3 w-28 rounded" /></td>
-                  <td className="px-4 py-3"><div className="skeleton h-3 w-20 rounded" /></td>
-                  <td className="px-4 py-3"><div className="skeleton h-5 w-14 rounded-full" /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <span
+        role="button"
+        tabIndex={0}
+        title="Click to edit"
+        className="block truncate cursor-text border-b border-transparent hover:border-[var(--border)] transition-colors"
+        onClick={(e) => {
+          e.stopPropagation();
+          setEditingCell({ id: c.id, field });
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.stopPropagation();
+            setEditingCell({ id: c.id, field });
+          }
+        }}
+      >
+        {display}
+      </span>
     );
-  }
+  };
+
+  const sortHeader = (field: SortField) => ({
+    sortable: true,
+    sortDirection: sortConfig?.field === field ? sortConfig.direction : null,
+    onSort: () =>
+      setSortConfig({
+        field,
+        direction: sortConfig?.field === field && sortConfig.direction === 'desc' ? 'asc' : 'desc',
+      }),
+  });
+
+  const columns: TableColumn<Contact>[] = [
+    ...(visibleCols.has('Contact name')
+      ? [
+          {
+            key: 'name',
+            label: 'Contact name',
+            ...sortHeader('name'),
+            render: (c: Contact) => (
+              <span className="flex items-center gap-2 min-w-0">
+                <span className="font-medium whitespace-nowrap truncate max-w-[180px] sm:max-w-none">
+                  {c.name ?? 'Unknown'}
+                </span>
+                {(c.totalEmailsReceived || 0) > 0 && (
+                  <Tag title={`Contacted ${c.totalEmailsReceived} time${c.totalEmailsReceived !== 1 ? 's' : ''}`}>
+                    {c.totalEmailsReceived}x
+                  </Tag>
+                )}
+              </span>
+            ),
+          } as TableColumn<Contact>,
+        ]
+      : []),
+    ...(visibleCols.has('Phone')
+      ? [
+          {
+            key: 'phone',
+            label: 'Phone',
+            hideBelow: 'sm' as const,
+            render: (c: Contact) => (
+              <span className="whitespace-nowrap">{editableCell(c, 'phone', pendingEdits[c.id]?.phone ?? c.phone)}</span>
+            ),
+          } as TableColumn<Contact>,
+        ]
+      : []),
+    ...(visibleCols.has('Email')
+      ? [
+          {
+            key: 'email',
+            label: 'Email',
+            render: (c: Contact) => (
+              <span className="block max-w-[150px] sm:max-w-[220px]">
+                {editableCell(c, 'email', pendingEdits[c.id]?.email ?? c.email)}
+              </span>
+            ),
+          } as TableColumn<Contact>,
+        ]
+      : []),
+    ...(visibleCols.has('Business name')
+      ? [
+          {
+            key: 'businessName',
+            label: 'Business name',
+            hideBelow: 'md' as const,
+            render: (c: Contact) => (
+              <span className="block max-w-[180px]">
+                {editableCell(c, 'businessName', pendingEdits[c.id]?.businessName ?? c.businessName)}
+              </span>
+            ),
+          } as TableColumn<Contact>,
+        ]
+      : []),
+    ...(visibleCols.has('Created')
+      ? [
+          {
+            key: 'createdAt',
+            label: 'Created',
+            hideBelow: 'lg' as const,
+            ...sortHeader('createdAt'),
+            render: (c: Contact) => (
+              <span className="text-caption text-[var(--text-muted)] whitespace-nowrap">{formatDate(c.createdAt)}</span>
+            ),
+          } as TableColumn<Contact>,
+        ]
+      : []),
+    ...(visibleCols.has('Last activity')
+      ? [
+          {
+            key: 'updatedAt',
+            label: 'Last activity',
+            hideBelow: 'lg' as const,
+            ...sortHeader('updatedAt'),
+            render: (c: Contact) => (
+              <span className="text-caption text-[var(--text-muted)] whitespace-nowrap">{formatDate(c.updatedAt)}</span>
+            ),
+          } as TableColumn<Contact>,
+        ]
+      : []),
+    ...(visibleCols.has('Tags')
+      ? [
+          {
+            key: 'tags',
+            label: 'Tags',
+            hideBelow: 'md' as const,
+            render: (c: Contact) => (
+              <span className="flex items-center gap-1.5 flex-wrap max-w-[180px]">
+                {(c.tags || []).slice(0, 2).map((tag) => (
+                  <Tag key={tag}>{tag}</Tag>
+                ))}
+                {(c.tags || []).length > 2 && <Tag>+{(c.tags || []).length - 2}</Tag>}
+              </span>
+            ),
+          } as TableColumn<Contact>,
+        ]
+      : []),
+  ];
+
+  const hasPendingEdits = Object.keys(pendingEdits).length > 0;
+  const banner =
+    selected.size > 0 || hasPendingEdits ? (
+      <div className="shrink-0">
+        {hasPendingEdits && (
+          <div className="flex items-center gap-2 px-3 sm:px-4 py-2 border-b border-[var(--border)] bg-[var(--surface)]">
+            <span className="text-body text-[var(--text-muted)] mr-1">
+              {Object.keys(pendingEdits).length} unsaved change{Object.keys(pendingEdits).length === 1 ? '' : 's'}
+            </span>
+            <Button variant="primary" icon={<Check className="w-4 h-4" aria-hidden />} onClick={handleSaveEdits}>
+              Save changes
+            </Button>
+            <Button
+              variant="quiet"
+              onClick={() => {
+                setPendingEdits({});
+                setEditingCell(null);
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        )}
+        {selected.size > 0 && (
+          <div className="flex items-center gap-2 px-3 sm:px-4 py-2 border-b border-[var(--border)] bg-[var(--surface)] flex-wrap">
+            <span className="text-body font-semibold text-[var(--text-main)] tabular-nums">
+              {selected.size.toLocaleString()} selected
+            </span>
+            {!allMatchingSelected && totalContacts > selected.size && (
+              <Button variant="quiet" loading={selectingAll} onClick={selectAllMatching}>
+                Select all {totalContacts.toLocaleString()} matching
+              </Button>
+            )}
+            {allMatchingSelected && (
+              <span className="text-caption text-[var(--text-muted)]">All matching contacts selected</span>
+            )}
+            <Button variant="quiet" onClick={() => setSelected(new Set())}>
+              Clear
+            </Button>
+            <span className="flex-1" />
+            <Button variant="secondary" icon={<Mail className="w-4 h-4" aria-hidden />} onClick={handleBulkEmail}>
+              Send Email
+            </Button>
+            <Button variant="secondary" icon={<TagIcon className="w-4 h-4" aria-hidden />} onClick={() => setPanelOpen('bulk_tags')}>
+              Add Tags
+            </Button>
+            <Button
+              variant="secondary"
+              icon={<Download className="w-4 h-4" aria-hidden />}
+              loading={exporting}
+              onClick={handleExportCSV}
+            >
+              Export
+            </Button>
+            <Button variant="danger" icon={<Trash2 className="w-4 h-4" aria-hidden />} onClick={() => setDeleteConfirmOpen(true)}>
+              Delete
+            </Button>
+          </div>
+        )}
+      </div>
+    ) : undefined;
+
+  const panelTitle =
+    panelOpen === 'filter'
+      ? 'Advanced Filters'
+      : panelOpen === 'manage'
+        ? 'Manage fields'
+        : panelOpen === 'duplicates'
+          ? 'Merge Duplicates'
+          : panelOpen === 'bulk_tags'
+            ? 'Add Tags to Selected'
+            : '';
+
+  const columnToggles = (
+    <div>
+      {ALL_COLUMNS.map((col) => (
+        <Button
+          key={col}
+          variant="quiet"
+          onClick={() =>
+            setVisibleCols((prev) => {
+              const s = new Set(prev);
+              if (s.has(col)) s.delete(col);
+              else s.add(col);
+              return s;
+            })
+          }
+          className="w-full justify-between px-2.5 text-[var(--text-main)]"
+        >
+          <span>{col}</span>
+          {visibleCols.has(col) ? (
+            <Eye className="w-4 h-4" aria-hidden />
+          ) : (
+            <EyeOff className="w-4 h-4 text-[var(--text-muted)]" aria-hidden />
+          )}
+        </Button>
+      ))}
+    </div>
+  );
 
   return (
-    <div className="flex flex-col h-full w-full relative overflow-hidden z-0 bg-bg">
-
-      
-      {/* Header section removed */}
-
-      {/* Unified Toolbar OR Bulk Actions Context Bar */}
-      {/* Unified Toolbar OR Bulk Actions Context Bar */}
-      <AnimatePresence mode="wait" initial={false}>
-        {selected.size > 0 && (
-          <motion.div 
-            key="bulk-toolbar"
-            initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 73 }} exit={{ opacity: 0, height: 0 }}
-            className="px-6 flex items-center justify-between border-b border-border bg-surface relative w-full overflow-hidden shrink-0"
-          >
-            <div className="flex items-center justify-between w-full">
-              <div className="flex items-center gap-4">
-                <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/10 border border-primary/20 rounded-[6px]">
-                  <CheckSquare className="w-4 h-4 text-primary" />
-                  <span className="text-[13px] font-bold text-primary">{selected.size} Selected</span>
-                </div>
-                <button onClick={() => setSelected(new Set())} className="text-[12px] font-medium text-text-muted hover:text-text-main transition-colors">Clear selection</button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button onClick={handleBulkEmail} className="flex items-center gap-2 px-4 py-2 border border-border bg-surface-hover rounded-[8px] text-[13px] font-semibold text-text-main hover:bg-surface transition-colors shadow-sm card-hover-lift">
-                  <Mail className="w-4 h-4" /> Send Email
-                </button>
-                <button onClick={() => setPanelOpen('bulk_tags')} className="flex items-center gap-2 px-4 py-2 border border-border bg-surface-hover rounded-[8px] text-[13px] font-semibold text-text-main hover:bg-surface transition-colors shadow-sm card-hover-lift">
-                  <Filter className="w-4 h-4" /> Add Tags
-                </button>
-                <button onClick={handleExportCSV} className="flex items-center gap-2 px-4 py-2 border border-border bg-surface-hover rounded-[8px] text-[13px] font-semibold text-text-main hover:bg-surface transition-colors shadow-sm card-hover-lift">
-                  <Download className="w-4 h-4" /> Export
-                </button>
-                <div className="w-[1px] h-6 bg-border mx-1"></div>
-                <button onClick={handleBulkDelete} className="flex items-center gap-2 px-4 py-2 border border-red-500/30 bg-red-500/10 rounded-[8px] text-[13px] font-semibold text-red-400 hover:bg-red-500/20 transition-colors shadow-sm card-hover-lift">
-                  <X className="w-4 h-4" /> Delete
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <HeaderPortal>
-        <div className="flex items-center gap-3">
-          {Object.keys(pendingEdits).length > 0 && (
-            <div className="flex items-center gap-2 animate-in fade-in slide-in-from-right-4 mr-2">
-              <button 
-                onClick={handleSaveEdits} 
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-green-500/10 border border-green-500/30 text-green-500 hover:bg-green-500/20 text-[12px] font-bold rounded-full transition-colors shadow-sm"
-              >
-                <Check className="w-3.5 h-3.5" strokeWidth={3} /> Save Changes
-              </button>
-              <button 
-                onClick={handleCancelEdits}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-red-500/10 border border-red-500/30 text-red-500 hover:bg-red-500/20 text-[12px] font-bold rounded-full transition-colors shadow-sm"
-              >
-                <X className="w-3.5 h-3.5" strokeWidth={3} /> Cancel
-              </button>
-              <div className="w-[1px] h-5 bg-border ml-1"></div>
-            </div>
-          )}
-          <div className="relative shadow-sm rounded-full flex items-center mr-2">
-            <Search className="w-4 h-4 absolute left-3 text-text-muted" />
-            <input 
-              type="text" 
-              placeholder="Search Contacts" 
-              value={searchQuery}
-              onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
-              className="pl-9 pr-4 py-1.5 w-[200px] border border-border bg-surface-hover text-text-main rounded-full text-[13px] hover:border-primary/50 focus:outline-none focus:border-primary transition-all placeholder:text-text-muted"
-            />
-          </div>
-          
-          <div className="relative flex items-center gap-1">
-            <button 
-              onClick={() => setPanelOpen('new_contact')} 
-              className="btn-secondary"
-            >
-              <Plus className="w-4 h-4" /> Add Contact
-            </button>
-          </div>
-
-          <div className="relative">
-            <button onClick={() => setToolbarMenuOpen(!toolbarMenuOpen)} className="btn-secondary" aria-haspopup="menu" aria-expanded={toolbarMenuOpen}>
-              <MenuIcon className="w-4 h-4" /> Menu
-            </button>
-            <AnimatePresence>
-              {toolbarMenuOpen && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setToolbarMenuOpen(false)} />
-                  <motion.div
-                    initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }}
-                    className="absolute right-0 top-full mt-2 w-[220px] bg-surface border border-border/50 shadow-luxury rounded-xl overflow-hidden py-1 z-50 ring-1 ring-white/5"
-                    role="menu"
-                  >
-                    <button onClick={() => { setToolbarMenuOpen(false); setPanelOpen('filter'); }} className="w-full flex items-center gap-2.5 px-4 py-2 text-[13px] font-medium text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors">
-                      <Filter className="w-4 h-4" /> Advanced filters
-                    </button>
-                    <button onClick={() => { setToolbarMenuOpen(false); setPanelOpen('duplicates'); if (scanStatus === 'idle') runDuplicateScan(); }} className="w-full flex items-center gap-2.5 px-4 py-2 text-[13px] font-medium text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors">
-                      <Users className="w-4 h-4" /> Merge Duplicates
-                    </button>
-                    <button onClick={() => { setToolbarMenuOpen(false); setImportModalOpen(true); }} className="w-full flex items-center gap-2.5 px-4 py-2 text-[13px] font-medium text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors">
-                      <Download className="w-4 h-4" /> Import
-                    </button>
-                    <button onClick={() => { setToolbarMenuOpen(false); setPanelOpen('manage'); }} className="w-full flex items-center gap-2.5 px-4 py-2 text-[13px] font-medium text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors">
-                      <Settings className="w-4 h-4" /> Manage fields
-                    </button>
-                    <div className="border-t border-border mt-1 pt-1">
-                      <p className="flex items-center gap-2.5 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-text-muted">
-                        <ArrowUpDown className="w-3.5 h-3.5" /> Sort
-                      </p>
-                      {[
-                        { label: 'Name (A-Z)', field: 'name', dir: 'asc' },
-                        { label: 'Name (Z-A)', field: 'name', dir: 'desc' },
-                        { label: 'Newest First', field: 'createdAt', dir: 'desc' },
-                        { label: 'Oldest First', field: 'createdAt', dir: 'asc' }
-                      ].map((opt, i) => (
-                        <button
-                          key={i}
-                          onClick={() => { setSortConfig({ field: opt.field as keyof Contact, direction: opt.dir as 'asc' | 'desc' }); setToolbarMenuOpen(false); }}
-                          className="w-full flex items-center px-4 py-2 text-[13px] font-medium text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                      {sortConfig && (
-                        <button onClick={() => { setSortConfig(null); setToolbarMenuOpen(false); }} className="w-full flex items-center px-4 py-2 text-[13px] font-medium text-red-400 hover:bg-surface-hover transition-colors">Clear Sort</button>
-                      )}
-                    </div>
-                  </motion.div>
-                </>
-              )}
-            </AnimatePresence>
-          </div>
-        </div>
-      </HeaderPortal>
-
-      {/* Content Rendering */}
-      <div className="flex-1 overflow-auto w-full bg-bg relative z-10">
-        <table className="w-full min-w-[960px] text-left">
-          <thead className="sticky top-0 z-10 bg-surface shadow-[0_1px_0_var(--border)]">
-            <tr>
-              <th className="w-12 pl-6 pr-2 py-3 text-center">
-                <button onClick={toggleAll} className="w-4 h-4 border border-border rounded flex items-center justify-center transition-colors bg-bg hover:border-primary text-primary">
-                  {selected.size === apiContacts.length ? <Check className="w-3 h-3" strokeWidth={3} /> : null}
-                </button>
-              </th>
-              {visibleCols.has('Contact name') && (
-                <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] whitespace-nowrap text-text-muted">
-                  <div className="flex items-center justify-between">Contact name <ChevronDown className="w-3.5 h-3.5 opacity-40 hover:opacity-100 cursor-pointer transition-opacity" /></div>
-                </th>
-              )}
-              {visibleCols.has('Phone') && (
-                <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] whitespace-nowrap text-text-muted">
-                  <div className="flex items-center justify-between">Phone <ChevronDown className="w-3.5 h-3.5 opacity-40 hover:opacity-100 cursor-pointer transition-opacity" /></div>
-                </th>
-              )}
-              {visibleCols.has('Email') && (
-                <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] whitespace-nowrap text-text-muted">
-                  <div className="flex items-center justify-between">Email <ChevronDown className="w-3.5 h-3.5 opacity-40 hover:opacity-100 cursor-pointer transition-opacity" /></div>
-                </th>
-              )}
-              {visibleCols.has('Business name') && (
-                <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] whitespace-nowrap text-text-muted">
-                  <div className="flex items-center justify-between">Business name <ChevronDown className="w-3.5 h-3.5 opacity-40 hover:opacity-100 cursor-pointer transition-opacity" /></div>
-                </th>
-              )}
-              {visibleCols.has('Created (EDT)') && (
-                <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] whitespace-nowrap text-text-muted cursor-pointer hover:text-text-main transition-colors" onClick={() => setSortConfig({ field: 'createdAt', direction: sortConfig?.field === 'createdAt' && sortConfig.direction === 'desc' ? 'asc' : 'desc' })}>
-                  <div className="flex items-center justify-between">Created (EDT) <ChevronDown className={`w-3.5 h-3.5 transition-opacity ${sortConfig?.field === 'createdAt' ? 'opacity-100 text-primary' : 'opacity-40 hover:opacity-100'}`} /></div>
-                </th>
-              )}
-              {visibleCols.has('Last activity (EDT)') && (
-                <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] whitespace-nowrap text-text-muted cursor-pointer hover:text-text-main transition-colors" onClick={() => setSortConfig({ field: 'updatedAt', direction: sortConfig?.field === 'updatedAt' && sortConfig.direction === 'desc' ? 'asc' : 'desc' })}>
-                  <div className="flex items-center justify-between">Last activity (EDT) <ChevronDown className={`w-3.5 h-3.5 transition-opacity ${sortConfig?.field === 'updatedAt' ? 'opacity-100 text-primary' : 'opacity-40 hover:opacity-100'}`} /></div>
-                </th>
-              )}
-              {visibleCols.has('Tags') && (
-                <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] whitespace-nowrap text-text-muted pr-6">Tags</th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {processedContacts.length === 0 && searchQuery && (
-              <tr>
-                <td colSpan={8} className="px-6 py-10 text-center">
-                  <p className="text-[13px] text-text-muted">No contacts match your search.</p>
-                  <button onClick={() => { setSearchQuery(''); setPage(1); }} className="btn-secondary mt-3">Clear search</button>
-                </td>
-              </tr>
-            )}
-            {processedContacts.map((c) => (
-              <tr 
-                key={c.id} 
-                className={`border-b border-border/40 transition-colors cursor-pointer ${selected.has(c.id) ? 'bg-primary/10 shadow-[inset_2px_0_0_var(--primary)]' : 'hover:bg-surface-hover/50'}`}
-                onClick={(e) => {
-                  const target = e.target as HTMLElement;
-                  if (target.tagName !== 'INPUT' && target.tagName !== 'BUTTON' && !target.closest('button')) {
-                    navigate(`/crm/contacts/${c.id}`);
-                  }
-                }}
-              >
-                <td className="pl-6 pr-2 py-3 text-center">
-                  <button onClick={(e) => { e.stopPropagation(); toggleSelect(c.id); }} className="w-4 h-4 border border-border bg-bg rounded flex items-center justify-center transition-colors hover:border-primary text-primary">
-                    {selected.has(c.id) ? <Check className="w-3 h-3" strokeWidth={3} /> : null}
-                  </button>
-                </td>
-                {visibleCols.has('Contact name') && (
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <span className="text-[13px] font-medium transition-colors text-text-main whitespace-nowrap hover:underline">{c.name ?? 'Unknown'}</span>
-                      {((c as any).totalEmailsReceived || 0) > 0 && (
-                        <span
-                          className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary border border-primary/20 shrink-0"
-                          title={`Contacted ${(c as any).totalEmailsReceived} time${(c as any).totalEmailsReceived !== 1 ? 's' : ''}`}
-                        >
-                          {(c as any).totalEmailsReceived}x
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                )}
-                {visibleCols.has('Phone') && (
-                  <td className="px-4 py-3" onClick={(e) => { e.stopPropagation(); setEditingCell({ id: c.id, field: 'phone' }); }}>
-                    <div className="flex items-center gap-2 text-[13px] font-medium text-text-main whitespace-nowrap">
-                      <Phone className="w-3.5 h-3.5 text-text-muted shrink-0" />
-                      {editingCell?.id === c.id && editingCell.field === 'phone' ? (
-                        <input
-                          autoFocus
-                          type="text"
-                          defaultValue={pendingEdits[c.id]?.phone ?? c.phone ?? ''}
-                          onBlur={(e) => {
-                            if (e.target.value !== (c.phone || '')) {
-                              setPendingEdits(prev => ({ ...prev, [c.id]: { ...prev[c.id], phone: e.target.value } }));
-                            }
-                            setEditingCell(null);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') e.currentTarget.blur();
-                            if (e.key === 'Escape') setEditingCell(null);
-                          }}
-                          className="flex-1 bg-transparent border-b border-primary outline-none focus:bg-primary/5 px-1 py-0.5 rounded text-text-main min-w-[100px]"
-                        />
-                      ) : (
-                        <span className="border-b border-transparent hover:border-border/50 transition-colors w-full cursor-text">{pendingEdits[c.id]?.phone ?? c.phone}</span>
-                      )}
-                    </div>
-                  </td>
-                )}
-                {visibleCols.has('Email') && (
-                  <td className="px-4 py-3" onClick={(e) => { e.stopPropagation(); setEditingCell({ id: c.id, field: 'email' }); }}>
-                    <div className="flex items-center gap-2 text-[13px] font-medium text-text-main whitespace-nowrap">
-                      <Mail className="w-3.5 h-3.5 text-text-muted shrink-0" />
-                      {editingCell?.id === c.id && editingCell.field === 'email' ? (
-                        <input
-                          autoFocus
-                          type="text"
-                          defaultValue={pendingEdits[c.id]?.email ?? c.email ?? ''}
-                          onBlur={(e) => {
-                            if (e.target.value !== (c.email || '')) {
-                              setPendingEdits(prev => ({ ...prev, [c.id]: { ...prev[c.id], email: e.target.value } }));
-                            }
-                            setEditingCell(null);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') e.currentTarget.blur();
-                            if (e.key === 'Escape') setEditingCell(null);
-                          }}
-                          className="flex-1 bg-transparent border-b border-primary outline-none focus:bg-primary/5 px-1 py-0.5 rounded text-text-main min-w-[150px]"
-                        />
-                      ) : (
-                        <span className="truncate max-w-[150px] border-b border-transparent hover:border-border/50 transition-colors w-full cursor-text">{pendingEdits[c.id]?.email ?? c.email}</span>
-                      )}
-                    </div>
-                  </td>
-                )}
-                {visibleCols.has('Business name') && (
-                  <td className="px-4 py-3 text-[13px] font-medium text-text-main" onClick={(e) => { e.stopPropagation(); setEditingCell({ id: c.id, field: 'businessName' }); }}>
-                    {editingCell?.id === c.id && editingCell.field === 'businessName' ? (
-                      <input
-                        autoFocus
-                        type="text"
-                        defaultValue={pendingEdits[c.id]?.businessName ?? c.businessName ?? ''}
-                        onBlur={(e) => {
-                          if (e.target.value !== (c.businessName || '')) {
-                            setPendingEdits(prev => ({ ...prev, [c.id]: { ...prev[c.id], businessName: e.target.value } }));
-                          }
-                          setEditingCell(null);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') e.currentTarget.blur();
-                          if (e.key === 'Escape') setEditingCell(null);
-                        }}
-                        className="w-full bg-transparent border-b border-primary outline-none focus:bg-primary/5 px-1 py-0.5 rounded text-text-main"
-                      />
-                    ) : (
-                      <span className="truncate max-w-[150px] inline-block border-b border-transparent hover:border-border/50 transition-colors cursor-text">{pendingEdits[c.id]?.businessName ?? c.businessName}</span>
-                    )}
-                  </td>
-                )}
-                {visibleCols.has('Created (EDT)') && (
-                  <td className="px-4 py-3 text-[12px] font-medium whitespace-nowrap text-text-muted">{new Date(c.createdAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</td>
-                )}
-                {visibleCols.has('Last activity (EDT)') && (
-                  <td className="px-4 py-3 text-[12px] font-medium whitespace-nowrap text-text-muted">{new Date(c.updatedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</td>
-                )}
-                {visibleCols.has('Tags') && (
-                  <td className="px-4 py-3 pr-6">
-                    <div className="flex items-center gap-1.5 flex-wrap max-w-[150px]">
-                      {(c.tags || []).slice(0, 1).map((tag: string) => (
-                        <span key={tag} className="px-2 py-0.5 rounded-lg text-[11px] font-semibold whitespace-nowrap shadow-sm border border-border bg-bg text-text-muted">{tag}</span>
-                      ))}
-                      {(c.tags || []).length > 1 && (
-                        <span className="px-2 py-0.5 rounded-lg text-[11px] font-semibold shadow-sm border border-border bg-bg text-text-muted">+{(c.tags || []).length - 1}</span>
-                      )}
-                    </div>
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Footer Paginator */}
-      <div 
-        className="px-6 py-3 border-t flex items-center justify-between text-[13px] shrink-0 z-10 sticky bottom-0"
-        style={{ 
-          background: 'var(--sidebar-bg)', 
-          borderColor: 'var(--sidebar-border)',
-          color: 'var(--sidebar-text-main)',
-          '--text-main': '#ffffff',
-          '--text-muted': '#94a3b8',
-          '--border': 'rgba(255,255,255,0.15)',
-          '--surface': 'rgba(255,255,255,0.1)',
-          '--surface-hover': 'rgba(255,255,255,0.16)',
-          '--bg': 'var(--sidebar-bg)',
-          '--btn-bg': 'var(--primary)',
-          '--btn-hover': 'var(--primary-hover)',
-          '--btn-text': '#ffffff',
-          '--btn-border': 'transparent'
-        } as React.CSSProperties}
-      >
-        <div className="flex items-center gap-3">
-          <span className="text-[12px] font-medium" style={{ color: 'var(--sidebar-text-muted)' }}>{totalContacts} contacts</span>
-        </div>
-
-        {/* Right: Rows per page & Page Navigation */}
-        <div className="flex items-center gap-4">
-          {/* Rows Per Page Selector (Max 50) */}
-          <div className="relative">
-            <button
-              onClick={() => setPageSizeDropdownOpen(!pageSizeDropdownOpen)}
-              className="flex items-center gap-1.5 border border-border rounded-lg px-2.5 py-1.5 cursor-pointer font-semibold hover:border-primary/50 transition-colors bg-bg text-text-main text-[12px]"
-              title="Rows per page (Max 50)"
-            >
-              <span>{pageSize} / page</span>
-              <ChevronDown className="w-3.5 h-3.5 text-text-muted" />
-            </button>
-
-            {pageSizeDropdownOpen && (
-              <>
-                <div 
-                  className="fixed inset-0 z-20" 
-                  onClick={() => setPageSizeDropdownOpen(false)} 
-                />
-                <div className="absolute bottom-full mb-1 right-0 w-32 bg-surface border border-border rounded-lg shadow-xl py-1 z-30 animate-in fade-in zoom-in-95 duration-100">
-                  <div className="px-2.5 py-1 text-[10px] font-bold text-text-muted uppercase tracking-wider">
-                    Rows per page
-                  </div>
-                  {[10, 20, 30, 50].map((size) => (
-                    <button
-                      key={size}
-                      onClick={() => {
-                        setPageSize(size);
-                        setPage(1);
-                        setPageSizeDropdownOpen(false);
-                      }}
-                      className={`w-full text-left px-3 py-1.5 text-[12px] flex items-center justify-between transition-colors ${
-                        pageSize === size
-                          ? 'bg-primary/10 text-primary font-bold'
-                          : 'text-text-main hover:bg-surface-hover'
-                      }`}
-                    >
-                      <span>{size} leads</span>
-                      {pageSize === size && <Check className="w-3.5 h-3.5 text-primary" />}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-
-          {/* Page Navigation */}
-          <div className="flex items-center gap-1.5 font-semibold">
-            <button
-              disabled={page <= 1 || isLoading}
-              onClick={() => setPage(p => Math.max(1, p - 1))}
-              className="px-2.5 py-1 rounded-[6px] border border-border text-[12px] font-medium text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              Prev
-            </button>
-
-            {Array.from({ length: totalPages }, (_, i) => i + 1)
-              .filter(p => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
-              .reduce((acc: (number | string)[], p, idx, arr) => {
-                if (idx > 0 && p - (arr[idx - 1] as number) > 1) {
-                  acc.push('...');
-                }
-                acc.push(p);
-                return acc;
-              }, [])
-              .map((p, idx) => (
-                typeof p === 'number' ? (
-                  <button
-                    key={idx}
-                    onClick={() => setPage(p)}
-                    className={`min-w-[28px] h-7 px-2 rounded-[6px] text-[12px] font-bold transition-all ${
-                      page === p
-                        ? 'bg-primary text-white shadow-sm'
-                        : 'border border-border text-text-muted hover:text-text-main hover:bg-surface-hover'
-                    }`}
-                  >
-                    {p}
-                  </button>
-                ) : (
-                  <span key={idx} className="px-1 text-[12px] text-text-muted">...</span>
-                )
-              ))
+    <PageFrame
+      tabs={tabs}
+      activeTab={activeListId}
+      onTabChange={switchList}
+      count={
+        <>
+          {totalContacts.toLocaleString()}
+          <span className="hidden sm:inline"> contact{totalContacts === 1 ? '' : 's'}</span>
+        </>
+      }
+      search={
+        <SearchInput
+          value={searchInput}
+          onChange={setSearchInput}
+          placeholder="Search"
+          ariaLabel="Search Contacts"
+          className="w-[124px] sm:w-[220px]"
+        />
+      }
+      mainAction={
+        <Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => setPanelOpen('new_contact')}>
+          <span className="hidden sm:inline">Add Contact</span>
+          <span className="sm:hidden">Add</span>
+        </Button>
+      }
+      menuGroups={menuGroups}
+      banner={banner}
+    >
+      {isLoading ? (
+        <SkeletonRows />
+      ) : contacts.length === 0 ? (
+        searchQuery ? (
+          <EmptyState
+            title="No contacts match your search."
+            action={
+              <Button variant="secondary" onClick={() => setSearchInput('')}>
+                Clear search
+              </Button>
             }
+          />
+        ) : filters.length > 0 || activeListId !== 'all' ? (
+          <EmptyState
+            title="No contacts in this view."
+            action={
+              <>
+                {filters.length > 0 && (
+                  <Button variant="secondary" onClick={() => setFilters([])}>
+                    Clear filters
+                  </Button>
+                )}
+                {activeListId !== 'all' && (
+                  <Button variant="secondary" onClick={() => switchList('all')}>
+                    All contacts
+                  </Button>
+                )}
+              </>
+            }
+          />
+        ) : (
+          <EmptyState
+            title="No contacts"
+            action={
+              <>
+                <Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => setPanelOpen('new_contact')}>
+                  Add Contact
+                </Button>
+                <Button variant="secondary" icon={<Upload className="w-4 h-4" aria-hidden />} onClick={() => setImportModalOpen(true)}>
+                  Import
+                </Button>
+              </>
+            }
+          />
+        )
+      ) : (
+        <DataTable
+          ariaLabel="Contacts"
+          columns={columns}
+          rows={contacts}
+          rowKey={(c) => c.id}
+          selectedIds={selected}
+          onToggleRow={toggleSelect}
+          onToggleAll={() => (selected.size > 0 ? setSelected(new Set()) : selectAllMatching())}
+          selectAllState={selectAllState}
+          onRowClick={(c) => navigate(`/crm/contacts/${c.id}`)}
+          footer={
+            <div ref={sentinelRef} className="py-3 flex items-center justify-center gap-2 text-caption text-[var(--text-muted)]">
+              {isFetchingNextPage ? (
+                <>
+                  <Spinner /> Loading more…
+                </>
+              ) : hasNextPage ? (
+                <span className="tabular-nums">
+                  Showing {contacts.length.toLocaleString()} of {totalContacts.toLocaleString()}
+                </span>
+              ) : totalContacts > PAGE_SIZE ? (
+                <span className="tabular-nums">Showing all {totalContacts.toLocaleString()} contacts</span>
+              ) : null}
+            </div>
+          }
+        />
+      )}
 
-            <button
-              disabled={page >= totalPages || isLoading}
-              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-              className="px-2.5 py-1 rounded-[6px] border border-border text-[12px] font-medium text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Slide-over Panels */}
-      <AnimatePresence>
-        {panelOpen && panelOpen !== 'new_contact' && (
+      <SidePanel
+        open={panelOpen !== null && panelOpen !== 'new_contact'}
+        title={panelTitle}
+        onClose={() => setPanelOpen(null)}
+        footer={
           <>
-            <motion.div 
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/20 z-40 backdrop-blur-[2px]"
-              onClick={() => setPanelOpen(null)} 
-            />
-            <motion.div 
-              initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed right-0 top-0 bottom-0 w-[400px] bg-surface shadow-2xl z-50 flex flex-col border-l border-border"
+            <Button
+              variant="quiet"
+              onClick={() => {
+                setPanelOpen(null);
+                setContactError(null);
+              }}
             >
-              <div className="px-6 py-5 flex items-center justify-between border-b border-border bg-surface-hover/50">
-                <h2 className="text-[16px] font-bold text-text-main">
-                  {panelOpen === 'filter' ? 'Advanced Filters' : panelOpen === 'manage' ? 'Manage Columns' : panelOpen === 'duplicates' ? 'Merge Duplicates' : panelOpen === 'bulk_tags' ? 'Add Tags to Selected' : panelOpen === 'bulk_sms' ? 'Send SMS to Selected' : 'Create Smart List'}
-                </h2>
-                <button onClick={() => setPanelOpen(null)} className="w-8 h-8 rounded-full flex items-center justify-center text-text-muted hover:bg-surface-hover hover:text-text-main transition-colors">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="p-6 flex-1 overflow-auto bg-surface">
-                {panelOpen === 'duplicates' && (
-                  <div className="space-y-6">
-                    <div className="p-4 rounded-[8px] bg-surface-hover/50 border border-border">
-                      <p className="text-[13px] font-medium text-text-main mb-2">Auto-Detect Duplicates</p>
-                      <p className="text-[12px] text-text-muted mb-4">Scans your whole workspace for contacts sharing an email or phone number — not just this page.</p>
-                      <button
-                        onClick={runDuplicateScan}
-                        disabled={scanStatus === 'loading'}
-                        className="w-full py-2 bg-primary text-white rounded-[6px] text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors hover:opacity-90 disabled:opacity-40"
-                      >
-                        <Search className="w-4 h-4" /> {scanStatus === 'loading' ? 'Scanning...' : 'Scan Workspace'}
-                      </button>
-                    </div>
-                    <div className="space-y-3">
-                      <p className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Detected Duplicates</p>
-                      {scanStatus === 'idle' && (
-                        <div className="text-[13px] text-text-muted text-center py-6 border border-dashed border-border rounded-[8px]">
-                          Run a scan to find duplicates across your workspace.
-                        </div>
-                      )}
-                      {scanStatus === 'loading' && (
-                        <div className="text-[13px] text-text-muted text-center py-6 border border-dashed border-border rounded-[8px]">
-                          Scanning all contacts...
-                        </div>
-                      )}
-                      {scanStatus === 'error' && (
-                        <div className="text-[13px] text-red-400 text-center py-6 border border-dashed border-red-500/40 rounded-[8px]">
-                          Couldn't scan duplicates: {scanError}
-                        </div>
-                      )}
-                      {scanStatus === 'done' && scanGroups.length === 0 && (
-                        <div className="text-[13px] text-text-muted text-center py-6 border border-dashed border-border rounded-[8px]">
-                          No duplicates found across your workspace.
-                        </div>
-                      )}
-                      {scanStatus === 'done' && scanGroups.map((group, i) => (
-                        <div key={group.key} className="p-3 border border-border rounded-lg bg-surface-hover">
-                          <p className="text-[12px] font-medium text-text-main mb-1">Duplicate Group {i + 1}</p>
-                          <p className="text-[11px] text-text-muted mb-2">
-                            Same {group.matchOn === 'email' ? 'email' : 'phone'}: {group.matchedValue}
-                          </p>
-                          {group.contacts.map(c => (
-                            <label key={c.id} className="text-[12px] text-text-muted flex items-center justify-between gap-2 py-1.5 border-t border-border/50 first:border-0 mt-1 first:mt-0 pt-1.5 first:pt-0 cursor-pointer">
-                              <span className="flex items-center gap-2 min-w-0">
-                                <input
-                                  type="radio"
-                                  name={`keep-${group.key}`}
-                                  checked={(mergeKeep[group.key] || group.contacts[0]?.id) === c.id}
-                                  onChange={() => setMergeKeep(prev => ({ ...prev, [group.key]: c.id }))}
-                                  className="accent-[var(--primary)] shrink-0"
-                                />
-                                <span className="truncate">{c.name || 'Unknown'}</span>
-                              </span>
-                              <span className="truncate text-right">{c.email || c.phone}</span>
-                            </label>
-                          ))}
-                          <p className="text-[11px] text-text-muted mt-2">Pick the record to keep — the others are merged into it (opportunities, tasks, notes and history move over) and deleted.</p>
-                          <button
-                            onClick={() => handleMergeGroup(group)}
-                            disabled={mergingGroup === group.key}
-                            className="mt-2 w-full py-2 bg-primary text-white rounded-[6px] text-[13px] font-semibold transition-colors hover:opacity-90 disabled:opacity-40"
-                          >
-                            {mergingGroup === group.key ? 'Merging...' : `Merge ${group.contacts.length - 1} duplicate${group.contacts.length - 1 === 1 ? '' : 's'}`}
-                          </button>
-                        </div>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              loading={panelOpen === 'bulk_tags' && bulkAction.isPending}
+              onClick={async () => {
+                if (panelOpen === 'bulk_tags' && selected.size > 0 && bulkTagInput.trim()) {
+                  setContactError(null);
+                  try {
+                    await bulkAction.mutateAsync({
+                      action: 'tag',
+                      contactIds: Array.from(selected),
+                      payload: { tag: bulkTagInput.trim() },
+                    });
+                    setBulkTagInput('');
+                  } catch {
+                    setContactError('Failed to add tags.');
+                  }
+                } else {
+                  setPanelOpen(null);
+                }
+              }}
+            >
+              {panelOpen === 'filter'
+                ? 'Apply'
+                : panelOpen === 'bulk_tags'
+                  ? bulkAction.isPending
+                    ? 'Applying…'
+                    : 'Apply Tags'
+                  : panelOpen === 'duplicates'
+                    ? 'Done'
+                    : 'Save'}
+            </Button>
+          </>
+        }
+      >
+        {panelOpen === 'duplicates' && (
+          <div className="space-y-5">
+            <div>
+              <p className="text-body text-[var(--text-muted)]">
+                Scans your whole workspace for contacts sharing an email or phone number — not just the rows loaded.
+              </p>
+              <Button
+                variant="primary"
+                className="w-full mt-3"
+                loading={scanStatus === 'loading'}
+                icon={<Search className="w-4 h-4" aria-hidden />}
+                onClick={runDuplicateScan}
+              >
+                {scanStatus === 'loading' ? 'Scanning…' : 'Scan Workspace'}
+              </Button>
+            </div>
+            <div className="space-y-3">
+              <h3 className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
+                Detected duplicates
+              </h3>
+              {scanStatus === 'idle' && (
+                <p className="text-body text-[var(--text-muted)] py-4 text-center">
+                  Run a scan to find duplicates across your workspace.
+                </p>
+              )}
+              {scanStatus === 'loading' && (
+                <p className="text-body text-[var(--text-muted)] py-4 text-center">Scanning all contacts…</p>
+              )}
+              {scanStatus === 'error' && (
+                <p className="text-body text-[var(--ds-danger)] py-4 text-center">
+                  Couldn't scan duplicates: {scanError}
+                </p>
+              )}
+              {scanStatus === 'done' && scanGroups.length === 0 && (
+                <p className="text-body text-[var(--text-muted)] py-4 text-center">
+                  No duplicates found across your workspace.
+                </p>
+              )}
+              {scanStatus === 'done' &&
+                scanGroups.map((group, i) => (
+                  <div
+                    key={group.key}
+                    className="p-3.5 border border-[var(--border)] rounded-[var(--radius-panel)] bg-[var(--bg)]"
+                  >
+                    <p className="text-body font-medium text-[var(--text-main)]">Duplicate group {i + 1}</p>
+                    <p className="text-caption text-[var(--text-muted)] mt-0.5">
+                      Same {group.matchOn === 'email' ? 'email' : 'phone'}: {group.matchedValue}
+                    </p>
+                    <div className="mt-2">
+                      {group.contacts.map((c) => (
+                        <label
+                          key={c.id}
+                          className="flex items-center justify-between gap-2 py-2 border-t border-[color-mix(in_srgb,var(--border)_55%,transparent)] cursor-pointer text-body"
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <Radio
+                              name={`keep-${group.key}`}
+                              ariaLabel={`Keep ${c.name || 'Unknown'}`}
+                              checked={(mergeKeep[group.key] || group.contacts[0]?.id) === c.id}
+                              onChange={() => setMergeKeep((prev) => ({ ...prev, [group.key]: c.id }))}
+                            />
+                            <span className="truncate text-[var(--text-main)]">{c.name || 'Unknown'}</span>
+                          </span>
+                          <span className="truncate text-right text-caption text-[var(--text-muted)]">
+                            {c.email || c.phone}
+                          </span>
+                        </label>
                       ))}
                     </div>
+                    <p className="text-caption text-[var(--text-muted)] mt-2">
+                      Pick the record to keep — the others are merged into it (opportunities, tasks, notes and
+                      history move over) and deleted.
+                    </p>
+                    <Button
+                      variant="primary"
+                      className="w-full mt-3"
+                      loading={mergingGroup === group.key}
+                      onClick={() => handleMergeGroup(group)}
+                    >
+                      {mergingGroup === group.key
+                        ? 'Merging…'
+                        : `Merge ${group.contacts.length - 1} duplicate${group.contacts.length - 1 === 1 ? '' : 's'}`}
+                    </Button>
                   </div>
-                )}
-                {panelOpen === 'bulk_sms' && (
-                  <div className="space-y-6">
-                    <p className="text-[13px] text-text-muted">Sending to <strong>{selected.size}</strong> selected contact{selected.size === 1 ? '' : 's'}. Contacts without a phone number are skipped — nothing is marked sent unless Twilio confirms it.</p>
-                    <div className="space-y-3">
-                      <label className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Message</label>
-                      <textarea
-                        value={bulkSmsMessage}
-                        onChange={e => setBulkSmsMessage(e.target.value)}
-                        placeholder="Type your message..."
-                        rows={5}
-                        className="w-full bg-surface border border-border text-[13px] px-3 py-2 rounded-[6px] focus:border-primary focus:outline-none resize-none"
-                      />
-                    </div>
-                  </div>
-                )}
-                {panelOpen === 'bulk_tags' && (
-                  <div className="space-y-6">
-                    <p className="text-[13px] text-text-muted">You are modifying tags for <strong>{selected.size}</strong> selected contacts.</p>
-                    <div className="space-y-3">
-                      <label className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Add Tag</label>
-                      <div className="flex gap-2">
-                        <input type="text" value={bulkTagInput} onChange={e => setBulkTagInput(e.target.value)} placeholder="Type tag name..." className="flex-1 bg-surface border border-border text-[13px] px-3 py-2 rounded-[6px] focus:border-primary focus:outline-none" />
-                      </div>
-                      <div className="flex flex-wrap gap-2 mt-2">
-                        {['VIP', 'Cold Lead', 'Partner', 'Needs Follow-up'].map(tag => (
-                          <div key={tag} onClick={() => setBulkTagInput(tag)} className="flex items-center gap-2 px-3 py-1.5 border border-border rounded-full text-[13px] text-text-main hover:bg-surface-hover cursor-pointer transition-colors">
-                            <span className="w-2 h-2 rounded-full bg-primary/60"></span> {tag}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
-                {panelOpen === 'filter' && (
-                  <div className="space-y-5">
-
-                    {/* ── Match Mode ── */}
-                    <div>
-                      <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider mb-2">Match Mode</p>
-                      <div className="flex gap-2">
-                        {(['all', 'any'] as const).map(m => (
-                          <button
-                            key={m}
-                            onClick={() => setFilterMatchMode(m)}
-                            className={`flex-1 py-1.5 rounded-lg text-[12px] font-semibold border transition-all ${
-                              filterMatchMode === m
-                                ? 'bg-primary text-white border-primary'
-                                : 'bg-surface-hover text-text-muted border-border hover:border-primary/50 hover:text-text-main'
-                            }`}
-                          >
-                            {m === 'all' ? 'Match All' : 'Match Any'}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* ── Column Visibility ── */}
-                    <div>
-                      <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider mb-2">Visible Columns</p>
-                      <div className="space-y-1">
-                        {ALL_COLUMNS.map(col => (
-                          <button
-                            key={col}
-                            onClick={() => setVisibleCols(prev => {
-                              const s = new Set(prev);
-                              if (s.has(col)) { s.delete(col); } else { s.add(col); }
-                              return s;
-                            })}
-                            className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-surface-hover transition-colors group border border-transparent hover:border-border"
-                          >
-                            <span className="text-[13px] font-medium text-text-main">{col}</span>
-                            {visibleCols.has(col)
-                              ? <Eye className="w-3.5 h-3.5 text-primary" />
-                              : <EyeOff className="w-3.5 h-3.5 text-text-muted" />}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* ── Filter Conditions ── */}
-                    <div>
-                      <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider mb-2">Filter Conditions</p>
-                      {filters.length === 0 && (
-                        <div className="p-3 bg-surface-hover/50 border border-border/50 rounded-lg text-center mb-3">
-                          <p className="text-[12px] text-text-muted">No conditions. Add one below to filter contacts.</p>
-                        </div>
-                      )}
-                      <div className="space-y-2 mb-3">
-                        {filters.map((f, i) => (
-                          <div key={f.id} className="flex items-center gap-1.5 group">
-                            <span className="text-[10px] font-bold text-text-muted w-8 text-right shrink-0">
-                              {i === 0 ? 'IF' : filterMatchMode === 'all' ? 'AND' : 'OR'}
-                            </span>
-                            <select
-                              value={f.field}
-                              onChange={e => setFilters(prev => prev.map((x, idx) => idx === i ? {...x, field: e.target.value} : x))}
-                              className="bg-surface-hover border border-border text-text-main text-[11px] rounded-[6px] px-2 py-1.5 outline-none focus:border-primary w-[100px] shrink-0"
-                            >
-                              <option value="name">Name</option>
-                              <option value="email">Email</option>
-                              <option value="phone">Phone</option>
-                              <option value="businessName">Company</option>
-                              <option value="tags">Tags</option>
-                              <option value="createdAt">Created</option>
-                            </select>
-                            <select
-                              value={f.operator}
-                              onChange={e => setFilters(prev => prev.map((x, idx) => idx === i ? {...x, operator: e.target.value} : x))}
-                              className="bg-surface-hover border border-border text-text-main text-[11px] rounded-[6px] px-2 py-1.5 outline-none focus:border-primary w-[96px] shrink-0"
-                            >
-                              <option value="contains">Contains</option>
-                              <option value="equals">Equals</option>
-                              <option value="starts_with">Starts with</option>
-                              <option value="not_empty">Not empty</option>
-                            </select>
-                            {f.operator !== 'not_empty' && (
-                              <input
-                                type="text"
-                                placeholder="Value…"
-                                value={f.value}
-                                onChange={e => setFilters(prev => prev.map((x, idx) => idx === i ? {...x, value: e.target.value} : x))}
-                                className="flex-1 bg-surface-hover border border-border text-text-main text-[11px] rounded-[6px] px-2 py-1.5 outline-none focus:border-primary min-w-0 placeholder:text-text-muted"
-                              />
-                            )}
-                            <button
-                              onClick={() => setFilters(prev => prev.filter((_, idx) => idx !== i))}
-                              className="w-6 h-6 flex items-center justify-center rounded text-text-muted hover:text-red-400 hover:bg-red-400/10 transition-colors opacity-0 group-hover:opacity-100"
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                      <button
-                        onClick={() => setFilters(prev => [...prev, { id: Date.now().toString(), field: 'name', operator: 'contains', value: '' }])}
-                        className="w-full py-2 border-2 border-dashed border-border rounded-lg text-[12px] font-semibold text-primary hover:bg-primary/5 flex items-center justify-center gap-2 transition-colors"
-                      >
-                        <Plus className="w-3.5 h-3.5" /> Add condition
-                      </button>
-                    </div>
-
-                    {/* ── Save Smart List ── */}
-                    <div className="pt-4 border-t border-border mt-4">
-                      <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider mb-1">Save as Smart List</p>
-                      <p className="text-[11px] text-text-muted mb-2">Give this list a name. If named after an existing tag, it will automatically capture all matching contacts.</p>
-                      <div className="flex items-center gap-2">
-                        <input 
-                          type="text" 
-                          placeholder="Smart List Name (e.g. Lead Studio, VIP)..." 
-                          value={smartListNameInput} 
-                          onChange={e => setSmartListNameInput(e.target.value)} 
-                          className="flex-1 bg-surface-hover border border-border text-text-main text-[12px] rounded-[6px] px-3 py-2 outline-none focus:border-primary placeholder:text-text-muted" 
-                        />
-                        <button 
-                          disabled={createSmartList.isPending || !smartListNameInput.trim()}
-                          onClick={() => {
-                            if (!smartListNameInput.trim()) return;
-                            createSmartList.mutate({
-                              name: smartListNameInput.trim(),
-                              filters: filters.length > 0 ? { matchMode: filterMatchMode, rules: filters } : undefined,
-                              viewConfig: { columns: Array.from(visibleCols) },
-                            });
-                          }}
-                          className="bg-primary text-white px-3 py-2 rounded-[6px] text-[12px] font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
-                        >
-                          {createSmartList.isPending ? 'Saving...' : 'Save'}
-                        </button>
-                      </div>
-                    </div>
-
-                  </div>
-                )}
-                {panelOpen === 'manage' && (
-                  <div className="space-y-4">
-                    {ALL_COLUMNS.map(col => (
-                      <div 
-                        key={col} 
-                        onClick={() => {
-                          const newCols = new Set(visibleCols);
-                          if (newCols.has(col)) newCols.delete(col);
-                          else newCols.add(col);
-                          setVisibleCols(newCols);
-                        }}
-                        className={`flex items-center gap-3 px-3 py-2.5 rounded-[6px] transition-colors border cursor-pointer ${visibleCols.has(col) ? 'bg-surface-hover border-border' : 'border-transparent hover:bg-surface-hover/50 hover:border-border/50'}`}
-                      >
-                        <CheckSquare className={`w-4 h-4 ${visibleCols.has(col) ? 'text-primary' : 'text-text-muted/30'}`} />
-                        <span className={`text-[13px] font-medium ${visibleCols.has(col) ? 'text-text-main' : 'text-text-muted'}`}>{col}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <div className="p-6 border-t border-border flex justify-end gap-3 bg-surface-hover/50 shrink-0">
-                <button onClick={() => { setPanelOpen(null); setContactError(null); }} className="px-4 py-2 rounded-[6px] text-[13px] font-semibold text-text-main border border-border hover:bg-surface-hover transition-colors">Cancel</button>
-                <button 
-                  onClick={async () => {
-                  if (panelOpen === 'bulk_sms') {
-                    await handleBulkSms();
-                    return;
-                  }
-                  if (panelOpen === 'bulk_tags' && selected.size > 0 && bulkTagInput.trim()) {
-                    setContactError(null);
-                    try {
-                      await bulkAction.mutateAsync({ action: 'tag', contactIds: Array.from(selected), payload: { tag: bulkTagInput.trim() } });
-                      setBulkTagInput('');
-                    } catch {
-                      setContactError('Failed to add tags.');
-                    }
-                  } else {
-                    if (panelOpen === 'filter') setPage(1);
-                    setPanelOpen(null);
-                  }
-                  }}
-                  disabled={panelOpen === 'bulk_sms' && (!bulkSmsMessage.trim() || bulkSending)}
-                  className="btn-primary disabled:opacity-40"
-                >
-                  {panelOpen === 'filter' ? 'Apply' : panelOpen === 'bulk_tags' ? (bulkAction.isPending ? 'Applying...' : 'Apply Tags') : panelOpen === 'bulk_sms' ? (bulkSending ? 'Sending...' : 'Send SMS') : panelOpen === 'duplicates' ? 'Done' : 'Save'}
-                </button>
-              </div>
-            </motion.div>
-          </>
+                ))}
+            </div>
+          </div>
         )}
-      </AnimatePresence>
 
-      <NewContactSlideOver 
+        {panelOpen === 'bulk_tags' && (
+          <div className="space-y-4">
+            <p className="text-body text-[var(--text-muted)]">
+              Adding a tag to <strong className="text-[var(--text-main)]">{selected.size}</strong> selected contact
+              {selected.size === 1 ? '' : 's'}.
+            </p>
+            {contactError && <p className="text-body text-[var(--ds-danger)]">{contactError}</p>}
+            <Field label="Add tag">
+              <TextField
+                value={bulkTagInput}
+                onChange={(e) => setBulkTagInput(e.target.value)}
+                placeholder="Type tag name..."
+              />
+            </Field>
+            <div className="flex flex-wrap gap-1.5">
+              {['VIP', 'Cold Lead', 'Partner', 'Needs Follow-up'].map((tag) => (
+                <Tag key={tag} tone={bulkTagInput === tag ? 'success' : 'neutral'} onClick={() => setBulkTagInput(tag)}>
+                  {tag}
+                </Tag>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {panelOpen === 'filter' && (
+          <div className="space-y-6">
+            <div>
+              <h3 className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)] mb-2">
+                Match mode
+              </h3>
+              <div className="flex gap-2">
+                {(['all', 'any'] as const).map((m) => (
+                  <Button
+                    key={m}
+                    variant={filterMatchMode === m ? 'primary' : 'secondary'}
+                    className="flex-1"
+                    onClick={() => setFilterMatchMode(m)}
+                  >
+                    {m === 'all' ? 'Match All' : 'Match Any'}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <h3 className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)] mb-1">
+                Visible columns
+              </h3>
+              {columnToggles}
+            </div>
+
+            <div>
+              <h3 className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)] mb-2">
+                Filter conditions
+              </h3>
+              {filters.length === 0 && (
+                <p className="text-body text-[var(--text-muted)] mb-3">No conditions. Add one below to filter contacts.</p>
+              )}
+              <div className="space-y-2 mb-3">
+                {filters.map((f, i) => (
+                  <div key={f.id} className="flex items-center gap-1.5">
+                    <span className="text-caption font-semibold text-[var(--text-muted)] w-8 text-right shrink-0">
+                      {i === 0 ? 'IF' : filterMatchMode === 'all' ? 'AND' : 'OR'}
+                    </span>
+                    <SelectField
+                      aria-label="Filter field"
+                      value={f.field}
+                      onChange={(e) =>
+                        setFilters((prev) => prev.map((x, idx) => (idx === i ? { ...x, field: e.target.value } : x)))
+                      }
+                      className="w-[104px]"
+                    >
+                      <option value="name">Name</option>
+                      <option value="email">Email</option>
+                      <option value="phone">Phone</option>
+                      <option value="businessName">Company</option>
+                      <option value="tags">Tags</option>
+                      <option value="createdAt">Created</option>
+                    </SelectField>
+                    <SelectField
+                      aria-label="Filter operator"
+                      value={f.operator}
+                      onChange={(e) =>
+                        setFilters((prev) => prev.map((x, idx) => (idx === i ? { ...x, operator: e.target.value } : x)))
+                      }
+                      className="w-[104px]"
+                    >
+                      <option value="contains">Contains</option>
+                      <option value="equals">Equals</option>
+                      <option value="starts_with">Starts with</option>
+                      <option value="not_empty">Not empty</option>
+                    </SelectField>
+                    {f.operator !== 'not_empty' && (
+                      <TextField
+                        placeholder="Value…"
+                        aria-label="Filter value"
+                        value={f.value}
+                        onChange={(e) =>
+                          setFilters((prev) => prev.map((x, idx) => (idx === i ? { ...x, value: e.target.value } : x)))
+                        }
+                        className="flex-1 min-w-0"
+                      />
+                    )}
+                    <Button
+                      variant="quiet"
+                      iconOnly
+                      aria-label="Remove condition"
+                      className="h-7 w-7 shrink-0 hover:text-[var(--ds-danger)]"
+                      onClick={() => setFilters((prev) => prev.filter((_, idx) => idx !== i))}
+                      icon={<X className="w-3.5 h-3.5" aria-hidden />}
+                    />
+                  </div>
+                ))}
+              </div>
+              <Button
+                variant="secondary"
+                className="w-full border-dashed"
+                icon={<Plus className="w-4 h-4" aria-hidden />}
+                onClick={() =>
+                  setFilters((prev) => [...prev, { id: Date.now().toString(), field: 'name', operator: 'contains', value: '' }])
+                }
+              >
+                Add condition
+              </Button>
+              {filters.length > 0 && (
+                <Button variant="quiet" className="mt-2" onClick={() => setFilters([])}>
+                  Clear all conditions
+                </Button>
+              )}
+            </div>
+
+            <div className="pt-4 border-t border-[var(--border)]">
+              <h3 className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)] mb-1">
+                Save as Smart List
+              </h3>
+              <p className="text-caption text-[var(--text-muted)] mb-2">
+                Give this list a name. If named after an existing tag, it will automatically capture all matching
+                contacts.
+              </p>
+              <div className="flex items-center gap-2">
+                <TextField
+                  placeholder="Smart List Name (e.g. Lead Studio, VIP)..."
+                  aria-label="Smart list name"
+                  value={smartListNameInput}
+                  onChange={(e) => setSmartListNameInput(e.target.value)}
+                  className="flex-1 min-w-0"
+                />
+                <Button
+                  variant="primary"
+                  loading={createSmartList.isPending}
+                  disabled={!smartListNameInput.trim()}
+                  onClick={() => {
+                    if (!smartListNameInput.trim()) return;
+                    createSmartList.mutate({
+                      name: smartListNameInput.trim(),
+                      filters: filters.length > 0 ? { matchMode: filterMatchMode, rules: filters } : undefined,
+                      viewConfig: { columns: Array.from(visibleCols) },
+                    });
+                  }}
+                >
+                  {createSmartList.isPending ? 'Saving…' : 'Save'}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {panelOpen === 'manage' && (
+          <div>
+            <p className="text-body text-[var(--text-muted)] mb-2">Choose which columns show in the table.</p>
+            {columnToggles}
+          </div>
+        )}
+      </SidePanel>
+
+      <NewContactSlideOver
         isOpen={panelOpen === 'new_contact'}
-        onClose={() => { setPanelOpen(null); setContactError(null); }}
+        onClose={() => {
+          setPanelOpen(null);
+          setContactError(null);
+        }}
         newContact={newContact}
         setNewContact={setNewContact}
         newContactTagInput={newContactTagInput}
@@ -1254,7 +1264,6 @@ export default function Contacts() {
               tagsJson: JSON.stringify(newContact.tags || []),
             };
             const created = await createContact.mutateAsync(contactData);
-            
             if (newContact.notes?.trim()) {
               await apiFetch('/api/crm/activities', {
                 method: 'POST',
@@ -1263,12 +1272,14 @@ export default function Contacts() {
                   contactId: created.id,
                   type: 'note',
                   title: 'Initial Note',
-                  notes: newContact.notes
-                })
+                  notes: newContact.notes,
+                }),
               }).catch(() => {});
             }
-
-            setNewContact({ firstName: '', lastName: '', email: '', phone: '', businessName: '', title: '', status: 'Lead', about: '', source: '', color: '#7dd3fc', tags: [], notes: '' });
+            setNewContact({
+              firstName: '', lastName: '', email: '', phone: '', businessName: '', title: '',
+              status: 'Lead', about: '', source: '', color: '#7dd3fc', tags: [], notes: '',
+            });
             setNewContactTagInput('');
             setPanelOpen(null);
             toast('success', 'Contact Saved', `${contactData.firstName} added to CRM.`);
@@ -1278,43 +1289,18 @@ export default function Contacts() {
         }}
       />
 
-      {/* ── Delete Confirmation Dialog (P0) ── */}
-      {deleteConfirmOpen && (
-        <>
-          <div
-            className="fixed inset-0 bg-black/50 z-50 backdrop-blur-[2px]"
-            onClick={() => setDeleteConfirmOpen(false)}
-          />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[420px] bg-surface border border-border rounded-xl shadow-luxury p-6 animate-scale-in">
-            <h3 className="text-[16px] font-bold text-text-main mb-2">
-              Delete {selected.size} {selected.size === 1 ? 'contact' : 'contacts'}?
-            </h3>
-            <p className="text-[13px] text-text-muted mb-6 leading-relaxed">
-              This cannot be undone. {selected.size === 1 ? 'This contact' : 'These contacts'} will be permanently removed from your workspace.
-            </p>
-            <div className="flex justify-end gap-3">
-              <button
-                onClick={() => setDeleteConfirmOpen(false)}
-                className="btn-secondary"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmDelete}
-                className="flex items-center gap-2 px-4 py-2 rounded-[9px] text-[13.5px] font-semibold text-white bg-red-500 hover:bg-red-600 transition-colors"
-              >
-                Delete {selected.size === 1 ? 'contact' : `${selected.size} contacts`}
-              </button>
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* ── Import Contacts Modal with Tagging ── */}
-      <ImportContactsModal
-        isOpen={importModalOpen}
-        onClose={() => setImportModalOpen(false)}
+      <ConfirmDialog
+        open={deleteConfirmOpen}
+        danger
+        title={`Delete ${selected.size} ${selected.size === 1 ? 'contact' : 'contacts'}?`}
+        body={`This cannot be undone. ${selected.size === 1 ? 'This contact' : 'These contacts'} will be permanently removed from your workspace.`}
+        confirmLabel={selected.size === 1 ? 'Delete contact' : `Delete ${selected.size} contacts`}
+        loading={bulkAction.isPending}
+        onCancel={() => setDeleteConfirmOpen(false)}
+        onConfirm={handleConfirmDelete}
       />
-    </div>
+
+      <ImportContactsModal isOpen={importModalOpen} onClose={() => setImportModalOpen(false)} />
+    </PageFrame>
   );
 }

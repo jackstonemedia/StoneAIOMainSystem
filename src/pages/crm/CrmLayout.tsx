@@ -10,6 +10,17 @@ export default function CrmLayout() {
   const location = useLocation();
   const { count: unreadCount } = useUnreadNotificationsCount();
 
+  // Outline Step 2.6 proof: Contacts renders the shared PageFrame itself,
+  // so the legacy CRM bar must not double up on that route. Other CRM pages
+  // keep this bar until they migrate in Step 3.
+  if (location.pathname === '/crm/contacts') {
+    return (
+      <div className="flex flex-col h-full w-full text-sm font-sans relative z-0 bg-bg">
+        <Outlet />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col h-full w-full text-sm font-sans relative z-0 bg-bg">
       {/* CRM Nav Bar */}

@@ -36,6 +36,47 @@ export interface ContactFilters {
   page?: number;
   limit?: number;
   filtersJson?: string;
+  /** Outline Step 2.4: server-side sort so order holds across infinite scroll. */
+  sort?: string;
+  direction?: string;
+  /** Outline Step 2.4: every matching id (select-all), no pagination. */
+  idsOnly?: boolean;
+}
+
+const CONTACT_SORT_FIELDS = ['name', 'email', 'businessName', 'createdAt', 'updatedAt'] as const;
+
+function contactOrderBy(sort?: string, direction?: string): any {
+  const dir = direction === 'asc' ? 'asc' : 'desc';
+  switch (sort) {
+    case 'name':
+      return [{ firstName: dir }, { lastName: dir }, { createdAt: 'desc' }];
+    case 'email':
+      return [{ email: dir }, { createdAt: 'desc' }];
+    case 'businessName':
+      return [{ company: { name: dir } }, { createdAt: 'desc' }];
+    case 'updatedAt':
+      return { updatedAt: dir };
+    case 'createdAt':
+      return { createdAt: dir };
+    default:
+      return { createdAt: 'desc' };
+  }
+}
+
+function sortFormattedContacts(contacts: any[], sort?: string, direction?: string): any[] {
+  if (!sort || !(CONTACT_SORT_FIELDS as readonly string[]).includes(sort)) return contacts;
+  const dir = direction === 'asc' ? 1 : -1;
+  const value = (c: any) => {
+    if (sort === 'createdAt' || sort === 'updatedAt') return new Date(c[sort]).getTime();
+    return String(c[sort] ?? '').toLowerCase();
+  };
+  return [...contacts].sort((a, b) => {
+    const va = value(a);
+    const vb = value(b);
+    if (va < vb) return -dir;
+    if (va > vb) return dir;
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
 }
 
 export function buildPrismaWhere(group: any): any {
@@ -345,6 +386,14 @@ export function extractRulesAndMatchMode(input: any): { rules: any[]; matchMode:
 
 // ── Contacts ──────────────────────────────────────────────────────────────────
 
+export function listContacts(
+  workspaceId: string,
+  filters: ContactFilters & { idsOnly: true },
+): Promise<{ ids: string[]; total: number }>;
+export function listContacts(
+  workspaceId: string,
+  filters: ContactFilters,
+): Promise<{ contacts: any[]; total: number; page: number; limit: number }>;
 export async function listContacts(workspaceId: string, filters: ContactFilters) {
   const { search, status, page = 1, limit = 50 } = filters;
   const where: any = { workspaceId };
@@ -433,8 +482,12 @@ export async function listContacts(workspaceId: string, filters: ContactFilters)
           return validRules.every((r: any) => matchesRule(c, r));
         });
 
-        const total = filtered.length;
-        const paged = filtered.slice(skip, skip + parsedLimit);
+        const sorted = sortFormattedContacts(filtered, filters.sort, filters.direction);
+        const total = sorted.length;
+        if (filters.idsOnly) {
+          return { ids: sorted.slice(0, 10000).map((c: any) => c.id), total };
+        }
+        const paged = sorted.slice(skip, skip + parsedLimit);
 
         return {
           contacts: paged,
@@ -446,6 +499,19 @@ export async function listContacts(workspaceId: string, filters: ContactFilters)
     } catch (e) {
       console.error('[listContacts] Filter processing error:', e);
     }
+  }
+
+  if (filters.idsOnly) {
+    const [rows, total] = await Promise.all([
+      db.contact.findMany({
+        where,
+        select: { id: true },
+        orderBy: contactOrderBy(filters.sort, filters.direction),
+        take: 10000,
+      }),
+      db.contact.count({ where }),
+    ]);
+    return { ids: rows.map((r: any) => r.id), total };
   }
 
   const [contacts, total] = await Promise.all([
@@ -475,7 +541,7 @@ export async function listContacts(workspaceId: string, filters: ContactFilters)
         updatedAt: true,
         company: { select: { id: true, name: true } }
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: contactOrderBy(filters.sort, filters.direction),
       skip,
       take: parsedLimit,
     }),
@@ -1963,7 +2029,14 @@ export async function deleteSmartList(id: string, workspaceId: string) {
   return db.smartList.delete({ where: { id, workspaceId } });
 }
 
-export async function getSmartListContacts(id: string, workspaceId: string, page = 1, limit = 50, search?: string) {
+export async function getSmartListContacts(
+  id: string,
+  workspaceId: string,
+  page = 1,
+  limit = 50,
+  search?: string,
+  opts?: { sort?: string; direction?: string; idsOnly?: boolean },
+) {
   const list = await db.smartList.findUnique({ where: { id, workspaceId } });
   if (!list) return null;
 
@@ -1991,7 +2064,7 @@ export async function getSmartListContacts(id: string, workspaceId: string, page
 
   const group = { matchMode: list.matchMode || matchMode || 'all', rules };
   const filtersJson = JSON.stringify(group);
-  return listContacts(workspaceId, { filtersJson, page, limit, search });
+  return listContacts(workspaceId, { filtersJson, page, limit, search, ...opts });
 }
 
 // ── Tags ──────────────────────────────────────────────────────────────────────
