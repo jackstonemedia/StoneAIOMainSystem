@@ -105,16 +105,6 @@ export function CustomizeCardModal({
             </label>
 
             <label className="flex items-center justify-between p-3 bg-surface-hover/40 border border-border rounded-xl cursor-pointer hover:border-primary/40">
-              <span className="text-[13px] font-medium text-text-main">Owner Avatar</span>
-              <input
-                type="checkbox"
-                checked={localConfig.showOwner}
-                onChange={e => setLocalConfig(prev => ({ ...prev, showOwner: e.target.checked }))}
-                className="w-4 h-4 rounded text-primary focus:ring-primary"
-              />
-            </label>
-
-            <label className="flex items-center justify-between p-3 bg-surface-hover/40 border border-border rounded-xl cursor-pointer hover:border-primary/40">
               <span className="text-[13px] font-medium text-text-main">"Days in Stage" Age Badge</span>
               <input
                 type="checkbox"

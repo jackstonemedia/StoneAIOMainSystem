@@ -848,7 +848,7 @@ export default function OpportunitiesPage() {
                                     <div
                                       ref={provided.innerRef}
                                       {...provided.droppableProps}
-                                      className={`flex-1 overflow-y-auto p-3 space-y-2.5 transition-colors ${
+                                      className={`flex-1 overflow-y-auto p-2.5 space-y-2 transition-colors ${
                                         snapshot.isDraggingOver ? 'bg-[var(--ds-selected)]' : ''
                                       }`}
                                     >
@@ -1191,7 +1191,6 @@ export default function OpportunitiesPage() {
                                 </th>
                                 <th className="py-2.5 px-4 font-semibold min-w-[200px]">Opportunity</th>
                                 <th className="py-2.5 px-4 font-semibold text-center min-w-[130px]">Stage</th>
-                                <th className="py-2.5 px-4 font-semibold text-center min-w-[100px]">Owner</th>
                                 <th className="py-2.5 px-4 font-semibold text-center min-w-[110px]">Opportunity Value</th>
                                 <th className="py-2.5 px-4 font-semibold min-w-[140px]">Contacts</th>
                                 <th className="py-2.5 px-4 font-semibold min-w-[140px]">Companies</th>
@@ -1272,15 +1271,6 @@ export default function OpportunitiesPage() {
                                                   className="text-[var(--text-main)] text-caption font-medium py-1 px-2.5 rounded-full text-center inline-block min-w-[100px] cursor-default"
                                                 >
                                                   {stage.name}
-                                                </div>
-                                              </td>
-
-                                              {/* Owner Avatar */}
-                                              <td className="py-2.5 px-4 text-center" onClick={e => e.stopPropagation()}>
-                                                <div className="inline-flex items-center justify-center">
-                                                  <div className="w-7 h-7 rounded-full bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-caption font-semibold flex items-center justify-center" title={deal.ownerId || 'Unassigned'}>
-                                                    {deal.ownerId ? deal.ownerId[0].toUpperCase() : <User className="w-3.5 h-3.5 text-[var(--text-muted)]" />}
-                                                  </div>
                                                 </div>
                                               </td>
 
@@ -1853,7 +1843,7 @@ function KanbanCard({
                     </span>
                   )}
                   {cardConfig.showContact && deal.contact && (
-                    <span className="flex items-center gap-2 mt-1.5 text-caption text-[var(--text-muted)]">
+                    <span className="flex items-center gap-1.5 mt-1 text-caption text-[var(--text-muted)]">
                       <span className="w-5 h-5 rounded-full bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] font-semibold text-caption flex items-center justify-center shrink-0">
                         {deal.contact.firstName[0]}
                       </span>
@@ -1863,7 +1853,7 @@ function KanbanCard({
                     </span>
                   )}
                   {cardConfig.showTags && deal.tags.length > 0 && (
-                    <span className="flex flex-wrap items-center gap-1 mt-2">
+                    <span className="flex flex-wrap items-center gap-1 mt-1.5">
                       {deal.tags.slice(0, 3).map((tag) => (
                         <Tag key={tag}>{tag}</Tag>
                       ))}
@@ -1875,7 +1865,7 @@ function KanbanCard({
                   {cardConfig.showCustomFields &&
                     cardConfig.visibleCustomFieldIds &&
                     cardConfig.visibleCustomFieldIds.length > 0 && (
-                      <span className="flex flex-wrap gap-1 mt-2">
+                      <span className="flex flex-wrap gap-1 mt-1.5">
                         {cardConfig.visibleCustomFieldIds.map((fId) => {
                           const val = deal.customFields?.[fId];
                           if (!val) return null;
@@ -1898,7 +1888,7 @@ function KanbanCard({
                 <>
                   {cardConfig.showDaysInStage && (
                     <span
-                      className={`inline-flex items-center gap-1.5 text-caption ${
+                      className={`ml-auto inline-flex items-center gap-1.5 text-caption ${
                         isStale ? 'font-medium text-[var(--ds-warning)]' : 'text-[var(--text-muted)]'
                       }`}
                       title={
@@ -1913,13 +1903,8 @@ function KanbanCard({
                         <Clock className="w-3.5 h-3.5" aria-hidden />
                       )}
                       <span>
-                        {deal.daysInStage} days in stage{isStale ? ' · stale' : ''}
+                        {deal.daysInStage} {deal.daysInStage === 1 ? 'day' : 'days'} in stage{isStale ? ' · stale' : ''}
                       </span>
-                    </span>
-                  )}
-                  {cardConfig.showOwner && deal.ownerId && (
-                    <span className="w-5 h-5 rounded-full bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] font-semibold text-caption flex items-center justify-center ml-auto">
-                      {deal.ownerId[0]?.toUpperCase() || 'U'}
                     </span>
                   )}
                 </>

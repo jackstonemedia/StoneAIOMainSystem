@@ -323,14 +323,14 @@ export function BoardCard({
     <div
       onClick={onClick}
       className={cn(
-        'bg-[var(--surface)] border rounded-[var(--radius-panel)] px-3.5 py-3',
+        'bg-[var(--surface)] border rounded-[var(--radius-panel)] px-3 py-2.5',
         selected ? 'border-[var(--text-muted)]' : 'border-[var(--border)]',
         onClick && 'cursor-pointer hover:bg-[var(--surface-hover)] transition-colors duration-100',
       )}
     >
       <div className="text-body font-medium text-[var(--text-main)]">{title}</div>
-      {meta && <div className="mt-1 text-caption text-[var(--text-muted)]">{meta}</div>}
-      {footer && <div className="mt-2.5 flex items-center gap-2">{footer}</div>}
+      {meta && <div className="mt-0.5 text-caption text-[var(--text-muted)]">{meta}</div>}
+      {footer && <div className="mt-2 flex items-center justify-end gap-2">{footer}</div>}
     </div>
   );
 }
