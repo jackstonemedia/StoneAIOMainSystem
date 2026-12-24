@@ -1,24 +1,30 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Menu, type MenuGroup } from './Menu';
 import { Tabs, type FrameTab } from './Tabs';
+import { AssistantLauncher, type AssistantLauncherProps } from '../assistant/AssistantLauncher';
 
 /**
  * The one page frame (Outline Step 2.4), used by every signed-in page:
  *
- *   Side menu | Title/tabs · count · totals  [Search] [+ Main action] [Menu]
+ *   Side menu | [Ask Stone AI] tabs · count · totals  [Search] [+ Main] [Menu]
  *             |------------------------------------------------------------
  *             | Content, edge to edge, down to the bottom of the screen
  *
  * There is no bottom bar on any page. Tabs are only for true in-page
  * sections — never duplicate a page that already exists elsewhere in the
  * sidebar (e.g. no smart-list tabs on Contacts; Smart Lists is its own
- * page). Pages without in-page sections show a plain title. Where real
+ * page). Jack 2026-12-23: the frame's left slot is the portable
+ * Ask Stone AI button on every migrated page (same neutral button
+ * color/type as Add/Menu, Sparkles icon, opens the AssistantPanel with
+ * the page's surface/context) — no page title beside it; the count
+ * stays for context. Where real
  * tabs do not fit (narrow frame, including phones) they move into the
  * Menu under View; a title-only page gets no View group. Long lists load more
  * rows as you scroll (the page owns the sentinel); "select all" covers every
  * matching item. Totals sit beside the count.
  */
 export function PageFrame({
+  assistant,
   title,
   tabs,
   activeTab,
@@ -32,7 +38,9 @@ export function PageFrame({
   narrowBelow = 900,
   children,
 }: {
-  /** Page title, shown when the page has no in-page section tabs. */
+  /** Portable AI button in the left slot — the standard on every migrated page. */
+  assistant?: Pick<AssistantLauncherProps, 'surface' | 'entity' | 'label' | 'initialPrompt' | 'initialMode' | 'onApplyDraft'>;
+  /** Legacy page title, only for pages not yet on the AI-button standard. */
   title?: string;
   tabs?: FrameTab[];
   activeTab?: string;
@@ -86,9 +94,10 @@ export function PageFrame({
     <div ref={rootRef} className="flex flex-col h-full w-full min-h-0 bg-[var(--bg)]">
       <div className="h-[var(--ds-topbar-h)] shrink-0 flex items-center gap-2 px-3 sm:px-4 border-b border-[var(--border)] bg-[var(--surface)] relative z-20">
         <div className="flex items-center gap-2 min-w-0 flex-1">
+          {assistant && <AssistantLauncher {...assistant} variant="frame" />}
           {showTabs ? (
             <Tabs tabs={tabs} activeId={activeTab ?? tabs[0].id} onChange={(id) => onTabChange?.(id)} />
-          ) : title ? (
+          ) : title && !assistant ? (
             <h1 className="text-body-lg font-semibold text-[var(--text-main)] whitespace-nowrap shrink-0">{title}</h1>
           ) : narrow && hasTabs ? (
             <h1 className="hidden sm:block text-body-lg font-semibold text-[var(--text-main)] truncate">
@@ -97,7 +106,7 @@ export function PageFrame({
           ) : null}
           {count != null && (
             <span className="text-caption text-[var(--text-muted)] tabular-nums whitespace-nowrap shrink-0">
-              {showTabs || title ? '· ' : ''}
+              {showTabs || title || assistant ? '· ' : ''}
               {count}
             </span>
           )}

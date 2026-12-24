@@ -36,4 +36,24 @@ describe('Sidebar (Jack UX 2026-12-19)', () => {
     expect(screen.queryByText('Feedback')).toBeNull();
     expect(screen.queryByText('Discord')).toBeNull();
   });
+
+  it('no AUTOMATION separator, Workflows in main nav, no profile picture', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <Sidebar />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('Complete Plan')).toBeTruthy());
+    expect(screen.queryByText('Automation')).toBeNull();
+    expect(screen.getByText('Workflows')).toBeTruthy();
+    expect(screen.getByText('Email Marketing')).toBeTruthy();
+    expect(screen.queryByAltText('Profile')).toBeNull();
+    // Profile row: name + plan, opens menu with copy ID / settings / support.
+    fireEvent.click(screen.getByText('Complete Plan'));
+    expect(await screen.findByText('Settings')).toBeTruthy();
+    expect(screen.getByText('Support')).toBeTruthy();
+  });
 });

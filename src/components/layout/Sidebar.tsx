@@ -56,7 +56,6 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
     await clerkInstance?.signOut(opts);
   };
 
-  const initial = user?.firstName?.[0] || user?.emailAddresses?.[0]?.emailAddress?.[0]?.toUpperCase() || 'U';
   const fullName = user?.fullName || user?.emailAddresses?.[0]?.emailAddress || 'User';
 
   // ── Workspaces (complete-platform item 4) ────────────────────────────────
@@ -182,14 +181,9 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
             { name: 'Outreach Mailboxes', path: '/settings?tab=outreach' },
           ]
         },
-      ]
-    },
-    {
-      label: 'Automation',
-      items: [
-        { 
-          name: 'Workflows',    
-          path: '/automations',          
+        {
+          name: 'Workflows',
+          path: '/automations',
           icon: Zap,
           subItems: [
             { name: 'Workflows', path: '/automations' },
@@ -391,7 +385,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
           )}
 
           {/* ── Profile ── */}
-          <div className="relative" style={{ padding: collapsed ? '0 0 8px' : '0 12px 12px' }}>
+          <div className="relative" style={{ padding: collapsed ? '0 0 8px' : '0 8px 8px' }}>
             {profileMenuOpen && !collapsed && (
               <div
                 className="absolute bottom-[calc(100%+6px)] left-0 right-0 rounded-xl overflow-hidden py-1 z-50"
@@ -511,31 +505,31 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
               </div>
             )}
 
-            <div
-              onClick={() => setProfileMenuOpen(!profileMenuOpen)}
-              className={`flex items-center gap-2.5 cursor-pointer rounded-xl transition-all shrink-0 ${
-                collapsed
-                  ? 'justify-center py-1 w-10 mx-auto'
-                  : 'px-2.5 py-2 hover:bg-[var(--sidebar-active)]'
-              }`}
-            >
-              <div
-                className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 select-none overflow-hidden shadow-sm bg-white text-zinc-950 border border-white/20"
+            {collapsed ? (
+              <button
+                type="button"
+                onClick={() => { setCollapsed(false); if (!isAssistant) userCollapsedOutsideAssistantRef.current = false; setProfileMenuOpen(true); }}
+                className="flex items-center justify-center w-10 h-9 mx-auto rounded-[var(--radius-control)] transition-colors hover:bg-[var(--sidebar-active)]"
+                style={{ color: 'var(--sidebar-text-muted)' }}
+                title="Profile"
+                aria-label="Open profile menu"
               >
-                {user?.imageUrl
-                  ? <img src={user.imageUrl} alt="Profile" className="w-full h-full object-cover" />
-                  : initial}
-              </div>
-              {!collapsed && (
-                <>
-                  <div className="flex flex-col justify-center leading-tight min-w-0 flex-1">
-                    <span className="text-[12px] font-semibold truncate" style={{ color: 'var(--sidebar-text-main)' }}>{fullName}</span>
-                    <span className="text-[10px] truncate" style={{ color: 'var(--sidebar-text-muted)', opacity: 0.6 }}>{planLabel}</span>
-                  </div>
-                  <ChevronsUpDown className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--sidebar-text-muted)' }} />
-                </>
-              )}
-            </div>
+                <ChevronsUpDown className="w-4 h-4 shrink-0" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen(!profileMenuOpen)}
+                aria-expanded={profileMenuOpen}
+                className="flex items-center gap-2 w-full text-left px-3 py-2.5 rounded-[var(--radius-control)] transition-colors hover:bg-[var(--sidebar-active)]"
+              >
+                <span className="flex flex-col justify-center min-w-0 flex-1">
+                  <span className="text-[13px] font-semibold leading-[18px] truncate" style={{ color: 'var(--sidebar-text-main)' }}>{fullName}</span>
+                  <span className="text-[12px] leading-[16px] truncate" style={{ color: 'var(--sidebar-text-muted)' }}>{planLabel}</span>
+                </span>
+                <ChevronsUpDown className="w-4 h-4 shrink-0" style={{ color: 'var(--sidebar-text-muted)' }} />
+              </button>
+            )}
           </div>
         </div>
       </aside>

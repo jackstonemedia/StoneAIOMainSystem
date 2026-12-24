@@ -6,6 +6,16 @@ import { PageFrame } from '../PageFrame';
 import { DataTable } from '../DataTable';
 import { EmptyState, Tag } from '../panels';
 
+// The real launcher mounts AssistantPanel (API on open); stub it to prove
+// PageFrame puts the portable AI button in the left slot with context.
+vi.mock('../../assistant/AssistantLauncher', () => ({
+  AssistantLauncher: (props: any) => (
+    <button type="button" data-surface={props.surface} data-variant={props.variant}>
+      {props.label ?? 'Ask Stone AI'}
+    </button>
+  ),
+}));
+
 // jsdom has no ResizeObserver; PageFrame guards for it, and the narrow
 // behavior is exercised here with a controllable stub.
 class ResizeObserverStub {
@@ -130,6 +140,27 @@ describe('PageFrame', () => {
     expect(menu.textContent).toContain('View');
     expect(menu.textContent!.indexOf('View')).toBeLessThan(menu.textContent!.indexOf('Data'));
     expect(screen.getByRole('menuitem', { name: /Activity/ })).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
+  it('AI-button standard: Ask Stone AI left, count beside it, no title', () => {
+    ResizeObserverStub.width = 1440;
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+    render(
+      <PageFrame
+        assistant={{ surface: 'crm' }}
+        title="Contacts"
+        count="128 contacts"
+        menuGroups={[{ label: 'Data', items: [{ id: 'i', label: 'Import', onSelect: () => {} }] }]}
+      >
+        <div>content</div>
+      </PageFrame>,
+    );
+    const ai = screen.getByRole('button', { name: 'Ask Stone AI' });
+    expect(ai.getAttribute('data-surface')).toBe('crm');
+    expect(ai.getAttribute('data-variant')).toBe('frame');
+    expect(screen.queryByRole('heading', { name: 'Contacts' })).toBeNull();
+    expect(screen.getByText(/128 contacts/)).toBeTruthy();
     vi.unstubAllGlobals();
   });
 
