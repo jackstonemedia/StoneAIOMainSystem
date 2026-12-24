@@ -11,12 +11,14 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Mail, Sparkles, Users, AlertTriangle, ArrowRight, Plus,
+  Mail, Users, AlertTriangle, ArrowRight, Plus,
 } from 'lucide-react';
 import { apiClient } from '../../lib/apiClient';
 import { getProfile, listDrafts } from '../../lib/createWithAiApi';
 import { draftSummary } from '../../components/email-marketing/draftSummary';
-import { HeaderPortal } from '../../components/layout/HeaderPortal';
+import { PageFrame } from '../../components/shared/PageFrame';
+import { Button } from '../../components/shared/Button';
+import { Tag } from '../../components/shared/panels';
 
 interface CampaignLike {
   id: string;
@@ -88,129 +90,117 @@ export default function EmailMarketingOverview() {
   ].filter(Boolean) as { text: string; cta: string; to: string }[];
 
   return (
-    <div className="flex flex-col h-full w-full relative overflow-hidden z-0">
-
-      <HeaderPortal>
-        <button
-          onClick={() => navigate('/email-marketing/campaigns/new')}
-          className="flex items-center gap-1.5 bg-primary hover:bg-primary-hover text-white rounded-full px-4 py-1.5 text-[13px] font-bold shadow-interactive transition-all shrink-0 cursor-pointer"
-        >
-          <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
-          <span>Create Campaign</span>
-        </button>
-      </HeaderPortal>
-
+    <PageFrame
+      title="Overview"
+      count={`${campaigns.length} campaigns · ${sentCampaigns.length} sent`}
+      mainAction={<Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => navigate('/email-marketing/campaigns/new')}>Create campaign</Button>}
+      menuGroups={[{ label: 'Create', items: [
+        { id: 'sequence', label: 'Sequence', onSelect: () => navigate('/email-marketing/campaigns/new?type=drip') },
+        { id: 'template', label: 'From template', onSelect: () => navigate('/email-marketing/templates') },
+        { id: 'ai', label: 'Create with AI', onSelect: () => navigate('/email-marketing/create-with-ai') },
+      ]}]}
+    >
       <div className="flex-1 overflow-auto w-full bg-bg px-6 py-6 space-y-6 relative z-10">
-        {/* Title */}
-        <div>
-          <h1 className="text-xl font-bold text-text-main">Email Marketing</h1>
-          <p className="text-[13px] text-text-muted mt-1">
-            Campaigns, automations, and audience — everything in one place.
-          </p>
-        </div>
-
         {/* Next step — the one thing to do next */}
         {nextStep && (
-          <div className="flex items-center justify-between gap-4 px-4 py-3 bg-primary/10 border border-primary/25 rounded-xl">
+          <div className="flex items-center justify-between gap-4 px-4 py-3 bg-[var(--surface-hover)] border border-transparent rounded-xl">
             <div className="flex items-center gap-3">
-              <Sparkles className="w-4 h-4 text-primary shrink-0" />
-              <span className="text-[13px] font-medium text-text-main">{nextStep.text}</span>
+              <Mail className="w-4 h-4 shrink-0" />
+              <span className="text-body font-medium text-text-main">{nextStep.text}</span>
             </div>
-            <button
+            <Button
               onClick={() => navigate(nextStep.to)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-primary hover:bg-primary-hover text-white rounded-full text-xs font-bold shrink-0 transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-full text-xs font-semibold shrink-0 transition-colors"
             >
               {nextStep.cta} <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            </Button>
           </div>
         )}
 
         {/* Needs attention — only when something is actually incomplete. */}
         {attention.map((a) => (
-          <div key={a.text} className="flex items-center justify-between gap-4 px-4 py-3 bg-amber-500/10 border border-amber-500/25 rounded-xl">
+          <div key={a.text} className="flex items-center justify-between gap-4 px-4 py-3 bg-[var(--ds-warning-bg)] border border-transparent rounded-xl">
             <div className="flex items-center gap-3">
-              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
-              <span className="text-[13px] font-medium text-text-main">{a.text}</span>
+              <AlertTriangle className="w-4 h-4 text-[var(--ds-warning)] shrink-0" />
+              <span className="text-body font-medium text-text-main">{a.text}</span>
             </div>
-            <button
+            <Button
               onClick={() => navigate(a.to)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 rounded-full text-xs font-bold shrink-0 transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--ds-warning-bg)] hover:bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] rounded-full text-xs font-semibold shrink-0 transition-colors"
             >
               {a.cta} <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            </Button>
           </div>
         ))}
 
         {/* Quick actions + Recent campaigns */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-          <div className="bg-surface/50 border border-border/60 rounded-xl p-4 backdrop-blur-md shadow-card">
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-text-muted mb-3">Quick actions</h2>
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4">
+            <h2 className="text-caption font-semibold uppercase tracking-wider text-text-muted mb-3">Quick actions</h2>
             <div className="space-y-2">
               {[
                 { label: 'New campaign', desc: 'One email to your audience', icon: Mail, to: '/email-marketing/campaigns/new' },
-                { label: 'Build with AI', desc: 'Interview-driven campaign, written for you', icon: Sparkles, to: '/email-marketing/create-with-ai' },
+                { label: 'Create with AI', desc: 'Interview-driven campaign, written for you', icon: Mail, to: '/email-marketing/create-with-ai' },
                 { label: 'Manage audience', desc: 'Lists, segments, and suppression', icon: Users, to: '/email-marketing/audience' },
               ].map((a) => (
-                <button
+                <Button
                   key={a.label}
                   onClick={() => navigate(a.to)}
                   className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-surface-hover transition-colors text-left"
                 >
-                  <a.icon className="w-4 h-4 text-primary shrink-0" />
+                  <a.icon className="w-4 h-4 text-[var(--text-main)] shrink-0" />
                   <span className="flex-1 min-w-0">
-                    <span className="block text-[13px] font-semibold text-text-main">{a.label}</span>
-                    <span className="block text-[12px] text-text-muted truncate">{a.desc}</span>
+                    <span className="block text-body font-semibold text-text-main">{a.label}</span>
+                    <span className="block text-caption text-text-muted truncate">{a.desc}</span>
                   </span>
                   <ArrowRight className="w-4 h-4 text-text-muted shrink-0" />
-                </button>
+                </Button>
               ))}
             </div>
           </div>
 
-          <div className="bg-surface/50 border border-border/60 rounded-xl p-4 backdrop-blur-md shadow-card">
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-text-muted mb-3">Recent campaigns</h2>
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4">
+            <h2 className="text-caption font-semibold uppercase tracking-wider text-text-muted mb-3">Recent campaigns</h2>
             {campaignsLoading ? (
-              <p className="text-[13px] text-text-muted">Loading…</p>
+              <p className="text-body text-text-muted">Loading…</p>
             ) : recentCampaigns.length === 0 ? (
               <div className="text-center py-6">
                 <Mail className="w-8 h-8 text-text-muted mx-auto mb-2" />
-                <p className="text-[13px] font-semibold text-text-main">No campaigns yet</p>
-                <p className="text-[12px] text-text-muted mt-1 mb-4">Your first campaign will show up here.</p>
-                <button
+                <p className="text-body font-semibold text-text-main">No campaigns yet</p>
+                <p className="text-caption text-text-muted mt-1 mb-4">Your first campaign will show up here.</p>
+                <Button
                   onClick={() => navigate('/email-marketing/campaigns/new')}
-                  className="px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-full text-xs font-bold transition-colors"
+                  className="px-4 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-full text-xs font-semibold transition-colors"
                 >
                   Create your first campaign
-                </button>
+                </Button>
               </div>
             ) : (
               <div className="space-y-2">
                 {recentCampaigns.map((c) => (
-                  <button
+                  <Button
                     key={c.id}
                     onClick={() => navigate(`/email-marketing/campaigns/${c.id}`)}
                     className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-surface-hover transition-colors text-left"
                   >
                     <span className="flex-1 min-w-0">
-                      <span className="block text-[13px] font-semibold text-text-main truncate">{c.name}</span>
-                      <span className="block text-[12px] text-text-muted truncate">{c.subject || '(No subject)'}</span>
+                      <span className="block text-body font-semibold text-text-main truncate">{c.name}</span>
+                      <span className="block text-caption text-text-muted truncate">{c.subject || '(No subject)'}</span>
                     </span>
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-surface border border-border/60 text-text-muted shrink-0">
-                      {c.status}
-                    </span>
-                  </button>
+                    <Tag>{c.status.charAt(0) + c.status.slice(1).toLowerCase()}</Tag>
+                  </Button>
                 ))}
-                <button
+                <Button
                   onClick={() => navigate('/email-marketing/campaigns')}
-                  className="flex items-center gap-1.5 text-[12px] font-semibold text-primary hover:underline px-3 pt-1"
+                  className="flex items-center gap-1.5 text-caption font-semibold text-[var(--text-main)] hover:underline px-3 pt-1"
                 >
                   View all campaigns <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                </Button>
               </div>
             )}
           </div>
         </div>
       </div>
-    </div>
+    </PageFrame>
   );
 }

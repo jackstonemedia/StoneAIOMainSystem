@@ -12,8 +12,12 @@ import { useNavigate } from 'react-router-dom';
 import { apiClient, extractApiError } from '../../lib/apiClient';
 import { RecipesLibrary, EnrollmentsModal, BulkEnrollModal } from './RecipesLibrary';
 import { useToast } from '../../components/ui/Toast';
-import { HeaderPortal } from '../../components/layout/HeaderPortal';
-import { Plus, Zap, Trash2, Play, Pause, ChevronRight, AlertCircle, Search, Edit2, UserPlus, X, Users } from 'lucide-react';
+import { PageFrame } from '../../components/shared/PageFrame';
+import { Button } from '../../components/shared/Button';
+import { DataTable } from '../../components/shared/DataTable';
+import { SearchInput } from '../../components/shared/fields';
+import { EmptyState, Tag } from '../../components/shared/panels';
+import { Plus, Trash2, Play, Pause, Edit2, UserPlus, X, Users } from 'lucide-react';
 
 const api = {
   getAutomations: () => apiClient.get('/email-marketing/automations').then(r => r.data),
@@ -31,12 +35,7 @@ const api = {
     }),
 };
 
-const STATUS_COLOR: Record<string, { label: string; badgeClass: string }> = {
-  DRAFT:    { label: 'Draft',    badgeClass: 'text-text-muted bg-surface-hover border-border' },
-  ACTIVE:   { label: 'Active',   badgeClass: 'text-accent-green bg-accent-green/10 border-accent-green/30' },
-  PAUSED:   { label: 'Paused',   badgeClass: 'text-text-muted bg-surface-hover border-border' },
-  ARCHIVED: { label: 'Archived', badgeClass: 'text-text-muted bg-surface-hover border-border' },
-};
+const STATUS_LABEL: Record<string,string> = { DRAFT:'Draft', ACTIVE:'Active', PAUSED:'Paused', ARCHIVED:'Archived' };
 
 const TRIGGER_LABELS: Record<string, string> = {
   CONTACT_CREATED: 'Contact Created', TAG_ADDED: 'Tag Added', TAG_REMOVED: 'Tag Removed',
@@ -159,321 +158,81 @@ export default function AutomationsList() {
     });
   }, [automations, statusFilter, searchQuery]);
 
+  const countFor = (st: string) => st === 'ALL' ? automations.length : automations.filter((a: any) => a.status === st).length;
   return (
-    <div className="flex flex-col h-full w-full relative overflow-hidden z-0 bg-bg text-text-main min-h-screen">
-      {/* Full-tab frosted glass overlay */}
-
-      {/* Header Portal for Top App Bar Controls */}
-      <HeaderPortal>
-        <div className="flex items-center gap-3">
-          <div className="relative shadow-sm rounded-full flex items-center mr-2">
-            <Search className="w-4 h-4 absolute left-3 text-text-muted" />
-            <input 
-              type="text" 
-              placeholder="Search Automations..." 
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 pr-4 py-1.5 w-[200px] border border-border bg-surface-hover text-text-main rounded-full text-[13px] hover:border-primary/50 focus:outline-none focus:border-primary transition-all placeholder:text-text-muted"
-            />
-          </div>
-          
-          <button 
-            onClick={() => navigate('/email-marketing/automations/new')} 
-            className="btn-secondary"
-          >
-            <Plus className="w-4 h-4" /> New Automation
-          </button>
-        </div>
-      </HeaderPortal>
-
-      {/* Error state */}
-      {error && (
-        <div className="mx-6 mt-6 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-center gap-3 text-[13px]">
-          <AlertCircle className="w-5 h-5 shrink-0" />
-          Failed to load automations. Please refresh or try again.
-        </div>
-      )}
-
-      <RecipesLibrary />
-
-      {/* KPI Performance Overview & Filter Pills */}
-      {!isLoading && !error && (
-        <div className="px-6 pt-5 pb-1 space-y-4 relative z-10">
-          {/* Status Filter Pills */}
-          <div className="flex items-center justify-between gap-3 pt-1 flex-wrap">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-              {[
-                { key: 'ALL', label: 'All', count: automations.length },
-                { key: 'ACTIVE', label: 'Active', count: automations.filter((a: any) => a.status === 'ACTIVE').length },
-                { key: 'PAUSED', label: 'Paused', count: automations.filter((a: any) => a.status === 'PAUSED').length },
-                { key: 'DRAFT', label: 'Drafts', count: automations.filter((a: any) => a.status === 'DRAFT').length },
-              ].map(pill => (
-                <button
-                  key={pill.key}
-                  onClick={() => setStatusFilter(pill.key)}
-                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-                    statusFilter === pill.key
-                      ? 'bg-primary text-white shadow-interactive font-bold'
-                      : 'bg-surface/60 border border-border/50 text-text-muted hover:text-text-main hover:bg-surface-hover'
-                  }`}
-                >
-                  <span>{pill.label}</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                    statusFilter === pill.key ? 'bg-white/20 text-white' : 'bg-surface border border-border/60 text-text-muted'
-                  }`}>
-                    {pill.count}
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            <div className="text-xs text-text-muted font-medium">
-              Showing <span className="text-text-main font-bold">{processedAutomations.length}</span> of {automations.length} automations
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Content Container — matches Campaigns section 1:1 */}
-      {!isLoading && !error && (
-        <div className="flex-1 overflow-auto w-full bg-bg relative z-10 flex flex-col">
-          <table className="w-full text-left">
-            <thead className="sticky top-0 z-10 border-b border-border/50 bg-surface/80 backdrop-blur-md shadow-sm">
-              <tr>
-                <th className="w-12 p-3 text-center">
-                  <span className="w-4 h-4 border border-border bg-bg rounded flex items-center justify-center text-text-muted text-[10px] font-bold">
-                    #
-                  </span>
-                </th>
-                <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted">
-                  Automation name
-                </th>
-                <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted">
-                  Trigger event
-                </th>
-                <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted">
-                  Status
-                </th>
-                <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted">
-                  Active Enrollments
-                </th>
-                <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted">
-                  Completed
-                </th>
-                <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted text-right">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {processedAutomations.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-16 text-center">
-                    <div className="flex flex-col items-center justify-center max-w-sm mx-auto">
-                      <div className="w-12 h-12 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary mb-3">
-                        <Zap className="w-6 h-6" />
-                      </div>
-                      <h3 className="text-sm font-semibold text-text-main">No automations found</h3>
-                      <p className="text-xs text-text-muted mt-1 mb-4">
-                        {searchQuery.trim() || statusFilter !== 'ALL'
-                          ? 'No automations match your active search and filter criteria.'
-                          : 'Build automated email sequences triggered by tags, form submissions, or CRM events.'}
-                      </p>
-                      {searchQuery.trim() || statusFilter !== 'ALL' ? (
-                        <button
-                          onClick={() => { setSearchQuery(''); setStatusFilter('ALL'); }}
-                          className="px-3 py-1.5 bg-surface-hover hover:bg-surface border border-border rounded-lg text-xs font-semibold text-text-main transition-all cursor-pointer"
-                        >
-                          Clear Filters
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => navigate('/email-marketing/automations/new')}
-                          className="btn-primary text-xs py-1.5 px-3 flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" /> Create Automation
-                        </button>
+    <PageFrame
+      tabs={[
+        { id: 'ALL', label: `All (${countFor('ALL')})` },
+        { id: 'ACTIVE', label: `Active (${countFor('ACTIVE')})` },
+        { id: 'PAUSED', label: `Paused (${countFor('PAUSED')})` },
+        { id: 'DRAFT', label: `Drafts (${countFor('DRAFT')})` },
+      ]}
+      activeTab={statusFilter}
+      onTabChange={setStatusFilter}
+      count={`${processedAutomations.length} of ${automations.length} automations`}
+      search={<SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search automations" className="w-36 sm:w-52" />}
+      mainAction={<Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => navigate('/email-marketing/automations/new')}>New automation</Button>}
+    >
+      <div className="flex-1 overflow-auto min-h-0 flex flex-col">
+        {error ? (
+          <EmptyState title="Could not load automations" description="Please refresh or try again." />
+        ) : (
+          <>
+            <RecipesLibrary />
+            {isLoading ? (
+              <p className="px-4 py-10 text-body text-[var(--text-muted)]">Loading automations…</p>
+            ) : processedAutomations.length === 0 ? (
+              <EmptyState
+                title={searchQuery.trim() || statusFilter !== 'ALL' ? 'No automations match' : 'No automations yet'}
+                description={searchQuery.trim() || statusFilter !== 'ALL' ? 'Try a different search or filter.' : 'Build automated email sequences triggered by tags, forms, or CRM events.'}
+                action={searchQuery.trim() || statusFilter !== 'ALL'
+                  ? <Button onClick={() => { setSearchQuery(''); setStatusFilter('ALL'); }}>Clear filters</Button>
+                  : <Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => navigate('/email-marketing/automations/new')}>New automation</Button>}
+              />
+            ) : (
+              <DataTable
+                ariaLabel="Automations"
+                rows={processedAutomations}
+                rowKey={(a: any) => a.id}
+                onRowClick={(a: any) => navigate(`/email-marketing/automations/${a.id}`)}
+                columns={[
+                  { key: 'name', label: 'Automation', render: (a: any) => <span className="font-medium">{a.name}</span> },
+                  { key: 'trigger', label: 'Trigger', hideBelow: 'md', render: (a: any) => <span className="text-[var(--text-muted)]">{TRIGGER_LABELS[a.triggerType] || a.triggerType}</span> },
+                  { key: 'status', label: 'Status', render: (a: any) => <Tag>{STATUS_LABEL[a.status] || a.status}</Tag> },
+                  { key: 'active', label: 'Active', hideBelow: 'sm', render: (a: any) => (
+                    <span className="tabular-nums">{a.activeCount ?? 0}
+                      {(a.erroredCount ?? 0) > 0 && <span className="ml-1.5 text-caption font-semibold" title="Enrollments stopped on a step error — open People to see why">{a.erroredCount} error{a.erroredCount === 1 ? '' : 's'}</span>}
+                    </span>) },
+                  { key: 'completed', label: 'Completed', hideBelow: 'lg', render: (a: any) => <span className="tabular-nums">{a.completedCount ?? 0}</span> },
+                  { key: 'actions', label: 'Actions', align: 'right', render: (a: any) => (
+                    <span className="flex items-center justify-end gap-1.5 flex-wrap" onClick={(e) => e.stopPropagation()}>
+                      {a.status === 'ACTIVE'
+                        ? <Button icon={<Pause className="w-3.5 h-3.5" aria-hidden />} onClick={() => pauseMutation.mutate(a.id)}>Pause</Button>
+                        : <Button icon={<Play className="w-3.5 h-3.5" aria-hidden />} onClick={() => activateMutation.mutate(a.id)}>Activate</Button>}
+                      {a.triggerType === 'MANUAL_ENROLLMENT' && a.status === 'ACTIVE' && (
+                        <Button icon={<UserPlus className="w-3.5 h-3.5" aria-hidden />} title="Enroll a contact in this automation"
+                          onClick={() => { setEnrollTarget(a); setEnrollSearch(''); setEnrollResults([]); }}>Enroll</Button>
                       )}
-                      
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                processedAutomations.map((a: any, idx: number) => {
-                const cfg = STATUS_COLOR[a.status] || STATUS_COLOR.DRAFT;
-
-                return (
-                  <tr 
-                    key={a.id}
-                    className="border-b border-border/50 transition-colors cursor-pointer bg-black/5 hover:bg-black/10"
-                    onClick={() => navigate(`/email-marketing/automations/${a.id}`)}
-                  >
-                    <td className="p-3 text-center text-[12px] font-medium text-text-muted opacity-60">
-                      {idx + 1}
-                    </td>
-
-                    {/* Automation Name */}
-                    <td className="p-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold text-primary shadow-sm shrink-0 bg-primary/20 border border-primary/30">
-                          <Zap className="w-3.5 h-3.5" />
-                        </div>
-                        <span className="text-[13px] font-medium transition-colors text-text-main truncate hover:underline">
-                          {a.name}
-                        </span>
-                      </div>
-                    </td>
-
-                    {/* Trigger Event */}
-                    <td className="p-3">
-                      <span className="text-[13px] font-medium text-text-muted truncate max-w-[240px] block">
-                        {TRIGGER_LABELS[a.triggerType] || a.triggerType}
-                      </span>
-                    </td>
-
-                    {/* Status Badge */}
-                    <td className="p-3">
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border shadow-sm ${cfg.badgeClass}`}>
-                        {cfg.label}
-                      </span>
-                    </td>
-
-                    {/* Active Enrollments (honest: still inside, not lifetime total) */}
-                    <td className="p-3 text-[13px] font-medium text-text-muted">
-                      {a.activeCount ?? 0}
-                      {(a.erroredCount ?? 0) > 0 && (
-                        <span className="ml-1.5 text-red-400 text-[11px] font-semibold" title="Enrollments stopped on a step error — open People to see why">
-                          {a.erroredCount} error{a.erroredCount === 1 ? '' : 's'}
-                        </span>
+                      <Button icon={<Users className="w-3.5 h-3.5" aria-hidden />} title="See who is inside, who finished, and any errors"
+                        onClick={() => setEnrollmentsTarget(a)}>People</Button>
+                      {a.status === 'ACTIVE' && (
+                        <Button title="Enroll everyone with a tag" onClick={() => setBulkTarget(a)}>Enroll by tag</Button>
                       )}
-                    </td>
-
-                    {/* Completed */}
-                    <td className="p-3 text-[13px] font-medium text-text-muted">
-                      {a.completedCount ?? 0}
-                    </td>
-
-                    {/* Actions */}
-                    <td className="p-3 text-right">
-                      <div className="flex items-center justify-end gap-2" onClick={e => e.stopPropagation()}>
-                        {a.status === 'ACTIVE' ? (
-                          <button
-                            onClick={() => pauseMutation.mutate(a.id)}
-                            className="flex items-center gap-1 px-2.5 py-1 border border-border bg-surface-hover hover:bg-surface text-text-main rounded-[6px] text-[11px] font-semibold transition-all shadow-sm"
-                          >
-                            <Pause className="w-3 h-3 text-amber-400" /> Pause
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => activateMutation.mutate(a.id)}
-                            className="flex items-center gap-1 px-2.5 py-1 bg-primary hover:bg-primary-hover text-white rounded-[6px] text-[11px] font-semibold transition-all shadow-sm"
-                          >
-                            <Play className="w-3 h-3" /> Activate
-                          </button>
-                        )}
-
-                        {/* Slice 1c: manual enrollment — only for MANUAL_ENROLLMENT automations that are ACTIVE. */}
-                        {a.triggerType === 'MANUAL_ENROLLMENT' && a.status === 'ACTIVE' && (
-                          <button
-                            onClick={() => { setEnrollTarget(a); setEnrollSearch(''); setEnrollResults([]); }}
-                            className="flex items-center gap-1 px-2.5 py-1 border border-border bg-surface-hover hover:bg-surface text-text-main rounded-[6px] text-[11px] font-semibold transition-all shadow-sm"
-                            title="Enroll a contact in this automation"
-                          >
-                            <UserPlus className="w-3 h-3" /> Enroll
-                          </button>
-                        )}
-
-                        <button
-                          onClick={() => setEnrollmentsTarget(a)}
-                          className="flex items-center gap-1 px-2.5 py-1 border border-border bg-surface-hover hover:bg-surface text-text-main rounded-[6px] text-[11px] font-semibold transition-all shadow-sm"
-                          title="See who is inside, who finished, and any errors"
-                        >
-                          <Users className="w-3 h-3" /> People
-                        </button>
-
-                        {a.status === 'ACTIVE' && (
-                          <button
-                            onClick={() => setBulkTarget(a)}
-                            className="flex items-center gap-1 px-2.5 py-1 border border-border bg-surface-hover hover:bg-surface text-text-main rounded-[6px] text-[11px] font-semibold transition-all shadow-sm"
-                            title="Enroll everyone with a tag"
-                          >
-                            Enroll by tag
-                          </button>
-                        )}
-
-                        <button
-                          onClick={() => stopOnReplyMutation.mutate({
-                            automation: a,
-                            stopOnReply: a.triggerConfig?.stopOnReply === false,
-                          })}
-                          className="px-2.5 py-1 border border-border bg-surface-hover hover:bg-surface text-text-main rounded-[6px] text-[11px] font-semibold transition-all shadow-sm"
-                          title={a.triggerConfig?.stopOnReply === false
-                            ? 'Replies do not stop this automation. Click to stop on reply.'
-                            : 'A reply exits this automation. Click to keep it running after replies.'}
-                        >
-                          Stop on reply: {a.triggerConfig?.stopOnReply === false ? 'Off' : 'On'}
-                        </button>
-
-                        <button
-                          onClick={() => navigate(`/email-marketing/automations/${a.id}`)}
-                          className="p-1 text-text-muted hover:text-text-main rounded-[6px] transition-colors"
-                          title="Edit workflow canvas"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-
-                        <button
-                          onClick={() => deleteMutation.mutate(a.id)}
-                          className="p-1 text-text-muted hover:text-red-400 hover:bg-red-500/10 rounded-[6px] transition-colors"
-                          title="Delete automation"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-
-                        <ChevronRight className="w-4 h-4 text-text-muted opacity-40 hover:opacity-100" />
-                      </div>
-                    </td>
-                  </tr>
-                );
-              }))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Footer Controls & Paginator */}
-      <div 
-        className="pr-8 pl-8 py-4 border-t flex items-center justify-between text-[13px] shrink-0 z-10 sticky bottom-0 shadow-[0_-4px_16px_rgba(0,0,0,0.1)]"
-        style={{ 
-          background: 'var(--sidebar-bg)', 
-          borderColor: 'var(--sidebar-border)',
-          color: 'var(--sidebar-text-main)',
-        } as React.CSSProperties}
-      >
-        <div className="flex items-center gap-3">
-          {/* Status Filter Pills */}
-          <div className="flex items-center gap-1 bg-surface-hover/50 p-1 rounded-lg border border-border/50">
-            {['ALL', 'ACTIVE', 'DRAFT', 'PAUSED'].map((st) => (
-              <button
-                key={st}
-                onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1 rounded-[6px] text-[11px] font-bold transition-all ${
-                  statusFilter === st ? 'bg-primary text-white shadow-sm' : 'text-text-muted hover:text-text-main'
-                }`}
-              >
-                {st === 'ALL' ? 'All Automations' : st.charAt(0) + st.slice(1).toLowerCase()}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Counter & Pagination */}
-        <div className="flex items-center gap-5">
-          <span className="text-[13px] font-medium text-text-muted">
-            {processedAutomations.length} Automations
-          </span>
-          <span className="text-[12px] text-text-muted">Showing all</span>
-        </div>
+                      <Button
+                        title={a.triggerConfig?.stopOnReply === false ? 'Replies do not stop this automation. Click to stop on reply.' : 'A reply exits this automation. Click to keep it running after replies.'}
+                        onClick={() => stopOnReplyMutation.mutate({ automation: a, stopOnReply: a.triggerConfig?.stopOnReply === false })}>
+                        Stop on reply: {a.triggerConfig?.stopOnReply === false ? 'Off' : 'On'}
+                      </Button>
+                      <Button iconOnly aria-label="Edit workflow" title="Edit workflow canvas" icon={<Edit2 className="w-4 h-4" aria-hidden />}
+                        onClick={() => navigate(`/email-marketing/automations/${a.id}`)} />
+                      <Button iconOnly aria-label="Delete automation" title="Delete automation" icon={<Trash2 className="w-4 h-4" aria-hidden />}
+                        onClick={() => deleteMutation.mutate(a.id)} />
+                    </span>) },
+                ]}
+              />
+            )}
+          </>
+        )}
       </div>
 
       {enrollmentsTarget && (
@@ -486,7 +245,7 @@ export default function AutomationsList() {
       {/* Slice 1c: manual enrollment modal */}
       {enrollTarget && (
         <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4" onClick={() => setEnrollTarget(null)}>
-          <div className="absolute inset-0 bg-black/60" />
+          <div className="absolute inset-0 bg-[var(--ds-overlay)]" />
           <div
             className="relative w-full max-w-md rounded-xl border border-border bg-surface shadow-2xl p-5"
             onClick={e => e.stopPropagation()}
@@ -498,20 +257,9 @@ export default function AutomationsList() {
                   {enrollTarget.name} — the contact enters the automation now.
                 </p>
               </div>
-              <button onClick={() => setEnrollTarget(null)} className="p-1 text-text-muted hover:text-text-main rounded-[6px]" title="Close">
-                <X className="w-4 h-4" />
-              </button>
+              <Button iconOnly aria-label="Close" title="Close" onClick={() => setEnrollTarget(null)} icon={<X className="w-4 h-4" aria-hidden />} />
             </div>
-            <div className="relative mt-4">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-              <input
-                autoFocus
-                value={enrollSearch}
-                onChange={e => setEnrollSearch(e.target.value)}
-                placeholder="Search contacts by name or email…"
-                className="w-full pl-9 pr-3 py-2 rounded-lg border border-border bg-surface-hover text-[13px] text-text-main placeholder:text-text-muted outline-none focus:border-primary"
-              />
-            </div>
+            <div className="mt-4"><SearchInput value={enrollSearch} onChange={setEnrollSearch} placeholder="Search contacts by name or email" className="w-full" /></div>
             <div className="mt-3 max-h-64 overflow-y-auto">
               {enrollSearching ? (
                 <p className="text-[13px] text-text-muted py-3 text-center">Searching…</p>
@@ -519,23 +267,23 @@ export default function AutomationsList() {
                 <p className="text-[13px] text-text-muted py-3 text-center">No contacts found.</p>
               ) : (
                 enrollResults.map((c: any) => (
-                  <button
+                  <Button
                     key={c.id}
                     disabled={enrollMutation.isPending}
                     onClick={() => enrollMutation.mutate({ automationId: enrollTarget.id, contactId: c.id })}
-                    className="w-full text-left px-3 py-2 rounded-lg hover:bg-surface-hover transition-colors disabled:opacity-50"
+                    className="w-full justify-start whitespace-normal h-auto min-h-[var(--ds-control-h)] px-3 py-2"
                   >
                     <span className="block text-[13px] font-medium text-text-main">
                       {c.firstName} {c.lastName}
                     </span>
                     <span className="block text-[12px] text-text-muted">{c.email ?? c.phone ?? 'No contact details'}</span>
-                  </button>
+                  </Button>
                 ))
               )}
             </div>
           </div>
         </div>
       )}
-    </div>
+    </PageFrame>
   );
 }

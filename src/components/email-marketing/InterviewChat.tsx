@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button } from '../shared/Button';
 import InterviewThread from './InterviewThread';
 import { createWithAiCopy } from '../../lib/createWithAiCopy';
 import type { CampaignDraftState, InterviewPhase } from '../../lib/createWithAiApi';
@@ -126,18 +127,18 @@ export default function InterviewChat({
 
         {/* AI Error & Retry */}
         {aiError && (
-          <div className="max-w-3xl mx-auto w-full mt-6 p-4 rounded-[12px] bg-red-500/10 border border-red-500/30 space-y-2">
-            <p className="text-xs text-red-400 font-medium">{aiError}</p>
-            <button type="button" onClick={onRetry} className="btn-secondary text-xs" disabled={sending}>
+          <div className="max-w-3xl mx-auto w-full mt-6 p-4 rounded-[12px] bg-[var(--ds-danger-bg)] border border-transparent space-y-2">
+            <p className="text-xs text-[var(--ds-danger)] font-medium">{aiError}</p>
+            <Button type="button" onClick={onRetry} className="btn-secondary text-xs" disabled={sending}>
               {copy.retry}
-            </button>
+            </Button>
           </div>
         )}
       </div>
 
       {/* Bottom Console */}
       {!briefConfirmed && (
-        <div className={`${isBigChat ? 'p-5 lg:p-6' : 'p-4'} border-t border-[#2C2C2C] bg-[#1E1E1E] shrink-0 space-y-3`}>
+        <div className={`${isBigChat ? 'p-5 lg:p-6' : 'p-4'} border-t border-[var(--border)] bg-[var(--bg)] shrink-0 space-y-3`}>
           {/* Textarea Input Box */}
           <div className="space-y-2 max-w-3xl mx-auto w-full">
             {/* Starter chips (flow improvements, 2026-11-08): tap one to fill
@@ -145,14 +146,14 @@ export default function InterviewChat({
             {examples.length > 0 && !input.trim() && (
               <div className="flex flex-wrap gap-2" data-testid="example-chips">
                 {examples.map((ex) => (
-                  <button
+                  <Button
                     key={ex}
                     type="button"
                     onClick={() => onInputChange(ex)}
-                    className="px-3 py-1.5 rounded-full border border-[#343437] bg-[#242426] text-[12px] leading-snug text-[#ECECEC] hover:border-[#52677D] hover:bg-[#2D2D2E] transition-colors text-left"
+                    className="px-3 py-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-caption leading-snug text-[var(--text-main)] hover:border-[var(--text-muted)] hover:bg-[var(--surface-hover)] transition-colors text-left"
                   >
                     {ex}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
@@ -167,7 +168,7 @@ export default function InterviewChat({
                     : "Tell me about the campaign or email you want to send..."
                 }
                 rows={isBigChat ? 3 : 2}
-                className="flex-1 border border-[#343437] bg-[#242426] text-[#ECECEC] rounded-[12px] px-3.5 py-2.5 text-[14px] hover:border-[#52677D]/50 focus:outline-none focus:border-[#52677D] focus:ring-2 focus:ring-[#52677D]/20 transition-all placeholder:text-[#8A8A8D] resize-none"
+                className="flex-1 border border-[var(--border)] bg-[var(--surface)] text-[var(--text-main)] rounded-[12px] px-3.5 py-2.5 text-[14px] hover:border-[var(--text-muted)]/50 focus:outline-none focus:border-[var(--text-muted)] focus:ring-2 focus:ring-[#52677D]/20 transition-all placeholder:text-[var(--text-muted)] resize-none"
                 aria-label={
                   inBriefConfirm
                     ? 'Brief confirmation'
@@ -179,41 +180,41 @@ export default function InterviewChat({
                 }
               />
               {micSupported && (
-                <button
+                <Button
                   type="button"
                   onClick={onMic}
                   className="btn-secondary text-xs h-10 px-3 shrink-0"
                   title={copy.micHint}
                 >
                   {listening ? 'Listening…' : copy.micLabel}
-                </button>
+                </Button>
               )}
             </div>
 
             {/* Controls Bar */}
             <div className="flex items-center justify-between gap-2 pt-0.5">
               <div className="flex flex-wrap gap-2 items-center">
-                <button
+                <Button
                   type="button"
                   onClick={send}
                   className="btn-primary text-xs"
                   disabled={!input.trim() || sending}
                 >
                   {sending ? copy.sending : copy.send}
-                </button>
+                </Button>
                 {finishedPhases.length > 0 && (
-                  <button type="button" onClick={onBack} className="btn-secondary text-xs" disabled={sending}>
+                  <Button type="button" onClick={onBack} className="btn-secondary text-xs" disabled={sending}>
                     {copy.back}
-                  </button>
+                  </Button>
                 )}
                 {currentPhase && userAnswersInPhase >= 1 && (
-                  <button type="button" onClick={onEscapeHatch} className="btn-secondary text-xs" disabled={sending}>
+                  <Button type="button" onClick={onEscapeHatch} className="btn-secondary text-xs" disabled={sending}>
                     {copy.escapeHatch}
-                  </button>
+                  </Button>
                 )}
               </div>
 
-              <span className="text-[10px] text-[#8A8A8D] hidden sm:inline">
+              <span className="text-caption text-[var(--text-muted)] hidden sm:inline">
                 Enter ↵ to reply
               </span>
             </div>
@@ -223,13 +224,13 @@ export default function InterviewChat({
 
       {/* Brief Confirmed Banner */}
       {briefConfirmed && (
-        <div className="p-4 border-t border-[#2C2C2C] bg-[#1E1E1E] shrink-0 space-y-2">
+        <div className="p-4 border-t border-[var(--border)] bg-[var(--bg)] shrink-0 space-y-2">
           <div className="max-w-3xl mx-auto w-full space-y-2">
-            <p className="text-xs font-semibold text-[#ECECEC]">{copy.briefConfirmed}</p>
-            <p className="text-xs text-[#8A8A8D]">{createWithAiCopy.flow.comingNext}</p>
+            <p className="text-xs font-semibold text-[var(--text-main)]">{copy.briefConfirmed}</p>
+            <p className="text-xs text-[var(--text-muted)]">{createWithAiCopy.flow.comingNext}</p>
             <div
               onClick={onStartNew}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#242426] hover:bg-[#2D2D2E] border border-[#343437] rounded-lg text-xs font-semibold text-[#ECECEC] cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] rounded-lg text-xs font-semibold text-[var(--text-main)] cursor-pointer transition-colors"
             >
               <span>{createWithAiCopy.flow.startNew}</span>
             </div>

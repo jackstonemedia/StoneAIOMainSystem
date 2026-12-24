@@ -333,7 +333,7 @@ function AppRoutes({ withAuth = false }: { withAuth?: boolean }) {
               <Route path="landing-pages/:id" element={FEATURES.landingFunnels ? <ErrorBoundary><LandingPageBuilder /></ErrorBoundary> : <Navigate to="/email-marketing" replace />} />
               <Route path="funnels" element={FEATURES.landingFunnels ? <ErrorBoundary><FunnelsList /></ErrorBoundary> : <Navigate to="/email-marketing" replace />} />
               <Route path="funnels/:id" element={FEATURES.landingFunnels ? <ErrorBoundary><FunnelBuilder /></ErrorBoundary> : <Navigate to="/email-marketing" replace />} />
-              <Route path="suppression" element={<ErrorBoundary><ListsAndSegments /></ErrorBoundary>} />
+              <Route path="suppression" element={<Navigate to="/email-marketing/audience?tab=suppression" replace />} />
               <Route path="analytics" element={<ErrorBoundary><CampaignAnalytics /></ErrorBoundary>} />
               <Route path="profile" element={<ErrorBoundary><BusinessProfilePage /></ErrorBoundary>} />
               <Route path="create-with-ai" element={<ErrorBoundary><CreateWithAIPage /></ErrorBoundary>} />

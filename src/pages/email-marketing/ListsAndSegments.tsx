@@ -8,15 +8,19 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { apiClient } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
-import { HeaderPortal } from '../../components/layout/HeaderPortal';
+import { PageFrame } from '../../components/shared/PageFrame';
+import { Button } from '../../components/shared/Button';
+import { DataTable } from '../../components/shared/DataTable';
+import { SearchInput, TextField, HiddenFileInput } from '../../components/shared/fields';
+import { EmptyState, Tag } from '../../components/shared/panels';
 import Pagination from '../../components/ui/Pagination';
 import { paginate, totalPagesFor } from '../../lib/pagination';
 
 const PAGE_SIZE = 20;
-import { Plus, Trash2, X, Check, Shield, Filter, Loader2, AlertCircle, List, Search, Sparkles, RefreshCw, Send, Globe, Copy, CheckCircle2, Clock } from 'lucide-react';
+import { Plus, Trash2, X, Check, Shield, Loader2, RefreshCw, Send, Globe, Copy } from 'lucide-react';
 
 const api = {
   getLists: () => apiClient.get('/email-marketing/lists').then(r => r.data),
@@ -45,7 +49,7 @@ const api = {
   deleteDomain: (id: string) => apiClient.delete(`/email-marketing/domains/${id}`),
 };
 
-type Tab = 'lists' | 'smart-lists' | 'segments' | 'suppression' | 'domains';
+type Tab = 'lists' | 'saved' | 'suppression' | 'domains';
 
 export default function ListsAndSegments() {
   const qc = useQueryClient();
@@ -53,33 +57,18 @@ export default function ListsAndSegments() {
   const { toast } = useToast();
 
   const location = useLocation();
-  // The route drives the tab: /suppression opens the Suppression tab,
-  // /audience opens the lists. (Fixed 2026-11-07: both routes rendered this
-  // component with the tab defaulting to 'smart-lists', so /suppression
-  // showed the Audience list — the route did nothing.)
-  const [tab, setTab] = useState<Tab>(
-    location.pathname.endsWith('/suppression') ? 'suppression' : 'smart-lists',
-  );
-  useEffect(() => {
-    setTab(location.pathname.endsWith('/suppression') ? 'suppression' : 'smart-lists');
-  }, [location.pathname]);
-  const handleTabClick = (key: Tab) => {
-    setTab(key);
-    if (key === 'suppression' && !location.pathname.endsWith('/suppression')) {
-      navigate('/email-marketing/suppression');
-    } else if (key !== 'suppression' && location.pathname.endsWith('/suppression')) {
-      navigate('/email-marketing/audience');
-    }
-  };
+  const [searchParams] = useSearchParams();
+  // Suppression is a tab inside Audience (no sidebar page). Legacy
+  // /suppression redirects to ?tab=suppression.
+  const initialTab: Tab = searchParams.get('tab') === 'suppression' || location.pathname.endsWith('/suppression') ? 'suppression' : 'lists';
+  const [tab, setTab] = useState<Tab>(initialTab);
+  useEffect(() => { if (searchParams.get('tab') === 'suppression') setTab('suppression'); }, [searchParams]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedListId, setSelectedListId] = useState<string | null>(null);
-  const [membersPage, setMembersPage] = useState(1);
   const [showNewListModal, setShowNewListModal] = useState(false);
   const [newListName, setNewListName] = useState('');
   const [importListId, setImportListId] = useState<string | null>(null);
   const [suppressEmail, setSuppressEmail] = useState('');
   const [syncingId, setSyncingId] = useState<string | null>(null);
-  const [viewingSmartList, setViewingSmartList] = useState<{ id: string; name: string } | null>(null);
   const [showNewDomainModal, setShowNewDomainModal] = useState(false);
   const [newDomainName, setNewDomainName] = useState('');
   const [viewingDomainDns, setViewingDomainDns] = useState<any | null>(null);
@@ -169,7 +158,6 @@ export default function ListsAndSegments() {
     mutationFn: api.deleteList,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['email-marketing', 'lists'] });
-      if (selectedListId) setSelectedListId(null);
       toast('success', 'List Deleted');
     },
   });
@@ -181,6 +169,33 @@ export default function ListsAndSegments() {
       toast('success', 'Segment Deleted');
     },
   });
+
+  const importMutation = useMutation({
+    mutationFn: ({ listId, rows }: { listId: string; rows: any[] }) => api.importCsv(listId, rows),
+    onSuccess: (data: any) => {
+      qc.invalidateQueries({ queryKey: ['email-marketing', 'lists'] });
+      toast('success', 'Import complete', data?.imported != null ? `${data.imported} contacts added to the list.` : 'Contacts added to the list.');
+      setImportListId(null);
+    },
+    onError: (err: any) => toast('error', 'Import failed', err?.response?.data?.error || err?.message || 'Could not import that file.'),
+  });
+  const handleImportFile = async (file: File) => {
+    if (!importListId) return;
+    const text = await file.text();
+    const lines = text.split(/\r?\n/).filter((l) => l.trim());
+    const header = (lines[0] || '').toLowerCase();
+    const hasHeader = header.includes('email');
+    const cols = hasHeader ? header.split(',').map((c) => c.trim()) : ['email'];
+    const rows = (hasHeader ? lines.slice(1) : lines).map((line) => {
+      const parts = line.split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+      const row: any = {};
+      cols.forEach((c, i) => { if (parts[i]) row[c] = parts[i]; });
+      if (!row.email) { const found = parts.find((x) => x.includes('@')); if (found) row.email = found; }
+      return row;
+    }).filter((r) => r.email);
+    if (rows.length === 0) { toast('error', 'No emails found', 'That file has no email addresses we can read.'); return; }
+    importMutation.mutate({ listId: importListId, rows });
+  };
 
   const addSuppressionMutation = useMutation({
     mutationFn: () => api.addSuppression(suppressEmail, 'Manual addition'),
@@ -215,386 +230,151 @@ export default function ListsAndSegments() {
   const q = searchQuery.trim().toLowerCase();
   const byName = (rows: any[], key = 'name') =>
     q ? rows.filter(r => String(r?.[key] ?? '').toLowerCase().includes(q)) : rows;
-  const pagedSmartLists = paginate(byName(smartLists), page, PAGE_SIZE);
+  const savedAudiences = [
+    ...smartLists.map((sl: any) => ({ ...sl, kind: 'smart' as const, kindLabel: 'Saved audience' })),
+    ...segments.map((seg: any) => ({ ...seg, kind: 'segment' as const, kindLabel: 'Saved audience' })),
+  ];
+  const pagedSaved = paginate(byName(savedAudiences), page, PAGE_SIZE);
   const pagedLists = paginate(byName(lists), page, PAGE_SIZE);
-  const pagedSegments = paginate(byName(segments), page, PAGE_SIZE);
   const pagedDomains = paginate(byName(domains, 'domain'), page, PAGE_SIZE);
   const suppressionTotal = suppression?.total ?? 0;
-  const footer = tab === 'smart-lists' ? { ...pagedSmartLists, noun: 'Smart Lists' }
+  const footer = tab === 'saved' ? { ...pagedSaved, noun: 'Saved audiences' }
     : tab === 'lists' ? { ...pagedLists, noun: 'Lists' }
-    : tab === 'segments' ? { ...pagedSegments, noun: 'Segments' }
     : tab === 'domains' ? { ...pagedDomains, noun: 'Domains' }
-    : {
-        page,
-        totalPages: totalPagesFor(suppressionTotal, PAGE_SIZE),
-        totalItems: suppressionTotal,
+    : { page, totalPages: totalPagesFor(suppressionTotal, PAGE_SIZE), totalItems: suppressionTotal,
         from: suppressionTotal === 0 ? 0 : (page - 1) * PAGE_SIZE + 1,
-        to: Math.min(page * PAGE_SIZE, suppressionTotal),
-        noun: 'Suppressed addresses',
-      };
+        to: Math.min(page * PAGE_SIZE, suppressionTotal), noun: 'Suppressed addresses' };
 
+  const rows: any[] = tab === 'lists' ? pagedLists.rows
+    : tab === 'saved' ? pagedSaved.rows
+    : tab === 'domains' ? pagedDomains.rows
+    : (suppression?.entries || []);
   return (
-    <div className="flex flex-col h-full w-full relative overflow-hidden z-0 bg-bg text-text-main min-h-screen">
-      {/* Full-tab frosted glass backdrop */}
-
-      {/* Header Portal for Top Controls */}
-      <HeaderPortal>
-        <div className="flex items-center gap-3">
-          <div className="relative shadow-sm rounded-full flex items-center mr-2">
-            <Search className="w-4 h-4 absolute left-3 text-text-muted" />
-            <input 
-              type="text" 
-              placeholder="Search Audience..." 
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 pr-4 py-1.5 w-[200px] border border-border bg-surface-hover text-text-main rounded-full text-[13px] hover:border-primary/50 focus:outline-none focus:border-primary transition-all placeholder:text-text-muted"
-            />
+    <PageFrame
+      tabs={[
+        { id: 'lists', label: `Lists (${lists.length})` },
+        { id: 'saved', label: `Saved audiences (${smartLists.length + segments.length})` },
+        { id: 'suppression', label: `Suppression (${suppression?.total ?? 0})` },
+      ]}
+      activeTab={tab === 'domains' ? 'lists' : tab}
+      onTabChange={(id) => setTab(id as Tab)}
+      count={tab === 'domains' ? `${domains.length} sending domains` : `${footer.totalItems} ${footer.noun.toLowerCase()}`}
+      search={<SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search audience" className="w-36 sm:w-52" />}
+      mainAction={tab === 'domains'
+        ? <Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => setShowNewDomainModal(true)}>Add domain</Button>
+        : <Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => setShowNewListModal(true)}>New list</Button>}
+      menuGroups={[{ label: 'Setup', items: [
+        { id: 'domains', label: 'Sending domains', checked: tab === 'domains', onSelect: () => setTab('domains') },
+        { id: 'smart-lists', label: 'Manage saved audiences in CRM', onSelect: () => navigate('/crm/smart-lists') },
+      ]}]}
+    >
+      <div className="flex-1 overflow-auto min-h-0 flex flex-col">
+        {tab === 'suppression' && (
+          <div className="flex items-center gap-2 px-4 py-3 border-b border-[var(--border)] flex-wrap">
+            <TextField value={suppressEmail} onChange={(e) => setSuppressEmail(e.target.value)}
+              placeholder="Email address to suppress" aria-label="Email address to suppress" className="max-w-xs" />
+            <Button disabled={!suppressEmail.includes('@') || addSuppressionMutation.isPending}
+              onClick={() => addSuppressionMutation.mutate()}>Suppress address</Button>
+            <span className="text-caption text-[var(--text-muted)]">Suppressed addresses never receive campaigns.</span>
           </div>
-          
-          {tab === 'domains' ? (
-            <button 
-              onClick={() => setShowNewDomainModal(true)} 
-              className="btn-secondary"
-            >
-              <Plus className="w-4 h-4" /> Add Domain
-            </button>
-          ) : (
-            <button 
-              onClick={() => setShowNewListModal(true)} 
-              className="btn-secondary"
-            >
-              <Plus className="w-4 h-4" /> New List
-            </button>
-          )}
-        </div>
-      </HeaderPortal>
-
-      {/* Audience Sub-Tabs & Controls */}
-      <div className="px-6 pt-5 pb-1 space-y-4 relative z-10">
-        <div className="flex items-center justify-between gap-3 pt-1 flex-wrap">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            {[
-              { key: 'smart-lists', label: 'CRM Smart Lists', icon: Sparkles, count: smartLists.length },
-              { key: 'lists', label: 'Email Lists', icon: List, count: lists.length },
-              { key: 'segments', label: 'Dynamic Segments', icon: Filter, count: segments.length },
-              { key: 'suppression', label: 'Suppression List', icon: Shield, count: suppression?.total ?? 0 },
-              { key: 'domains', label: 'Sending Domains', icon: Globe, count: domains.length },
-            ].map(t => {
-              const Icon = t.icon;
-              const isSelected = tab === t.key;
-              return (
-                <button
-                  key={t.key}
-                  onClick={() => handleTabClick(t.key as Tab)}
-                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-                    isSelected
-                      ? 'bg-primary text-white shadow-interactive font-bold'
-                      : 'bg-surface/60 border border-border/50 text-text-muted hover:text-text-main hover:bg-surface-hover'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{t.label}</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                    isSelected ? 'bg-white/20 text-white' : 'bg-surface border border-border/60 text-text-muted'
-                  }`}>
-                    {t.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="text-xs text-text-muted font-medium">
-            Manage your audience targeting and compliance
-          </div>
-        </div>
+        )}
+        {rows.length === 0 ? (
+          <EmptyState
+            title={searchQuery.trim() ? 'Nothing matches your search' : tab === 'suppression' ? 'No suppressed addresses' : tab === 'domains' ? 'No sending domains' : 'Nothing here yet'}
+            description={tab === 'lists' && !searchQuery.trim() ? 'Create a list, then import contacts into it.' : undefined}
+            action={tab === 'lists' && !searchQuery.trim()
+              ? <Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => setShowNewListModal(true)}>New list</Button> : undefined}
+          />
+        ) : (
+          <DataTable
+            ariaLabel="Audience"
+            rows={rows}
+            rowKey={(r: any) => r.id || r.email}
+            footer={footer.totalPages > 1 ? (
+              <div className="flex items-center justify-between px-4 py-3">
+                <span className="text-caption text-[var(--text-muted)]">Showing {footer.from}–{footer.to} of {footer.totalItems} {footer.noun.toLowerCase()}</span>
+                <Pagination page={footer.page} totalPages={footer.totalPages} onPageChange={setPage} label="Audience pages" />
+              </div>
+            ) : undefined}
+            columns={[
+              { key: 'name', label: tab === 'suppression' ? 'Email' : tab === 'domains' ? 'Domain' : 'Name',
+                render: (r: any) => <span className="font-medium">{tab === 'domains' ? r.domain : tab === 'suppression' ? r.email : r.name}</span> },
+              { key: 'type', label: tab === 'suppression' ? 'Reason' : 'Type', hideBelow: 'md', render: (r: any) => (
+                tab === 'lists' ? <Tag>List</Tag>
+                : tab === 'saved' ? <Tag>{r.kind === 'smart' ? 'Smart list' : 'Segment'}</Tag>
+                : tab === 'suppression' ? <span className="text-[var(--text-muted)]">{r.reason || 'Suppressed'}</span>
+                : <Tag>{r.status === 'VERIFIED' ? 'Verified' : r.status === 'FAILED' ? 'Failed' : 'Pending verification'}</Tag>) },
+              { key: 'count', label: tab === 'domains' ? 'DNS records' : tab === 'suppression' ? 'Status' : 'Contacts', hideBelow: 'sm',
+                render: (r: any) => <span className="tabular-nums">{
+                  tab === 'lists' ? `${(r._count?.subscribers ?? r._count?.members ?? r.memberCount ?? 0).toLocaleString()} members`
+                  : tab === 'saved' ? (r.kind === 'segment' ? 'Dynamic' : `${(r._count?.contacts ?? r.contactCount ?? 0).toLocaleString()} contacts`)
+                  : tab === 'domains' ? `${(Array.isArray(r.dnsRecords) ? r.dnsRecords.length : 0)} records`
+                  : 'Suppressed'}</span> },
+              { key: 'updated', label: 'Updated', hideBelow: 'lg',
+                render: (r: any) => <span className="text-caption text-[var(--text-muted)]">{r.updatedAt || r.createdAt ? new Date(r.updatedAt || r.createdAt).toLocaleDateString() : '—'}</span> },
+              { key: 'actions', label: 'Actions', align: 'right', render: (r: any) => (
+                <span className="flex items-center justify-end gap-1.5 flex-wrap" onClick={(e) => e.stopPropagation()}>
+                  {tab === 'saved' && r.kind === 'smart' && (<>
+                    <Button icon={<RefreshCw className={`w-3.5 h-3.5 ${syncingId === r.id ? 'animate-spin' : ''}`} aria-hidden />}
+                      disabled={syncingId === r.id} onClick={() => handleSyncSmartList(r)}>Sync</Button>
+                    <Button icon={<Send className="w-3.5 h-3.5" aria-hidden />}
+                      onClick={() => navigate(`/email-marketing/campaigns/new?smartListId=${r.id}`)}>Send campaign</Button>
+                  </>)}
+                  {tab === 'saved' && r.kind === 'segment' && (<>
+                    <Button icon={<Send className="w-3.5 h-3.5" aria-hidden />}
+                      onClick={() => navigate(`/email-marketing/campaigns/new?segmentId=${r.id}`)}>Send campaign</Button>
+                    <Button iconOnly aria-label="Delete segment" title="Delete segment" icon={<Trash2 className="w-4 h-4" aria-hidden />}
+                      onClick={() => deleteSegmentMutation.mutate(r.id)} />
+                  </>)}
+                  {tab === 'lists' && (<>
+                    <Button onClick={() => { setImportListId(r.id); document.getElementById('audience-import-csv')?.click(); }}>Import CSV</Button>
+                    <Button icon={<Send className="w-3.5 h-3.5" aria-hidden />}
+                      onClick={() => navigate(`/email-marketing/campaigns/new?listId=${r.id}`)}>Send campaign</Button>
+                    <Button iconOnly aria-label="Delete list" title="Delete list" icon={<Trash2 className="w-4 h-4" aria-hidden />}
+                      onClick={() => deleteListMutation.mutate(r.id)} />
+                  </>)}
+                  {tab === 'suppression' && (
+                    <Button onClick={() => removeSuppressionMutation.mutate(r.email)}>Remove</Button>
+                  )}
+                  {tab === 'domains' && (<>
+                    <Button icon={<Copy className="w-3.5 h-3.5" aria-hidden />} onClick={() => setViewingDomainDns(r)}>DNS records</Button>
+                    <Button icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden />} disabled={verifyDomainMutation.isPending}
+                      onClick={() => verifyDomainMutation.mutate(r.id)}>Check DNS</Button>
+                    <Button iconOnly aria-label="Delete domain" title="Delete domain" icon={<Trash2 className="w-4 h-4" aria-hidden />}
+                      onClick={() => deleteDomainMutation.mutate(r.id)} />
+                  </>)}
+                </span>) },
+            ]}
+          />
+        )}
       </div>
-
-      {/* Content Container — matches Campaigns section 1:1 */}
-      <div className="flex-1 overflow-auto w-full bg-bg relative z-10 flex flex-col">
-        <table className="w-full text-left">
-          <thead className="sticky top-0 z-10 border-b border-border/50 bg-surface/80 backdrop-blur-md shadow-sm">
-            <tr>
-              <th className="w-12 p-3 text-center">
-                <span className="w-4 h-4 border border-border bg-bg rounded flex items-center justify-center text-text-muted text-[10px] font-bold">
-                  #
-                </span>
-              </th>
-              <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted">
-                Audience Name
-              </th>
-              <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted">
-                Type / Details
-              </th>
-              <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted">
-                Member Count
-              </th>
-              <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted">
-                Last Updated
-              </th>
-              <th className="p-3 text-[13px] font-semibold whitespace-nowrap text-text-muted text-right">
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {footer.totalItems === 0 && (
-              <tr>
-                <td colSpan={6} className="p-10 text-center text-[13px] text-text-muted">
-                  {searchQuery.trim() ? 'Nothing matches your search.' : 'Nothing here yet.'}
-                </td>
-              </tr>
-            )}
-            {/* ── CRM Smart Lists Tab ── */}
-            {tab === 'smart-lists' && pagedSmartLists.rows.map((sl: any, idx: number) => (
-              <tr 
-                key={sl.id}
-                className="border-b border-border/50 transition-colors cursor-pointer bg-black/5 hover:bg-black/10"
-                onClick={() => setViewingSmartList({ id: sl.id, name: sl.name })}
-              >
-                <td className="p-3 text-center text-[12px] font-medium text-text-muted opacity-60">
-                  {footer.from + idx}
-                </td>
-                <td className="p-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold text-primary shadow-sm shrink-0 bg-primary/20 border border-primary/30">
-                      <Sparkles className="w-3.5 h-3.5" />
-                    </div>
-                    <span className="text-[13px] font-medium text-text-main hover:underline">
-                      {sl.name}
-                    </span>
-                  </div>
-                </td>
-                <td className="p-3 text-[13px] text-text-muted">
-                  CRM Smart List Sync
-                </td>
-                <td className="p-3 text-[13px] font-semibold text-primary">
-                  {(sl._count?.contacts ?? 0).toLocaleString()} contacts
-                </td>
-                <td className="p-3 text-[11px] text-text-muted opacity-60">
-                  {sl.updatedAt ? new Date(sl.updatedAt).toLocaleDateString() : 'Auto-synced'}
-                </td>
-                <td className="p-3 text-right">
-                  <div className="flex items-center justify-end gap-2" onClick={e => e.stopPropagation()}>
-                    <button
-                      onClick={() => handleSyncSmartList(sl)}
-                      disabled={syncingId === sl.id}
-                      className="px-2.5 py-1 bg-primary text-white hover:bg-primary-hover rounded-[6px] text-[11px] font-semibold flex items-center gap-1 shadow-sm"
-                    >
-                      <RefreshCw className={`w-3 h-3 ${syncingId === sl.id ? 'animate-spin' : ''}`} /> Sync
-                    </button>
-                    <button
-                      onClick={() => navigate(`/email-marketing/campaigns/new?smartListId=${sl.id}`)}
-                      className="px-2.5 py-1 border border-border bg-surface-hover hover:bg-surface text-text-main rounded-[6px] text-[11px] font-semibold flex items-center gap-1 shadow-sm"
-                    >
-                      <Send className="w-3 h-3 text-primary" /> Send Campaign
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-
-            {/* ── Workspace Lists Tab ── */}
-            {tab === 'lists' && pagedLists.rows.map((l: any, idx: number) => (
-              <tr 
-                key={l.id}
-                className="border-b border-border/50 transition-colors cursor-pointer bg-black/5 hover:bg-black/10"
-              >
-                <td className="p-3 text-center text-[12px] font-medium text-text-muted opacity-60">
-                  {footer.from + idx}
-                </td>
-                <td className="p-3 font-semibold text-text-main">{l.name}</td>
-                <td className="p-3 text-[13px] text-text-muted">Static List</td>
-                <td className="p-3 text-[13px] font-semibold text-primary">{l._count?.subscribers ?? 0} members</td>
-                <td className="p-3 text-[11px] text-text-muted opacity-60">{new Date(l.updatedAt).toLocaleDateString()}</td>
-                <td className="p-3 text-right">
-                  <div className="flex items-center justify-end gap-2" onClick={e => e.stopPropagation()}>
-                    <button
-                      onClick={() => setImportListId(l.id)}
-                      className="px-2.5 py-1 border border-border bg-surface-hover text-text-main rounded-[6px] text-[11px] font-semibold"
-                    >
-                      Import CSV
-                    </button>
-                    <button
-                      onClick={() => deleteListMutation.mutate(l.id)}
-                      className="p-1 text-text-muted hover:text-red-400 rounded-[6px]"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-
-            {/* ── Dynamic Segments Tab ── */}
-            {tab === 'segments' && pagedSegments.rows.map((seg: any, idx: number) => (
-              <tr key={seg.id} className="border-b border-border/50 text-[13px]">
-                <td className="p-3 text-center text-text-muted opacity-60">{footer.from + idx}</td>
-                <td className="p-3 font-semibold text-text-main">{seg.name}</td>
-                <td className="p-3 text-text-muted">Dynamic Filter Rules</td>
-                <td className="p-3 font-semibold text-text-main">Dynamic</td>
-                <td className="p-3 text-[11px] text-text-muted opacity-60">{new Date(seg.updatedAt).toLocaleDateString()}</td>
-                <td className="p-3 text-right">
-                  <button
-                    onClick={() => deleteSegmentMutation.mutate(seg.id)}
-                    className="p-1 text-text-muted hover:text-red-400 rounded-[6px]"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </td>
-              </tr>
-            ))}
-
-            {/* ── Suppression Tab ── */}
-            {tab === 'suppression' && (suppression?.entries || []).map((entry: any, idx: number) => (
-              <tr key={entry.id} className="border-b border-border/50 text-[13px]">
-                <td className="p-3 text-center text-text-muted opacity-60">{footer.from + idx}</td>
-                <td className="p-3 font-semibold text-text-main flex items-center gap-2">
-                  <Shield className="w-3.5 h-3.5 text-red-400" /> {entry.email}
-                </td>
-                <td className="p-3 text-text-muted">{entry.reason}</td>
-                <td className="p-3 font-semibold text-red-400">Suppressed</td>
-                <td className="p-3 text-[11px] text-text-muted opacity-60">{new Date(entry.createdAt).toLocaleDateString()}</td>
-                <td className="p-3 text-right">
-                  <button
-                    onClick={() => removeSuppressionMutation.mutate(entry.email)}
-                    className="px-2 py-1 bg-surface-hover text-text-muted hover:text-text-main rounded text-xs"
-                  >
-                    Remove
-                  </button>
-                </td>
-              </tr>
-            ))}
-
-            {/* ── Domains Tab ── */}
-            {tab === 'domains' && pagedDomains.rows.map((d: any, idx: number) => {
-              const isVerified = d.status === 'VERIFIED';
-              const isFailed = d.status === 'FAILED';
-              const records = Array.isArray(d.dnsRecords) ? d.dnsRecords : [];
-              return (
-                <tr key={d.id} className="border-b border-border/50 text-[13px] hover:bg-surface-hover/30 transition-colors">
-                  <td className="p-3 text-center text-text-muted opacity-60">{footer.from + idx}</td>
-                  <td className="p-3 font-semibold text-text-main flex items-center gap-2">
-                    <Globe className="w-4 h-4 text-primary shrink-0" />
-                    <span>{d.domain}</span>
-                  </td>
-                  <td className="p-3 text-text-muted">
-                    <button
-                      onClick={() => setViewingDomainDns(d)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-surface-hover text-text-main hover:bg-primary/10 hover:text-primary transition-colors border border-border/60"
-                    >
-                      <Copy className="w-3 h-3" />
-                      <span>{records.length} DNS Records</span>
-                    </button>
-                  </td>
-                  <td className="p-3">
-                    {isVerified ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                        <CheckCircle2 className="w-3 h-3" /> Verified
-                      </span>
-                    ) : isFailed ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-500/10 text-red-400 border border-red-500/20">
-                        <AlertCircle className="w-3 h-3" /> Failed
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                        <Clock className="w-3 h-3" /> Pending Verification
-                      </span>
-                    )}
-                  </td>
-                  <td className="p-3 text-[11px] text-text-muted opacity-60">
-                    {d.verifiedAt ? `Verified ${new Date(d.verifiedAt).toLocaleDateString()}` : new Date(d.createdAt).toLocaleDateString()}
-                  </td>
-                  <td className="p-3 text-right">
-                    <div className="flex items-center justify-end gap-1.5">
-                      <button
-                        onClick={() => verifyDomainMutation.mutate(d.id)}
-                        disabled={verifyDomainMutation.isPending}
-                        title="Check DNS Verification"
-                        className="px-2.5 py-1 bg-primary/10 hover:bg-primary/20 text-primary rounded-md text-xs font-semibold flex items-center gap-1 transition-colors border border-primary/20"
-                      >
-                        {verifyDomainMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-                        <span>Check DNS</span>
-                      </button>
-                      <button
-                        onClick={() => deleteDomainMutation.mutate(d.id)}
-                        className="p-1.5 text-text-muted hover:text-red-400 rounded-md transition-colors"
-                        title="Delete Domain"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Footer Controls & Paginator */}
-      <div 
-        className="pr-8 pl-8 py-4 border-t flex items-center justify-between text-[13px] shrink-0 z-10 sticky bottom-0 shadow-[0_-4px_16px_rgba(0,0,0,0.1)]"
-        style={{ 
-          background: 'var(--sidebar-bg)', 
-          borderColor: 'var(--sidebar-border)',
-          color: 'var(--sidebar-text-main)',
-        } as React.CSSProperties}
-      >
-        <div className="flex items-center gap-3">
-          {/* Audience Filter Pills */}
-          <div className="flex items-center gap-1 bg-surface-hover/50 p-1 rounded-lg border border-border/50">
-            {[
-              { id: 'smart-lists', label: `CRM Smart Lists (${smartLists.length})` },
-              { id: 'lists', label: `Workspace Lists (${lists.length})` },
-              { id: 'segments', label: `Segments (${segments.length})` },
-              { id: 'suppression', label: 'Suppression List' },
-              { id: 'domains', label: `Sending Domains (${domains.length})` },
-            ].map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id as any)}
-                className={`px-3 py-1 rounded-[6px] text-[11px] font-bold transition-all ${
-                  tab === t.id ? 'bg-primary text-white shadow-sm' : 'text-text-muted hover:text-text-main'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Pagination Counter */}
-        <div className="flex items-center gap-5">
-          <span className="text-[13px] font-medium text-text-muted">
-            {footer.totalItems === 0
-              ? `0 ${footer.noun}`
-              : `Showing ${footer.from}–${footer.to} of ${footer.totalItems} ${footer.noun}`}
-          </span>
-          <Pagination page={footer.page} totalPages={footer.totalPages} onPageChange={setPage} label="Audience pages" />
-        </div>
-      </div>
+      <HiddenFileInput
+        accept=".csv,text/csv"
+        aria-label="Import contacts CSV"
+        id="audience-import-csv"
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImportFile(f); e.target.value = ''; }}
+      />
 
       {/* Create List Modal */}
       {showNewListModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="bg-surface border border-border/60 rounded-2xl w-full max-w-md p-6 shadow-luxury space-y-4">
-            <h3 className="font-bold text-text-main text-base">Create New Contact List</h3>
-            <input
+        <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4">
+          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-panel)] w-full max-w-md p-6 space-y-4">
+            <h3 className="font-semibold text-text-main text-base">Create New Contact List</h3>
+            <TextField
               value={newListName}
               onChange={e => setNewListName(e.target.value)}
               placeholder="e.g. Q3 VIP Prospects"
-              className="w-full bg-surface border border-border/60 rounded-xl px-4 py-2 text-sm text-text-main focus:outline-none focus:border-primary"
+              className="w-full bg-surface border border-[var(--border)] rounded-xl px-4 py-2 text-sm text-text-main focus:outline-none focus:border-[var(--text-muted)]"
             />
             <div className="flex justify-end gap-3 pt-2">
-              <button onClick={() => setShowNewListModal(false)} className="btn-secondary">Cancel</button>
-              <button
+              <Button onClick={() => setShowNewListModal(false)} className="btn-secondary">Cancel</Button>
+              <Button
                 onClick={() => createListMutation.mutate()}
                 disabled={!newListName || createListMutation.isPending}
-                className="px-4 py-2 bg-primary text-white rounded-lg text-xs font-bold shadow-interactive"
+                className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-xs font-semibold"
               >
                 Create List
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -602,39 +382,39 @@ export default function ListsAndSegments() {
 
       {/* Create Sending Domain Modal */}
       {showNewDomainModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="bg-surface border border-border/60 rounded-2xl w-full max-w-md p-6 shadow-luxury space-y-4">
-            <div className="flex items-center justify-between border-b border-border/50 pb-3">
+        <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4">
+          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-panel)] w-full max-w-md p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
               <div className="flex items-center gap-2">
-                <Globe className="w-5 h-5 text-primary" />
-                <h3 className="font-bold text-text-main text-base">Add Sending Domain</h3>
+                <Globe className="w-5 h-5 text-[var(--text-main)]" />
+                <h3 className="font-semibold text-text-main text-base">Add Sending Domain</h3>
               </div>
-              <button onClick={() => setShowNewDomainModal(false)} className="text-text-muted hover:text-text-main">
+              <Button onClick={() => setShowNewDomainModal(false)} className="text-text-muted hover:text-text-main">
                 <X className="w-4 h-4" />
-              </button>
+              </Button>
             </div>
             <p className="text-xs text-text-muted leading-relaxed">
-              Connect your company domain (e.g. <span className="font-mono text-primary font-semibold">mybrand.com</span>) to send marketing emails with verified DKIM and SPF protection.
+              Connect your company domain (e.g. <span className="font-mono text-[var(--text-main)] font-semibold">mybrand.com</span>) to send marketing emails with verified DKIM and SPF protection.
             </p>
             <div>
-              <label className="block text-[11px] font-bold text-text-muted uppercase mb-1">Domain Name</label>
-              <input
+              <label className="block text-caption font-semibold text-text-muted uppercase mb-1">Domain Name</label>
+              <TextField
                 value={newDomainName}
                 onChange={e => setNewDomainName(e.target.value)}
                 placeholder="acme.com"
-                className="w-full bg-surface border border-border/60 rounded-xl px-4 py-2.5 text-sm text-text-main focus:outline-none focus:border-primary font-mono"
+                className="w-full bg-surface border border-[var(--border)] rounded-xl px-4 py-2.5 text-sm text-text-main focus:outline-none focus:border-[var(--text-muted)] font-mono"
               />
             </div>
             <div className="flex justify-end gap-3 pt-2">
-              <button onClick={() => setShowNewDomainModal(false)} className="btn-secondary">Cancel</button>
-              <button
+              <Button onClick={() => setShowNewDomainModal(false)} className="btn-secondary">Cancel</Button>
+              <Button
                 onClick={() => createDomainMutation.mutate()}
                 disabled={!newDomainName.trim() || createDomainMutation.isPending}
-                className="px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-lg text-xs font-bold shadow-interactive flex items-center gap-1.5 transition-all"
+                className="px-4 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all"
               >
                 {createDomainMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
                 Add Domain
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -642,24 +422,24 @@ export default function ListsAndSegments() {
 
       {/* View DNS Records Modal */}
       {viewingDomainDns && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="bg-surface border border-border/60 rounded-2xl w-full max-w-2xl p-6 shadow-luxury space-y-4 max-h-[85vh] flex flex-col">
-            <div className="flex items-center justify-between border-b border-border/50 pb-3 shrink-0">
+        <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4">
+          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-panel)] w-full max-w-2xl p-6 space-y-4 max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between border-b border-[var(--border)] pb-3 shrink-0">
               <div className="flex items-center gap-2">
-                <Globe className="w-5 h-5 text-primary" />
+                <Globe className="w-5 h-5 text-[var(--text-main)]" />
                 <div>
-                  <h3 className="font-bold text-text-main text-base flex items-center gap-2">
+                  <h3 className="font-semibold text-text-main text-base flex items-center gap-2">
                     <span>DNS Configuration for</span>
-                    <span className="font-mono text-primary">{viewingDomainDns.domain}</span>
+                    <span className="font-mono text-[var(--text-main)]">{viewingDomainDns.domain}</span>
                   </h3>
-                  <p className="text-[11px] text-text-muted">
+                  <p className="text-caption text-text-muted">
                     Add these DNS records at your DNS host (Cloudflare, GoDaddy, Route53, Namecheap) to verify domain ownership.
                   </p>
                 </div>
               </div>
-              <button onClick={() => setViewingDomainDns(null)} className="text-text-muted hover:text-text-main">
+              <Button onClick={() => setViewingDomainDns(null)} className="text-text-muted hover:text-text-main">
                 <X className="w-4 h-4" />
-              </button>
+              </Button>
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-3 pr-1">
@@ -670,29 +450,29 @@ export default function ListsAndSegments() {
                   const recordValue = rec.value || '';
                   const isCopied = copiedValue === `${i}-${recordValue}`;
                   return (
-                    <div key={i} className="bg-surface-hover/70 border border-border/60 rounded-xl p-3.5 space-y-2">
+                    <div key={i} className="bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl p-3.5 space-y-2">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
+                          <span className="px-2 py-0.5 rounded font-mono text-caption font-semibold bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent">
                             {recordType}
                           </span>
                           <span className="text-xs font-semibold text-text-main">{rec.record || 'DNS Record'}</span>
                         </div>
-                        <span className="text-[11px] text-text-muted capitalize">Status: {rec.status || 'pending'}</span>
+                        <span className="text-caption text-text-muted capitalize">Status: {rec.status || 'pending'}</span>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
-                        <div className="bg-bg/60 p-2 rounded-lg border border-border/40">
-                          <div className="text-[10px] uppercase font-bold text-text-muted mb-0.5">Host / Name</div>
-                          <div className="font-mono text-[11px] text-text-main truncate select-all">{recordName}</div>
+                        <div className="bg-bg/60 p-2 rounded-lg border border-[var(--border)]">
+                          <div className="text-caption uppercase font-semibold text-text-muted mb-0.5">Host / Name</div>
+                          <div className="font-mono text-caption text-text-main truncate select-all">{recordName}</div>
                         </div>
 
-                        <div className="bg-bg/60 p-2 rounded-lg border border-border/40 flex items-center justify-between gap-2">
+                        <div className="bg-bg/60 p-2 rounded-lg border border-[var(--border)] flex items-center justify-between gap-2">
                           <div className="min-w-0 flex-1">
-                            <div className="text-[10px] uppercase font-bold text-text-muted mb-0.5">Value / Target</div>
-                            <div className="font-mono text-[11px] text-text-main truncate select-all">{recordValue}</div>
+                            <div className="text-caption uppercase font-semibold text-text-muted mb-0.5">Value / Target</div>
+                            <div className="font-mono text-caption text-text-main truncate select-all">{recordValue}</div>
                           </div>
-                          <button
+                          <Button
                             type="button"
                             onClick={() => {
                               navigator.clipboard.writeText(recordValue);
@@ -702,8 +482,8 @@ export default function ListsAndSegments() {
                             className="p-1.5 hover:bg-surface rounded-md text-text-muted hover:text-text-main transition-colors shrink-0"
                             title="Copy Value"
                           >
-                            {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                          </button>
+                            {isCopied ? <Check className="w-3.5 h-3.5 text-[var(--ds-success)]" /> : <Copy className="w-3.5 h-3.5" />}
+                          </Button>
                         </div>
                       </div>
                     </div>
@@ -716,22 +496,22 @@ export default function ListsAndSegments() {
               )}
             </div>
 
-            <div className="flex items-center justify-between pt-3 border-t border-border/50 shrink-0">
-              <button
+            <div className="flex items-center justify-between pt-3 border-t border-[var(--border)] shrink-0">
+              <Button
                 onClick={() => verifyDomainMutation.mutate(viewingDomainDns.id)}
                 disabled={verifyDomainMutation.isPending}
-                className="px-4 py-2 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors"
+                className="px-4 py-2 bg-[var(--surface-hover)] hover:bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
               >
                 {verifyDomainMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
                 Check DNS Verification
-              </button>
-              <button onClick={() => setViewingDomainDns(null)} className="btn-secondary">
+              </Button>
+              <Button onClick={() => setViewingDomainDns(null)} className="btn-secondary">
                 Done
-              </button>
+              </Button>
             </div>
           </div>
         </div>
       )}
-    </div>
+    </PageFrame>
   );
 }

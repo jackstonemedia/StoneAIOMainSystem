@@ -10,6 +10,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { Button } from '../shared/Button';
 import {
   getReactionStatus,
   getPathSimulator,
@@ -63,9 +64,9 @@ export default function ReactionPaths({ draftId, emails }: { draftId: string; em
   const current = scenarios.find((s) => s.scenario === picked) || scenarios[0];
 
   return (
-    <div className="border border-border rounded-lg p-4 bg-surface/40 space-y-3">
+    <div className="border border-border rounded-lg p-4 bg-[var(--surface)] space-y-3">
       <p className="text-sm font-semibold text-text-main">Reaction paths (Phase 5)</p>
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      {error && <p className="text-sm text-[var(--ds-danger)]">{error}</p>}
       <ul className="space-y-1">
         {status.rules.map((r) => (
           <li key={r.id} className="text-sm text-text-main">
@@ -95,18 +96,18 @@ export default function ReactionPaths({ draftId, emails }: { draftId: string; em
           <p className="text-sm font-semibold text-text-main">Path simulator — see what happens for one contact</p>
           <div className="flex flex-wrap gap-2">
             {scenarios.map((s) => (
-              <button
+              <Button
                 key={s.scenario}
                 type="button"
                 onClick={() => setPicked(s.scenario)}
                 className={
                   picked === s.scenario
-                    ? 'px-3 py-1 rounded-full bg-primary text-white text-xs font-semibold'
+                    ? 'px-3 py-1 rounded-full bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs font-semibold'
                     : 'px-3 py-1 rounded-full bg-surface text-text-main text-xs'
                 }
               >
                 {SCENARIO_LABELS[s.scenario] || s.scenario}
-              </button>
+              </Button>
             ))}
           </div>
           <ol className="space-y-1">
@@ -124,9 +125,9 @@ export default function ReactionPaths({ draftId, emails }: { draftId: string; em
           </p>
         </div>
       )}
-      <button type="button" onClick={load} className="btn-secondary text-xs">
+      <Button type="button" onClick={load} className="btn-secondary text-xs">
         Refresh paths
-      </button>
+      </Button>
     </div>
   );
 }

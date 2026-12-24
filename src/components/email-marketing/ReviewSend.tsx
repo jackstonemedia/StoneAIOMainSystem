@@ -9,6 +9,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { Button } from '../shared/Button';
 import ReactionPaths from './ReactionPaths';
 import CampaignResults from './CampaignResults';
 import { createWithAiCopy } from '../../lib/createWithAiCopy';
@@ -201,7 +202,7 @@ export default function ReviewSend({
 
   return (
     <div className="space-y-4" data-testid="review-send">
-      <div className="border border-border rounded-lg p-3 bg-surface/40">
+      <div className="border border-border rounded-lg p-3 bg-[var(--surface)]">
         <p className="text-sm font-semibold text-text-main">{copy.opening}</p>
         <p className="text-sm text-text-muted mt-1">
           Subject: {email.subjectVariants[email.subjectSelected] ?? ''} · Preview: {email.previewText || '(none)'}
@@ -209,8 +210,8 @@ export default function ReviewSend({
       </div>
 
       {error && (
-        <div className="border border-red-500/50 rounded-lg p-3 bg-red-500/10">
-          <p className="text-sm text-red-400">{error}</p>
+        <div className="border border-transparent rounded-lg p-3 bg-[var(--ds-danger-bg)]">
+          <p className="text-sm text-[var(--ds-danger)]">{error}</p>
         </div>
       )}
 
@@ -227,18 +228,18 @@ export default function ReviewSend({
               Events: {Object.entries(campaignState.counts).map(([k, v]) => `${k} ${v}`).join(', ') || 'none yet'}
             </p>
             <div className="flex gap-2">
-              <button type="button" onClick={() => handleCampaignAction('pause')} className="btn-secondary text-xs" disabled={busy}>
+              <Button type="button" onClick={() => handleCampaignAction('pause')} className="btn-secondary text-xs" disabled={busy}>
                 {copy.pause}
-              </button>
-              <button type="button" onClick={() => handleCampaignAction('resume')} className="btn-secondary text-xs" disabled={busy}>
+              </Button>
+              <Button type="button" onClick={() => handleCampaignAction('resume')} className="btn-secondary text-xs" disabled={busy}>
                 {copy.resume}
-              </button>
-              <button type="button" onClick={() => handleCampaignAction('cancel')} className="btn-secondary text-xs" disabled={busy}>
+              </Button>
+              <Button type="button" onClick={() => handleCampaignAction('cancel')} className="btn-secondary text-xs" disabled={busy}>
                 {copy.cancel}
-              </button>
-              <button type="button" onClick={refreshCampaign} className="btn-secondary text-xs" disabled={busy}>
+              </Button>
+              <Button type="button" onClick={refreshCampaign} className="btn-secondary text-xs" disabled={busy}>
                 Refresh status
-              </button>
+              </Button>
             </div>
           </div>
           <ReactionPaths draftId={draft.id} emails={[email]} />
@@ -261,7 +262,7 @@ export default function ReviewSend({
             )}
             <div className="flex gap-2">
               {(Object.keys(SOURCE_LABELS) as SourceType[]).map((t) => (
-                <button
+                <Button
                   key={t}
                   type="button"
                   onClick={() => {
@@ -272,7 +273,7 @@ export default function ReviewSend({
                   className={sourceType === t ? 'btn-primary text-xs' : 'btn-secondary text-xs'}
                 >
                   {SOURCE_LABELS[t]}
-                </button>
+                </Button>
               ))}
             </div>
             {sourceType === 'csv' ? (
@@ -302,14 +303,14 @@ export default function ReviewSend({
                 ))}
               </select>
             )}
-            <button
+            <Button
               type="button"
               onClick={handleResolve}
               className="btn-primary text-xs"
               disabled={busy || (sourceType !== 'csv' && !sourceId) || (sourceType === 'csv' && !csvText.trim())}
             >
               Resolve recipients
-            </button>
+            </Button>
           </div>
 
           {/* Resolution: counts, exclusions, mismatch, token coverage */}
@@ -331,7 +332,7 @@ export default function ReviewSend({
                 <p className="text-xs text-text-muted">You also said to exclude in Phase 2: {resolution.phase2ExclusionsNote}</p>
               )}
               {resolution.mismatch.applicable && (
-                <p className={resolution.mismatch.warned ? 'text-sm text-amber-300' : 'text-sm text-text-muted'}>
+                <p className={resolution.mismatch.warned ? 'text-sm text-[var(--ds-warning)]' : 'text-sm text-text-muted'}>
                   {resolution.mismatch.warned ? copy.mismatchWarn + ' ' : ''}{resolution.mismatch.detail}
                 </p>
               )}
@@ -356,22 +357,22 @@ export default function ReviewSend({
           {/* Automated checks */}
           <div className="border border-border rounded-lg p-3 space-y-2">
             <p className="text-sm font-semibold text-text-main">{copy.checksLabel}</p>
-            <button type="button" onClick={handleChecks} className="btn-secondary text-xs" disabled={busy}>
+            <Button type="button" onClick={handleChecks} className="btn-secondary text-xs" disabled={busy}>
               Run checks
-            </button>
+            </Button>
             {checks && (
               <div className="text-sm space-y-1">
                 {checks.blocking.length === 0 ? (
                   <p className="text-green-400">No blocking issues.</p>
                 ) : (
-                  <ul className="text-red-400 list-disc pl-4">
+                  <ul className="text-[var(--ds-danger)] list-disc pl-4">
                     {checks.blocking.map((b, i) => (
                       <li key={i}>{b}</li>
                     ))}
                   </ul>
                 )}
                 {checks.warnings.map((w, i) => (
-                  <p key={i} className="text-amber-300">{w}</p>
+                  <p key={i} className="text-[var(--ds-warning)]">{w}</p>
                 ))}
                 {checks.abTest && checks.abTest.planned !== 'none' && (
                   <p className="text-text-muted text-xs">
@@ -406,9 +407,9 @@ export default function ReviewSend({
               className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-bg text-text-main"
               aria-label="Test send addresses"
             />
-            <button type="button" onClick={handleTestSend} className="btn-secondary text-xs" disabled={busy || !testAddresses.trim()}>
+            <Button type="button" onClick={handleTestSend} className="btn-secondary text-xs" disabled={busy || !testAddresses.trim()}>
               {copy.testSend}
-            </button>
+            </Button>
             {testResult && <p className="text-sm text-green-400">{testResult}</p>}
           </div>
 
@@ -417,14 +418,14 @@ export default function ReviewSend({
             <p className="text-sm font-semibold text-text-main">{copy.simulatorLabel}</p>
             <div className="flex flex-wrap gap-2">
               {SCENARIOS.map((s) => (
-                <button
+                <Button
                   key={s}
                   type="button"
                   onClick={() => handleSimulate(s)}
                   className={scenario === s ? 'btn-primary text-xs' : 'btn-secondary text-xs'}
                 >
                   {s.replace(/_/g, ' ')}
-                </button>
+                </Button>
               ))}
             </div>
             {simResult && (
@@ -482,22 +483,22 @@ export default function ReviewSend({
               </label>
             )}
             <p className="text-xs text-text-muted">{copy.idempotencyNote} Key: {idempotencyKey}</p>
-            <button
+            <Button
               type="button"
               onClick={handleConfirm}
               className="btn-primary text-sm"
               disabled={busy || !resolution || resolution.selected.length === 0 || (checks !== null && checks.blocking.length > 0) || (!sendNow && !sendAt) || (coldContacts && !coldAck)}
             >
               {sendNow ? copy.send : copy.schedule}
-            </button>
+            </Button>
             {checks === null && <p className="text-xs text-text-muted">Run the automated checks first to enable sending.</p>}
           </div>
         </>
       )}
 
-      <button type="button" onClick={onBack} className="btn-secondary text-xs">
+      <Button type="button" onClick={onBack} className="btn-secondary text-xs">
         Back to draft
-      </button>
+      </Button>
     </div>
   );
 }

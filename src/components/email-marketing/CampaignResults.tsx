@@ -8,6 +8,7 @@
  * only real numbers (template fallback when AI is unconfigured).
  */
 import React, { useEffect, useState } from 'react';
+import { Button } from '../shared/Button';
 import {
   addSamplePaste,
   evaluateWinner,
@@ -52,10 +53,10 @@ export default function CampaignResults({
   if (error) {
     return (
       <div className="border border-border rounded-lg p-3">
-        <p className="text-sm text-red-400">{error}</p>
-        <button type="button" onClick={load} className="btn-secondary text-xs mt-2">
+        <p className="text-sm text-[var(--ds-danger)]">{error}</p>
+        <Button type="button" onClick={load} className="btn-secondary text-xs mt-2">
           Retry
-        </button>
+        </Button>
       </div>
     );
   }
@@ -101,7 +102,7 @@ export default function CampaignResults({
           <p className="font-semibold text-text-main">A/B result</p>
           <p className="text-text-muted">{abOutcome}</p>
           {results.ab?.testing && (
-            <button
+            <Button
               type="button"
               className="btn-secondary text-xs mt-2"
               onClick={async () => {
@@ -110,7 +111,7 @@ export default function CampaignResults({
               }}
             >
               Evaluate winner now
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -118,9 +119,9 @@ export default function CampaignResults({
         <div className="text-sm">
           <p className="font-semibold text-text-main">Health alerts</p>
           {results.health.warnings.map((w, i) => (
-            <p key={i} className="text-amber-300">{w}</p>
+            <p key={i} className="text-[var(--ds-warning)]">{w}</p>
           ))}
-          {results.health.autoPause && <p className="text-red-400">This campaign was auto-paused at the threshold.</p>}
+          {results.health.autoPause && <p className="text-[var(--ds-danger)]">This campaign was auto-paused at the threshold.</p>}
         </div>
       )}
       {summary && (
@@ -131,11 +132,11 @@ export default function CampaignResults({
         </div>
       )}
       <div className="flex gap-2">
-        <button type="button" onClick={load} className="btn-secondary text-xs">
+        <Button type="button" onClick={load} className="btn-secondary text-xs">
           Refresh results
-        </button>
+        </Button>
         {sampleContent && (
-          <button
+          <Button
             type="button"
             className="btn-secondary text-xs"
             disabled={saving || saved}
@@ -152,7 +153,7 @@ export default function CampaignResults({
             }}
           >
             {saved ? 'Saved as an example' : 'Save as a good example'}
-          </button>
+          </Button>
         )}
       </div>
     </div>

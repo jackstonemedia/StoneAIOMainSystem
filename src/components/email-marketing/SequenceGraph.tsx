@@ -253,40 +253,40 @@ export default function SequenceGraph({
   return (
     <div className="space-y-5" data-testid="sequence-graph">
       <div>
-        <p className="text-sm font-semibold text-[#ECECEC]">
+        <p className="text-sm font-semibold text-[var(--text-main)]">
           Sequence — {planEmails.length} email{planEmails.length === 1 ? '' : 's'}
           {spanDays > 0 ? ` over ${spanDays} day${spanDays === 1 ? '' : 's'}` : ''}
         </p>
-        <p className="text-xs text-[#8A8A8D] leading-relaxed mt-0.5">
+        <p className="text-xs text-[var(--text-muted)] leading-relaxed mt-0.5">
           Simple by default: each email goes out after its wait. Add a branch after any wait to split on what the
           recipient does — the live send follows the same rules.
         </p>
       </div>
 
       {error && (
-        <div className="border border-red-500/50 rounded-lg p-3 bg-red-500/10">
-          <p className="text-sm text-red-400">{error}</p>
+        <div className="border border-transparent rounded-lg p-3 bg-[var(--ds-danger-bg)]">
+          <p className="text-sm text-[var(--ds-danger)]">{error}</p>
         </div>
       )}
 
       {readOnly && (
-        <p className="text-xs text-[#8A8A8D]">
+        <p className="text-xs text-[var(--text-muted)]">
           This sequence launched — the graph is read-only now. Waits and branches are locked.
         </p>
       )}
 
       {planEmails.length === 0 && (
-        <div className="border border-[#343437] rounded-lg p-4 bg-[#242426] space-y-2">
-          <p className="text-sm text-[#ECECEC]">No sequence plan yet.</p>
-          <p className="text-sm text-[#8A8A8D]">
+        <div className="border border-[var(--border)] rounded-lg p-4 bg-[var(--surface)] space-y-2">
+          <p className="text-sm text-[var(--text-main)]">No sequence plan yet.</p>
+          <p className="text-sm text-[var(--text-muted)]">
             Plan the sequence in the interview first — the graph draws the plan once it exists.
           </p>
         </div>
       )}
 
       {scheduledEmails.length === 0 && planEmails.length > 0 && (
-        <div className="border border-[#343437] rounded-lg p-4 bg-[#242426] space-y-2">
-          <p className="text-sm text-[#ECECEC]">Your sequence is planned. Generate all {planEmails.length} emails to see them on the graph.</p>
+        <div className="border border-[var(--border)] rounded-lg p-4 bg-[var(--surface)] space-y-2">
+          <p className="text-sm text-[var(--text-main)]">Your sequence is planned. Generate all {planEmails.length} emails to see them on the graph.</p>
           <button type="button" onClick={onGenerateAll} className="btn-primary text-sm" disabled={generating}>
             {generating ? 'Generating…' : `Generate all ${planEmails.length} emails`}
           </button>
@@ -305,27 +305,27 @@ export default function SequenceGraph({
                     <div className="flex flex-col items-center shrink-0 w-6">
                       <span
                         className={`mt-4 w-3 h-3 rounded-full border-2 ${
-                          highlighted ? 'bg-[#52677D] border-[#52677D]' : 'bg-[#1E1E1E] border-[#343437]'
+                          highlighted ? 'bg-[var(--text-muted)] border-[var(--text-muted)]' : 'bg-[var(--bg)] border-[var(--border)]'
                         }`}
                       />
-                      {i < chain.length - 1 && <span className="w-px flex-1 bg-[#343437] min-h-[28px]" />}
+                      {i < chain.length - 1 && <span className="w-px flex-1 bg-[var(--border)] min-h-[28px]" />}
                     </div>
                     <div
-                      className={`flex-1 mb-3 rounded-xl border p-4 bg-[#242426] ${dimmed(highlighted)} ${
-                        previewHighlights && highlighted ? 'border-[#52677D]' : 'border-[#343437]'
+                      className={`flex-1 mb-3 rounded-xl border p-4 bg-[var(--surface)] ${dimmed(highlighted)} ${
+                        previewHighlights && highlighted ? 'border-[var(--text-muted)]' : 'border-[var(--border)]'
                       }`}
                     >
-                      <p className="text-xs font-semibold text-[#ECECEC]">
+                      <p className="text-xs font-semibold text-[var(--text-main)]">
                         Email {item.email.order}
-                        <span className="font-normal text-[#8A8A8D]"> · Day {item.email.offsetDays}</span>
+                        <span className="font-normal text-[var(--text-muted)]"> · Day {item.email.offsetDays}</span>
                       </p>
-                      <p className="text-sm text-[#ECECEC] mt-1">
+                      <p className="text-sm text-[var(--text-main)] mt-1">
                         {item.email.subject || item.email.purpose}
                       </p>
                       {!item.email.subject && (
-                        <p className="text-xs text-[#8A8A8D] mt-0.5">{item.email.purpose}</p>
+                        <p className="text-xs text-[var(--text-muted)] mt-0.5">{item.email.purpose}</p>
                       )}
-                      <p className="text-[11px] text-[#8A8A8D] mt-1">{item.email.status}</p>
+                      <p className="text-caption text-[var(--text-muted)] mt-1">{item.email.status}</p>
                     </div>
                   </li>
                 );
@@ -334,13 +334,13 @@ export default function SequenceGraph({
                 return (
                   <li key={`wait-${item.afterOrder}`} className="relative flex gap-3 pb-0">
                     <div className="flex flex-col items-center shrink-0 w-6">
-                      <span className="w-px flex-1 bg-[#343437] min-h-[10px]" />
-                      {i < chain.length - 1 && <span className="w-px flex-1 bg-[#343437] min-h-[10px]" />}
+                      <span className="w-px flex-1 bg-[var(--border)] min-h-[10px]" />
+                      {i < chain.length - 1 && <span className="w-px flex-1 bg-[var(--border)] min-h-[10px]" />}
                     </div>
                     <div className="flex-1 mb-3 flex items-center gap-2 flex-wrap">
                       {editingWait === item.afterOrder ? (
-                        <span className="inline-flex items-center gap-2 rounded-full border border-[#343437] bg-[#242426] px-3 py-1.5">
-                          <label className="text-xs text-[#8A8A8D]" htmlFor={`wait-${item.afterOrder}`}>
+                        <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5">
+                          <label className="text-xs text-[var(--text-muted)]" htmlFor={`wait-${item.afterOrder}`}>
                             Wait
                           </label>
                           <input
@@ -349,13 +349,13 @@ export default function SequenceGraph({
                             min={1}
                             value={waitDays}
                             onChange={(e) => setWaitDays(e.target.value)}
-                            className="w-16 bg-transparent text-xs text-[#ECECEC] outline-none"
+                            className="w-16 bg-transparent text-xs text-[var(--text-main)] outline-none"
                             disabled={busy}
                           />
-                          <span className="text-xs text-[#8A8A8D]">days</span>
+                          <span className="text-xs text-[var(--text-muted)]">days</span>
                           <button
                             type="button"
-                            className="text-xs font-semibold text-[#ECECEC] underline underline-offset-2"
+                            className="text-xs font-semibold text-[var(--text-main)] underline underline-offset-2"
                             disabled={busy}
                             onClick={() => handleSaveWait(item.afterOrder, Number(waitDays))}
                           >
@@ -363,7 +363,7 @@ export default function SequenceGraph({
                           </button>
                           <button
                             type="button"
-                            className="text-xs text-[#8A8A8D]"
+                            className="text-xs text-[var(--text-muted)]"
                             onClick={() => setEditingWait(null)}
                           >
                             Cancel
@@ -371,7 +371,7 @@ export default function SequenceGraph({
                         </span>
                       ) : (
                         <>
-                          <span className="inline-flex items-center rounded-full border border-[#343437] bg-[#242426] px-3 py-1.5 text-xs text-[#8A8A8D]">
+                          <span className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--text-muted)]">
                             Wait {item.days} day{item.days === 1 ? '' : 's'}
                           </span>
                           {!readOnly && (
@@ -409,16 +409,16 @@ export default function SequenceGraph({
               return (
                 <li key={`branch-${r.id}`} className="relative flex gap-3 pb-0">
                   <div className="flex flex-col items-center shrink-0 w-6">
-                    <span className="w-px flex-1 bg-[#343437] min-h-[10px]" />
-                    {i < chain.length - 1 && <span className="w-px flex-1 bg-[#343437] min-h-[10px]" />}
+                    <span className="w-px flex-1 bg-[var(--border)] min-h-[10px]" />
+                    {i < chain.length - 1 && <span className="w-px flex-1 bg-[var(--border)] min-h-[10px]" />}
                   </div>
-                  <div className={`flex-1 mb-3 ml-6 rounded-xl border p-4 bg-[#1E1E1E] ${dimmed(fired)} ${
-                    previewHighlights && fired ? 'border-[#52677D]' : 'border-[#343437]'
+                  <div className={`flex-1 mb-3 ml-6 rounded-xl border p-4 bg-[var(--bg)] ${dimmed(fired)} ${
+                    previewHighlights && fired ? 'border-[var(--text-muted)]' : 'border-[var(--border)]'
                   }`}>
-                    <p className="text-xs font-semibold text-[#ECECEC]">If {branchConditionLabel(r)}</p>
-                    {r.readback && <p className="text-xs text-[#8A8A8D] mt-0.5">{r.readback}</p>}
-                    <p className="text-sm text-[#ECECEC] mt-1.5">{branchActionLabel(r)}</p>
-                    <p className="text-[11px] text-[#8A8A8D] mt-1">
+                    <p className="text-xs font-semibold text-[var(--text-main)]">If {branchConditionLabel(r)}</p>
+                    {r.readback && <p className="text-xs text-[var(--text-muted)] mt-0.5">{r.readback}</p>}
+                    <p className="text-sm text-[var(--text-main)] mt-1.5">{branchActionLabel(r)}</p>
+                    <p className="text-caption text-[var(--text-muted)] mt-1">
                       Decides within {r.decisionWindowHours} hours
                       {r.delayMinutes ? ` · acts ${r.delayMinutes} minutes after the click` : ''}
                     </p>
@@ -447,15 +447,15 @@ export default function SequenceGraph({
 
       {/* Add-a-branch editor */}
       {addingBranchFor !== null && !readOnly && (
-        <div ref={branchEditorRef} className="rounded-xl border border-[#343437] bg-[#242426] p-4 space-y-3" data-testid="branch-editor">
-          <p className="text-sm font-semibold text-[#ECECEC]">Add a branch after Email {addingBranchFor}</p>
+        <div ref={branchEditorRef} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3" data-testid="branch-editor">
+          <p className="text-sm font-semibold text-[var(--text-main)]">Add a branch after Email {addingBranchFor}</p>
           <div className="grid sm:grid-cols-2 gap-3">
             <label className="block space-y-1">
-              <span className="text-xs text-[#8A8A8D]">When the recipient…</span>
+              <span className="text-xs text-[var(--text-muted)]">When the recipient…</span>
               <select
                 value={condition}
                 onChange={(e) => setCondition(e.target.value)}
-                className="w-full bg-[#1E1E1E] border border-[#343437] rounded-lg px-3 py-2 text-sm text-[#ECECEC] outline-none"
+                className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-lg px-3 py-2 text-sm text-[var(--text-main)] outline-none"
               >
                 {CONDITIONS.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -463,14 +463,14 @@ export default function SequenceGraph({
                   </option>
                 ))}
               </select>
-              <span className="block text-[11px] text-[#8A8A8D] leading-relaxed">{conditionHint}</span>
+              <span className="block text-caption text-[var(--text-muted)] leading-relaxed">{conditionHint}</span>
             </label>
             <label className="block space-y-1">
-              <span className="text-xs text-[#8A8A8D]">Then…</span>
+              <span className="text-xs text-[var(--text-muted)]">Then…</span>
               <select
                 value={action}
                 onChange={(e) => setAction(e.target.value)}
-                className="w-full bg-[#1E1E1E] border border-[#343437] rounded-lg px-3 py-2 text-sm text-[#ECECEC] outline-none"
+                className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-lg px-3 py-2 text-sm text-[var(--text-main)] outline-none"
               >
                 {ACTIONS.map((a) => (
                   <option key={a.id} value={a.id}>
@@ -482,27 +482,27 @@ export default function SequenceGraph({
           </div>
           {condition === 'CLICKED_LINK' && (
             <label className="block space-y-1">
-              <span className="text-xs text-[#8A8A8D]">Which link?</span>
+              <span className="text-xs text-[var(--text-muted)]">Which link?</span>
               <input
                 type="text"
                 value={link}
                 onChange={(e) => setLink(e.target.value)}
                 placeholder="https://example.com/pricing"
-                className="w-full bg-[#1E1E1E] border border-[#343437] rounded-lg px-3 py-2 text-sm text-[#ECECEC] outline-none placeholder:text-[#8A8A8D]"
+                className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-lg px-3 py-2 text-sm text-[var(--text-main)] outline-none placeholder:text-[var(--text-muted)]"
               />
             </label>
           )}
           {action === 'send_reaction' && (
             <label className="block space-y-1">
-              <span className="text-xs text-[#8A8A8D]">What should the reaction email say and do?</span>
+              <span className="text-xs text-[var(--text-muted)]">What should the reaction email say and do?</span>
               <input
                 type="text"
                 value={emailPurpose}
                 onChange={(e) => setEmailPurpose(e.target.value)}
                 placeholder="e.g. Nudge them with the customer story"
-                className="w-full bg-[#1E1E1E] border border-[#343437] rounded-lg px-3 py-2 text-sm text-[#ECECEC] outline-none placeholder:text-[#8A8A8D]"
+                className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-lg px-3 py-2 text-sm text-[var(--text-main)] outline-none placeholder:text-[var(--text-muted)]"
               />
-              <span className="block text-[11px] text-[#8A8A8D] leading-relaxed">
+              <span className="block text-caption text-[var(--text-muted)] leading-relaxed">
                 After saving, generate the reaction email in the email step — it won’t send until it exists.
                 {reactionEmails.length === 0 ? ' None written yet.' : ` ${reactionEmails.length} written.`}
               </span>
@@ -510,49 +510,49 @@ export default function SequenceGraph({
           )}
           {action === 'resend' && (
             <label className="block space-y-1">
-              <span className="text-xs text-[#8A8A8D]">New subject line</span>
+              <span className="text-xs text-[var(--text-muted)]">New subject line</span>
               <input
                 type="text"
                 value={newSubject}
                 onChange={(e) => setNewSubject(e.target.value)}
                 placeholder="e.g. Still thinking it over?"
-                className="w-full bg-[#1E1E1E] border border-[#343437] rounded-lg px-3 py-2 text-sm text-[#ECECEC] outline-none placeholder:text-[#8A8A8D]"
+                className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-lg px-3 py-2 text-sm text-[var(--text-main)] outline-none placeholder:text-[var(--text-muted)]"
               />
             </label>
           )}
           {action === 'tag' && (
             <label className="block space-y-1">
-              <span className="text-xs text-[#8A8A8D]">Tag name</span>
+              <span className="text-xs text-[var(--text-muted)]">Tag name</span>
               <input
                 type="text"
                 value={tagName}
                 onChange={(e) => setTagName(e.target.value)}
                 placeholder="e.g. engaged"
-                className="w-full bg-[#1E1E1E] border border-[#343437] rounded-lg px-3 py-2 text-sm text-[#ECECEC] outline-none placeholder:text-[#8A8A8D]"
+                className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-lg px-3 py-2 text-sm text-[var(--text-main)] outline-none placeholder:text-[var(--text-muted)]"
               />
             </label>
           )}
           <div className="grid grid-cols-2 gap-3">
             <label className="block space-y-1">
-              <span className="text-xs text-[#8A8A8D]">Decide within (hours)</span>
+              <span className="text-xs text-[var(--text-muted)]">Decide within (hours)</span>
               <input
                 type="number"
                 min={1}
                 max={168}
                 value={windowHours}
                 onChange={(e) => setWindowHours(e.target.value)}
-                className="w-full bg-[#1E1E1E] border border-[#343437] rounded-lg px-3 py-2 text-sm text-[#ECECEC] outline-none"
+                className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-lg px-3 py-2 text-sm text-[var(--text-main)] outline-none"
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs text-[#8A8A8D]">Act after (minutes)</span>
+              <span className="text-xs text-[var(--text-muted)]">Act after (minutes)</span>
               <input
                 type="number"
                 min={0}
                 max={10080}
                 value={delayMinutes}
                 onChange={(e) => setDelayMinutes(e.target.value)}
-                className="w-full bg-[#1E1E1E] border border-[#343437] rounded-lg px-3 py-2 text-sm text-[#ECECEC] outline-none"
+                className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-lg px-3 py-2 text-sm text-[var(--text-main)] outline-none"
               />
             </label>
           </div>
@@ -569,16 +569,16 @@ export default function SequenceGraph({
 
       {/* Path preview */}
       {scheduledEmails.length > 0 && (
-        <div className="rounded-xl border border-[#343437] bg-[#242426] p-4 space-y-3" data-testid="path-preview">
-          <p className="text-sm font-semibold text-[#ECECEC]">Preview a path</p>
-          <p className="text-xs text-[#8A8A8D] leading-relaxed">
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3" data-testid="path-preview">
+          <p className="text-sm font-semibold text-[var(--text-main)]">Preview a path</p>
+          <p className="text-xs text-[var(--text-muted)] leading-relaxed">
             Pick what a recipient does — the simulator runs the real rules and shows the path they take. Branches
             that fire and emails that send are highlighted on the graph.
           </p>
           <select
             value={previewScenario}
             onChange={(e) => handlePreview(e.target.value)}
-            className="w-full sm:w-auto bg-[#1E1E1E] border border-[#343437] rounded-lg px-3 py-2 text-sm text-[#ECECEC] outline-none"
+            className="w-full sm:w-auto bg-[var(--bg)] border border-[var(--border)] rounded-lg px-3 py-2 text-sm text-[var(--text-main)] outline-none"
             disabled={previewLoading}
           >
             <option value="">Choose a scenario…</option>
@@ -588,16 +588,16 @@ export default function SequenceGraph({
               </option>
             ))}
           </select>
-          {previewLoading && <p className="text-xs text-[#8A8A8D]">Running the simulator…</p>}
+          {previewLoading && <p className="text-xs text-[var(--text-muted)]">Running the simulator…</p>}
           {preview && (
             <div className="space-y-1.5">
-              <p className="text-xs text-[#8A8A8D]">Final state: {preview.finalState}</p>
+              <p className="text-xs text-[var(--text-muted)]">Final state: {preview.finalState}</p>
               <ol className="space-y-1">
                 {preview.steps.map((s, i) => (
-                  <li key={i} className="text-sm text-[#ECECEC]">
-                    <span className="text-[#8A8A8D]">{i + 1}. </span>
+                  <li key={i} className="text-sm text-[var(--text-main)]">
+                    <span className="text-[var(--text-muted)]">{i + 1}. </span>
                     {s.what}
-                    {s.reason ? <span className="text-[#8A8A8D]"> ({s.reason})</span> : null}
+                    {s.reason ? <span className="text-[var(--text-muted)]"> ({s.reason})</span> : null}
                   </li>
                 ))}
               </ol>

@@ -31,7 +31,7 @@ export default function InterviewThread({
         .map((m: ChatMessageState, i: number) => {
           if (m.kind === 'system') {
             return (
-              <p key={i} className="text-[11px] text-center text-[#8A8A8D] py-1 font-medium">
+              <p key={i} className="text-caption text-center text-[var(--text-muted)] py-1 font-medium">
                 {m.text}
               </p>
             );
@@ -40,22 +40,22 @@ export default function InterviewThread({
           if (isUser) {
             return (
               <div key={i} className="flex justify-end">
-                <div className="max-w-[85%] px-4 py-2.5 text-[14.5px] rounded-2xl leading-relaxed whitespace-pre-wrap bg-[#2D2D2E] text-[#ECECEC]">
+                <div className="max-w-[85%] px-4 py-2.5 text-[14.5px] rounded-[var(--radius-panel)] leading-relaxed whitespace-pre-wrap bg-[var(--surface-hover)] text-[var(--text-main)]">
                   {m.text}
                 </div>
               </div>
             );
           }
           return (
-            <div key={i} className="text-[14px] leading-relaxed whitespace-pre-wrap text-[#ECECEC]">
+            <div key={i} className="text-[14px] leading-relaxed whitespace-pre-wrap text-[var(--text-main)]">
               {m.text}
             </div>
           );
         })}
 
       {sending && (
-        <p className="text-[12px] italic font-serif text-[#8E8E93]">
-          <span className="inline-flex items-center rounded-full border border-[#343437] px-2.5 py-1">
+        <p className="text-caption italic font-serif text-[var(--text-muted)]">
+          <span className="inline-flex items-center rounded-full border border-[var(--border)] px-2.5 py-1">
             Thinking…
           </span>
         </p>
