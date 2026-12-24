@@ -15,8 +15,13 @@ import {
 import {
   resetDailyAiUsage,
   getAiCostState,
+  checkAndRecordWebSearch,
+  effectiveWebSearchCap,
+  webSearchCapForEntitlement,
+  webSearchDailyCapForPlan,
   WEB_SEARCH_BURST_PER_MINUTE,
 } from '../services/agent/metering.js';
+import { resolveEntitlement } from '../services/billing/entitlement.js';
 import { buildSystemPrompt } from '../../packages/ai/prompts/assistant.v1.js';
 
 const ctx = {
@@ -25,6 +30,8 @@ const ctx = {
   userRole: 'member',
   conversationId: 'c-search-1',
 };
+
+const COMPLETE_CAP = { dailyCap: 100, planLabel: 'the Complete plan' };
 
 const savedKey = process.env.EXA_API_KEY;
 const savedCap = process.env.WEB_SEARCH_DAILY_WORKSPACE_CAP;
@@ -121,6 +128,7 @@ describe('web_search with mocked Exa', () => {
       { query: 'Acme Corp recent news', numResults: 5, recencyDays: 7 },
       'ws-1',
       fetchFn as any,
+      COMPLETE_CAP,
     );
 
     expect(fetchFn).toHaveBeenCalledTimes(1);
@@ -153,13 +161,13 @@ describe('web_search with mocked Exa', () => {
 
   it('clamps numResults to 1-10', async () => {
     const fetchFn = vi.fn(async () => exaResponse([]));
-    await runWebSearch({ query: 'q', numResults: 999 }, 'ws-1', fetchFn as any);
+    await runWebSearch({ query: 'q', numResults: 999 }, 'ws-1', fetchFn as any, COMPLETE_CAP);
     expect(JSON.parse((fetchFn.mock.calls[0] as any[])[1].body).numResults).toBe(10);
   });
 
   it('empty results are honest, not invented', async () => {
     const fetchFn = vi.fn(async () => exaResponse([]));
-    const result = await runWebSearch({ query: 'obscure thing' }, 'ws-1', fetchFn as any);
+    const result = await runWebSearch({ query: 'obscure thing' }, 'ws-1', fetchFn as any, COMPLETE_CAP);
     expect(result.results).toEqual([]);
     expect(result.summary).toMatch(/no results/i);
   });
@@ -170,7 +178,7 @@ describe('web_search with mocked Exa', () => {
     [500, /HTTP 500/i],
   ])('HTTP %i maps to honest unavailable', async (status, pattern) => {
     const fetchFn = vi.fn(async () => exaResponse([], status));
-    const result = await runWebSearch({ query: 'q' }, 'ws-1', fetchFn as any);
+    const result = await runWebSearch({ query: 'q' }, 'ws-1', fetchFn as any, COMPLETE_CAP);
     expect(result.unavailable).toBe(true);
     expect(result.summary).toMatch(pattern);
     expect(result.results).toBeUndefined();
@@ -180,7 +188,7 @@ describe('web_search with mocked Exa', () => {
     const fetchFn = vi.fn(async () => {
       throw new Error('socket hang up');
     });
-    const result = await runWebSearch({ query: 'q' }, 'ws-1', fetchFn as any);
+    const result = await runWebSearch({ query: 'q' }, 'ws-1', fetchFn as any, COMPLETE_CAP);
     expect(result.unavailable).toBe(true);
     expect(result.summary).toMatch(/could not be reached/i);
   });
@@ -191,19 +199,27 @@ describe('web_search metering cap + burst limit', () => {
     process.env.EXA_API_KEY = 'test-exa-key';
   });
 
-  it('daily cap blocks before calling Exa', async () => {
+  it('daily cap blocks before calling Exa, with an honest limit message', async () => {
+    // Env ceiling 2 lowers the Basic tier cap (20) to 2.
     process.env.WEB_SEARCH_DAILY_WORKSPACE_CAP = '2';
+    const basic = { dailyCap: 20, planLabel: 'the Basic plan' };
     const fetchFn = vi.fn(async () =>
       exaResponse([{ title: 'T', url: 'https://example.com/a', highlights: ['h'] }]),
     );
-    await runWebSearch({ query: 'one' }, 'ws-cap', fetchFn as any);
-    await runWebSearch({ query: 'two' }, 'ws-cap', fetchFn as any);
-    const third = await runWebSearch({ query: 'three' }, 'ws-cap', fetchFn as any);
+    await runWebSearch({ query: 'one' }, 'ws-cap', fetchFn as any, basic);
+    await runWebSearch({ query: 'two' }, 'ws-cap', fetchFn as any, basic);
+    const third = await runWebSearch({ query: 'three' }, 'ws-cap', fetchFn as any, basic);
     expect(fetchFn).toHaveBeenCalledTimes(2);
     expect(third.unavailable).toBe(true);
-    expect(third.summary).toMatch(/daily limit of 2/i);
+    expect(third.summary).toMatch(/Web search limit reached for today \(2 searches on the Basic plan\)/);
+    expect(third.summary).toMatch(/resets tomorrow \(UTC\)/);
+    expect(third.summary).toMatch(/still works without web search/);
+    expect(third.summary).toMatch(/Do not present model knowledge as search results/);
+    // Blocked searches are not counted.
+    expect(getAiCostState('ws-cap').dailySearches).toBe(2);
+    expect(getAiCostState('ws-cap').dailySearchCap).toBe(2);
     // A different workspace is unaffected.
-    const other = await runWebSearch({ query: 'x' }, 'ws-other', fetchFn as any);
+    const other = await runWebSearch({ query: 'x' }, 'ws-other', fetchFn as any, basic);
     expect(other.unavailable).toBeUndefined();
   });
 
@@ -212,13 +228,137 @@ describe('web_search metering cap + burst limit', () => {
       exaResponse([{ title: 'T', url: 'https://example.com/a', highlights: ['h'] }]),
     );
     for (let i = 0; i < WEB_SEARCH_BURST_PER_MINUTE; i++) {
-      const r = await runWebSearch({ query: `q${i}` }, 'ws-burst', fetchFn as any);
+      const r = await runWebSearch({ query: `q${i}` }, 'ws-burst', fetchFn as any, COMPLETE_CAP);
       expect(r.unavailable).toBeUndefined();
     }
-    const blocked = await runWebSearch({ query: 'one more' }, 'ws-burst', fetchFn as any);
+    const blocked = await runWebSearch({ query: 'one more' }, 'ws-burst', fetchFn as any, COMPLETE_CAP);
     expect(blocked.unavailable).toBe(true);
     expect(blocked.summary).toMatch(/rate-limited/i);
     expect(fetchFn).toHaveBeenCalledTimes(WEB_SEARCH_BURST_PER_MINUTE);
+  });
+});
+
+describe('web search tier caps (Stream 4)', () => {
+  const now = new Date('2026-12-23T12:00:00.000Z');
+  const activeGrant = {
+    id: 'grant-1',
+    featurePlan: 'complete',
+    aiTokenCap: 2_500_000,
+    status: 'active',
+    startsAt: new Date('2026-12-01T00:00:00.000Z'),
+    endsAt: new Date('2026-12-31T00:00:00.000Z'),
+  };
+
+  it('per-tier caps: Free 5 / Basic 20 / Plus 50 / Complete 100', () => {
+    expect(webSearchDailyCapForPlan('free')).toBe(5);
+    expect(webSearchDailyCapForPlan('basic')).toBe(20);
+    expect(webSearchDailyCapForPlan('plus')).toBe(50);
+    expect(webSearchDailyCapForPlan('complete')).toBe(100);
+  });
+
+  it('legacy aliases normalize; unknown/missing reads as Free', () => {
+    expect(webSearchDailyCapForPlan('starter')).toBe(20);
+    expect(webSearchDailyCapForPlan('pro')).toBe(50);
+    expect(webSearchDailyCapForPlan('team')).toBe(100);
+    expect(webSearchDailyCapForPlan('ultra')).toBe(100);
+    expect(webSearchDailyCapForPlan('PLUS')).toBe(50);
+    expect(webSearchDailyCapForPlan('garbage')).toBe(5);
+    expect(webSearchDailyCapForPlan(null)).toBe(5);
+    expect(webSearchDailyCapForPlan(undefined)).toBe(5);
+  });
+
+  it('entitlement mapping: paid plan cap, blocked status reads as Free', () => {
+    expect(webSearchCapForEntitlement(resolveEntitlement({ plan: 'basic' }, null, now)))
+      .toEqual({ cap: 20, planLabel: 'the Basic plan' });
+    expect(webSearchCapForEntitlement(resolveEntitlement({ plan: 'complete', subscriptionStatus: 'past_due' }, null, now)))
+      .toEqual({ cap: 5, planLabel: 'the Free plan' });
+    expect(webSearchCapForEntitlement(resolveEntitlement({ plan: 'garbage' }, null, now)).cap).toBe(5);
+    expect(webSearchCapForEntitlement(resolveEntitlement(null, null, now)).cap).toBe(5);
+  });
+
+  it('beta grant gets the Plus cap (50), never Complete; paid Complete keeps 100', () => {
+    expect(webSearchCapForEntitlement(resolveEntitlement({ plan: 'free' }, activeGrant, now)))
+      .toEqual({ cap: 50, planLabel: 'beta access' });
+    expect(webSearchCapForEntitlement(resolveEntitlement({ plan: 'basic' }, activeGrant, now)).cap).toBe(50);
+    expect(webSearchCapForEntitlement(resolveEntitlement({ plan: 'complete' }, activeGrant, now)))
+      .toEqual({ cap: 100, planLabel: 'the Complete plan' });
+    // Expired grant contributes nothing.
+    const expired = { ...activeGrant, endsAt: new Date('2026-12-10T00:00:00.000Z') };
+    expect(webSearchCapForEntitlement(resolveEntitlement({ plan: 'free' }, expired, now)).cap).toBe(5);
+  });
+
+  it('platform-admin-owned workspace gets the Complete cap (100)', () => {
+    const ent = resolveEntitlement(
+      { plan: 'free', ownerId: 'user_admin' },
+      null,
+      now,
+      { PLATFORM_ADMIN_USER_IDS: 'user_admin', NODE_ENV: 'production' } as NodeJS.ProcessEnv,
+    );
+    expect(webSearchCapForEntitlement(ent)).toEqual({ cap: 100, planLabel: 'the Complete plan' });
+  });
+
+  it('env ceiling only lowers a tier cap, never raises it', () => {
+    process.env.WEB_SEARCH_DAILY_WORKSPACE_CAP = '1000';
+    expect(effectiveWebSearchCap(20)).toBe(20);
+    expect(effectiveWebSearchCap(5)).toBe(5);
+    process.env.WEB_SEARCH_DAILY_WORKSPACE_CAP = '2';
+    expect(effectiveWebSearchCap(20)).toBe(2);
+    expect(effectiveWebSearchCap(100)).toBe(2);
+    // Invalid env values are ignored; the tier cap stands.
+    for (const bad of ['0', '-5', 'garbage', '']) {
+      process.env.WEB_SEARCH_DAILY_WORKSPACE_CAP = bad;
+      expect(effectiveWebSearchCap(20)).toBe(20);
+    }
+    delete process.env.WEB_SEARCH_DAILY_WORKSPACE_CAP;
+    expect(effectiveWebSearchCap(20)).toBe(20);
+    // No resolved cap reads as Free.
+    expect(effectiveWebSearchCap()).toBe(5);
+    expect(effectiveWebSearchCap(null)).toBe(5);
+  });
+
+  it('gate enforces the resolved cap and counts only allowed searches', () => {
+    expect(checkAndRecordWebSearch('ws-tier', 0.004, 2)).toMatchObject({ allowed: true, searchesToday: 1, cap: 2 });
+    expect(checkAndRecordWebSearch('ws-tier', 0.004, 2)).toMatchObject({ allowed: true, searchesToday: 2, cap: 2 });
+    expect(checkAndRecordWebSearch('ws-tier', 0.004, 2))
+      .toMatchObject({ allowed: false, reason: 'daily_cap', searchesToday: 2, cap: 2 });
+    expect(getAiCostState('ws-tier').dailySearches).toBe(2);
+    expect(getAiCostState('ws-tier').dailySearchCap).toBe(2);
+  });
+
+  it('burst limit is unchanged and distinct from the daily cap', () => {
+    const t0 = Date.now();
+    for (let i = 0; i < WEB_SEARCH_BURST_PER_MINUTE; i++) {
+      expect(checkAndRecordWebSearch('ws-burst2', 0.004, 100, t0 + i).allowed).toBe(true);
+    }
+    expect(checkAndRecordWebSearch('ws-burst2', 0.004, 100, t0 + 100))
+      .toMatchObject({ allowed: false, reason: 'burst', searchesToday: WEB_SEARCH_BURST_PER_MINUTE, cap: 100 });
+    // A minute later the burst window has passed.
+    expect(checkAndRecordWebSearch('ws-burst2', 0.004, 100, t0 + 61_000).allowed).toBe(true);
+  });
+
+  it('getAiCostState reports the tier cap actually applied', () => {
+    expect(getAiCostState('ws-unknown').dailySearchCap).toBe(5);
+    expect(getAiCostState('ws-unknown', 50).dailySearchCap).toBe(50);
+    checkAndRecordWebSearch('ws-applied', 0.004, 20);
+    expect(getAiCostState('ws-applied').dailySearchCap).toBe(20);
+    process.env.WEB_SEARCH_DAILY_WORKSPACE_CAP = '3';
+    expect(getAiCostState('ws-applied').dailySearchCap).toBe(3);
+  });
+
+  it('Free workspace stops at 5 searches/day through the service', async () => {
+    process.env.EXA_API_KEY = 'test-exa-key';
+    const fetchFn = vi.fn(async () =>
+      exaResponse([{ title: 'T', url: 'https://example.com/a', highlights: ['h'] }]),
+    );
+    const free = { dailyCap: 5, planLabel: 'the Free plan' };
+    for (let i = 0; i < 5; i++) {
+      const r = await runWebSearch({ query: `q${i}` }, 'ws-free', fetchFn as any, free);
+      expect(r.unavailable).toBeUndefined();
+    }
+    const sixth = await runWebSearch({ query: 'one more' }, 'ws-free', fetchFn as any, free);
+    expect(fetchFn).toHaveBeenCalledTimes(5);
+    expect(sixth.unavailable).toBe(true);
+    expect(sixth.summary).toMatch(/\(5 searches on the Free plan\)/);
   });
 });
 

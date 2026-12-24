@@ -10,15 +10,21 @@
  * timeout, empty) maps to a plain summary the model can relay; model
  * knowledge must never be presented as live search results.
  *
- * Cost control: per-workspace daily cap (metering.ts, default
- * 100/day ≈ $0.40/day max) + burst limit 10/min/workspace, both
+ * Cost control: per-workspace daily cap tiered by plan (metering.ts:
+ * Free 5 / Basic 20 / Plus 50 / Complete 100 searches/workspace/UTC
+ * day; beta grant = Plus cap, platform-admin = Complete cap, blocked
+ * billing reads as Free; env WEB_SEARCH_DAILY_WORKSPACE_CAP is a
+ * ceiling that only lowers) + burst limit 10/min/workspace, both
  * enforced BEFORE calling Exa. Each search logs count + est. cost.
  * The query itself is never logged.
  */
+import { db } from '../../../infrastructure/database/client.js';
 import {
   checkAndRecordWebSearch,
-  webSearchDailyCap,
+  webSearchCapForEntitlement,
+  webSearchDailyCapForPlan,
 } from '../agent/metering.js';
+import { resolveWorkspaceEntitlement } from '../billing/entitlement.js';
 
 export const EXA_SEARCH_URL = 'https://api.exa.ai/search';
 /** Exa Lite list price: $4 per 1,000 searches. */
@@ -97,6 +103,37 @@ function shapeResults(raw: unknown): WebSearchResultItem[] {
   return out;
 }
 
+export interface WebSearchCapOptions {
+  /** Pre-resolved tier cap (tests / callers that already resolved the
+   *  entitlement). When omitted, the cap is resolved from the
+   *  workspace's entitlement. The env ceiling still applies. */
+  dailyCap?: number;
+  /** Label the limit message names, e.g. 'the Basic plan' or 'beta access'. */
+  planLabel?: string;
+}
+
+/** Resolve the workspace's tier cap. A lookup failure resolves as
+ *  Free (5/day) and logs loudly — never as the old flat 100, so a
+ *  metering/entitlement outage cannot open an unbounded cost faucet. */
+async function resolveSearchCap(
+  workspaceId: string,
+  opts?: WebSearchCapOptions,
+): Promise<{ cap: number; planLabel: string }> {
+  if (typeof opts?.dailyCap === 'number') {
+    return { cap: opts.dailyCap, planLabel: opts.planLabel ?? 'the Free plan' };
+  }
+  try {
+    const entitlement = await resolveWorkspaceEntitlement(db as any, workspaceId);
+    return webSearchCapForEntitlement(entitlement);
+  } catch (err) {
+    console.error(
+      '[WebSearch] Entitlement lookup failed, applying the Free search cap:',
+      (err as Error)?.message,
+    );
+    return { cap: webSearchDailyCapForPlan('free'), planLabel: 'the Free plan' };
+  }
+}
+
 /**
  * Run one web search for a workspace. Never throws; failures return
  * an honest unavailable outcome. `fetchFn` is injectable for tests.
@@ -105,6 +142,7 @@ export async function runWebSearch(
   args: WebSearchArgs,
   workspaceId: string,
   fetchFn: FetchFn = fetch,
+  opts?: WebSearchCapOptions,
 ): Promise<WebSearchOutcome> {
   const query = (args?.query ?? '').toString().trim().slice(0, MAX_QUERY_CHARS);
   if (!query) {
@@ -121,7 +159,8 @@ export async function runWebSearch(
     );
   }
 
-  const gate = checkAndRecordWebSearch(workspaceId, EXA_LITE_COST_USD);
+  const { cap: tierCap, planLabel } = await resolveSearchCap(workspaceId, opts);
+  const gate = checkAndRecordWebSearch(workspaceId, EXA_LITE_COST_USD, tierCap);
   if (!gate.allowed) {
     return unavailable(
       query,
@@ -129,9 +168,9 @@ export async function runWebSearch(
         ? 'Web search is rate-limited right now (too many searches in the last minute for this ' +
           'workspace). Tell the person to wait a moment and ask again. Do not present model ' +
           'knowledge as search results.'
-        : `Web search is paused for this workspace for the rest of today (daily limit of ` +
-          `${webSearchDailyCap()} searches reached). It resumes tomorrow. Tell the person ` +
-          'plainly. Do not present model knowledge as search results.',
+        : `Web search limit reached for today (${gate.cap} searches on ${planLabel}). ` +
+          'It resets tomorrow (UTC). The AI Agent still works without web search. Tell the ' +
+          'person plainly. Do not present model knowledge as search results.',
     );
   }
 

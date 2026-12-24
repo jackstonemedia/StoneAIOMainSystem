@@ -8,8 +8,17 @@
 // settled tier names and prices. Unknown plans fall back to the
 // lowest tier, never higher.
 import type { PrismaClient } from '@prisma/client';
-import { TRIAL_DAYS } from '../billing/plans.js';
-import { getActiveGrant, isPlatformAdmin } from '../billing/entitlement.js';
+import {
+  ACCESS_GRANT_WEB_SEARCH_PLAN,
+  planConfig,
+  TRIAL_DAYS,
+  type CanonicalPlan,
+} from '../billing/plans.js';
+import {
+  getActiveGrant,
+  isPlatformAdmin,
+  type Entitlement,
+} from '../billing/entitlement.js';
 
 /** Monthly token budgets by workspace plan string. */
 export const MONTHLY_BUDGETS: Record<string, number> = {
@@ -181,6 +190,9 @@ export interface DailyAiUsage {
   /** Web searches (Exa) run today + their estimated cost. */
   searches: number;
   searchEstCostUsd: number;
+  /** Tier cap most recently applied to this workspace today (after
+   *  the env ceiling), so getAiCostState reports what was enforced. */
+  searchCap?: number;
   alerted80: boolean;
   alerted100: boolean;
 }
@@ -232,8 +244,13 @@ export function dailyCapMessage(): string {
     'The rest of Stone AIO works normally, and AI resumes tomorrow. Contact support if you need a higher limit.';
 }
 
-/** Admin-visible AI cost/cap state for one workspace (no secrets). */
-export function getAiCostState(workspaceId: string) {
+/** Admin-visible AI cost/cap state for one workspace (no secrets).
+ *  `dailySearchCap` is the tier cap actually applied: the explicit
+ *  `searchCap` when the caller resolved one, else the cap last
+ *  enforced for this workspace today, else the Free cap (unknown
+ *  workspace reads as Free, never higher). The env ceiling applies
+ *  in every case. */
+export function getAiCostState(workspaceId: string, searchCap?: number) {
   const entry = dailyEntry(workspaceId);
   const caps = dailyCaps();
   return {
@@ -247,7 +264,7 @@ export function getAiCostState(workspaceId: string) {
     dailyCapExceeded: dailyCapExceeded(workspaceId),
     dailySearches: entry.searches,
     dailySearchEstCostUsd: Number(entry.searchEstCostUsd.toFixed(6)),
-    dailySearchCap: webSearchDailyCap(),
+    dailySearchCap: effectiveWebSearchCap(searchCap ?? entry.searchCap),
   };
 }
 
@@ -258,38 +275,98 @@ export function resetDailyAiUsage(): void {
 }
 
 // ── Web search (Exa) metering ───────────────────────────────────────
-// Same in-memory daily counters as AI usage. Daily cap per workspace
-// (env WEB_SEARCH_DAILY_WORKSPACE_CAP, default 100 ≈ $0.40/day at
-// Exa Lite $0.004/search) plus a burst limit so one conversation
-// cannot hammer the provider. Both enforced before the Exa call;
-// the search is recorded when the gate passes (a failed provider
-// call still consumed the attempt).
+// Same in-memory daily counters as AI usage (UTC day bucket; counters
+// reset on restart and at UTC midnight — persisting them is a known
+// follow-up, and tiering bounds what a restart re-opens). The daily
+// cap is tiered by plan (plans.ts webSearchDailyCap: Free 5 / Basic
+// 20 / Plus 50 / Complete 100 searches/workspace/day) plus a burst
+// limit so one conversation cannot hammer the provider. Env
+// WEB_SEARCH_DAILY_WORKSPACE_CAP, when set to a positive number, is a
+// global ceiling for incidents: it can only lower a tier cap, never
+// raise one. Both limits are enforced before the Exa call; the search
+// is recorded when the gate passes (a failed provider call still
+// consumed the attempt), and never recorded when blocked.
 
-export const WEB_SEARCH_DEFAULT_DAILY_CAP = 100;
 export const WEB_SEARCH_BURST_PER_MINUTE = 10;
 
 const searchBurst = new Map<string, number[]>();
 
-export function webSearchDailyCap(): number {
+/** Tier cap for a plan string. Legacy aliases normalize via
+ *  normalizePlan (starter→Basic, pro→Plus, team/ultra→Complete);
+ *  unknown/missing reads as Free, never higher. */
+export function webSearchDailyCapForPlan(plan: string | null | undefined): number {
+  return planConfig(plan).webSearchDailyCap;
+}
+
+/** Ops ceiling from env, or null when unset/invalid (tier cap stands). */
+export function webSearchEnvCeiling(): number | null {
   const raw = process.env.WEB_SEARCH_DAILY_WORKSPACE_CAP?.trim();
-  if (!raw) return WEB_SEARCH_DEFAULT_DAILY_CAP;
+  if (!raw) return null;
   const n = Number(raw);
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : WEB_SEARCH_DEFAULT_DAILY_CAP;
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+}
+
+/** The cap actually enforced: the resolved tier cap (Free when the
+ *  caller resolved none or passed garbage) clamped by the env
+ *  ceiling. The ceiling only ever lowers. */
+export function effectiveWebSearchCap(tierCap?: number | null): number {
+  const tier =
+    typeof tierCap === 'number' && Number.isFinite(tierCap) && tierCap > 0
+      ? Math.floor(tierCap)
+      : webSearchDailyCapForPlan('free');
+  const ceiling = webSearchEnvCeiling();
+  return ceiling === null ? tier : Math.min(tier, ceiling);
+}
+
+const PLAN_LABELS: Record<CanonicalPlan, string> = {
+  free: 'the Free plan',
+  basic: 'the Basic plan',
+  plus: 'the Plus plan',
+  complete: 'the Complete plan',
+};
+
+/**
+ * Resolve a workspace entitlement to its web-search cap + the label
+ * the limit message names. Platform-admin-owned → Complete (100).
+ * An active beta grant contributes the Plus cap (50) — search follows
+ * the grant's bounded budget, not its Complete feature level — and a
+ * paid plan above that keeps its higher cap (max, mirroring the AI
+ * token budget rule). Blocked subscription status already reads as
+ * Free in `paidPlan`, so a past-due workspace drops to 5/day unless a
+ * grant is active (beta access is not revoked by a billing problem).
+ */
+export function webSearchCapForEntitlement(
+  entitlement: Entitlement,
+): { cap: number; planLabel: string } {
+  if (entitlement.source === 'platform_admin') {
+    return { cap: webSearchDailyCapForPlan('complete'), planLabel: PLAN_LABELS.complete };
+  }
+  const paidCap = webSearchDailyCapForPlan(entitlement.paidPlan);
+  const grantCap = entitlement.grant
+    ? webSearchDailyCapForPlan(ACCESS_GRANT_WEB_SEARCH_PLAN)
+    : 0;
+  if (grantCap > paidCap) {
+    return { cap: grantCap, planLabel: 'beta access' };
+  }
+  return { cap: paidCap, planLabel: PLAN_LABELS[entitlement.paidPlan] };
 }
 
 export function checkAndRecordWebSearch(
   workspaceId: string,
   estCostUsd: number,
+  tierCap?: number | null,
   now: number = Date.now(),
-): { allowed: boolean; reason?: 'daily_cap' | 'burst'; searchesToday: number } {
+): { allowed: boolean; reason?: 'daily_cap' | 'burst'; searchesToday: number; cap: number } {
+  const cap = effectiveWebSearchCap(tierCap);
   const entry = dailyEntry(workspaceId);
-  if (entry.searches >= webSearchDailyCap()) {
-    return { allowed: false, reason: 'daily_cap', searchesToday: entry.searches };
+  entry.searchCap = cap;
+  if (entry.searches >= cap) {
+    return { allowed: false, reason: 'daily_cap', searchesToday: entry.searches, cap };
   }
   const recent = (searchBurst.get(workspaceId) ?? []).filter((t) => now - t < 60_000);
   if (recent.length >= WEB_SEARCH_BURST_PER_MINUTE) {
     searchBurst.set(workspaceId, recent);
-    return { allowed: false, reason: 'burst', searchesToday: entry.searches };
+    return { allowed: false, reason: 'burst', searchesToday: entry.searches, cap };
   }
   recent.push(now);
   searchBurst.set(workspaceId, recent);
@@ -297,9 +374,9 @@ export function checkAndRecordWebSearch(
   entry.searchEstCostUsd += estCostUsd;
   console.info(
     `[WEB-SEARCH-COST] workspace=${workspaceId} estUsd=${estCostUsd.toFixed(6)} ` +
-    `daySearches=${entry.searches}/${webSearchDailyCap()} daySearchEstUsd=${entry.searchEstCostUsd.toFixed(6)}`,
+    `daySearches=${entry.searches}/${cap} daySearchEstUsd=${entry.searchEstCostUsd.toFixed(6)}`,
   );
-  return { allowed: true, searchesToday: entry.searches };
+  return { allowed: true, searchesToday: entry.searches, cap };
 }
 
 function trackDaily(workspaceId: string, usage: TokenUsage): void {

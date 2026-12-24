@@ -19,6 +19,13 @@ describe('canonical plans', () => {
     expect(PLAN_CONFIGS.free.amount).toBe(0);
   });
 
+  it('web search daily caps are tiered Free 5 / Basic 20 / Plus 50 / Complete 100', () => {
+    expect(PLAN_CONFIGS.free.webSearchDailyCap).toBe(5);
+    expect(PLAN_CONFIGS.basic.webSearchDailyCap).toBe(20);
+    expect(PLAN_CONFIGS.plus.webSearchDailyCap).toBe(50);
+    expect(PLAN_CONFIGS.complete.webSearchDailyCap).toBe(100);
+  });
+
   it('token budgets match Phase 5 metering', () => {
     expect(PLAN_CONFIGS.free.tokenBudget).toBe(100_000);
     expect(PLAN_CONFIGS.basic.tokenBudget).toBe(500_000);
