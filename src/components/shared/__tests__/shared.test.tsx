@@ -222,6 +222,10 @@ describe('DataTable', () => {
     const thead = document.querySelector('thead');
     expect(thead?.className).toContain('bg-[var(--sidebar-bg)]');
     expect(thead?.className).not.toContain('bg-[var(--surface)]');
+    // No line under the column headers (Jack correction 9): the
+    // strip/backdrop color difference separates it from the rows.
+    expect(thead?.className).not.toContain('shadow-');
+    expect(thead?.className).not.toContain('border-b');
     const all = screen.getByRole('checkbox', { name: 'Select all matching' });
     expect(all.getAttribute('aria-checked')).toBe('mixed');
     fireEvent.click(all);
@@ -238,7 +242,7 @@ describe('EmptyState + Tag', () => {
     expect(screen.getByRole('button', { name: 'Add Contact' })).toBeTruthy();
   });
 
-  it('tag is a vibrant deepened Pastel Dream/Nordic highlight, deterministic per name; selected semibold', () => {
+  it('tag is a truly see-through vibrant highlight with matching colored text, deterministic per name; selected stronger', () => {
     const { container } = render(
       <div>
         <Tag>VIP</Tag>
@@ -255,7 +259,9 @@ describe('EmptyState + Tag', () => {
     expect(plain.getAttribute('style')).toContain('color-mix');
     expect(plain.getAttribute('style')).toContain('var(--ds-tag-alpha)');
     expect(plain.className).toContain('border-transparent');
-    expect(plain.className).toContain('text-[var(--ds-tag-text)]');
+    // Colored text carries the vibrancy while the fill stays transparent.
+    expect(plain.getAttribute('style')).toContain('var(--ds-tag-text-pct)');
+    expect(plain.getAttribute('style')).toContain('var(--ds-tag-text-base)');
     expect(selected.getAttribute('style')).toContain('var(--ds-tag-alpha-selected)');
     expect(selected.className).toContain('font-semibold');
     expect(screen.getByRole('button', { name: 'Lead' }).getAttribute('aria-pressed')).toBe('true');

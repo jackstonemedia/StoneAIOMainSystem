@@ -8,10 +8,12 @@ import { cn } from '../../lib/utils';
  * optional selection (select-all covers every matching item — the page owns
  * that logic and passes the resulting state in), sortable headers, and
  * per-column phone hiding so nothing is cut off at 390px.
- * Jack 2026-12-23 (corrections 5-6): the column-header strip is exactly
- * the top bar / sidebar color (--sidebar-bg), with the PageFrame top
- * bar's subtle border-b divider line separating the two; header text
- * uses the sidebar text tokens. Rows/backdrop unchanged.
+ * Jack 2026-12-23 (corrections 5-6, 9): the column-header strip is
+ * exactly the top bar / sidebar color (--sidebar-bg), with the
+ * PageFrame top bar's subtle border-b divider line separating the
+ * two; NO line under the column headers — the strip/backdrop color
+ * difference separates it from the rows. Header text uses the
+ * sidebar text tokens. Rows/backdrop unchanged.
  */
 export interface TableColumn<Row> {
   key: string;
@@ -56,7 +58,7 @@ export function DataTable<Row>({
   return (
     <div className="flex-1 overflow-auto min-h-0">
       <table aria-label={ariaLabel} className="w-full border-collapse text-left">
-        <thead className="sticky top-0 z-10 bg-[var(--sidebar-bg)] shadow-[0_1px_0_var(--border)]">
+        <thead className="sticky top-0 z-10 bg-[var(--sidebar-bg)]">
           <tr>
             {selectable && (
               <th scope="col" className="w-11 pl-4 pr-1 py-2.5">
