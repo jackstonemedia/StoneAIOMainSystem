@@ -784,7 +784,7 @@ export default function Contacts() {
 
   return (
     <PageFrame
-      title="Contacts"
+      assistant={{ surface: 'crm' }}
       count={
         <>
           {totalContacts.toLocaleString()}
