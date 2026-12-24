@@ -3208,7 +3208,10 @@ model OutboxEvent {
 }
 
 // ── Unified Phase 5: essential customer workflows ─────────────────────────
-// Estimate → approval → ServiceJob → CustomerInvoice. Money is integer
+// Estimate → approval → ServiceJob → CustomerInvoice. Sales decoupling
+// (2026-12-23): Estimate.dealId is OPTIONAL like ServiceJob/CustomerInvoice —
+// an estimate can be created from a contact, a company, or standalone with
+// line items; deleting a deal SetNulls instead of cascading. Money is integer
 // cents; line items are a JSON snapshot ([{name,description,quantity,
 // unitPriceCents,subtotalCents}]) taken from the deal's
 // OpportunityLineItems at creation so later deal edits never rewrite a
@@ -3217,7 +3220,7 @@ model OutboxEvent {
 model Estimate {
   id              String    @id @default(uuid())
   workspaceId     String    @map("workspace_id")
-  dealId          String    @map("deal_id")
+  dealId          String?   @map("deal_id")
   contactId       String?   @map("contact_id")
   companyId       String?   @map("company_id")
   documentId      String?   @map("document_id")
@@ -3240,7 +3243,7 @@ model Estimate {
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
   workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  deal            Deal      @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  deal            Deal?     @relation(fields: [dealId], references: [id], onDelete: SetNull)
   contact         Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
   company         Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
   document        CrmDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
@@ -3249,7 +3252,9 @@ model Estimate {
 
   @@index([workspaceId, dealId])
   @@index([workspaceId, contactId])
+  @@index([workspaceId, companyId])
   @@index([workspaceId, status])
+  @@index([workspaceId, status, expiresAt])
   @@map("estimates")
 }
 
@@ -3283,7 +3288,9 @@ model ServiceJob {
 
   @@index([workspaceId, dealId])
   @@index([workspaceId, contactId])
+  @@index([workspaceId, companyId])
   @@index([workspaceId, status])
+  @@index([workspaceId, status, scheduledStart])
   @@map("service_jobs")
 }
 
@@ -3336,6 +3343,8 @@ model CustomerInvoice {
 
   @@index([workspaceId, dealId])
   @@index([workspaceId, contactId])
+  @@index([workspaceId, companyId])
   @@index([workspaceId, status])
+  @@index([workspaceId, status, dueDate])
   @@map("customer_invoices")
 }
