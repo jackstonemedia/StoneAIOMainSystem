@@ -90,7 +90,7 @@ export default function CustomFieldValues({
   });
 
   if (isLoading) return <div className="skeleton h-16 w-full rounded" />;
-  if (error) return <p className="text-[12px] text-red-400">{(error as Error).message}</p>;
+  if (error) return <p className="text-[12px] text-[var(--ds-danger)]">{(error as Error).message}</p>;
   if (!defs.length) {
     return (
       <p className="text-[12px] text-text-muted">
@@ -105,7 +105,7 @@ export default function CustomFieldValues({
   };
 
   const inputCls =
-    'w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-white transition-all';
+    'w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all';
 
   return (
     <div className="space-y-3">
@@ -122,10 +122,10 @@ export default function CustomFieldValues({
               <button
                 type="button"
                 onClick={() => setValue(def, !(value === true || value === 'true'))}
-                className={`relative w-10 h-5 rounded-full transition-all shrink-0 ${value === true || value === 'true' ? 'bg-primary' : 'bg-border'}`}
+                className={`relative w-10 h-5 rounded-full transition-all shrink-0 ${value === true || value === 'true' ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent' : 'bg-border'}`}
                 aria-label={def.label}
               >
-                <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-all ${value === true || value === 'true' ? 'left-5' : 'left-0.5'}`} />
+                <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-[var(--surface)] shadow-sm transition-all ${value === true || value === 'true' ? 'left-5' : 'left-0.5'}`} />
               </button>
             ) : type === 'select' ? (
               <select value={String(value)} onChange={(e) => setValue(def, e.target.value)} className={inputCls}>
@@ -159,7 +159,7 @@ export default function CustomFieldValues({
             type="button"
             disabled={save.isPending}
             onClick={() => save.mutate(current)}
-            className="px-4 py-1.5 bg-primary text-white rounded-[6px] text-[12px] font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
+            className="px-4 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-[6px] text-[12px] font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
           >
             {save.isPending ? 'Saving…' : 'Save custom fields'}
           </button>

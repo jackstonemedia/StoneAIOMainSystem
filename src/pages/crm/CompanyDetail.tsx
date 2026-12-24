@@ -11,10 +11,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
 import { NotionEditor } from '../../components/editor/NotionEditor';
-import { AssistantLauncher } from '../../components/assistant/AssistantLauncher';
 import LeadScoreRing from '../../components/crm/LeadScoreRing';
 import CrmTimeline from '../../components/crm/CrmTimeline';
 import CustomFieldValues from '../../components/crm/CustomFieldValues';
+import { Button, PageFrame, Tag as TagPill } from '../../components/shared';
 
 interface Company {
   id: string;
@@ -295,7 +295,7 @@ export default function CompanyDetail() {
   if (isLoading) {
     return (
       <div className="h-full flex items-center justify-center bg-bg">
-        <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+        <div className="w-8 h-8 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin" />
       </div>
     );
   }
@@ -309,86 +309,64 @@ export default function CompanyDetail() {
         <p className="text-[13px] text-text-muted">
           {companyError ? (companyError as Error).message : 'This company does not exist in your workspace, or was deleted.'}
         </p>
-        <Link to="/crm/companies" className="px-4 py-2 bg-primary text-white text-[12px] font-semibold rounded-[6px]">
+        <Link to="/crm/companies" className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-[12px] font-semibold rounded-[6px]">
           Back to Companies
         </Link>
       </div>
     );
   }
 
+  const openRight = (tab: typeof rightTab) => { setRightTab(tab); setIsRightPanelOpen(true); };
   return (
-    <div className="flex flex-col h-full w-full bg-bg relative overflow-hidden">
-      {/* Fixed Action Buttons - Overlaying Global Banner */}
-      <div className="fixed top-2.5 right-6 z-[60] flex items-center gap-2">
-        {company && (
-          <AssistantLauncher
-            surface="crm"
-            entity={{ type: 'company', id: company.id, name: company.name }}
-            label="Ask Stone AI"
-          />
-        )}
-        {/* New Opportunity moved up onto top-right bar */}
-        <button
-          onClick={() => setNewDealOpen(true)}
-          className="px-3.5 py-1.5 rounded-[6px] flex items-center gap-1.5 text-xs font-bold text-white bg-primary hover:bg-primary-hover shadow-sm transition-all"
-        >
-          <Plus className="w-3.5 h-3.5 text-white" /> New Opportunity
-        </button>
-
-        {company.website && (
-          <a
-            href={company.website.startsWith('http') ? company.website : `https://${company.website}`}
-            target="_blank"
-            rel="noreferrer"
-            className="px-3 py-1.5 rounded-[6px] border border-border bg-surface text-text-main text-xs font-semibold hover:border-white flex items-center gap-1.5 transition-all shadow-sm"
-          >
-            <Globe className="w-3.5 h-3.5 text-primary" /> Visit Website
-          </a>
-        )}
-
-        <button
-          onClick={() => { setRightTab('contacts'); setIsRightPanelOpen(true); setLinkContactOpen(true); }}
-          title="Link Contact"
-          className="w-9 h-9 rounded-[6px] flex items-center justify-center text-text-muted bg-surface hover:text-white hover:border-white border border-border transition-all shadow-sm"
-        >
-          <Users className="w-4 h-4" />
-        </button>
-
-        <button
-          onClick={() => { setRightTab('activity'); setCommsTab('call'); }}
-          title="Log Call"
-          className="w-9 h-9 rounded-[6px] flex items-center justify-center text-text-muted bg-surface hover:text-emerald-400 hover:border-emerald-400 border border-border transition-all shadow-sm"
-        >
-          <Phone className="w-4 h-4" />
-        </button>
-      </div>
-
-      {/* Main Layout - Floating Frosted Glass Panel */}
-      <div className="flex-1 overflow-hidden flex w-full bg-bg min-h-0">
+    <PageFrame
+      title={company.name}
+      totals={company.industry || undefined}
+      mainAction={
+        <Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => setNewDealOpen(true)}>
+          <span className="hidden sm:inline">New Opportunity</span>
+          <span className="sm:hidden">New</span>
+        </Button>
+      }
+      menuGroups={[
+        {
+          label: 'View',
+          items: [
+            { id: 'contacts', label: 'Contacts', checked: rightTab === 'contacts', onSelect: () => openRight('contacts') },
+            { id: 'deals', label: 'Opportunities', checked: rightTab === 'deals', onSelect: () => openRight('deals') },
+            { id: 'tasks', label: 'Tasks', checked: rightTab === 'tasks', onSelect: () => openRight('tasks') },
+            { id: 'notes', label: 'Notes', checked: rightTab === 'notes', onSelect: () => openRight('notes') },
+            { id: 'activity', label: 'Activity', checked: rightTab === 'activity', onSelect: () => openRight('activity') },
+          ],
+        },
+        {
+          label: 'Data',
+          items: [
+            { id: 'link', label: 'Link Contact', onSelect: () => { openRight('contacts'); setLinkContactOpen(true); } },
+            { id: 'call', label: 'Log Call', onSelect: () => { openRight('activity'); setCommsTab('call'); } },
+            ...(company.website
+              ? [{ id: 'website', label: 'Visit Website', onSelect: () => window.open(company.website!.startsWith('http') ? company.website! : `https://${company.website}`, '_blank', 'noreferrer') }]
+              : []),
+            { id: 'back', label: 'Back to Companies', onSelect: () => navigate('/crm/companies') },
+          ],
+        },
+      ]}
+    >
+      {/* Record layout: properties | conversation | context */}
+      <div className="flex-1 flex w-full bg-bg min-h-0 overflow-y-auto lg:overflow-hidden">
         <div
-          className="flex-1 flex w-full bg-bg overflow-hidden min-h-0"
+          className="flex-1 flex flex-col lg:flex-row w-full bg-bg lg:overflow-hidden min-h-0"
         >
           {/* Column 1: Company Properties Panel (~340px) */}
-          <div className="w-[340px] flex flex-col shrink-0 bg-transparent border-r border-border overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+          <div className="w-full lg:w-[340px] flex flex-col shrink-0 bg-transparent lg:border-r border-border lg:overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
             {/* Header: Chevron Back + Company Name (Logo/letter icon removed completely) */}
             <div className="flex items-center justify-between p-4 border-b border-border gap-2 shrink-0">
               <Link
                 to="/crm/companies"
-                className="flex items-center text-[12px] font-semibold text-text-muted hover:text-white transition-colors"
+                className="flex items-center text-[12px] font-semibold text-text-muted hover:text-[var(--text-main)] transition-colors"
               >
                 <ChevronLeft className="w-3.5 h-3.5 mr-0.5" /> Back
               </Link>
 
-              <div className="flex flex-col items-end text-right">
-                <h1 className="text-[14px] font-bold text-white tracking-tight leading-tight">
-                  {company.name}
-                </h1>
-                {company.industry && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-surface-hover border border-border text-slate-300 mt-1">
-                    {company.industry}
-                  </span>
-                )}
-              </div>
             </div>
 
             {/* Company health (item 7, Option A): average lead score of its
@@ -397,7 +375,7 @@ export default function CompanyDetail() {
             <div className="px-4 py-3 flex items-center gap-3 border-b border-border/50">
               <LeadScoreRing score={company.healthScore ?? 0} size={38} strokeWidth={3} />
               <div className="flex flex-col">
-                <span className="text-[12px] font-bold text-white">Health</span>
+                <span className="text-[12px] font-bold text-[var(--text-main)]">Health</span>
                 <span className="text-[11px] text-text-muted">
                   {company.healthScore == null || company.healthScore === 0
                     ? 'No signals yet'
@@ -415,24 +393,24 @@ export default function CompanyDetail() {
             >
               <div
                 className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
-                  hideEmptyFields ? 'bg-white border-white' : 'bg-transparent border-border'
+                  hideEmptyFields ? 'bg-[var(--ds-button-bg)] border-transparent' : 'bg-transparent border-border'
                 }`}
               >
-                {hideEmptyFields && <CheckSquare className="w-3.5 h-3.5 text-black" />}
+                {hideEmptyFields && <CheckSquare className="w-3.5 h-3.5 text-[var(--ds-button-text)]" />}
               </div>
-              <span className="text-[12px] font-medium text-white">Hide empty fields</span>
+              <span className="text-[12px] font-medium text-[var(--text-main)]">Hide empty fields</span>
             </div>
 
             {/* Company Details Form */}
             <div className="flex-1 flex flex-col p-5 pb-20 space-y-6">
               <div className="space-y-4">
-                <div className="flex items-center gap-2 text-white mb-2">
+                <div className="flex items-center gap-2 text-[var(--text-main)] mb-2">
                   <span className="text-[14px] font-bold">Company Overview</span>
                 </div>
 
                 {/* Company Name */}
                 <div className="flex flex-col relative group">
-                  <label className="text-[12px] font-semibold text-slate-300 mb-1.5">Company Name</label>
+                  <label className="text-[12px] font-semibold text-[var(--text-muted)] mb-1.5">Company Name</label>
                   <input
                     type="text"
                     defaultValue={company.name}
@@ -441,20 +419,20 @@ export default function CompanyDetail() {
                         handleSaveField('name', e.target.value.trim());
                       }
                     }}
-                    className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-white py-2 px-3 focus:outline-none focus:border-white transition-all"
+                    className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all"
                   />
                 </div>
 
                 {/* Industry */}
                 {(!hideEmptyFields || company.industry) && (
                   <div className="flex flex-col relative group">
-                    <label className="text-[12px] font-semibold text-slate-300 mb-1.5">Industry</label>
+                    <label className="text-[12px] font-semibold text-[var(--text-muted)] mb-1.5">Industry</label>
                     <input
                       type="text"
                       defaultValue={company.industry || ''}
                       onBlur={e => handleSaveField('industry', e.target.value)}
                       placeholder="e.g. Technology, Retail"
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-white py-2 px-3 focus:outline-none focus:border-white transition-all placeholder:text-text-muted/50"
+                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50"
                     />
                   </div>
                 )}
@@ -462,13 +440,13 @@ export default function CompanyDetail() {
                 {/* Website */}
                 {(!hideEmptyFields || company.website) && (
                   <div className="flex flex-col relative group">
-                    <label className="text-[12px] font-semibold text-slate-300 mb-1.5">Website</label>
+                    <label className="text-[12px] font-semibold text-[var(--text-muted)] mb-1.5">Website</label>
                     <input
                       type="text"
                       defaultValue={company.website || ''}
                       onBlur={e => handleSaveField('website', e.target.value)}
                       placeholder="e.g. acme.com"
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-white py-2 px-3 focus:outline-none focus:border-white transition-all placeholder:text-text-muted/50"
+                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50"
                     />
                   </div>
                 )}
@@ -476,13 +454,13 @@ export default function CompanyDetail() {
                 {/* Location */}
                 {(!hideEmptyFields || company.location) && (
                   <div className="flex flex-col relative group">
-                    <label className="text-[12px] font-semibold text-slate-300 mb-1.5">Location</label>
+                    <label className="text-[12px] font-semibold text-[var(--text-muted)] mb-1.5">Location</label>
                     <input
                       type="text"
                       defaultValue={company.location || ''}
                       onBlur={e => handleSaveField('location', e.target.value)}
                       placeholder="e.g. New York, NY"
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-white py-2 px-3 focus:outline-none focus:border-white transition-all placeholder:text-text-muted/50"
+                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50"
                     />
                   </div>
                 )}
@@ -490,13 +468,13 @@ export default function CompanyDetail() {
                 {/* Employees */}
                 {(!hideEmptyFields || company.employees) && (
                   <div className="flex flex-col relative group">
-                    <label className="text-[12px] font-semibold text-slate-300 mb-1.5">Employees</label>
+                    <label className="text-[12px] font-semibold text-[var(--text-muted)] mb-1.5">Employees</label>
                     <input
                       type="text"
                       defaultValue={company.employees || ''}
                       onBlur={e => handleSaveField('employees', e.target.value)}
                       placeholder="e.g. 50-100"
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-white py-2 px-3 focus:outline-none focus:border-white transition-all placeholder:text-text-muted/50"
+                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50"
                     />
                   </div>
                 )}
@@ -504,13 +482,13 @@ export default function CompanyDetail() {
                 {/* Revenue */}
                 {(!hideEmptyFields || company.revenue) && (
                   <div className="flex flex-col relative group">
-                    <label className="text-[12px] font-semibold text-slate-300 mb-1.5">Annual Revenue</label>
+                    <label className="text-[12px] font-semibold text-[var(--text-muted)] mb-1.5">Annual Revenue</label>
                     <input
                       type="text"
                       defaultValue={company.revenue || ''}
                       onBlur={e => handleSaveField('revenue', e.target.value)}
                       placeholder="e.g. $2.5M"
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-emerald-400 font-mono py-2 px-3 focus:outline-none focus:border-white transition-all placeholder:text-text-muted/50"
+                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--ds-success)] font-mono py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50"
                     />
                   </div>
                 )}
@@ -518,13 +496,13 @@ export default function CompanyDetail() {
                 {/* Description */}
                 {(!hideEmptyFields || company.description) && (
                   <div className="flex flex-col relative group">
-                    <label className="text-[12px] font-semibold text-slate-300 mb-1.5">About Company</label>
+                    <label className="text-[12px] font-semibold text-[var(--text-muted)] mb-1.5">About Company</label>
                     <textarea
                       rows={3}
                       defaultValue={company.description || ''}
                       onBlur={e => handleSaveField('description', e.target.value)}
                       placeholder="Company notes and summary..."
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-white py-2 px-3 focus:outline-none focus:border-white transition-all placeholder:text-text-muted/50 resize-none"
+                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50 resize-none"
                     />
                   </div>
                 )}
@@ -532,7 +510,7 @@ export default function CompanyDetail() {
 
               {/* Tags & Labels */}
               <div className="space-y-3 pt-5 border-t border-border/50 mt-6">
-                <div className="flex items-center justify-between text-white">
+                <div className="flex items-center justify-between text-[var(--text-main)]">
                   <span className="text-[13px] font-bold flex items-center gap-2">
                     <Tag className="w-3.5 h-3.5 text-text-muted" /> Tags &amp; Labels
                   </span>
@@ -549,22 +527,12 @@ export default function CompanyDetail() {
 
                 <div className="flex flex-wrap gap-1.5">
                   {parsedTags.map(tag => (
-                    <span
-                      key={tag}
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-surface border border-border text-white group"
-                    >
-                      <span>{tag}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveTag(tag)}
-                        className="text-text-muted hover:text-red-400 transition-colors"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
+                    <TagPill key={tag} onRemove={() => handleRemoveTag(tag)} removeLabel={`Remove tag ${tag}`}>
+                      {tag}
+                    </TagPill>
                   ))}
                   {parsedTags.length === 0 && !isAddingTag && (
-                    <span className="text-[11px] text-slate-400 italic">No tags added</span>
+                    <span className="text-[11px] text-[var(--text-muted)] italic">No tags added</span>
                   )}
                 </div>
 
@@ -577,7 +545,7 @@ export default function CompanyDetail() {
                       onChange={e => setNewTagInput(e.target.value)}
                       onKeyDown={handleAddTag}
                       placeholder="Type tag & press Enter..."
-                      className="flex-1 bg-surface border border-primary rounded-[6px] text-[12px] font-medium text-white py-1 px-2.5 focus:outline-none"
+                      className="flex-1 bg-surface border border-[var(--primary)] rounded-[6px] text-[12px] font-medium text-[var(--text-main)] py-1 px-2.5 focus:outline-none"
                     />
                     <button
                       type="button"
@@ -590,7 +558,7 @@ export default function CompanyDetail() {
                           setIsAddingTag(false);
                         }
                       }}
-                      className="px-2.5 py-1 bg-primary text-white rounded text-[11px] font-bold"
+                      className="px-2.5 py-1 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded text-[11px] font-bold"
                     >
                       Add
                     </button>
@@ -600,7 +568,7 @@ export default function CompanyDetail() {
 
               {/* Custom fields — workspace definitions + this company's values */}
               <div className="space-y-3 pt-5 border-t border-border/50 mt-6">
-                <div className="flex items-center gap-2 text-white mb-2">
+                <div className="flex items-center gap-2 text-[var(--text-main)] mb-2">
                   <span className="text-[13px] font-bold">Custom Fields</span>
                 </div>
                 {id && (
@@ -617,7 +585,7 @@ export default function CompanyDetail() {
           </div>
 
           {/* Column 2: Messaging / Activity Canvas (flex-1) */}
-          <div className="flex-1 flex flex-col bg-[#1B1D22] border-r border-border relative min-w-[400px]">
+          <div className="flex-1 flex flex-col bg-[var(--bg)] lg:border-r border-border relative min-w-0 min-h-[560px] lg:min-h-0">
             {/* Conversation Canvas */}
             <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] p-6">
               <div className="flex flex-col gap-4">
@@ -636,19 +604,19 @@ export default function CompanyDetail() {
                   return (
                     <div key={evt.id} className="flex flex-col max-w-[85%] mb-2 ml-auto items-end">
                       <div className="flex items-center gap-2 mb-1.5 flex-row-reverse">
-                        <span className="text-[12px] font-bold text-sky-400">
+                        <span className="text-[12px] font-bold text-[var(--text-main)]">
                           {evt.title || 'Internal Note'}
                         </span>
-                        <span className="text-[11px] text-slate-400">
+                        <span className="text-[11px] text-[var(--text-muted)]">
                           {evt.createdAt ? new Date(evt.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
                         </span>
                         {isAssistant && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded-[4px]">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[var(--ds-success)] bg-[var(--ds-success-bg)] border border-transparent px-1.5 py-0.5 rounded-[4px]">
                             Created by AI Assistant{meta.createdForUserName ? ` for ${meta.createdForUserName}` : ''}
                           </span>
                         )}
                       </div>
-                      <div className="p-4 rounded-[8px] bg-surface/40 border border-border/40 text-[13px] text-white shadow-sm rounded-tr-sm">
+                      <div className="p-4 rounded-[8px] bg-surface/40 border border-border/40 text-[13px] text-[var(--text-main)] shadow-sm rounded-tr-sm">
                         <div className="prose prose-sm text-text-main [--tw-prose-body:var(--text-main)] [--tw-prose-headings:var(--text-main)] [--tw-prose-bold:var(--text-main)] [--tw-prose-code:var(--text-main)] [--tw-prose-links:var(--accent-blue)] [--tw-prose-bullets:var(--text-muted)] [--tw-prose-counters:var(--text-muted)] [--tw-prose-quotes:var(--text-muted)] [--tw-prose-hr:var(--border)]" dangerouslySetInnerHTML={{ __html: evt.content }} />
                       </div>
                     </div>
@@ -656,10 +624,10 @@ export default function CompanyDetail() {
                 })}
 
                 {events.length === 0 && (
-                  <div className="py-12 text-center text-slate-300 space-y-2">
-                    <Clock className="w-8 h-8 mx-auto opacity-30 text-white" />
-                    <p className="text-[14px] font-bold text-white">No communications logged yet</p>
-                    <p className="text-[12px] text-slate-300 max-w-xs mx-auto leading-relaxed">
+                  <div className="py-12 text-center text-[var(--text-muted)] space-y-2">
+                    <Clock className="w-8 h-8 mx-auto opacity-30 text-[var(--text-main)]" />
+                    <p className="text-[14px] font-bold text-[var(--text-main)]">No communications logged yet</p>
+                    <p className="text-[12px] text-[var(--text-muted)] max-w-xs mx-auto leading-relaxed">
                       Use the composer below to record internal company notes, emails, and call logs.
                     </p>
                   </div>
@@ -680,8 +648,8 @@ export default function CompanyDetail() {
                     onClick={() => setCommsTab(t.id as any)}
                     className={`flex items-center gap-1.5 pb-3 text-[13px] font-bold transition-colors border-b-[2px] -mb-[1px] ${
                       commsTab === t.id
-                        ? 'text-white border-primary'
-                        : 'text-slate-300 hover:text-white border-transparent'
+                        ? 'text-[var(--text-main)] border-[var(--primary)]'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-main)] border-transparent'
                     }`}
                   >
                     {t.label}
@@ -704,12 +672,12 @@ export default function CompanyDetail() {
                 />
 
                 <div className="flex items-center justify-between pt-2">
-                  <span className="text-[11px] text-slate-400">Press Ctrl+Enter or click Log</span>
+                  <span className="text-[11px] text-[var(--text-muted)]">Log records this on the timeline</span>
                   <button
                     type="button"
                     disabled={!commsText.trim() || addEventMut.isPending}
                     onClick={handleSendComms}
-                    className="px-4 py-2 bg-primary hover:bg-primary-hover text-white text-[12px] font-bold rounded-lg flex items-center gap-1.5 transition-colors shadow-sm disabled:opacity-40"
+                    className="px-4 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-[12px] font-bold rounded-lg flex items-center gap-1.5 transition-colors shadow-sm disabled:opacity-40"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>{commsTab === 'internal' ? 'Log Note' : commsTab === 'call' ? 'Save Call' : 'Log Email'}</span>
@@ -720,12 +688,12 @@ export default function CompanyDetail() {
           </div>
 
           {/* Column 3: Right Collapsible Panel + 52px Vertical Rail */}
-          <div className="flex h-full shrink-0 border-l border-border bg-surface">
+          <div className="flex flex-col lg:flex-row lg:h-full shrink-0 lg:border-l border-border bg-surface">
             {isRightPanelOpen && (
-              <div className="w-[360px] flex flex-col shrink-0 bg-transparent overflow-hidden border-r border-border/50">
+              <div className="w-full lg:w-[360px] flex flex-col shrink-0 bg-transparent overflow-hidden lg:border-r border-border/50 max-h-[75vh] lg:max-h-none">
                 {/* Header */}
                 <div className="flex items-center justify-between px-6 py-4 border-b border-border/50 bg-surface shrink-0">
-                  <span className="text-[14px] font-bold text-white capitalize">
+                  <span className="text-[14px] font-bold text-[var(--text-main)] capitalize">
                     {rightTab === 'contacts'
                       ? `Contacts (${companyContacts.length})`
                       : rightTab === 'deals'
@@ -738,22 +706,22 @@ export default function CompanyDetail() {
                     {rightTab === 'contacts' && (
                       <button
                         onClick={() => setLinkContactOpen(true)}
-                        className="flex items-center gap-1 text-[12px] font-semibold text-white hover:text-white/80 transition-colors"
+                        className="flex items-center gap-1 text-[12px] font-semibold text-[var(--text-main)] hover:text-[var(--text-main)]/80 transition-colors"
                       >
-                        <Plus className="w-3.5 h-3.5 text-white" /> Link Contact
+                        <Plus className="w-3.5 h-3.5 text-[var(--text-main)]" /> Link Contact
                       </button>
                     )}
                     {rightTab === 'deals' && (
                       <button
                         onClick={() => setNewDealOpen(true)}
-                        className="flex items-center gap-1 text-[12px] font-semibold text-white hover:text-white/80 transition-colors"
+                        className="flex items-center gap-1 text-[12px] font-semibold text-[var(--text-main)] hover:text-[var(--text-main)]/80 transition-colors"
                       >
-                        <Plus className="w-3.5 h-3.5 text-white" /> New Opportunity
+                        <Plus className="w-3.5 h-3.5 text-[var(--text-main)]" /> New Opportunity
                       </button>
                     )}
                     <button
                       onClick={() => setIsRightPanelOpen(false)}
-                      className="text-text-muted hover:text-white transition-colors"
+                      className="text-text-muted hover:text-[var(--text-main)] transition-colors"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -771,22 +739,22 @@ export default function CompanyDetail() {
                           className="p-3 rounded-xl bg-surface-hover/40 border border-border flex items-center justify-between group"
                         >
                           <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-full bg-primary/20 text-primary font-bold text-xs flex items-center justify-center shrink-0">
+                            <div className="w-8 h-8 rounded-full bg-[var(--surface-hover)] text-[var(--text-main)] font-bold text-xs flex items-center justify-center shrink-0">
                               {c.firstName[0]}
                             </div>
                             <div>
                               <Link
                                 to={`/crm/contacts/${c.id}`}
-                                className="text-[13px] font-bold text-white hover:text-primary transition-colors block"
+                                className="text-[13px] font-bold text-[var(--text-main)] hover:text-[var(--text-main)] transition-colors block"
                               >
                                 {c.firstName} {c.lastName}
                               </Link>
-                              <span className="text-[11px] text-slate-300 block">{c.title || c.email || 'Contact'}</span>
+                              <span className="text-[11px] text-[var(--text-muted)] block">{c.title || c.email || 'Contact'}</span>
                             </div>
                           </div>
                           <button
                             onClick={() => unlinkContact(c.id)}
-                            className="p-1 text-slate-400 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="p-1 text-[var(--text-muted)] hover:text-[var(--ds-danger)] opacity-0 group-hover:opacity-100 transition-opacity"
                             title="Unlink Contact"
                           >
                             <X className="w-3.5 h-3.5" />
@@ -794,7 +762,7 @@ export default function CompanyDetail() {
                         </div>
                       ))}
                       {companyContacts.length === 0 && (
-                        <div className="py-8 text-center text-slate-400 text-xs">No contacts linked</div>
+                        <div className="py-8 text-center text-[var(--text-muted)] text-xs">No contacts linked</div>
                       )}
                     </div>
                   )}
@@ -810,21 +778,21 @@ export default function CompanyDetail() {
                           <div>
                             <Link
                               to={`/crm/opportunities/${d.id}`}
-                              className="text-[13px] font-bold text-white hover:text-primary transition-colors block"
+                              className="text-[13px] font-bold text-[var(--text-main)] hover:text-[var(--text-main)] transition-colors block"
                             >
                               {d.title}
                             </Link>
-                            <span className="text-[11px] text-slate-300">
+                            <span className="text-[11px] text-[var(--text-muted)]">
                               {d.pipelineStage?.name || 'In Pipeline'}
                             </span>
                           </div>
-                          <span className="text-xs font-bold font-mono text-emerald-400">
+                          <span className="text-xs font-bold font-mono text-[var(--ds-success)]">
                             ${(d.amount || 0).toLocaleString()}
                           </span>
                         </div>
                       ))}
                       {companyDeals.length === 0 && (
-                        <div className="py-8 text-center text-slate-400 text-xs">No opportunities yet</div>
+                        <div className="py-8 text-center text-[var(--text-muted)] text-xs">No opportunities yet</div>
                       )}
                     </div>
                   )}
@@ -838,18 +806,18 @@ export default function CompanyDetail() {
                           className="p-3 rounded-xl bg-surface-hover/40 border border-border flex items-center justify-between"
                         >
                           <div className="flex items-center gap-2">
-                            <CheckSquare className="w-4 h-4 text-primary shrink-0" />
-                            <span className="text-xs font-bold text-white">{t.title}</span>
+                            <CheckSquare className="w-4 h-4 text-[var(--text-main)] shrink-0" />
+                            <span className="text-xs font-bold text-[var(--text-main)]">{t.title}</span>
                           </div>
                           {t.dueDate && (
-                            <span className="text-[10px] text-slate-300">
+                            <span className="text-[10px] text-[var(--text-muted)]">
                               {new Date(t.dueDate).toLocaleDateString()}
                             </span>
                           )}
                         </div>
                       ))}
                       {companyTasks.length === 0 && (
-                        <div className="py-8 text-center text-slate-400 text-xs">No tasks scheduled</div>
+                        <div className="py-8 text-center text-[var(--text-muted)] text-xs">No tasks scheduled</div>
                       )}
                     </div>
                   )}
@@ -860,7 +828,7 @@ export default function CompanyDetail() {
                       {!isCreatingNote ? (
                         <button
                           onClick={() => setIsCreatingNote(true)}
-                          className="w-full py-2 bg-primary hover:bg-primary-hover text-white text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-sm"
+                          className="w-full py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-sm"
                         >
                           <Plus className="w-3.5 h-3.5" /> Add Note
                         </button>
@@ -871,7 +839,7 @@ export default function CompanyDetail() {
                             placeholder="Note title..."
                             value={newNoteTitle}
                             onChange={e => setNewNoteTitle(e.target.value)}
-                            className="w-full bg-surface-hover border border-border rounded-lg px-3 py-1.5 text-xs text-white outline-none"
+                            className="w-full bg-surface-hover border border-border rounded-lg px-3 py-1.5 text-xs text-[var(--text-main)] outline-none"
                           />
                           <NotionEditor
                             content={newNote}
@@ -886,7 +854,7 @@ export default function CompanyDetail() {
                                 setNewNote('');
                                 setNewNoteTitle('');
                               }}
-                              className="text-xs text-slate-400 hover:text-white"
+                              className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)]"
                             >
                               Cancel
                             </button>
@@ -903,7 +871,7 @@ export default function CompanyDetail() {
                                   setNewNoteTitle('');
                                 }
                               }}
-                              className="px-3 py-1 bg-primary text-white text-xs font-bold rounded-lg"
+                              className="px-3 py-1 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-bold rounded-lg"
                             >
                               Save Note
                             </button>
@@ -922,7 +890,7 @@ export default function CompanyDetail() {
             )}
 
             {/* Vertical Icon Rail */}
-            <div className="w-[52px] flex flex-col items-center py-4 gap-2 bg-surface shrink-0">
+            <div className="w-full lg:w-[52px] flex flex-row lg:flex-col items-center justify-center lg:justify-start py-2 lg:py-4 gap-2 bg-surface shrink-0 order-first lg:order-none">
               {[
                 { id: 'contacts', icon: Users, label: 'Contacts' },
                 { id: 'deals', icon: Briefcase, label: 'Opportunities' },
@@ -939,8 +907,8 @@ export default function CompanyDetail() {
                   title={tab.label}
                   className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${
                     rightTab === tab.id && isRightPanelOpen
-                      ? 'bg-white/10 text-white shadow-sm border border-white/20'
-                      : 'text-text-muted hover:text-white hover:bg-bg border border-transparent'
+                      ? 'bg-[var(--surface-hover)] text-[var(--text-main)] shadow-sm border border-[var(--border)]'
+                      : 'text-text-muted hover:text-[var(--text-main)] hover:bg-bg border border-transparent'
                   }`}
                 >
                   <tab.icon className="w-[18px] h-[18px]" strokeWidth={2} />
@@ -962,39 +930,39 @@ export default function CompanyDetail() {
               className="w-full max-w-md bg-surface border border-border rounded-2xl p-6 space-y-4 shadow-2xl"
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-white">New Opportunity for {company.name}</h3>
-                <button onClick={() => setNewDealOpen(false)} className="text-text-muted hover:text-white">
+                <h3 className="text-base font-bold text-[var(--text-main)]">New Opportunity for {company.name}</h3>
+                <button onClick={() => setNewDealOpen(false)} className="text-text-muted hover:text-[var(--text-main)]">
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               <div className="space-y-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-300 block mb-1">Opportunity Title *</label>
+                  <label className="text-xs font-semibold text-[var(--text-muted)] block mb-1">Opportunity Title *</label>
                   <input
                     type="text"
                     value={newDealForm.title}
                     onChange={e => setNewDealForm(f => ({ ...f, title: e.target.value }))}
                     placeholder="e.g. Q4 Platform License"
-                    className="w-full bg-surface-hover border border-border rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-primary"
+                    className="w-full bg-surface-hover border border-border rounded-xl px-3 py-2 text-xs text-[var(--text-main)] outline-none focus:border-[var(--primary)]"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-300 block mb-1">Opportunity Value ($)</label>
+                  <label className="text-xs font-semibold text-[var(--text-muted)] block mb-1">Opportunity Value ($)</label>
                   <input
                     type="number"
                     value={newDealForm.amount}
                     onChange={e => setNewDealForm(f => ({ ...f, amount: e.target.value }))}
                     placeholder="5000"
-                    className="w-full bg-surface-hover border border-border rounded-xl px-3 py-2 text-xs text-white outline-none font-mono"
+                    className="w-full bg-surface-hover border border-border rounded-xl px-3 py-2 text-xs text-[var(--text-main)] outline-none font-mono"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-300 block mb-1">Pipeline Stage</label>
+                  <label className="text-xs font-semibold text-[var(--text-muted)] block mb-1">Pipeline Stage</label>
                   <select
                     value={newDealForm.stageId}
                     onChange={e => setNewDealForm(f => ({ ...f, stageId: e.target.value }))}
-                    className="w-full bg-surface-hover border border-border rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-primary"
+                    className="w-full bg-surface-hover border border-border rounded-xl px-3 py-2 text-xs text-[var(--text-main)] outline-none focus:border-[var(--primary)]"
                   >
                     <option value="">Select a stage...</option>
                     {allStages.map(s => (
@@ -1010,7 +978,7 @@ export default function CompanyDetail() {
                 <button
                   type="button"
                   onClick={() => setNewDealOpen(false)}
-                  className="px-3.5 py-2 text-xs text-slate-400 hover:text-white"
+                  className="px-3.5 py-2 text-xs text-[var(--text-muted)] hover:text-[var(--text-main)]"
                 >
                   Cancel
                 </button>
@@ -1018,7 +986,7 @@ export default function CompanyDetail() {
                   type="button"
                   disabled={!newDealForm.title.trim() || createDealMutation.isPending}
                   onClick={() => createDealMutation.mutate(newDealForm)}
-                  className="px-4 py-2 bg-primary text-white text-xs font-bold rounded-xl shadow-sm disabled:opacity-50"
+                  className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-bold rounded-xl shadow-sm disabled:opacity-50"
                 >
                   Create Opportunity
                 </button>
@@ -1039,14 +1007,14 @@ export default function CompanyDetail() {
               className="w-full max-w-md bg-surface border border-border rounded-2xl p-6 space-y-4 shadow-2xl"
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-white">Link Existing Contact</h3>
-                <button onClick={() => setLinkContactOpen(false)} className="text-text-muted hover:text-white">
+                <h3 className="text-base font-bold text-[var(--text-main)]">Link Existing Contact</h3>
+                <button onClick={() => setLinkContactOpen(false)} className="text-text-muted hover:text-[var(--text-main)]">
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-slate-300 block">Search & Select Contact</label>
+                <label className="text-xs font-semibold text-[var(--text-muted)] block">Search & Select Contact</label>
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 text-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
@@ -1054,12 +1022,12 @@ export default function CompanyDetail() {
                     value={contactSearchQuery}
                     onChange={e => setContactSearchQuery(e.target.value)}
                     placeholder="Search by name or email..."
-                    className="w-full bg-surface-hover border border-border rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder:text-text-muted outline-none focus:border-primary transition-colors"
+                    className="w-full bg-surface-hover border border-border rounded-xl pl-9 pr-3 py-2 text-xs text-[var(--text-main)] placeholder:text-text-muted outline-none focus:border-[var(--primary)] transition-colors"
                   />
                   {contactSearchQuery && (
                     <button
                       onClick={() => setContactSearchQuery('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-white"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-[var(--text-main)]"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -1085,14 +1053,14 @@ export default function CompanyDetail() {
                           type="button"
                           onClick={() => setSelectedContactToLink(c.id)}
                           className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between text-xs transition-colors ${
-                            isChosen ? 'bg-primary/20 text-white font-semibold' : 'text-slate-300 hover:bg-surface-hover hover:text-white'
+                            isChosen ? 'bg-[var(--surface-hover)] text-[var(--text-main)] font-semibold' : 'text-[var(--text-muted)] hover:bg-surface-hover hover:text-[var(--text-main)]'
                           }`}
                         >
                           <div className="min-w-0 pr-2">
                             <p className="truncate font-medium">{name}</p>
                             {c.email && <p className="text-[11px] text-text-muted truncate">{c.email}</p>}
                           </div>
-                          {isChosen && <Check className="w-3.5 h-3.5 text-primary shrink-0" />}
+                          {isChosen && <Check className="w-3.5 h-3.5 text-[var(--text-main)] shrink-0" />}
                         </button>
                       );
                     })}
@@ -1114,7 +1082,7 @@ export default function CompanyDetail() {
                 <button
                   type="button"
                   onClick={() => setLinkContactOpen(false)}
-                  className="px-3.5 py-2 text-xs text-slate-400 hover:text-white"
+                  className="px-3.5 py-2 text-xs text-[var(--text-muted)] hover:text-[var(--text-main)]"
                 >
                   Cancel
                 </button>
@@ -1122,7 +1090,7 @@ export default function CompanyDetail() {
                   type="button"
                   disabled={!selectedContactToLink || linkContactMutation.isPending}
                   onClick={() => linkContactMutation.mutate(selectedContactToLink)}
-                  className="px-4 py-2 bg-primary text-white text-xs font-bold rounded-xl shadow-sm disabled:opacity-50"
+                  className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-bold rounded-xl shadow-sm disabled:opacity-50"
                 >
                   Link to {company.name}
                 </button>
@@ -1131,6 +1099,6 @@ export default function CompanyDetail() {
           </div>
         )}
       </AnimatePresence>
-    </div>
+    </PageFrame>
   );
 }

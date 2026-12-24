@@ -5,7 +5,7 @@ import {
   ChevronDown, Lock, Smile, FileText, Sparkles,
   RefreshCw, Send, CheckSquare, Briefcase, X, Calendar, Search, Tag, FolderOpen
 } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import ContactAppointmentsTab from '../../components/crm/ContactAppointmentsTab';
 import ContactDealsTab from '../../components/crm/ContactDealsTab';
@@ -14,26 +14,24 @@ import ContactDocumentsTab from '../../components/crm/ContactDocumentsTab';
 import CrmTimeline from '../../components/crm/CrmTimeline';
 import CustomFieldValues from '../../components/crm/CustomFieldValues';
 import { useToast } from '../../components/ui/Toast';
-import { getTagColor } from '../../lib/tagColors';
 import { apiFetch } from '../../lib/apiClient';
 import { NotionEditor } from '../../components/editor/NotionEditor';
 import LeadScoreRing from '../../components/crm/LeadScoreRing';
-import * as Dialog from '@radix-ui/react-dialog';
+import { Button, EmptyState, PageFrame, Tag as TagPill } from '../../components/shared';
 
 
 export default function ContactDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const { toast } = useToast();
 
-  const [activeTab, setActiveTab] = useState('activity');
   const [commsTab, setCommsTab] = useState<'email' | 'internal'>('internal');
   const [emailSubject, setEmailSubject] = useState('');
   const [scheduleRequestKey, setScheduleRequestKey] = useState(0);
   const [commsText, setCommsText] = useState('');
   
   const [hideEmptyFields, setHideEmptyFields] = useState(false);
-  const [leftTab, setLeftTab] = useState<'contact' | 'company'>('contact');
   const [rightTab, setRightTab] = useState<'activity' | 'notes' | 'appointments' | 'deals' | 'tasks' | 'documents'>('activity');
   const [isRightPanelOpen, setIsRightPanelOpen] = useState(true);
   const [newNote, setNewNote] = useState('');
@@ -56,9 +54,6 @@ export default function ContactDetail() {
     queryFn: () => apiFetch('/api/settings/team').then(r => r.ok ? r.json() : []),
   });
   
-  const [showAdvancedIdentity, setShowAdvancedIdentity] = useState(false);
-  const [showAdvancedMethods, setShowAdvancedMethods] = useState(false);
-  const [showAdvancedCrm, setShowAdvancedCrm] = useState(false);
 
   // Phase 2 Slice 4: the detail endpoint is the source of truth. The old
   // page loaded the contact from the paginated list (cap 50, slim select),
@@ -256,7 +251,7 @@ export default function ContactDetail() {
     <div className="flex flex-col items-center justify-center h-full w-full bg-bg space-y-3 p-12 text-center">
       <h2 className="text-[18px] font-bold text-text-main">Contact not found</h2>
       <p className="text-[13px] text-text-muted">This contact does not exist in your workspace, or was deleted.</p>
-      <Link to="/crm/contacts" className="px-4 py-2 bg-primary text-white text-[12px] font-semibold rounded-[6px]">
+      <Link to="/crm/contacts" className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-[12px] font-semibold rounded-[6px]">
         Back to Contacts
       </Link>
     </div>
@@ -265,8 +260,8 @@ export default function ContactDetail() {
   if (contactError) return (
     <div className="flex flex-col items-center justify-center h-full w-full bg-bg space-y-3 p-12 text-center">
       <h2 className="text-[18px] font-bold text-text-main">Contact failed to load</h2>
-      <p className="text-[13px] text-red-400">{(contactError as Error).message}</p>
-      <Link to="/crm/contacts" className="px-4 py-2 bg-primary text-white text-[12px] font-semibold rounded-[6px]">
+      <p className="text-[13px] text-[var(--ds-danger)]">{(contactError as Error).message}</p>
+      <Link to="/crm/contacts" className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-[12px] font-semibold rounded-[6px]">
         Back to Contacts
       </Link>
     </div>
@@ -318,46 +313,52 @@ export default function ContactDetail() {
     </div>
   );
 
+  const openRight = (tab: typeof rightTab) => { setRightTab(tab); setIsRightPanelOpen(true); };
   return (
-    <div className="flex flex-col h-full w-full relative bg-bg">
-      {/* Fixed Action Buttons - Overlaying Global Banner */}
-      <div className="fixed top-2.5 right-6 z-[60] flex items-center gap-2">
-        {[
-          { icon: Mail, color: 'text-black bg-white hover:opacity-90', title: 'Send Email', action: () => setCommsTab('email') },
-          { icon: Clock, color: 'text-text-muted bg-surface hover:text-amber-500 hover:border-amber-500 border border-border', title: 'Schedule Meeting', action: () => { setRightTab('appointments'); setIsRightPanelOpen(true); setScheduleRequestKey(k => k + 1); } },
-          { icon: CheckCircle2, color: 'text-text-muted bg-surface hover:text-emerald-500 hover:border-emerald-500 border border-border', title: 'View Tasks', action: () => { setRightTab('tasks'); setIsRightPanelOpen(true); } }
-        ].map((btn, i) => (
-          <button key={i} title={btn.title} onClick={btn.action} className={`w-9 h-9 rounded-[6px] flex items-center justify-center transition-all card-hover-lift shadow-sm backdrop-blur-md ${btn.color}`}>
-            <btn.icon className="w-4 h-4" />
-          </button>
-        ))}
-      </div>
-
-      {/* Main Layout - Floating Frosted Glass Panel */}
-      <div className="flex-1 overflow-hidden flex w-full bg-bg min-h-0">
+    <PageFrame
+      title={contact.name}
+      totals={[contact.jobTitle, contact.businessName].filter(Boolean).join(' at ') || undefined}
+      mainAction={
+        <Button variant="primary" icon={<Mail className="w-4 h-4" aria-hidden />} onClick={() => setCommsTab('email')}>
+          <span className="hidden sm:inline">Send Email</span>
+          <span className="sm:hidden">Email</span>
+        </Button>
+      }
+      menuGroups={[
+        {
+          label: 'View',
+          items: [
+            { id: 'activity', label: 'Activity', checked: rightTab === 'activity', onSelect: () => openRight('activity') },
+            { id: 'notes', label: 'Notes', checked: rightTab === 'notes', onSelect: () => openRight('notes') },
+            { id: 'deals', label: 'Opportunities', checked: rightTab === 'deals', onSelect: () => openRight('deals') },
+            { id: 'tasks', label: 'Tasks', checked: rightTab === 'tasks', onSelect: () => openRight('tasks') },
+            { id: 'appointments', label: 'Appointments', checked: rightTab === 'appointments', onSelect: () => openRight('appointments') },
+            { id: 'documents', label: 'Documents', checked: rightTab === 'documents', onSelect: () => openRight('documents') },
+          ],
+        },
+        {
+          label: 'Data',
+          items: [
+            { id: 'schedule', label: 'Schedule Meeting', onSelect: () => { openRight('appointments'); setScheduleRequestKey(k => k + 1); } },
+            { id: 'back', label: 'Back to Contacts', onSelect: () => navigate('/crm/contacts') },
+          ],
+        },
+      ]}
+    >
+      {/* Record layout: properties | conversation | context */}
+      <div className="flex-1 flex w-full bg-bg min-h-0 overflow-y-auto lg:overflow-hidden">
         <div 
-          className="flex-1 flex w-full bg-bg overflow-hidden min-h-0"
+          className="flex-1 flex flex-col lg:flex-row w-full bg-bg lg:overflow-hidden min-h-0"
         >
         
         {/* Column 1: Contact Form */}
-        <div className="w-[340px] flex flex-col shrink-0 bg-transparent border-r border-border overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+        <div className="w-full lg:w-[340px] flex flex-col shrink-0 bg-transparent lg:border-r border-border lg:overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
           
           <div className="flex items-center justify-between p-4 border-b border-border gap-2 shrink-0">
-            <Link to="/crm/contacts" className="flex items-center text-[12px] font-semibold text-text-muted hover:text-white transition-colors">
+            <Link to="/crm/contacts" className="flex items-center text-[12px] font-semibold text-text-muted hover:text-[var(--text-main)] transition-colors">
               <ChevronLeft className="w-3.5 h-3.5 mr-0.5" /> Back
             </Link>
             
-            <div className="flex items-center gap-2.5 text-right">
-              <div className="w-8 h-8 rounded-full bg-white text-zinc-950 font-bold flex items-center justify-center text-[12px] shadow-sm shrink-0 border border-white/20">
-                {(contact.name || '').charAt(0).toUpperCase()}
-              </div>
-              <div className="flex flex-col items-start text-left">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <h1 className="text-[13px] font-bold text-text-main tracking-tight leading-tight">{contact.name}</h1>
-                </div>
-                <span className="text-[11px] font-medium text-text-muted">{contact.jobTitle ? `${contact.jobTitle} at ` : ''}{contact.businessName || 'No Company'}</span>
-              </div>
-            </div>
           </div>
 
           {/* Lead score (item 7): computed from real data — recency +
@@ -380,8 +381,8 @@ export default function ContactDetail() {
           </div>
 
           <div className="p-4 flex items-center gap-2 border-b border-border/50 cursor-pointer hover:bg-surface-hover/30 transition-colors" onClick={() => setHideEmptyFields(!hideEmptyFields)}>
-            <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${hideEmptyFields ? 'bg-white border-white' : 'bg-transparent border-border'}`}>
-              {hideEmptyFields && <CheckSquare className="w-3.5 h-3.5 text-black" />}
+            <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${hideEmptyFields ? 'bg-[var(--ds-button-bg)] border-transparent' : 'bg-transparent border-border'}`}>
+              {hideEmptyFields && <CheckSquare className="w-3.5 h-3.5 text-[var(--ds-button-text)]" />}
             </div>
             <span className="text-[12px] font-medium text-text-main">Hide empty fields</span>
           </div>
@@ -389,7 +390,7 @@ export default function ContactDetail() {
           <form onSubmit={handleSaveContact} className="flex-1 flex flex-col p-5 pb-20 space-y-6">
             
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-white mb-2">
+              <div className="flex items-center gap-2 text-[var(--text-main)] mb-2">
                 <span className="text-[14px] font-bold">Contact Details</span>
               </div>
               
@@ -405,7 +406,7 @@ export default function ContactDetail() {
                 <div key={`contact-${i}`} className="flex flex-col relative group">
                   <label className="text-[12px] font-semibold text-text-muted mb-1.5">{field.label}</label>
                   <div className="relative flex items-center">
-                    <input type={field.name === 'dateOfBirth' ? 'date' : 'text'} name={field.name} defaultValue={field.value} placeholder={field.label} className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-white transition-all placeholder:text-text-muted/40" />
+                    <input type={field.name === 'dateOfBirth' ? 'date' : 'text'} name={field.name} defaultValue={field.value} placeholder={field.label} className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/40" />
                   </div>
                 </div>
               ))}
@@ -417,7 +418,7 @@ export default function ContactDetail() {
                   <select
                     name="contactOwner"
                     defaultValue={(contact as any).ownerId ?? (contact as any).assignedUserId ?? ''}
-                    className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-white transition-all appearance-none cursor-pointer"
+                    className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all appearance-none cursor-pointer"
                   >
                     <option value="">— Unassigned —</option>
                     {members.map((m: any) => (
@@ -430,7 +431,7 @@ export default function ContactDetail() {
             </div>
 
             <div className="space-y-4 pt-5 border-t border-border/50 mt-6">
-              <div className="flex items-center gap-2 text-white mb-2">
+              <div className="flex items-center gap-2 text-[var(--text-main)] mb-2">
                 <span className="text-[14px] font-bold">Advanced Details</span>
               </div>
 
@@ -443,7 +444,7 @@ export default function ContactDetail() {
                 <div key={`advanced-${i}`} className="flex flex-col relative group">
                   <label className="text-[12px] font-semibold text-text-muted mb-1.5">{field.label}</label>
                   <div className="relative flex items-center">
-                    <input type={field.name === 'dateOfBirth' ? 'date' : 'text'} name={field.name} defaultValue={field.value} placeholder={field.label} className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-white transition-all placeholder:text-text-muted/40" />
+                    <input type={field.name === 'dateOfBirth' ? 'date' : 'text'} name={field.name} defaultValue={field.value} placeholder={field.label} className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/40" />
                   </div>
                 </div>
               ))}
@@ -451,7 +452,7 @@ export default function ContactDetail() {
 
             {/* Tags & Labels Customization */}
             <div className="space-y-3 pt-5 border-t border-border/50 mt-6">
-              <div className="flex items-center justify-between text-white">
+              <div className="flex items-center justify-between text-[var(--text-main)]">
                 <span className="text-[13px] font-bold flex items-center gap-2">
                   <Tag className="w-3.5 h-3.5 text-text-muted" /> Tags &amp; Labels
                 </span>
@@ -459,7 +460,7 @@ export default function ContactDetail() {
                   <button
                     type="button"
                     onClick={() => setIsAddingTag(true)}
-                    className="text-[11px] font-semibold text-text-main hover:text-text-main flex items-center gap-1 bg-primary/10 px-2 py-0.5 rounded border border-border transition-all"
+                    className="text-[11px] font-semibold text-text-main hover:text-text-main flex items-center gap-1 bg-[var(--surface-hover)] px-2 py-0.5 rounded border border-border transition-all"
                   >
                     <Plus className="w-3 h-3" /> Add Tag
                   </button>
@@ -473,16 +474,9 @@ export default function ContactDetail() {
                 )}
 
                 {(contact.tags || []).map((t: string) => (
-                  <span key={t} className="inline-flex items-center gap-1 text-[11px] font-semibold bg-primary/10 text-text-main border border-primary/30 px-2.5 py-0.5 rounded-full shadow-sm">
+                  <TagPill key={t} onRemove={() => handleRemoveTag(t)} removeLabel={`Remove tag ${t}`}>
                     {t}
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveTag(t)}
-                      className="hover:text-red-400 transition-colors ml-0.5"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </span>
+                  </TagPill>
                 ))}
               </div>
 
@@ -497,7 +491,7 @@ export default function ContactDetail() {
                       onKeyDown={handleAddTag}
                       placeholder="Type tag &amp; press Enter..."
                       autoFocus
-                      className="flex-1 bg-surface border border-primary rounded-[6px] text-[12px] font-medium text-text-main py-1.5 px-3 focus:outline-none placeholder:text-text-muted/40"
+                      className="flex-1 bg-surface border border-[var(--primary)] rounded-[6px] text-[12px] font-medium text-text-main py-1.5 px-3 focus:outline-none placeholder:text-text-muted/40"
                     />
                     <button
                       type="button"
@@ -511,14 +505,14 @@ export default function ContactDetail() {
                         }
                         setIsAddingTag(false);
                       }}
-                      className="px-3 py-1.5 bg-primary hover:bg-primary-hover text-white rounded text-[11px] font-semibold transition-all"
+                      className="px-3 py-1.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded text-[11px] font-semibold transition-all"
                     >
                       Add
                     </button>
                     <button
                       type="button"
                       onClick={() => { setNewTagText(''); setIsAddingTag(false); }}
-                      className="p-1 text-text-muted hover:text-white"
+                      className="p-1 text-text-muted hover:text-[var(--text-main)]"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -540,7 +534,7 @@ export default function ContactDetail() {
                               updateContact.mutate({ tagsJson: JSON.stringify([...currentTags, t]) });
                               setIsAddingTag(false);
                             }}
-                            className="text-[11px] bg-surface-hover hover:bg-primary/10 text-text-muted hover:text-text-main px-2 py-0.5 rounded border border-border transition-all"
+                            className="text-[11px] bg-surface-hover hover:bg-[var(--surface-hover)] text-text-muted hover:text-text-main px-2 py-0.5 rounded border border-border transition-all"
                           >
                             + {t}
                           </button>
@@ -556,27 +550,27 @@ export default function ContactDetail() {
                 emailUnsubscribed) that Prisma rejected, so they never
                 actually saved. Email unsubscribes live in Suppression. */}
             <div className="space-y-3 pt-5 border-t border-border/50 mt-6">
-              <div className="flex items-center gap-2 text-white mb-2">
-                <Lock className="w-3.5 h-3.5 text-red-400" />
+              <div className="flex items-center gap-2 text-[var(--text-main)] mb-2">
+                <Lock className="w-3.5 h-3.5 text-[var(--ds-danger)]" />
                 <span className="text-[13px] font-bold">Do Not Disturb</span>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className={`text-[12px] font-semibold ${contact.dndEnabled ? 'text-red-400' : 'text-text-muted'}`}>Do not contact</p>
+                  <p className={`text-[12px] font-semibold ${contact.dndEnabled ? 'text-[var(--ds-danger)]' : 'text-text-muted'}`}>Do not contact</p>
                   <p className="text-[10px] text-text-muted/70">Flags this contact as do-not-disturb across outreach</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => updateContact.mutate({ dndEnabled: !contact.dndEnabled })}
-                  className={`relative w-10 h-5 rounded-full transition-all shrink-0 ${contact.dndEnabled ? 'bg-red-500' : 'bg-border'}`}
+                  className={`relative w-10 h-5 rounded-full transition-all shrink-0 ${contact.dndEnabled ? 'bg-[var(--ds-danger-bg)]' : 'bg-border'}`}
                 >
                   <span
-                    className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-all ${contact.dndEnabled ? 'left-5' : 'left-0.5'}`}
+                    className={`absolute top-0.5 w-4 h-4 rounded-full bg-[var(--surface)] shadow-sm transition-all ${contact.dndEnabled ? 'left-5' : 'left-0.5'}`}
                   />
                 </button>
               </div>
               {contact.dndEnabled && (
-                <p className="text-[11px] text-red-300/90 leading-snug">
+                <p className="text-[11px] text-[var(--ds-danger)]/90 leading-snug">
                   1:1 email to this contact is blocked while Do Not Contact is on.
                 </p>
               )}
@@ -585,7 +579,7 @@ export default function ContactDetail() {
                   Email Marketing → Suppression. */}
               <div className="flex items-start justify-between gap-2 pt-1">
                 <div>
-                  <p className={`text-[12px] font-semibold ${contact.suppression ? 'text-amber-400' : 'text-text-muted'}`}>
+                  <p className={`text-[12px] font-semibold ${contact.suppression ? 'text-[var(--ds-warning)]' : 'text-text-muted'}`}>
                     {contact.suppression ? 'Email suppressed' : 'Email not suppressed'}
                   </p>
                   <p className="text-[10px] text-text-muted/70">
@@ -594,7 +588,7 @@ export default function ContactDetail() {
                       : 'Campaigns and sequences can email this address'}
                   </p>
                 </div>
-                <Link to="/email-marketing/suppression" className="text-[11px] font-semibold text-primary hover:underline shrink-0">
+                <Link to="/email-marketing/suppression" className="text-[11px] font-semibold text-[var(--text-main)] hover:underline shrink-0">
                   Suppression list
                 </Link>
               </div>
@@ -602,7 +596,7 @@ export default function ContactDetail() {
 
             {/* Custom fields — workspace definitions + this contact's values */}
             <div className="space-y-3 pt-5 border-t border-border/50 mt-6">
-              <div className="flex items-center gap-2 text-white mb-2">
+              <div className="flex items-center gap-2 text-[var(--text-main)] mb-2">
                 <span className="text-[13px] font-bold">Custom Fields</span>
               </div>
               {id && (
@@ -621,7 +615,7 @@ export default function ContactDetail() {
             <div className="flex justify-end pt-2">
               <button
                 type="submit"
-                className="px-5 py-2 bg-primary text-white rounded-[6px] text-[13px] font-semibold hover:opacity-90 transition-opacity shadow-sm"
+                className="px-5 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-[6px] text-[13px] font-semibold hover:opacity-90 transition-opacity shadow-sm"
               >
                 Save Changes
               </button>
@@ -631,12 +625,15 @@ export default function ContactDetail() {
 
 
         {/* Column 2: Messaging / Center Area */}
-        <div className="flex-1 flex flex-col bg-[#1B1D22] border-r border-border relative min-w-[400px]">
+        <div className="flex-1 flex flex-col bg-[var(--bg)] lg:border-r border-border relative min-w-0 min-h-[560px] lg:min-h-0">
           
           {/* Empty Space / Conversation Canvas */}
           <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] p-6">
-             {activeTab === 'deals' && id ? <ContactDealsTab contactId={id} /> : (
+             {(
                <div className="flex flex-col gap-4">
+                 {events.filter((e: any) => ['email', 'sms', 'internal_comment'].includes(e.type)).length === 0 && (
+                   <EmptyState title="No messages yet." description="Send an email or log an internal comment below." />
+                 )}
                  {events.filter((e: any) => ['email', 'sms', 'internal_comment'].includes(e.type)).slice().reverse().map((msg: any) => {
                     const isOutbound = true;
                     let meta: any = {};
@@ -653,17 +650,17 @@ export default function ContactDetail() {
                     return (
                       <div key={msg.id} className={`flex flex-col max-w-[85%] mb-2 ${isOutbound ? 'ml-auto items-end' : 'mr-auto items-start'}`}>
                         <div className={`flex items-center gap-2 mb-1.5 ${isOutbound ? 'flex-row-reverse' : ''}`}>
-                          <span className={`text-[12px] font-bold ${msg.type === 'internal_comment' ? 'text-sky-400' : 'text-text-main'}`}>{msg.title}</span>
+                          <span className={`text-[12px] font-bold ${msg.type === 'internal_comment' ? 'text-[var(--text-main)]' : 'text-text-main'}`}>{msg.title}</span>
                           <span className="text-[11px] text-text-muted/60">{new Date(msg.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
                           {isAssistant && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded-[4px]">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[var(--ds-success)] bg-[var(--ds-success-bg)] border border-transparent px-1.5 py-0.5 rounded-[4px]">
                               Created by AI Assistant{meta.createdForUserName ? ` for ${meta.createdForUserName}` : ''}
                             </span>
                           )}
                         </div>
                        {msg.type === 'internal_comment' ? (
-                         <div className="text-[13px] text-sky-400">
-                           <div className={`prose prose-sm [&_*]:!text-sky-400 ${isOutbound ? 'text-right' : 'text-left'}`} dangerouslySetInnerHTML={{ __html: msg.content }} />
+                         <div className="text-[13px] text-[var(--text-main)]">
+                           <div className={`prose prose-sm [&_*]:!text-[var(--text-main)] ${isOutbound ? 'text-right' : 'text-left'}`} dangerouslySetInnerHTML={{ __html: msg.content }} />
                          </div>
                        ) : (
                          <div className={`p-4 rounded-[8px] bg-surface/40 border border-border/40 text-[13px] text-text-main shadow-sm ${isOutbound ? 'rounded-tr-sm' : 'rounded-tl-sm'}`}>
@@ -687,22 +684,22 @@ export default function ContactDetail() {
                 <button 
                   key={t.id}
                   onClick={() => setCommsTab(t.id as any)}
-                  className={`flex items-center gap-1.5 pb-3 text-[13px] font-bold transition-colors border-b-[2px] -mb-[1px] ${commsTab === t.id ? 'text-white border-primary' : 'text-text-muted hover:text-text-main border-transparent'}`}
+                  className={`flex items-center gap-1.5 pb-3 text-[13px] font-bold transition-colors border-b-[2px] -mb-[1px] ${commsTab === t.id ? 'text-[var(--text-main)] border-[var(--primary)]' : 'text-text-muted hover:text-text-main border-transparent'}`}
                 >
                   {t.label}
                 </button>
               ))}
               <div className="flex-1 flex justify-end pb-3 items-center gap-3">
-                 <button onClick={() => setCommsText('')} className="px-4 py-1.5 border-none rounded-[6px] text-[12px] font-bold text-white transition-opacity bg-primary hover:bg-primary-hover shadow-sm">
+                 <button onClick={() => setCommsText('')} className="px-4 py-1.5 border-none rounded-[6px] text-[12px] font-bold text-[var(--text-main)] transition-opacity bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] border-transparent shadow-sm">
                    Clear
                  </button>
                  <button 
                    onClick={handleSend}
                    disabled={addEvent.isPending || sendEmail.isPending || !commsText.replace(/<[^>]+>/g, '').trim()}
-                   className="px-4 py-1.5 rounded-[6px] text-[12px] font-bold text-white transition-opacity bg-primary hover:bg-primary-hover disabled:opacity-50 flex items-center gap-1.5 shadow-sm"
+                   className="px-4 py-1.5 rounded-[6px] text-[12px] font-bold text-[var(--text-main)] transition-opacity bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] border-transparent disabled:opacity-50 flex items-center gap-1.5 shadow-sm"
                  >
                    {(addEvent.isPending || sendEmail.isPending) ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : commsTab === 'email' ? 'Send Email' : 'Log'}
-                   <ChevronDown className="w-3.5 h-3.5 ml-0.5 border-l border-white/20 pl-1" />
+                   <ChevronDown className="w-3.5 h-3.5 ml-0.5 border-l border-[var(--border)] pl-1" />
                  </button>
               </div>
             </div>
@@ -727,22 +724,19 @@ export default function ContactDetail() {
         </div>
 
         {/* Right Area: Panel + Navigation Bar */}
-        <div className="flex h-full shrink-0 border-l border-border bg-surface">
+        <div className="flex flex-col lg:flex-row lg:h-full shrink-0 lg:border-l border-border bg-surface">
           {/* Collapsible Panel Content */}
           {isRightPanelOpen && (
-            <div className="w-[360px] flex flex-col shrink-0 bg-transparent overflow-hidden border-r border-border/50">
+            <div className="w-full lg:w-[360px] flex flex-col shrink-0 bg-transparent overflow-hidden lg:border-r border-border/50 max-h-[75vh] lg:max-h-none">
               {/* Header */}
               <div className="flex items-center justify-between px-6 py-4 border-b border-border/50 bg-surface shrink-0">
                 <span className="text-[14px] font-bold text-text-main capitalize">
                   {rightTab === 'notes' && isCreatingNote ? 'Add note' : rightTab === 'deals' ? 'Opportunities' : rightTab}
                 </span>
                 <div className="flex items-center gap-3">
-                  {(!isCreatingNote || rightTab !== 'notes') && rightTab !== 'activity' && (
-                    <button 
-                      onClick={() => {
-                        if (rightTab === 'notes') setIsCreatingNote(true);
-                        // Handled within their respective components for others
-                      }}
+                  {rightTab === 'notes' && !isCreatingNote && (
+                    <button
+                      onClick={() => setIsCreatingNote(true)}
                       className="flex items-center gap-1 text-[12px] font-semibold text-text-muted hover:text-text-main transition-colors"
                     >
                       <Plus className="w-3.5 h-3.5" /> Add
@@ -765,17 +759,7 @@ export default function ContactDetail() {
                     {isCreatingNote ? (
                       <div className="flex flex-col h-full overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] space-y-6">
                         <div className="space-y-1.5">
-                          <label className="text-[13px] font-semibold text-text-main">Title</label>
-                          <input
-                            type="text"
-                            placeholder="Enter a title"
-                            className="w-full bg-surface border border-border/50 rounded-[6px] px-3 py-2 text-[13px] text-text-main placeholder:text-text-muted focus:outline-none focus:border-primary/50"
-                          />
-                          <div className="text-right text-[11px] text-text-muted">0 / 120 characters</div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <label className="text-[13px] font-semibold text-text-main">Description <span className="text-red-500">*</span></label>
+                          <label className="text-[13px] font-semibold text-text-main">Description <span className="text-[var(--ds-danger)]">*</span></label>
                           <div className="border border-border/50 rounded-[8px] overflow-hidden">
                             <div className="p-0 bg-bg">
                               <NotionEditor 
@@ -786,7 +770,6 @@ export default function ContactDetail() {
                               />
                             </div>
                           </div>
-                          <div className="text-right text-[11px] text-text-muted">0 / 65000 characters</div>
                         </div>
 
                         <div className="space-y-3">
@@ -796,7 +779,7 @@ export default function ContactDetail() {
                               <button 
                                 key={c}
                                 onClick={() => setSelectedColor(c)}
-                                className={`w-8 h-8 rounded flex items-center justify-center transition-colors ${selectedColor === c ? 'border-2 border-primary text-primary' : 'border border-transparent hover:brightness-95'}`}
+                                className={`w-8 h-8 rounded flex items-center justify-center transition-colors ${selectedColor === c ? 'border-2 border-[var(--primary)] text-[var(--text-main)]' : 'border border-transparent hover:brightness-95'}`}
                                 style={{ backgroundColor: c }}
                               >
                                 {selectedColor === c && <CheckCircle2 className="w-4 h-4" />}
@@ -822,7 +805,7 @@ export default function ContactDetail() {
                               setIsCreatingNote(false);
                             }}
                             disabled={addEvent.isPending || !newNote.trim()}
-                            className="px-4 py-2 bg-primary text-white rounded-[6px] text-[13px] font-bold hover:bg-primary-hover transition-colors disabled:opacity-50"
+                            className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-[6px] text-[13px] font-bold hover:bg-[var(--ds-button-hover)] transition-colors disabled:opacity-50"
                           >
                             Save
                           </button>
@@ -839,12 +822,12 @@ export default function ContactDetail() {
                               placeholder="Search notes"
                               value={noteSearch}
                               onChange={(e) => setNoteSearch(e.target.value)}
-                              className="w-full bg-surface border border-border/50 rounded-[6px] pl-9 pr-3 py-1.5 text-[13px] text-text-main placeholder:text-text-muted focus:outline-none focus:border-primary/50"
+                              className="w-full bg-surface border border-border/50 rounded-[6px] pl-9 pr-3 py-1.5 text-[13px] text-text-main placeholder:text-text-muted focus:outline-none focus:border-[var(--primary)]"
                             />
                           </div>
                           <button 
                             onClick={() => setNoteSort((s: 'desc' | 'asc') => s === 'desc' ? 'asc' : 'desc')}
-                            className={`w-8 h-8 flex items-center justify-center border border-border/50 rounded-[6px] transition-colors ${noteSort === 'asc' ? 'bg-primary/20 text-primary border-primary/30' : 'bg-surface text-text-muted hover:text-text-main'}`}>
+                            className={`w-8 h-8 flex items-center justify-center border border-border/50 rounded-[6px] transition-colors ${noteSort === 'asc' ? 'bg-[var(--surface-hover)] text-[var(--text-main)] border-transparent' : 'bg-surface text-text-muted hover:text-text-main'}`}>
                             <svg className={`w-4 h-4 transition-transform ${noteSort === 'asc' ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
                           </button>
                         </div>
@@ -858,19 +841,14 @@ export default function ContactDetail() {
                             .map((note: any) => (
                             <div key={note.id} className="p-4 rounded-[8px] flex flex-col gap-3 relative shadow-sm" style={{ backgroundColor: (note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) || 'rgba(40, 54, 77, 0.05)', border: (note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) ? '1px solid rgba(0,0,0,0.05)' : '1px solid rgba(40, 54, 77, 0.2)' }} >
                               <div className="flex items-start justify-between">
-                                <div className={`text-[14px] prose prose-p:my-0 font-medium leading-snug pr-6 ${(note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) ? 'text-black prose-p:text-black' : 'text-text-main [--tw-prose-body:var(--text-main)] [--tw-prose-headings:var(--text-main)] [--tw-prose-bold:var(--text-main)] [--tw-prose-code:var(--text-main)] [--tw-prose-links:var(--accent-blue)] [--tw-prose-bullets:var(--text-muted)] [--tw-prose-counters:var(--text-muted)] [--tw-prose-quotes:var(--text-muted)] [--tw-prose-hr:var(--border)]'}`} dangerouslySetInnerHTML={{ __html: note.content }} />
+                                <div className={`text-[14px] prose prose-p:my-0 font-medium leading-snug pr-6 ${(note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) ? 'text-[var(--ds-button-text)] prose-p:text-[var(--text-main)]' : 'text-text-main [--tw-prose-body:var(--text-main)] [--tw-prose-headings:var(--text-main)] [--tw-prose-bold:var(--text-main)] [--tw-prose-code:var(--text-main)] [--tw-prose-links:var(--accent-blue)] [--tw-prose-bullets:var(--text-muted)] [--tw-prose-counters:var(--text-muted)] [--tw-prose-quotes:var(--text-muted)] [--tw-prose-hr:var(--border)]'}`} dangerouslySetInnerHTML={{ __html: note.content }} />
                               </div>
                               
                               <div className="flex items-center justify-between mt-1">
-                                <div className={`flex items-center gap-1.5 text-[12px] font-medium ${(note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) ? 'text-black/60' : 'text-text-muted'}`}>
+                                <div className={`flex items-center gap-1.5 text-[12px] font-medium ${(note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) ? 'text-[var(--text-muted)]' : 'text-text-muted'}`}>
                                   {new Date(note.createdAt).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}, {new Date(note.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
                                 </div>
                                 
-                                <div className="flex items-center gap-2">
-                                  <button className={`${(note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) ? 'text-black/40 hover:text-black' : 'text-text-muted hover:text-text-main'} ml-1`}>
-                                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
-                                  </button>
-                                </div>
                               </div>
                             </div>
                           ))}
@@ -915,7 +893,7 @@ export default function ContactDetail() {
           )}
 
           {/* Vertical Navigation Bar */}
-          <div className="w-[52px] flex flex-col items-center py-4 gap-2 bg-surface shrink-0">
+          <div className="w-full lg:w-[52px] flex flex-row lg:flex-col items-center justify-center lg:justify-start py-2 lg:py-4 gap-2 bg-surface shrink-0 order-first lg:order-none">
             {[
               { id: 'activity', icon: Clock, label: 'Activity' },
               { id: 'notes', icon: FileText, label: 'Notes' },
@@ -931,7 +909,7 @@ export default function ContactDetail() {
                   setIsRightPanelOpen(true);
                 }} 
                 title={tab.label}
-                className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${rightTab === tab.id && isRightPanelOpen ? 'bg-white/10 text-white shadow-sm border border-white/20' : 'text-text-muted hover:text-text-main hover:bg-bg border border-transparent'}`}
+                className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${rightTab === tab.id && isRightPanelOpen ? 'bg-[var(--surface-hover)] text-[var(--text-main)] shadow-sm border border-[var(--border)]' : 'text-text-muted hover:text-text-main hover:bg-bg border border-transparent'}`}
               >
                 <tab.icon className="w-[18px] h-[18px]" strokeWidth={2} />
               </button>
@@ -941,6 +919,6 @@ export default function ContactDetail() {
 
         </div>
       </div>
-    </div>
+    </PageFrame>
   );
 }

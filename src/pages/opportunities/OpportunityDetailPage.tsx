@@ -18,6 +18,7 @@ import type { Opportunity, Pipeline, Stage, CustomField, Tag } from '../../types
 import CrmTimeline from '../../components/crm/CrmTimeline';
 import CustomFieldValues from '../../components/crm/CustomFieldValues';
 import CustomerWorkflowsPanel from '../../components/crm/CustomerWorkflowsPanel';
+import { Button, PageFrame, Tag as TagPill } from '../../components/shared';
 
 function parseJsonSafe<T>(jsonStr: any, fallback: T): T {
   if (!jsonStr) return fallback;
@@ -36,7 +37,7 @@ export default function OpportunityDetailPage() {
   const { toast } = useToast();
 
   const [hideEmptyFields, setHideEmptyFields] = useState(false);
-  const [commsTab, setCommsTab] = useState<'internal' | 'email' | 'sms'>('internal');
+  const [commsTab, setCommsTab] = useState<'internal'>('internal');
   const [commsText, setCommsText] = useState('');
 
   // Right panel tabs
@@ -145,7 +146,7 @@ export default function OpportunityDetailPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           type,
-          title: title || (type === 'internal_comment' ? 'Internal Note' : type === 'email' ? 'Email Sent' : 'SMS Sent'),
+          title: title || 'Internal Note',
           content,
         }),
       });
@@ -227,7 +228,7 @@ export default function OpportunityDetailPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-full text-text-muted text-sm">
-        <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin mr-3" />
+        <div className="w-8 h-8 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin mr-3" />
         Loading opportunity details...
       </div>
     );
@@ -238,7 +239,7 @@ export default function OpportunityDetailPage() {
       <div className="p-12 text-center space-y-3">
         <h2 className="text-[18px] font-bold text-text-main">Opportunity Not Found</h2>
         <p className="text-xs text-text-muted">The requested opportunity does not exist or was deleted.</p>
-        <Link to="/crm/opportunities" className="inline-block px-4 py-2 bg-primary text-white text-xs font-semibold rounded-xl mt-2">
+        <Link to="/crm/opportunities" className="inline-block px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-semibold rounded-xl mt-2">
           Back to Opportunities
         </Link>
       </div>
@@ -247,74 +248,59 @@ export default function OpportunityDetailPage() {
 
   const currentStage = opp.pipelineStage || stages.find(s => s.id === opp.pipelineStageId) || stages[0];
 
+  const openRight = (tab: typeof rightTab) => { setRightTab(tab); setIsRightPanelOpen(true); };
   return (
-    <div className="flex flex-col h-full w-full relative bg-bg">
-      {/* Fixed Action Buttons - Overlaying Global Banner */}
-      <div className="fixed top-2.5 right-6 z-[60] flex items-center gap-2">
-        <button
-          title="Mark Won"
-          onClick={() => setShowWonLostModal('won')}
-          className="px-3 py-1.5 rounded-[6px] flex items-center gap-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-sm transition-all"
-        >
-          <Trophy className="w-3.5 h-3.5" /> Won
-        </button>
-        <button
-          title="Mark Lost"
-          onClick={() => setShowWonLostModal('lost')}
-          className="px-3 py-1.5 rounded-[6px] flex items-center gap-1.5 text-xs font-bold text-white bg-red-600 hover:bg-red-500 shadow-sm transition-all"
-        >
-          <XCircle className="w-3.5 h-3.5" /> Lost
-        </button>
-        <button
-          title="Duplicate Opportunity"
-          onClick={() => duplicateMut.mutate()}
-          className="w-9 h-9 rounded-[6px] flex items-center justify-center text-text-muted bg-surface hover:text-white hover:border-white border border-border transition-all shadow-sm"
-        >
-          <Copy className="w-4 h-4" />
-        </button>
-        <button
-          title="Delete Opportunity"
-          onClick={() => {
-            if (window.confirm('Delete this opportunity permanently?')) {
-              deleteMut.mutate();
-            }
-          }}
-          className="w-9 h-9 rounded-[6px] flex items-center justify-center text-text-muted bg-surface hover:text-red-400 hover:border-red-400 border border-border transition-all shadow-sm"
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
-      </div>
-
-      {/* Main Layout - Floating Frosted Glass Panel */}
-      <div className="flex-1 overflow-hidden flex w-full bg-bg min-h-0">
+    <PageFrame
+      title={opp.title}
+      totals={`${currentStage?.name || 'In Pipeline'} · $${(opp.amount || 0).toLocaleString()}`}
+      mainAction={
+        <Button variant="primary" icon={<Trophy className="w-4 h-4" aria-hidden />} onClick={() => setShowWonLostModal('won')}>
+          Won
+        </Button>
+      }
+      menuGroups={[
+        {
+          label: 'View',
+          items: [
+            { id: 'activity', label: 'Activity', checked: rightTab === 'activity', onSelect: () => openRight('activity') },
+            { id: 'notes', label: 'Notes', checked: rightTab === 'notes', onSelect: () => openRight('notes') },
+            { id: 'tasks', label: 'Tasks', checked: rightTab === 'tasks', onSelect: () => openRight('tasks') },
+          ],
+        },
+        {
+          label: 'Data',
+          items: [
+            { id: 'lost', label: 'Mark Lost', onSelect: () => setShowWonLostModal('lost') },
+            { id: 'duplicate', label: 'Duplicate Opportunity', onSelect: () => duplicateMut.mutate() },
+            { id: 'back', label: 'Back to Opportunities', onSelect: () => navigate('/crm/opportunities') },
+            {
+              id: 'delete',
+              label: 'Delete Opportunity',
+              danger: true,
+              onSelect: () => {
+                if (window.confirm('Delete this opportunity permanently?')) deleteMut.mutate();
+              },
+            },
+          ],
+        },
+      ]}
+    >
+      {/* Record layout: properties | conversation | context */}
+      <div className="flex-1 flex w-full bg-bg min-h-0 overflow-y-auto lg:overflow-hidden">
         <div
-          className="flex-1 flex w-full bg-bg overflow-hidden min-h-0"
+          className="flex-1 flex flex-col lg:flex-row w-full bg-bg lg:overflow-hidden min-h-0"
         >
           {/* Column 1: Opportunity Form (~340px) */}
-          <div className="w-[340px] flex flex-col shrink-0 bg-transparent border-r border-border overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+          <div className="w-full lg:w-[340px] flex flex-col shrink-0 bg-transparent lg:border-r border-border lg:overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
             {/* Header */}
             <div className="flex items-center justify-between p-4 border-b border-border gap-2 shrink-0">
               <Link
                 to="/crm/opportunities"
-                className="flex items-center text-[12px] font-semibold text-text-muted hover:text-white transition-colors"
+                className="flex items-center text-[12px] font-semibold text-text-muted hover:text-[var(--text-main)] transition-colors"
               >
                 <ChevronLeft className="w-3.5 h-3.5 mr-0.5" /> Back
               </Link>
 
-              <div className="flex flex-col items-end text-right">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className="w-2.5 h-2.5 rounded-full"
-                    style={{ backgroundColor: currentStage?.color || '#3b82f6' }}
-                  />
-                  <span className="text-[12px] font-bold text-text-main">
-                    {currentStage?.name || 'In Pipeline'}
-                  </span>
-                </div>
-                <span className="text-[14px] font-extrabold font-mono text-emerald-400 mt-0.5">
-                  ${(opp.amount || 0).toLocaleString()}
-                </span>
-              </div>
             </div>
 
             {/* Hide Empty Fields Toggle */}
@@ -324,10 +310,10 @@ export default function OpportunityDetailPage() {
             >
               <div
                 className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
-                  hideEmptyFields ? 'bg-white border-white' : 'bg-transparent border-border'
+                  hideEmptyFields ? 'bg-[var(--ds-button-bg)] border-transparent' : 'bg-transparent border-border'
                 }`}
               >
-                {hideEmptyFields && <CheckSquare className="w-3.5 h-3.5 text-black" />}
+                {hideEmptyFields && <CheckSquare className="w-3.5 h-3.5 text-[var(--ds-button-text)]" />}
               </div>
               <span className="text-[12px] font-medium text-text-main">Hide empty fields</span>
             </div>
@@ -336,7 +322,7 @@ export default function OpportunityDetailPage() {
             <div className="flex-1 flex flex-col p-5 pb-20 space-y-6">
               {/* Opportunity Details Section */}
               <div className="space-y-4">
-                <div className="flex items-center gap-2 text-white mb-2">
+                <div className="flex items-center gap-2 text-[var(--text-main)] mb-2">
                   <span className="text-[14px] font-bold">Opportunity Details</span>
                 </div>
 
@@ -351,7 +337,7 @@ export default function OpportunityDetailPage() {
                         updateMut.mutate({ title: e.target.value.trim() });
                       }
                     }}
-                    className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-white transition-all"
+                    className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all"
                   />
                 </div>
 
@@ -367,7 +353,7 @@ export default function OpportunityDetailPage() {
                         updateMut.mutate({ amount: val });
                       }
                     }}
-                    className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-white transition-all font-mono"
+                    className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all font-mono"
                   />
                 </div>
 
@@ -380,7 +366,7 @@ export default function OpportunityDetailPage() {
                       const target = stages.find(s => s.id === e.target.value);
                       if (target) handleStageSelect(target);
                     }}
-                    className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-white transition-all"
+                    className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all"
                   >
                     {stages.map(s => (
                       <option key={s.id} value={s.id}>
@@ -398,7 +384,7 @@ export default function OpportunityDetailPage() {
                       type="date"
                       defaultValue={opp.closeDate ? new Date(opp.closeDate).toISOString().split('T')[0] : ''}
                       onChange={e => updateMut.mutate({ closeDate: e.target.value ? new Date(e.target.value).toISOString() : undefined })}
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-white transition-all"
+                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all"
                     />
                   </div>
                 )}
@@ -416,7 +402,7 @@ export default function OpportunityDetailPage() {
                         const val = parseInt(e.target.value, 10);
                         if (!isNaN(val)) updateMut.mutate({ probability: val });
                       }}
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-white transition-all font-mono"
+                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all font-mono"
                     />
                   </div>
                 )}
@@ -430,7 +416,7 @@ export default function OpportunityDetailPage() {
                       defaultValue={opp.source || ''}
                       onBlur={e => updateMut.mutate({ source: e.target.value })}
                       placeholder="e.g. Website, Referral"
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-white transition-all"
+                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all"
                     />
                   </div>
                 )}
@@ -438,7 +424,7 @@ export default function OpportunityDetailPage() {
 
               {/* Associated Contact & Company */}
               <div className="space-y-4 pt-5 border-t border-border/50 mt-6">
-                <div className="flex items-center justify-between text-white mb-2">
+                <div className="flex items-center justify-between text-[var(--text-main)] mb-2">
                   <span className="text-[14px] font-bold">Associated Details</span>
                   <button
                     type="button"
@@ -447,9 +433,9 @@ export default function OpportunityDetailPage() {
                       setContactSearchTerm('');
                       setLinkContactOpen(true);
                     }}
-                    className="text-[12px] font-semibold text-white hover:text-white/80 flex items-center gap-1 transition-colors"
+                    className="text-[12px] font-semibold text-[var(--text-main)] hover:text-[var(--text-main)]/80 flex items-center gap-1 transition-colors"
                   >
-                    <Plus className="w-3.5 h-3.5 text-white" /> {opp.contact ? 'Change Contact' : 'Link Contact'}
+                    <Plus className="w-3.5 h-3.5 text-[var(--text-main)]" /> {opp.contact ? 'Change Contact' : 'Link Contact'}
                   </button>
                 </div>
 
@@ -457,13 +443,13 @@ export default function OpportunityDetailPage() {
                 {opp.contact ? (
                   <div className="p-3 rounded-lg bg-surface border border-border/70 flex items-center justify-between group">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-primary/20 text-primary font-bold text-xs flex items-center justify-center shrink-0">
+                      <div className="w-8 h-8 rounded-full bg-[var(--surface-hover)] text-[var(--text-main)] font-bold text-xs flex items-center justify-center shrink-0">
                         {opp.contact.firstName[0]}
                       </div>
                       <div>
                         <Link
                           to={`/crm/contacts/${opp.contact.id}`}
-                          className="text-[13px] font-bold text-text-main hover:text-primary transition-colors block"
+                          className="text-[13px] font-bold text-text-main hover:text-[var(--text-main)] transition-colors block"
                         >
                           {opp.contact.firstName} {opp.contact.lastName || ''}
                         </Link>
@@ -473,7 +459,7 @@ export default function OpportunityDetailPage() {
                     <button
                       type="button"
                       onClick={() => updateMut.mutate({ contactId: null as any })}
-                      className="text-text-muted hover:text-red-400 p-1 transition-colors opacity-0 group-hover:opacity-100"
+                      className="text-text-muted hover:text-[var(--ds-danger)] p-1 transition-colors opacity-0 group-hover:opacity-100"
                       title="Unlink Contact"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -489,9 +475,9 @@ export default function OpportunityDetailPage() {
                         setContactSearchTerm('');
                         setLinkContactOpen(true);
                       }}
-                      className="text-[12px] font-semibold text-white hover:text-white/80 flex items-center gap-1 transition-colors"
+                      className="text-[12px] font-semibold text-[var(--text-main)] hover:text-[var(--text-main)]/80 flex items-center gap-1 transition-colors"
                     >
-                      <Plus className="w-3.5 h-3.5 text-white" /> Link Contact
+                      <Plus className="w-3.5 h-3.5 text-[var(--text-main)]" /> Link Contact
                     </button>
                   </div>
                 )}
@@ -506,7 +492,7 @@ export default function OpportunityDetailPage() {
                       <div>
                         <Link
                           to={`/crm/companies/${opp.company.id}`}
-                          className="text-[13px] font-bold text-text-main hover:text-primary transition-colors block"
+                          className="text-[13px] font-bold text-text-main hover:text-[var(--text-main)] transition-colors block"
                         >
                           {opp.company.name}
                         </Link>
@@ -519,36 +505,26 @@ export default function OpportunityDetailPage() {
 
               {/* Tags & Labels */}
               <div className="space-y-3 pt-5 border-t border-border/50 mt-6">
-                <div className="flex items-center justify-between text-white">
+                <div className="flex items-center justify-between text-[var(--text-main)]">
                   <span className="text-[13px] font-bold flex items-center gap-2">
-                    <TagIcon className="w-3.5 h-3.5 text-white" /> Tags &amp; Labels
+                    <TagIcon className="w-3.5 h-3.5 text-[var(--text-main)]" /> Tags &amp; Labels
                   </span>
                   {!isAddingTag && (
                     <button
                       type="button"
                       onClick={() => setIsAddingTag(true)}
-                      className="text-[11px] font-semibold text-white hover:text-white/80 flex items-center gap-1"
+                      className="text-[11px] font-semibold text-[var(--text-main)] hover:text-[var(--text-main)]/80 flex items-center gap-1"
                     >
-                      <Plus className="w-3 h-3 text-white" /> Add
+                      <Plus className="w-3 h-3 text-[var(--text-main)]" /> Add
                     </button>
                   )}
                 </div>
 
                 <div className="flex flex-wrap gap-1.5">
                   {(opp.tags || []).map(tag => (
-                    <span
-                      key={tag}
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-surface border border-border text-text-main group"
-                    >
-                      <span>{tag}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveTag(tag)}
-                        className="text-text-muted hover:text-red-400 transition-colors"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
+                    <TagPill key={tag} onRemove={() => handleRemoveTag(tag)} removeLabel={`Remove tag ${tag}`}>
+                      {tag}
+                    </TagPill>
                   ))}
                   {(opp.tags || []).length === 0 && !isAddingTag && (
                     <span className="text-[11px] text-text-muted italic">No tags added</span>
@@ -571,14 +547,14 @@ export default function OpportunityDetailPage() {
                         }
                       }}
                       placeholder="Type tag & press Enter..."
-                      className="flex-1 bg-surface border border-primary rounded-[6px] text-[12px] font-medium text-text-main py-1 px-2.5 focus:outline-none"
+                      className="flex-1 bg-surface border border-[var(--primary)] rounded-[6px] text-[12px] font-medium text-text-main py-1 px-2.5 focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => {
                         if (newTagText.trim()) handleAddTag(newTagText.trim());
                       }}
-                      className="px-2.5 py-1 bg-primary text-white rounded text-[11px] font-bold"
+                      className="px-2.5 py-1 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded text-[11px] font-bold"
                     >
                       Add
                     </button>
@@ -588,7 +564,7 @@ export default function OpportunityDetailPage() {
 
               {/* Custom fields — workspace definitions + this opportunity's values */}
               <div className="space-y-3 pt-5 border-t border-border/50 mt-6">
-                <div className="flex items-center gap-2 text-white mb-2">
+                <div className="flex items-center gap-2 text-[var(--text-main)] mb-2">
                   <span className="text-[13px] font-bold">Custom Fields</span>
                 </div>
                 {id && (
@@ -608,7 +584,7 @@ export default function OpportunityDetailPage() {
           </div>
 
           {/* Column 2: Activity Canvas & Messaging Area (flex-1) */}
-          <div className="flex-1 flex flex-col bg-[#1B1D22] border-r border-border relative min-w-[400px]">
+          <div className="flex-1 flex flex-col bg-[var(--bg)] lg:border-r border-border relative min-w-0 min-h-[560px] lg:min-h-0">
             {/* Conversation / Activity Canvas */}
             <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] p-6">
               <div className="flex flex-col gap-4">
@@ -620,10 +596,12 @@ export default function OpportunityDetailPage() {
                       style={{ backgroundColor: currentStage?.color || '#3b82f6' }}
                     />
                     <span className="text-text-main font-semibold">
-                      Currently in <strong className="text-white">{currentStage?.name}</strong>
+                      Currently in <strong className="text-[var(--text-main)]">{currentStage?.name}</strong>
                     </span>
                   </div>
-                  <span className="text-xs text-text-muted">{opp.daysInStage} days in stage</span>
+                  {opp.daysInStage != null && (
+                    <span className="text-xs text-text-muted">{opp.daysInStage} days in stage</span>
+                  )}
                 </div>
 
                 {/* Logged Activities & Messages */}
@@ -633,7 +611,7 @@ export default function OpportunityDetailPage() {
                     className="flex flex-col max-w-[85%] mb-2 ml-auto items-end"
                   >
                     <div className="flex items-center gap-2 mb-1.5 flex-row-reverse">
-                      <span className="text-[12px] font-bold text-sky-400">
+                      <span className="text-[12px] font-bold text-[var(--text-main)]">
                         {evt.title || 'Internal Note'}
                       </span>
                       <span className="text-[11px] text-text-muted/60">
@@ -669,7 +647,7 @@ export default function OpportunityDetailPage() {
                     onClick={() => setCommsTab(t.id as any)}
                     className={`flex items-center gap-1.5 pb-3 text-[13px] font-bold transition-colors border-b-[2px] -mb-[1px] ${
                       commsTab === t.id
-                        ? 'text-white border-primary'
+                        ? 'text-[var(--text-main)] border-[var(--primary)]'
                         : 'text-text-muted hover:text-text-main border-transparent'
                     }`}
                   >
@@ -684,21 +662,17 @@ export default function OpportunityDetailPage() {
                   onChange={html => setCommsText(html)}
                   minHeight="min-h-[100px]"
                   placeholder={
-                    commsTab === 'internal'
-                      ? 'Type internal opportunity note...'
-                      : commsTab === 'email'
-                      ? 'Compose email to contact...'
-                      : 'Type a message...'
+'Type internal opportunity note...'
                   }
                 />
 
                 <div className="flex items-center justify-between pt-2">
-                  <span className="text-[11px] text-text-muted">Press Ctrl+Enter or click Log</span>
+                  <span className="text-[11px] text-text-muted">Log records this on the timeline</span>
                   <button
                     type="button"
                     disabled={!commsText.trim() || addEventMut.isPending}
                     onClick={handleSendComms}
-                    className="px-4 py-2 bg-primary hover:bg-primary-hover text-white text-[12px] font-bold rounded-lg flex items-center gap-1.5 transition-colors shadow-sm disabled:opacity-40"
+                    className="px-4 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-[12px] font-bold rounded-lg flex items-center gap-1.5 transition-colors shadow-sm disabled:opacity-40"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>Log Note</span>
@@ -709,9 +683,9 @@ export default function OpportunityDetailPage() {
           </div>
 
           {/* Column 3: Right Collapsible Panel + 52px Icon Rail */}
-          <div className="flex h-full shrink-0 border-l border-border bg-surface">
+          <div className="flex flex-col lg:flex-row lg:h-full shrink-0 lg:border-l border-border bg-surface">
             {isRightPanelOpen && (
-              <div className="w-[360px] flex flex-col shrink-0 bg-transparent overflow-hidden border-r border-border/50">
+              <div className="w-full lg:w-[360px] flex flex-col shrink-0 bg-transparent overflow-hidden lg:border-r border-border/50 max-h-[75vh] lg:max-h-none">
                 {/* Header */}
                 <div className="flex items-center justify-between px-6 py-4 border-b border-border/50 bg-surface shrink-0">
                   <span className="text-[14px] font-bold text-text-main capitalize">
@@ -744,9 +718,9 @@ export default function OpportunityDetailPage() {
                         {!isCreatingNote && (
                           <button
                             onClick={() => setIsCreatingNote(true)}
-                            className="text-xs text-white font-bold hover:text-white/80 flex items-center gap-1"
+                            className="text-xs text-[var(--text-main)] font-bold hover:text-[var(--text-main)]/80 flex items-center gap-1"
                           >
-                            <Plus className="w-3.5 h-3.5 text-white" /> New Note
+                            <Plus className="w-3.5 h-3.5 text-[var(--text-main)]" /> New Note
                           </button>
                         )}
                       </div>
@@ -790,7 +764,7 @@ export default function OpportunityDetailPage() {
                                   setNewNoteTitle('');
                                 }
                               }}
-                              className="px-3 py-1 bg-primary text-white text-xs font-bold rounded-lg"
+                              className="px-3 py-1 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-bold rounded-lg"
                             >
                               Save Note
                             </button>
@@ -806,7 +780,7 @@ export default function OpportunityDetailPage() {
                       {dealTasks.map((t: any) => (
                         <div key={t.id} className="p-3 rounded-xl bg-surface border border-border flex items-center justify-between text-xs">
                           <div className="flex items-center gap-2">
-                            <CheckSquare className="w-4 h-4 text-primary shrink-0" />
+                            <CheckSquare className="w-4 h-4 text-[var(--text-main)] shrink-0" />
                             <span className="font-bold text-text-main">{t.title}</span>
                             <span className="text-text-muted">({t.status})</span>
                           </div>
@@ -825,7 +799,7 @@ export default function OpportunityDetailPage() {
             )}
 
             {/* Vertical Icon Rail */}
-            <div className="w-[52px] flex flex-col items-center py-4 gap-2 bg-surface shrink-0">
+            <div className="w-full lg:w-[52px] flex flex-row lg:flex-col items-center justify-center lg:justify-start py-2 lg:py-4 gap-2 bg-surface shrink-0 order-first lg:order-none">
               {[
                 { id: 'activity', icon: Clock, label: 'Activity' },
                 { id: 'notes', icon: FileText, label: 'Notes' },
@@ -840,7 +814,7 @@ export default function OpportunityDetailPage() {
                   title={tab.label}
                   className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${
                     rightTab === tab.id && isRightPanelOpen
-                      ? 'bg-white/10 text-white shadow-sm border border-white/20'
+                      ? 'bg-[var(--surface-hover)] text-[var(--text-main)] shadow-sm border border-[var(--border)]'
                       : 'text-text-muted hover:text-text-main hover:bg-bg border border-transparent'
                   }`}
                 >
@@ -876,6 +850,31 @@ export default function OpportunityDetailPage() {
         }}
       />
 
+      {/* Required-fields gate: was set on stage change but never rendered,
+          so the stage silently never moved. Rendered now (2026-12-23). */}
+      <RequiredFieldsModal
+        isOpen={showRequiredFieldsModal}
+        opportunity={opp}
+        targetStage={pendingTargetStage}
+        onClose={() => {
+          setShowRequiredFieldsModal(false);
+          setPendingTargetStage(null);
+        }}
+        onConfirm={(values) => {
+          if (!pendingTargetStage) return;
+          const { amount, closeDate, source, ...custom } = values;
+          updateMut.mutate({
+            pipelineStageId: pendingTargetStage.id,
+            ...(amount !== undefined && amount !== '' ? { amount: parseFloat(amount) } : {}),
+            ...(closeDate ? { closeDate: new Date(closeDate).toISOString() } : {}),
+            ...(source ? { source } : {}),
+            ...(Object.keys(custom).length ? { customFields: { ...(opp.customFields || {}), ...custom } } : {}),
+          } as Partial<Opportunity>);
+          setShowRequiredFieldsModal(false);
+          setPendingTargetStage(null);
+        }}
+      />
+
       {/* Link Contact Modal */}
       <AnimatePresence>
         {linkContactOpen && (
@@ -887,15 +886,15 @@ export default function OpportunityDetailPage() {
               className="w-full max-w-md bg-surface border border-border rounded-2xl p-6 space-y-4 shadow-2xl"
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-white">Link Contact to Opportunity</h3>
-                <button onClick={() => setLinkContactOpen(false)} className="text-text-muted hover:text-white">
+                <h3 className="text-base font-bold text-[var(--text-main)]">Link Contact to Opportunity</h3>
+                <button onClick={() => setLinkContactOpen(false)} className="text-text-muted hover:text-[var(--text-main)]">
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               <div className="space-y-3">
                 <p className="text-xs text-text-muted">
-                  Select a contact from your CRM to associate with <strong className="text-white">{opp.title}</strong>.
+                  Select a contact from your CRM to associate with <strong className="text-[var(--text-main)]">{opp.title}</strong>.
                 </p>
 
                 <div className="relative">
@@ -904,7 +903,7 @@ export default function OpportunityDetailPage() {
                     value={contactSearchTerm}
                     onChange={e => setContactSearchTerm(e.target.value)}
                     placeholder="Search contacts by name or email..."
-                    className="w-full bg-surface-hover border border-border rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-primary placeholder:text-text-muted/60"
+                    className="w-full bg-surface-hover border border-border rounded-xl px-3 py-2 text-xs text-[var(--text-main)] outline-none focus:border-[var(--primary)] placeholder:text-text-muted/60"
                   />
                 </div>
 
@@ -922,24 +921,24 @@ export default function OpportunityDetailPage() {
                           onClick={() => setSelectedContactToLink(c.id)}
                           className={`p-2.5 rounded-lg flex items-center justify-between cursor-pointer transition-colors ${
                             isSelected
-                              ? 'bg-primary text-white font-semibold'
+                              ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] font-semibold'
                               : 'text-text-main hover:bg-surface-hover'
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-7 h-7 rounded-full bg-white/10 text-xs font-bold flex items-center justify-center shrink-0">
+                            <div className="w-7 h-7 rounded-full bg-[var(--surface-hover)] text-xs font-bold flex items-center justify-center shrink-0">
                               {(c.firstName || c.email || '?')[0]?.toUpperCase()}
                             </div>
                             <div className="min-w-0">
                               <p className="text-xs font-semibold truncate">
                                 {c.firstName} {c.lastName || ''}
                               </p>
-                              <p className={`text-[11px] truncate ${isSelected ? 'text-white/80' : 'text-text-muted'}`}>
+                              <p className={`text-[11px] truncate ${isSelected ? 'text-[var(--text-main)]/80' : 'text-text-muted'}`}>
                                 {c.email || c.phone || 'No email'}
                               </p>
                             </div>
                           </div>
-                          {isSelected && <Check className="w-4 h-4 shrink-0 text-white" />}
+                          {isSelected && <Check className="w-4 h-4 shrink-0 text-[var(--text-main)]" />}
                         </div>
                       );
                     })}
@@ -954,7 +953,7 @@ export default function OpportunityDetailPage() {
                 <button
                   type="button"
                   onClick={() => setLinkContactOpen(false)}
-                  className="px-3.5 py-2 text-xs text-text-muted hover:text-white"
+                  className="px-3.5 py-2 text-xs text-text-muted hover:text-[var(--text-main)]"
                 >
                   Cancel
                 </button>
@@ -965,7 +964,7 @@ export default function OpportunityDetailPage() {
                     updateMut.mutate({ contactId: selectedContactToLink });
                     setLinkContactOpen(false);
                   }}
-                  className="px-4 py-2 bg-primary hover:bg-primary-hover text-white text-xs font-bold rounded-xl shadow-sm disabled:opacity-50 transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-bold rounded-xl shadow-sm disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   {updateMut.isPending ? 'Linking...' : 'Link Contact'}
                 </button>
@@ -974,6 +973,6 @@ export default function OpportunityDetailPage() {
           </div>
         )}
       </AnimatePresence>
-    </div>
+    </PageFrame>
   );
 }

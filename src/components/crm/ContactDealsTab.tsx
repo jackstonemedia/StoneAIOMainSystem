@@ -36,9 +36,9 @@ export default function ContactDealsTab({ contactId, compact, autoOpenCreate }: 
       {deals.length > 0 && (
         <div className={`grid gap-3 ${compact ? 'grid-cols-1' : 'grid-cols-3'}`}>
           {[
-            { label: 'Total Pipeline', value: `$${totalValue.toLocaleString()}`, icon: DollarSign, color: 'text-primary' },
+            { label: 'Total Pipeline', value: `$${totalValue.toLocaleString()}`, icon: DollarSign, color: 'text-[var(--text-main)]' },
             { label: 'Open Opportunities', value: openDeals.length, icon: TrendingUp, color: 'text-blue-400' },
-            { label: 'Won Opportunities', value: wonDeals.length, icon: TrendingUp, color: 'text-emerald-400' },
+            { label: 'Won Opportunities', value: wonDeals.length, icon: TrendingUp, color: 'text-[var(--ds-success)]' },
           ].map(stat => (
             <div key={stat.label} className="bg-bg border border-border rounded-[8px] p-3 flex items-center gap-2.5">
               <stat.icon className={`w-4 h-4 ${stat.color} shrink-0`} />
@@ -56,7 +56,7 @@ export default function ContactDealsTab({ contactId, compact, autoOpenCreate }: 
         <h3 className="text-[13px] font-bold text-text-main">Opportunities</h3>
         <button
           onClick={() => setShowCreateModal(true)}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-white rounded-[6px] text-[12px] font-bold hover:opacity-90 transition-opacity"
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-[6px] text-[12px] font-bold hover:opacity-90 transition-opacity"
         >
           <Plus className="w-3.5 h-3.5" /> Create Opportunity
         </button>
@@ -81,7 +81,7 @@ export default function ContactDealsTab({ contactId, compact, autoOpenCreate }: 
           <p className="text-xs text-text-muted">No opportunities linked to this contact yet.</p>
           <button
             onClick={() => setShowCreateModal(true)}
-            className="text-xs text-primary font-semibold hover:underline"
+            className="text-xs text-[var(--text-main)] font-semibold hover:underline"
           >
             + Create Opportunity
           </button>
@@ -92,20 +92,20 @@ export default function ContactDealsTab({ contactId, compact, autoOpenCreate }: 
             const stageName = deal.pipelineStage?.name || 'Stage';
             const isWon = deal.status === 'won' || deal.pipelineStage?.isWon;
             const isLost = deal.status === 'lost' || deal.pipelineStage?.isLost;
-            const colorClass = isWon ? 'text-emerald-400' : isLost ? 'text-red-400' : 'text-primary';
+            const colorClass = isWon ? 'text-[var(--ds-success)]' : isLost ? 'text-[var(--ds-danger)]' : 'text-[var(--text-main)]';
 
             return (
               <Link
                 key={deal.id}
                 to={`/opportunities/${deal.id}`}
-                className="flex items-center justify-between p-4 bg-bg border border-border rounded-[10px] hover:border-primary/50 transition-colors group relative overflow-hidden"
+                className="flex items-center justify-between p-4 bg-bg border border-border rounded-[10px] hover:border-[var(--border)] transition-colors group relative overflow-hidden"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-amber-500/10 flex items-center justify-center shrink-0">
-                    <CircleDollarSign className="w-5 h-5 text-amber-500" />
+                  <div className="w-10 h-10 rounded-lg bg-[var(--ds-warning-bg)] flex items-center justify-center shrink-0">
+                    <CircleDollarSign className="w-5 h-5 text-[var(--ds-warning)]" />
                   </div>
                   <div>
-                    <div className="font-semibold text-[14px] text-text-main group-hover:text-primary transition-colors">
+                    <div className="font-semibold text-[14px] text-text-main group-hover:text-[var(--text-main)] transition-colors">
                       {deal.title}
                     </div>
                     <div className="text-[12px] text-text-muted mt-0.5">

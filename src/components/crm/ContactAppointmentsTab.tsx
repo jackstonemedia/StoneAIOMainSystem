@@ -193,13 +193,13 @@ export default function ContactAppointmentsTab({ contactId, createRequestKey = 0
               placeholder="Search meetings with this contact..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-surface border border-border/50 rounded-xl pl-9 pr-3 py-1.5 text-xs text-text-main placeholder:text-text-muted focus:outline-none focus:border-primary/50"
+              className="w-full bg-surface border border-border/50 rounded-xl pl-9 pr-3 py-1.5 text-xs text-text-main placeholder:text-text-muted focus:outline-none focus:border-[var(--primary)]"
             />
           </div>
 
           <button
             onClick={() => setIsAddOpen(true)}
-            className="px-3.5 py-1.5 bg-primary text-white text-xs font-bold rounded-xl hover:bg-primary/90 flex items-center gap-1.5 shadow-sm shrink-0 cursor-pointer"
+            className="px-3.5 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-bold rounded-xl hover:bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent/90 flex items-center gap-1.5 shadow-sm shrink-0 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" /> Book Session
           </button>
@@ -241,7 +241,7 @@ export default function ContactAppointmentsTab({ contactId, createRequestKey = 0
           {activeTab === 'Upcoming' && (
             <button
               onClick={() => setIsAddOpen(true)}
-              className="px-4 py-1.5 bg-primary text-white rounded-xl text-xs font-bold hover:bg-primary/90 transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+              className="px-4 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-xl text-xs font-bold hover:bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent/90 transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
             >
               <Plus className="w-3.5 h-3.5" /> Book Appointment
             </button>
@@ -259,16 +259,16 @@ export default function ContactAppointmentsTab({ contactId, createRequestKey = 0
             return (
               <div
                 key={apt.id}
-                className="p-3.5 bg-surface border border-border/60 rounded-2xl shadow-sm hover:border-primary/40 transition-all flex items-start justify-between gap-3"
+                className="p-3.5 bg-surface border border-border/60 rounded-2xl shadow-sm hover:border-[var(--primary)]/40 transition-all flex items-start justify-between gap-3"
               >
                 <div className="flex items-start gap-3 flex-1">
-                  <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0 text-primary">
+                  <div className="w-9 h-9 rounded-xl bg-[var(--surface-hover)] border border-transparent flex items-center justify-center shrink-0 text-[var(--text-main)]">
                     <Icon className="w-4 h-4" />
                   </div>
                   <div className="space-y-1 flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <h4 className="text-xs font-bold text-text-main truncate">{apt.title}</h4>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border border-primary/30 bg-primary/10 text-primary capitalize">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border border-transparent bg-[var(--surface-hover)] text-[var(--text-main)] capitalize">
                         {apt.status}
                       </span>
                     </div>
@@ -311,7 +311,7 @@ export default function ContactAppointmentsTab({ contactId, createRequestKey = 0
                   {apt.status !== 'completed' && (
                     <button
                       onClick={() => updateStatusMutation.mutate({ id: apt.id, status: 'completed' })}
-                      className="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-[11px] font-bold hover:bg-emerald-500/20 cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-[var(--ds-success-bg)] text-[var(--ds-success)] border border-transparent text-[11px] font-bold hover:bg-[var(--ds-success-bg)] cursor-pointer"
                       title="Mark Completed"
                     >
                       ✓ Done
@@ -319,7 +319,7 @@ export default function ContactAppointmentsTab({ contactId, createRequestKey = 0
                   )}
                   <button
                     onClick={() => deleteMutation.mutate(apt.id)}
-                    className="p-1.5 rounded-lg text-text-muted hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                    className="p-1.5 rounded-lg text-text-muted hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] transition-colors cursor-pointer"
                     title="Cancel"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -358,7 +358,7 @@ export default function ContactAppointmentsTab({ contactId, createRequestKey = 0
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="e.g. Discovery Call, Strategy Sync"
-                    className="w-full px-3.5 py-2 bg-surface-hover/50 border border-border/60 rounded-xl text-xs text-text-main font-semibold focus:outline-none focus:border-primary"
+                    className="w-full px-3.5 py-2 bg-surface-hover/50 border border-border/60 rounded-xl text-xs text-text-main font-semibold focus:outline-none focus:border-[var(--primary)]"
                   />
                 </div>
 
@@ -466,7 +466,7 @@ export default function ContactAppointmentsTab({ contactId, createRequestKey = 0
                 <button
                   type="submit"
                   disabled={createMutation.isPending}
-                  className="px-5 py-2 bg-primary hover:bg-primary/90 text-white font-bold rounded-xl text-xs shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent hover:bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent/90 text-[var(--text-main)] font-bold rounded-xl text-xs shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   {createMutation.isPending && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                   Confirm Appointment

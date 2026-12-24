@@ -119,7 +119,7 @@ export default function CrmTimeline({ endpoint, queryKey }: { endpoint: string; 
           <button
             key={f.id || 'all'}
             onClick={() => changeKind(f.id)}
-            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors ${kind === f.id ? 'bg-primary text-white' : 'bg-bg border border-border text-text-muted hover:text-text-main'}`}
+            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors ${kind === f.id ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)]' : 'bg-bg border border-border text-text-muted hover:text-text-main'}`}
           >
             {f.label}
           </button>
@@ -140,8 +140,8 @@ export default function CrmTimeline({ endpoint, queryKey }: { endpoint: string; 
         </div>
       ) : error ? (
         <div className="text-center py-8 space-y-2">
-          <p className="text-[13px] text-red-400">{(error as Error).message}</p>
-          <button onClick={() => refetch()} className="text-[12px] font-semibold text-primary hover:underline">
+          <p className="text-[13px] text-[var(--ds-danger)]">{(error as Error).message}</p>
+          <button onClick={() => refetch()} className="text-[12px] font-semibold text-[var(--text-main)] hover:underline">
             Retry
           </button>
         </div>
@@ -158,10 +158,10 @@ export default function CrmTimeline({ endpoint, queryKey }: { endpoint: string; 
           {items.map((item) => {
             const Icon = KIND_ICONS[item.kind] || Activity;
             const card = (
-              <div className="border border-border/60 bg-primary/5 rounded-[8px] p-3.5 flex flex-col gap-1.5 shadow-sm">
+              <div className="border border-border/60 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent/5 rounded-[8px] p-3.5 flex flex-col gap-1.5 shadow-sm">
                 <div className="flex items-start gap-2.5">
-                  <div className="shrink-0 w-6 h-6 rounded flex items-center justify-center bg-primary/10 border border-primary/20 mt-0.5">
-                    <Icon className="w-3.5 h-3.5 text-primary" />
+                  <div className="shrink-0 w-6 h-6 rounded flex items-center justify-center bg-[var(--surface-hover)] border border-transparent mt-0.5">
+                    <Icon className="w-3.5 h-3.5 text-[var(--text-main)]" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <span className="font-bold text-[13px] text-text-main block">{item.title}</span>
@@ -174,7 +174,7 @@ export default function CrmTimeline({ endpoint, queryKey }: { endpoint: string; 
                       <span>{formatWhen(item.occurredAt)}</span>
                       <span className="uppercase tracking-wider font-bold text-[10px]">{item.kind}</span>
                       {item.actor && (
-                        <span className={item.actor === 'AI Assistant' ? 'text-emerald-400 font-semibold' : ''}>
+                        <span className={item.actor === 'AI Assistant' ? 'text-[var(--ds-success)] font-semibold' : ''}>
                           {item.actor === 'AI Assistant' ? 'Created by AI Assistant' : item.actor}
                         </span>
                       )}
@@ -191,7 +191,7 @@ export default function CrmTimeline({ endpoint, queryKey }: { endpoint: string; 
               <div key={item.id}>{card}</div>
             );
           })}
-          {moreError && <p className="text-[12px] text-red-400 text-center">{moreError}</p>}
+          {moreError && <p className="text-[12px] text-[var(--ds-danger)] text-center">{moreError}</p>}
           {nextCursor && (
             <button
               onClick={loadMore}

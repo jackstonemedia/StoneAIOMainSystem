@@ -1,9 +1,16 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, Search, Server } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { HeaderPortal } from '../../components/layout/HeaderPortal';
+import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../../lib/apiClient';
+import {
+  Button,
+  DataTable,
+  EmptyState,
+  PageFrame,
+  SearchInput,
+  Tag,
+  type TableColumn,
+} from '../../components/shared';
 
 const OPERATION_LABELS: Record<string, string> = {
   tag: 'Add Tag',
@@ -14,10 +21,10 @@ const OPERATION_LABELS: Record<string, string> = {
   bulk_sms: 'Send SMS',
 };
 
-const STATUS_STYLES: Record<string, string> = {
-  completed: 'text-emerald-400 bg-emerald-400/10',
-  partial: 'text-amber-400 bg-amber-400/10',
-  failed: 'text-red-400 bg-red-400/10',
+const STATUS_TONES: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> = {
+  completed: 'success',
+  partial: 'warning',
+  failed: 'danger',
 };
 
 function formatDate(value: string | null | undefined): string {
@@ -26,8 +33,17 @@ function formatDate(value: string | null | undefined): string {
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString();
 }
 
+/**
+ * Bulk actions history — migrated to the Contacts standard (Jack
+ * 2026-12-23): shared PageFrame (count left, Search + Menu right, no AI
+ * header button), shared DataTable (header strip = sidebar color, no
+ * line under the column headers), solid borderless buttons, translucent
+ * tag pills for status, no bottom bar. The old footer (with its dead
+ * "Latest 50" control) and the legacy CRM bar are gone.
+ */
 export default function BulkActions() {
   const [search, setSearch] = useState('');
+  const navigate = useNavigate();
 
   const { data: actions = [], isLoading, isError, error } = useQuery<any[]>({
     queryKey: ['bulk_actions'],
@@ -40,141 +56,119 @@ export default function BulkActions() {
     return a.label.toLowerCase().includes(q) || (OPERATION_LABELS[a.type] ?? a.type).toLowerCase().includes(q);
   });
 
+  const columns: TableColumn<any>[] = [
+    {
+      key: 'label',
+      label: 'Action',
+      render: a => <span className="font-medium text-[var(--text-main)]">{a.label}</span>,
+    },
+    {
+      key: 'operation',
+      label: 'Operation',
+      hideBelow: 'sm',
+      render: a => <span className="text-[var(--text-muted)]">{OPERATION_LABELS[a.type] ?? a.type}</span>,
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      render: a => <Tag tone={STATUS_TONES[a.status] ?? 'neutral'}>{a.status}</Tag>,
+    },
+    {
+      key: 'user',
+      label: 'User',
+      hideBelow: 'md',
+      render: a => <span className="text-[var(--text-muted)]">{a.createdBy ?? '—'}</span>,
+    },
+    {
+      key: 'created',
+      label: 'Created',
+      hideBelow: 'md',
+      render: a => <span className="text-[var(--text-muted)] whitespace-nowrap">{formatDate(a.createdAt)}</span>,
+    },
+    {
+      key: 'completed',
+      label: 'Completed',
+      hideBelow: 'lg',
+      render: a => <span className="text-[var(--text-muted)] whitespace-nowrap">{formatDate(a.completedAt)}</span>,
+    },
+    {
+      key: 'statistics',
+      label: 'Statistics',
+      hideBelow: 'sm',
+      render: a => {
+        const target = a.targetCount || 0;
+        const done = a.successCount || 0;
+        const pct = target > 0 ? Math.round((done / target) * 100) : 0;
+        return (
+          <div className="min-w-[140px]">
+            <div className="w-full bg-[var(--surface-hover)] rounded-full h-1.5 overflow-hidden">
+              <div className="bg-[var(--ds-button-bg)] h-full" style={{ width: `${pct}%` }} />
+            </div>
+            <div className="mt-1.5 text-[length:var(--text-caption)] font-medium text-[var(--text-muted)] tabular-nums">
+              {pct}% ({done}/{target})
+            </div>
+          </div>
+        );
+      },
+    },
+  ];
+
   return (
-    <div className="flex flex-col h-full w-full relative bg-bg overflow-hidden">
-      {/* Frosted overlay */}
-      
-
-      {/* Header Bar Portal */}
-      <HeaderPortal>
-        <div className="flex items-center gap-3">
-          <div className="relative shadow-sm rounded-full flex items-center mr-2">
-            <Search className="w-4 h-4 absolute left-3 text-text-muted" />
-            <input
-              type="text"
-              placeholder="Search actions..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              className="pl-9 pr-4 py-1.5 w-[220px] border border-border bg-surface-hover text-text-main rounded-full text-[13px] hover:border-primary/50 focus:outline-none focus:border-primary transition-all placeholder:text-text-muted"
-            />
-          </div>
-        </div>
-      </HeaderPortal>
-
-      {/* Content area inside Frosted Glass Panel */}
-      <div className="flex-1 overflow-auto w-full bg-bg relative z-10 flex flex-col">
-        <table className="w-full text-left border-collapse min-w-[1000px] h-full">
-          <thead className="sticky top-0 z-10 border-b border-border/50 bg-surface/80 backdrop-blur-md shadow-sm">
-            <tr>
-              <th className="p-3 text-[13px] font-semibold text-text-muted whitespace-nowrap">Action Label</th>
-              <th className="p-3 text-[13px] font-semibold text-text-muted whitespace-nowrap">Operation</th>
-              <th className="p-3 text-[13px] font-semibold text-text-muted whitespace-nowrap">Status</th>
-              <th className="p-3 text-[13px] font-semibold text-text-muted whitespace-nowrap">User</th>
-              <th className="p-3 text-[13px] font-semibold text-text-muted whitespace-nowrap">Created</th>
-              <th className="p-3 text-[13px] font-semibold text-text-muted whitespace-nowrap">Completed</th>
-              <th className="p-3 text-[13px] font-semibold text-text-muted whitespace-nowrap w-[200px]">Statistics</th>
-            </tr>
-          </thead>
-          <tbody>
-            {isLoading ? (
-              <tr>
-                <td colSpan={7} className="p-0">
-                  <div className="flex flex-col items-center justify-center py-24 gap-3">
-                    <p className="text-[13px] text-text-muted">Loading bulk actions…</p>
-                  </div>
-                </td>
-              </tr>
-            ) : isError ? (
-              <tr>
-                <td colSpan={7} className="p-0">
-                  <div className="flex flex-col items-center justify-center py-24 gap-3">
-                    <h2 className="text-[16px] font-bold text-text-main">Couldn't load bulk actions</h2>
-                    <p className="text-[13px] max-w-sm text-center text-text-muted">{(error as any)?.message || 'Something went wrong.'}</p>
-                  </div>
-                </td>
-              </tr>
-            ) : filtered.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="p-0">
-                  <div className="flex flex-col items-center justify-center py-24 gap-3">
-                    <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-2 border border-border bg-surface shadow-sm">
-                      <Server className="w-8 h-8 text-primary" />
-                    </div>
-                    <h2 className="text-[16px] font-bold text-text-main">No Bulk Actions Yet</h2>
-                    <p className="text-[13px] max-w-sm text-center text-text-muted mb-4">
-                      {search.trim()
-                        ? 'No bulk actions match that search.'
-                        : 'Bulk actions allow you to update, tag, or email multiple contacts at once. Select multiple contacts in the Contacts view to start a bulk action.'}
-                    </p>
-                    {!search.trim() && (
-                      <Link to="/crm/contacts" className="btn-primary">
-                        Go to Contacts
-                      </Link>
-                    )}
-                  </div>
-                </td>
-              </tr>
+    <PageFrame
+      count={
+        <>
+          {filtered.length.toLocaleString()}
+          <span className="hidden sm:inline"> bulk action{filtered.length === 1 ? '' : 's'}</span>
+        </>
+      }
+      search={
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search"
+          ariaLabel="Search bulk actions"
+          className="w-[96px] sm:w-[220px]"
+        />
+      }
+      menuGroups={[
+        {
+          label: 'Data',
+          items: [
+            { id: 'contacts', label: 'Go to Contacts', onSelect: () => navigate('/crm/contacts') },
+          ],
+        },
+      ]}
+    >
+      {isLoading ? (
+        <EmptyState title="Loading bulk actions…" />
+      ) : isError ? (
+        <EmptyState
+          title="Couldn't load bulk actions"
+          description={(error as any)?.message || 'Something went wrong.'}
+        />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          title={search.trim() ? 'No bulk actions match your search.' : 'No bulk actions yet.'}
+          description={
+            search.trim()
+              ? undefined
+              : 'Select multiple contacts in Contacts to tag, assign, export, or email them at once.'
+          }
+          action={
+            search.trim() ? (
+              <Button variant="secondary" onClick={() => setSearch('')}>
+                Clear search
+              </Button>
             ) : (
-              filtered.map(action => {
-                const target = action.targetCount || 0;
-                const done = action.successCount || 0;
-                const pct = target > 0 ? Math.round((done / target) * 100) : 0;
-                return (
-                  <tr key={action.id} className="border-b border-border/50">
-                    <td className="p-3 text-[13px] font-medium text-text-main whitespace-nowrap">{action.label}</td>
-                    <td className="p-3 text-[13px] text-text-muted whitespace-nowrap">{OPERATION_LABELS[action.type] ?? action.type}</td>
-                    <td className="p-3 whitespace-nowrap">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold capitalize ${STATUS_STYLES[action.status] ?? 'text-text-muted bg-surface-hover'}`}>
-                        {action.status}
-                      </span>
-                    </td>
-                    <td className="p-3 text-[13px] text-text-muted whitespace-nowrap">{action.createdBy ?? '—'}</td>
-                    <td className="p-3 text-[13px] text-text-muted whitespace-nowrap">{formatDate(action.createdAt)}</td>
-                    <td className="p-3 text-[13px] text-text-muted whitespace-nowrap">{formatDate(action.completedAt)}</td>
-                    <td className="p-3">
-                      <div className="w-full bg-surface-hover border border-border rounded-full h-1.5 overflow-hidden">
-                        <div className="bg-primary h-full" style={{ width: `${pct}%` }} />
-                      </div>
-                      <div className="flex items-center justify-between mt-1.5">
-                        <span className="text-[11px] font-medium text-text-muted">{pct}% ({done}/{target})</span>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Footer */}
-      <div
-        className="pr-8 pl-8 py-4 border-t flex items-center justify-between text-[13px] shrink-0 z-20 sticky bottom-0 shadow-[0_-4px_16px_rgba(0,0,0,0.1)]"
-        style={{
-          background: 'var(--sidebar-bg)',
-          borderColor: 'var(--sidebar-border)',
-          color: 'var(--sidebar-text-main)',
-          '--text-main': '#ffffff',
-          '--text-muted': '#94a3b8',
-          '--border': 'rgba(255,255,255,0.15)',
-          '--surface': 'rgba(255,255,255,0.1)',
-          '--surface-hover': 'rgba(255,255,255,0.16)',
-          '--bg': 'var(--sidebar-bg)',
-          '--btn-bg': 'var(--primary)',
-          '--btn-hover': 'var(--primary-hover)',
-          '--btn-text': '#ffffff',
-          '--btn-border': 'transparent'
-        } as React.CSSProperties}
-      >
-        <div className="font-medium text-text-muted">
-          {isLoading ? 'Loading…' : `${filtered.length} bulk action${filtered.length === 1 ? '' : 's'}${search.trim() ? ` matching “${search.trim()}”` : ''}`}
-        </div>
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-1.5 border border-border rounded-lg px-2.5 py-1.5 font-semibold text-text-main text-[12px] bg-bg">
-            <span>Latest 50</span> <ChevronDown className="w-3.5 h-3.5 opacity-60" />
-          </div>
-        </div>
-      </div>
-    </div>
+              <Button variant="primary" onClick={() => navigate('/crm/contacts')}>
+                Go to Contacts
+              </Button>
+            )
+          }
+        />
+      ) : (
+        <DataTable columns={columns} rows={filtered} rowKey={a => a.id} ariaLabel="Bulk actions" />
+      )}
+    </PageFrame>
   );
 }
