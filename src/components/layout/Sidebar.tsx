@@ -1,5 +1,4 @@
 import { useState, useRef, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { NavLink, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import {
   LayoutDashboard, Bell,
@@ -202,26 +201,10 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
     },
   ];
 
+  // Page frame (Outline Step 2.4): the side menu opens the current
+  // section's pages underneath it and highlights the one you are on.
+  // No flyout, no extra click to reach a sub-page.
   const NavItem = ({ item }: { item: { name: string; path: string; icon: any; subItems?: any[] } }) => {
-    const [isOpen, setIsOpen] = useState(false);
-    const itemRef = useRef<HTMLAnchorElement>(null);
-    const menuRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-      const handleClickOutside = (e: MouseEvent) => {
-        if (
-          itemRef.current && !itemRef.current.contains(e.target as Node) &&
-          menuRef.current && !menuRef.current.contains(e.target as Node)
-        ) {
-          setIsOpen(false);
-        }
-      };
-      if (isOpen) {
-        document.addEventListener('mousedown', handleClickOutside);
-      }
-      return () => document.removeEventListener('mousedown', handleClickOutside);
-    }, [isOpen]);
-
     const isActive = (() => {
       const [itemPath, itemQuery] = item.path.split('?');
       if (itemQuery) {
@@ -240,28 +223,26 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
       return location.pathname.startsWith(itemPath);
     })();
 
+    const isSubActive = (sub: { name: string; path: string }) => {
+      const [subPath, subQuery] = sub.path.split('?');
+      if (subQuery) {
+        const params = new URLSearchParams(subQuery);
+        return (
+          location.pathname === subPath &&
+          Array.from(params.entries()).every(([k, v]) => searchParams.get(k) === v)
+        );
+      }
+      return location.pathname === subPath || location.pathname.startsWith(`${subPath}/`);
+    };
 
     if (collapsed) {
       return (
         <NavLink
-          ref={itemRef}
           to={item.path}
-          onClick={(e) => {
-            if (item.subItems) {
-              if (isActive) {
-                e.preventDefault();
-                setIsOpen(!isOpen);
-              } else {
-                setIsOpen(false);
-                setMobileOpen?.(false);
-              }
-            } else {
-              setMobileOpen?.(false);
-            }
-          }}
+          onClick={() => setMobileOpen?.(false)}
           title={item.name}
-          className={`flex items-center justify-center w-8 h-8 mx-auto mb-[10px] rounded-lg transition-all duration-150 ${
-            isActive || isOpen
+          className={`flex items-center justify-center w-8 h-8 mx-auto mb-1 rounded-[var(--radius-control)] transition-colors duration-100 ${
+            isActive
               ? 'bg-[var(--sidebar-active)] text-[var(--sidebar-active-text)]'
               : 'text-[var(--sidebar-text-muted)] hover:text-[var(--sidebar-text-main)] hover:bg-[var(--sidebar-active)]'
           }`}
@@ -271,75 +252,55 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
       );
     }
 
+    const expanded = isActive && !!item.subItems?.length;
     return (
       <>
         <NavLink
-          ref={itemRef}
           to={item.path}
-          onClick={(e) => {
-            if (item.subItems) {
-              if (isActive) {
-                e.preventDefault();
-                setIsOpen(!isOpen);
-              } else {
-                setIsOpen(false);
-                setMobileOpen?.(false);
-              }
-            } else {
-              setMobileOpen?.(false);
-            }
-          }}
-          className={`group relative flex items-center justify-between px-2.5 py-[7px] mx-2 mb-[10px] rounded-lg text-[13px] transition-all duration-150 ${
-            isActive || isOpen
-              ? 'bg-[var(--sidebar-active)] text-[var(--sidebar-text-main)] font-semibold'
+          onClick={() => setMobileOpen?.(false)}
+          aria-expanded={item.subItems ? expanded : undefined}
+          className={`group relative flex items-center justify-between px-2.5 h-8 mx-2 mb-0.5 rounded-[var(--radius-control)] text-body transition-colors duration-100 ${
+            isActive
+              ? 'text-[var(--sidebar-text-main)] font-semibold'
               : 'text-[var(--sidebar-text-muted)] hover:text-[var(--sidebar-text-main)] hover:bg-[var(--sidebar-active)] font-medium'
-          }`}
+          } ${isActive && !item.subItems ? 'bg-[var(--sidebar-active)]' : ''}`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <item.icon className="w-4 h-4 shrink-0" strokeWidth={isActive || isOpen ? 2 : 1.75} />
+            <item.icon className="w-4 h-4 shrink-0" strokeWidth={isActive ? 2 : 1.75} />
             <span className="truncate">{item.name}</span>
           </div>
-          {item.subItems && isActive && (
-            <ChevronDown className={`w-3.5 h-3.5 opacity-50 shrink-0 transition-transform ${isOpen ? 'rotate-0' : '-rotate-90'}`} />
+          {item.subItems && (
+            <ChevronDown
+              className={`w-3.5 h-3.5 opacity-50 shrink-0 transition-transform duration-150 ${expanded ? 'rotate-0' : '-rotate-90'}`}
+            />
           )}
         </NavLink>
 
-        {isOpen && item.subItems && createPortal(
-          <div 
-            ref={menuRef}
-            className="fixed z-[9999] w-[220px] py-2 rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.12)] animate-in fade-in slide-in-from-left-2 duration-200"
-            style={{
-              top: Math.max(16, Math.min(itemRef.current?.getBoundingClientRect().top || 0, window.innerHeight - 500)),
-              left: (itemRef.current?.getBoundingClientRect().right || 0) + 16,
-              background: 'var(--sidebar-bg)',
-              border: '1px solid var(--sidebar-border)'
-            }}
-          >
-            <div className="px-4 pb-2 mb-2 border-b border-white/5">
-              <h3 className="text-[13px] font-bold text-[var(--sidebar-text-main)]">{item.name}</h3>
-            </div>
-            <div className="flex flex-col max-h-[calc(100vh-80px)] overflow-y-auto">
-              {item.subItems.map((sub: any) => (
-                <NavLink 
-                  key={sub.path} 
+        {expanded && (
+          <div className="mb-1.5">
+            {item.subItems!.map((sub: any) => {
+              const subActive = isSubActive(sub);
+              return (
+                <NavLink
+                  key={sub.path}
                   to={sub.path}
-                  onClick={() => setIsOpen(false)}
-                  className={({ isActive }) => `
-                    flex items-center px-4 py-2 mx-2 mb-[6px] rounded-lg text-[13px] transition-colors
-                    ${isActive ? 'text-[var(--sidebar-text-main)] font-semibold bg-[var(--sidebar-active)]' : 'text-[var(--sidebar-text-muted)] hover:text-[var(--sidebar-text-main)] hover:bg-[var(--sidebar-active)]'}
-                  `}
+                  onClick={() => setMobileOpen?.(false)}
+                  aria-current={subActive ? 'page' : undefined}
+                  className={`flex items-center h-8 pl-[38px] pr-2.5 mx-2 mb-0.5 rounded-[var(--radius-control)] text-body transition-colors duration-100 ${
+                    subActive
+                      ? 'bg-[var(--sidebar-active)] text-[var(--sidebar-text-main)] font-semibold'
+                      : 'text-[var(--sidebar-text-muted)] hover:text-[var(--sidebar-text-main)] hover:bg-[var(--sidebar-active)] font-medium'
+                  }`}
                 >
-                  {sub.name}
+                  <span className="truncate">{sub.name}</span>
                 </NavLink>
-              ))}
-            </div>
-          </div>,
-          document.body
+              );
+            })}
+          </div>
         )}
       </>
     );
   };
-
 
   return (
     <>

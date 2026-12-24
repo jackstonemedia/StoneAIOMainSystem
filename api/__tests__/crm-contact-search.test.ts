@@ -85,3 +85,32 @@ describe('listContacts search', () => {
     expect(where.OR).toBeUndefined();
   });
 });
+
+describe('listContacts sort + idsOnly (Outline Step 2.4)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fakeDb.contact.findMany.mockResolvedValue([ROW]);
+    fakeDb.contact.count.mockResolvedValue(1);
+  });
+
+  it('sort=name asc orders by first then last name in the DB query', async () => {
+    await listContacts('ws_1', { sort: 'name', direction: 'asc' });
+    const orderBy = fakeDb.contact.findMany.mock.calls[0][0].orderBy;
+    expect(orderBy).toEqual([{ firstName: 'asc' }, { lastName: 'asc' }, { createdAt: 'desc' }]);
+  });
+
+  it('defaults to newest first with no sort', async () => {
+    await listContacts('ws_1', {});
+    expect(fakeDb.contact.findMany.mock.calls[0][0].orderBy).toEqual({ createdAt: 'desc' });
+  });
+
+  it('idsOnly returns every matching id without pagination', async () => {
+    fakeDb.contact.findMany.mockResolvedValue([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
+    fakeDb.contact.count.mockResolvedValue(3);
+    const res = await listContacts('ws_1', { idsOnly: true, search: 'Alex' });
+    expect(res).toEqual({ ids: ['a', 'b', 'c'], total: 3 });
+    const args = fakeDb.contact.findMany.mock.calls[0][0];
+    expect(args.select).toEqual({ id: true });
+    expect(args.skip).toBeUndefined();
+  });
+});

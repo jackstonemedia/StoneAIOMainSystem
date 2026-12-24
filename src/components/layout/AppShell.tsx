@@ -81,6 +81,7 @@ export default function AppShell() {
                 alt="Stone AIO"
                 className="w-9 h-9 object-contain shrink-0"
                 style={{ filter: 'invert(1)', mixBlendMode: 'screen' }}
+                onError={(e) => { e.currentTarget.style.display = 'none'; }}
               />
               <span
                 className="font-bold text-[14.5px] tracking-tight"

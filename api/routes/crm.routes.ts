@@ -42,10 +42,13 @@ router.get('/dashboard', async (req, res) => {
 // ── Contacts ──────────────────────────────────────────────────────────────────
 router.get('/contacts', async (req, res) => {
   try {
-    const { search, status, page, limit, filtersJson } = req.query as Record<string, string>;
+    const { search, status, page, limit, filtersJson, sort, direction, idsOnly } = req.query as Record<string, string>;
     const parsedPage = Math.max(1, parseInt(String(page)) || 1);
     const parsedLimit = Math.min(50, Math.max(1, parseInt(String(limit)) || 50));
-    res.json(await crm.listContacts(req.workspaceId, { search, status, page: parsedPage, limit: parsedLimit, filtersJson }));
+    res.json(await crm.listContacts(req.workspaceId, {
+      search, status, page: parsedPage, limit: parsedLimit, filtersJson,
+      sort, direction, idsOnly: idsOnly === '1' || idsOnly === 'true',
+    }));
   } catch (e) { dbErr(res, e); }
 });
 
@@ -1036,10 +1039,12 @@ router.delete('/smart-lists/:id', async (req, res) => {
 
 router.get('/smart-lists/:id/contacts', async (req, res) => {
   try { 
-    const { page, limit, search } = req.query as Record<string, string>;
+    const { page, limit, search, sort, direction, idsOnly } = req.query as Record<string, string>;
     const parsedPage = Math.max(1, parseInt(String(page)) || 1);
     const parsedLimit = Math.min(50, Math.max(1, parseInt(String(limit)) || 50));
-    const result = await crm.getSmartListContacts(req.params.id, req.workspaceId, parsedPage, parsedLimit, search);
+    const result = await crm.getSmartListContacts(req.params.id, req.workspaceId, parsedPage, parsedLimit, search, {
+      sort, direction, idsOnly: idsOnly === '1' || idsOnly === 'true',
+    });
     if (!result) return res.status(404).json({ error: 'Not found' });
     res.json(result);
   }
