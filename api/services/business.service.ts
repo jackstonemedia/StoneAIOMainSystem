@@ -1446,7 +1446,10 @@ async function todayApprovals(workspaceId: string) {
       where: { workspaceId, status: 'pending' },
       orderBy: { createdAt: 'asc' },
       take: TODAY_ITEM_LIMIT,
-      select: { id: true, toolName: true, risk: true, createdAt: true },
+      // args ride along so the Dashboard queue can show the exact
+      // copy and edit-in-place before approving (approve accepts
+      // edited args; see assistant.routes approve handler).
+      select: { id: true, toolName: true, risk: true, createdAt: true, args: true },
     }),
     FEATURES.legacyAi
       ? db.aIAction.count({ where: { workspaceId, status: 'pending' } })
@@ -1457,6 +1460,7 @@ async function todayApprovals(workspaceId: string) {
     toolName: r.toolName,
     risk: r.risk,
     createdAt: r.createdAt,
+    args: r.args ?? {},
     link: '/assistant',
   })), { assistantCount: count, legacyCount });
 }
@@ -1562,6 +1566,92 @@ async function todayRecipeHealth(workspaceId: string, now: Date) {
   });
 }
 
+/**
+ * Today's money + work (Dashboard command center, blueprint §6.2/§7.1).
+ * Real records only: CustomerInvoice / Estimate / ServiceJob, workspace
+ * timezone day bounds, integer cents. Owed = sent invoices' unpaid
+ * balance (total − amountPaid), overdue = due date passed. Estimates
+ * awaiting = sent, not decided, not past expiry. Jobs today =
+ * scheduled/in-progress starting inside today's bounds. Item lists ride
+ * along so every headline number clicks through to its records (there
+ * is no Sales list page yet — items link to the deal/contact record).
+ */
+async function todayMoney(workspaceId: string, startOfToday: Date, endOfToday: Date, now: Date) {
+  const [collected, owed, estimates, jobs] = await Promise.all([
+    db.customerInvoice.findMany({
+      where: { workspaceId, status: 'paid', paidAt: { gte: startOfToday, lte: endOfToday } },
+      include: { contact: { select: { id: true, firstName: true, lastName: true } } },
+      orderBy: { paidAt: 'desc' },
+    }),
+    db.customerInvoice.findMany({
+      where: { workspaceId, status: { in: ['sent', 'failed'] } },
+      include: { contact: { select: { id: true, firstName: true, lastName: true } } },
+      orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }],
+    }),
+    db.estimate.findMany({
+      where: {
+        workspaceId,
+        status: 'sent',
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+      include: { contact: { select: { id: true, firstName: true, lastName: true } } },
+      orderBy: { sentAt: 'asc' },
+    }),
+    db.serviceJob.findMany({
+      where: {
+        workspaceId,
+        status: { in: ['scheduled', 'in_progress'] },
+        scheduledStart: { gte: startOfToday, lte: endOfToday },
+      },
+      include: { contact: { select: { id: true, firstName: true, lastName: true } } },
+      orderBy: { scheduledStart: 'asc' },
+    }),
+  ]);
+  const name = (r: any) => (r.contact ? `${r.contact.firstName} ${r.contact.lastName || ''}`.trim() : null);
+  const link = (r: any) =>
+    r.dealId ? `/crm/opportunities/${r.dealId}` : r.contactId ? `/crm/contacts/${r.contactId}` : '/crm/opportunities';
+  const balance = (r: any) => Math.max(0, (r.totalCents || 0) - (r.amountPaidCents || 0));
+  const owedRows = (owed as any[]).filter((r) => balance(r) > 0);
+  const overdueRows = owedRows.filter((r) => r.dueDate && new Date(r.dueDate) < now);
+  const currencies = [
+    ...new Set(
+      [...(collected as any[]), ...owedRows, ...(estimates as any[])].map((r) => r.currency || 'USD'),
+    ),
+  ];
+  const upcomingJob = (jobs as any[]).find((j) => j.scheduledStart && new Date(j.scheduledStart) >= now);
+  return sectionOk(owedRows.length, [], {
+    currency: currencies.length === 1 ? currencies[0] : null,
+    currencies,
+    collectedTodayCents: (collected as any[]).reduce(
+      (s, r) => s + (r.amountPaidCents || r.totalCents || 0), 0),
+    collectedTodayCount: (collected as any[]).length,
+    owedCents: owedRows.reduce((s, r) => s + balance(r), 0),
+    owedCount: owedRows.length,
+    overdueCents: overdueRows.reduce((s, r) => s + balance(r), 0),
+    overdueCount: overdueRows.length,
+    estimatesAwaitingCents: (estimates as any[]).reduce((s, r) => s + (r.totalCents || 0), 0),
+    estimatesAwaitingCount: (estimates as any[]).length,
+    jobsTodayCount: (jobs as any[]).length,
+    nextJobAt: upcomingJob?.scheduledStart ?? null,
+    collectedItems: (collected as any[]).slice(0, TODAY_ITEM_LIMIT).map((r) => ({
+      id: r.id, title: r.title, amountCents: r.amountPaidCents || r.totalCents || 0,
+      paidAt: r.paidAt, contactName: name(r), link: link(r),
+    })),
+    owedItems: owedRows.slice(0, TODAY_ITEM_LIMIT).map((r) => ({
+      id: r.id, title: r.title, amountCents: balance(r), dueDate: r.dueDate,
+      overdue: !!(r.dueDate && new Date(r.dueDate) < now), contactName: name(r), link: link(r),
+    })),
+    estimateItems: (estimates as any[]).slice(0, TODAY_ITEM_LIMIT).map((r) => ({
+      id: r.id, title: r.title, amountCents: r.totalCents || 0, sentAt: r.sentAt,
+      expiresAt: r.expiresAt, contactName: name(r), link: link(r),
+    })),
+    jobItems: (jobs as any[]).slice(0, TODAY_ITEM_LIMIT).map((r) => ({
+      id: r.id, title: r.title, scheduledStart: r.scheduledStart, status: r.status,
+      contactName: name(r), link: link(r),
+    })),
+  });
+}
+
 export async function getTodayQueue(workspaceId: string, tz?: string, now: Date = new Date()) {
   // Unified Slice F: the workspace's configured timezone defines "today";
   // the viewer's browser timezone (?tz=) is only the unconfigured fallback.
@@ -1573,6 +1663,7 @@ export async function getTodayQueue(workspaceId: string, tz?: string, now: Date 
     ?? new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
 
   const sections = {
+    moneyToday: () => todayMoney(workspaceId, startOfToday, endOfToday, now),
     awaitingReply: () => todayAwaitingReply(workspaceId, now),
     tasksDue: () => todayTasksDue(workspaceId, endOfToday, now),
     appointmentsToday: () => todayAppointments(workspaceId, startOfToday, endOfToday),

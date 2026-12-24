@@ -37,6 +37,9 @@ const state = vi.hoisted(() => ({
   captureSources: [] as any[],
   automations: [] as any[],
   enrollments: [] as any[],
+  invoices: [] as any[],
+  estimates: [] as any[],
+  jobs: [] as any[],
   feedback: [] as any[],
   contacts: [] as any[],
   companies: [] as any[],
@@ -124,6 +127,29 @@ vi.mock('../../infrastructure/database/client.js', () => ({
           .slice(0, take ?? 100)),
     },
     aIAction: { count: vi.fn(async () => state.legacyActions) },
+    customerInvoice: {
+      findMany: vi.fn(async ({ where }: any) =>
+        state.invoices.filter((r) => {
+          if (r.workspaceId !== where.workspaceId) return false;
+          if (where.status === 'paid') {
+            return r.status === 'paid' && r.paidAt >= where.paidAt.gte && r.paidAt <= where.paidAt.lte;
+          }
+          return where.status.in.includes(r.status);
+        })),
+    },
+    estimate: {
+      findMany: vi.fn(async ({ where }: any) =>
+        state.estimates.filter((r) =>
+          r.workspaceId === where.workspaceId && r.status === 'sent'
+          && (!r.expiresAt || r.expiresAt > new Date('2026-12-17T06:30:00Z')))),
+    },
+    serviceJob: {
+      findMany: vi.fn(async ({ where }: any) =>
+        state.jobs.filter((r) =>
+          r.workspaceId === where.workspaceId && where.status.in.includes(r.status)
+          && r.scheduledStart >= where.scheduledStart.gte
+          && r.scheduledStart <= where.scheduledStart.lte)),
+    },
     captureEvent: {
       findMany: vi.fn(async ({ where }: any) =>
         state.captureEvents.filter((e) => e.workspaceId === where.workspaceId && e.createdAt >= where.createdAt.gte)),
@@ -245,6 +271,29 @@ function seedToday() {
     { id: 'cs_2', workspaceId: WS, kind: 'qr', label: 'Truck', enabled: false },
   ];
   state.automations = [{ id: 'au_1', workspaceId: WS, status: 'ACTIVE' }];
+  state.invoices = [
+    // Paid Dec 16 17:00 PST — today in Los Angeles (Dec 17 in UTC).
+    { id: 'inv_paid_today', workspaceId: WS, title: 'Heater install', status: 'paid', currency: 'USD', totalCents: 189000, amountPaidCents: 189000, paidAt: new Date('2026-12-17T01:00:00Z'), dueDate: null, dealId: 'dl_open', contactId: 'ct_1', contact: { firstName: 'Cust1', lastName: 'A' } },
+    // Paid Dec 15 PST — not today.
+    { id: 'inv_paid_old', workspaceId: WS, title: 'Old job', status: 'paid', currency: 'USD', totalCents: 50000, amountPaidCents: 50000, paidAt: daysAgo(2), dueDate: null, dealId: null, contactId: null, contact: null },
+    // Sent, partly paid, overdue: balance 150000.
+    { id: 'inv_overdue', workspaceId: WS, title: 'Panel upgrade', status: 'sent', currency: 'USD', totalCents: 200000, amountPaidCents: 50000, paidAt: null, dueDate: daysAgo(3), dealId: null, contactId: 'ct_2', contact: { firstName: 'Cust2', lastName: 'B' } },
+    // Sent, not due yet: balance 42500.
+    { id: 'inv_open', workspaceId: WS, title: 'Drain repair', status: 'sent', currency: 'USD', totalCents: 42500, amountPaidCents: 0, paidAt: null, dueDate: daysAgo(-5), dealId: null, contactId: null, contact: null },
+    // Draft + void + other workspace never count as owed.
+    { id: 'inv_draft', workspaceId: WS, title: 'Draft', status: 'draft', currency: 'USD', totalCents: 99900, amountPaidCents: 0, paidAt: null, dueDate: daysAgo(1), dealId: null, contactId: null, contact: null },
+    { id: 'inv_other', workspaceId: 'ws_other', title: 'Other', status: 'sent', currency: 'USD', totalCents: 99900, amountPaidCents: 0, paidAt: null, dueDate: daysAgo(1), dealId: null, contactId: null, contact: null },
+  ];
+  state.estimates = [
+    { id: 'est_open', workspaceId: WS, title: 'Bathroom remodel', status: 'sent', currency: 'USD', totalCents: 540000, sentAt: daysAgo(2), expiresAt: daysAgo(-10), dealId: 'dl_open', contactId: 'ct_1', contact: { firstName: 'Cust1', lastName: 'A' } },
+    { id: 'est_expired', workspaceId: WS, title: 'Expired quote', status: 'sent', currency: 'USD', totalCents: 100000, sentAt: daysAgo(20), expiresAt: daysAgo(1), dealId: null, contactId: null, contact: null },
+    { id: 'est_approved', workspaceId: WS, title: 'Approved quote', status: 'approved', currency: 'USD', totalCents: 100000, sentAt: daysAgo(2), expiresAt: null, dealId: null, contactId: null, contact: null },
+  ];
+  state.jobs = [
+    { id: 'job_today', workspaceId: WS, title: 'Heater install', status: 'in_progress', scheduledStart: new Date('2026-12-17T01:00:00Z'), dealId: null, contactId: 'ct_1', contact: { firstName: 'Cust1', lastName: 'A' } },
+    { id: 'job_done', workspaceId: WS, title: 'Finished', status: 'completed', scheduledStart: new Date('2026-12-17T02:00:00Z'), dealId: null, contactId: null, contact: null },
+    { id: 'job_tomorrow', workspaceId: WS, title: 'Tomorrow', status: 'scheduled', scheduledStart: new Date('2026-12-17T17:00:00Z'), dealId: null, contactId: null, contact: null },
+  ];
   state.enrollments = [
     { id: 'en_1', workspaceId: WS, automationId: 'au_1', exitedAt: null, lastError: 'mailbox disconnected', enrolledAt: daysAgo(1), automation: { id: 'au_1', name: 'New lead follow-up' } },
     { id: 'en_2', workspaceId: WS, automationId: 'au_1', exitedAt: null, lastError: null, enrolledAt: daysAgo(1), automation: { id: 'au_1', name: 'New lead follow-up' } },
@@ -331,6 +380,24 @@ describe('getTodayQueue', () => {
       sourceLabel: 'Website contact form', href: '/crm/contacts/ct_lead_0',
     });
     expect(new Date(s.items[1].capturedAt).getTime()).toBe(hoursAgo(1).getTime());
+  });
+
+  it('money today: collected in workspace tz, owed balance + overdue, estimates awaiting, jobs today', async () => {
+    const today = await getTodayQueue(WS, 'America/Los_Angeles', NOW);
+    const s: any = today.sections.moneyToday;
+    expect(s.status).toBe('ok');
+    expect(s.collectedTodayCents).toBe(189000);
+    expect(s.collectedTodayCount).toBe(1);
+    expect(s.owedCents).toBe(192500);
+    expect(s.owedCount).toBe(2);
+    expect(s.overdueCents).toBe(150000);
+    expect(s.overdueCount).toBe(1);
+    expect(s.estimatesAwaitingCents).toBe(540000);
+    expect(s.estimatesAwaitingCount).toBe(1);
+    expect(s.jobsTodayCount).toBe(1);
+    expect(s.currency).toBe('USD');
+    expect(s.collectedItems[0].link).toBe('/crm/opportunities/dl_open');
+    expect(s.owedItems[0]).toMatchObject({ id: 'inv_overdue', amountCents: 150000, overdue: true });
   });
 
   it('section error isolation: one failure never zeros the rest', async () => {
