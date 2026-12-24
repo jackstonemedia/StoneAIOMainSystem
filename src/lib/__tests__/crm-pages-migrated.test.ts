@@ -20,6 +20,15 @@ describe('CRM pages on the Contacts standard', () => {
     }
   });
 
+  it('Opportunities cards have no owner-initial avatar; days in stage sits right', () => {
+    const src = readFileSync(join(process.cwd(), 'src/pages/opportunities/OpportunitiesPage.tsx'), 'utf8');
+    expect(src).not.toMatch(/ownerId\[0\]/);
+    expect(src).not.toContain('>Owner</th>');
+    expect(src).toContain('ml-auto inline-flex items-center gap-1.5');
+    const modal = readFileSync(join(process.cwd(), 'src/pages/opportunities/components/CustomizeCardModal.tsx'), 'utf8');
+    expect(modal).not.toContain('Owner Avatar');
+  });
+
   it('CrmLayout bypasses the legacy bar on migrated routes only', () => {
     const src = readFileSync(join(process.cwd(), 'src/pages/crm/CrmLayout.tsx'), 'utf8');
     for (const route of ['/crm/opportunities', '/crm/companies', '/crm/tasks', '/crm/documents', '/crm/smart-lists']) {
