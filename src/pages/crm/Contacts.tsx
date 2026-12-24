@@ -43,8 +43,9 @@ import { apiFetch } from '../../lib/apiClient';
 
 /**
  * Contacts — Outline Step 2.6 proof page. Built only from the shared
- * design system inside the shared PageFrame: title + count left, Search /
- * Add Contact / Menu right, no bottom bar, infinite scroll, select-all
+ * design system inside the shared PageFrame: count only left (AI robot
+ * button removed for now, Jack 2026-12-23), Search / Add Contact / Menu
+ * right, no bottom bar, infinite scroll, select-all
  * covers every matching contact. No smart-list tabs here — Smart Lists
  * has its own page (Jack correction 2026-12-23); a ?smartList= link from
  * that page still opens Contacts filtered to that list. Jack reviews
@@ -784,7 +785,6 @@ export default function Contacts() {
 
   return (
     <PageFrame
-      assistant={{ surface: 'crm' }}
       count={
         <>
           {totalContacts.toLocaleString()}

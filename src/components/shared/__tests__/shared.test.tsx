@@ -128,8 +128,12 @@ describe('PageFrame', () => {
     expect(screen.getByRole('tab', { name: 'Overview' })).toBeTruthy();
     expect(screen.getByText(/12 contacts/)).toBeTruthy();
     expect(screen.getByText(/\$4,200 pipeline/)).toBeTruthy();
-    // Frame standard: top bar = sidebar color, backdrop unchanged (--bg).
-    expect(document.querySelector('.bg-\\[var\\(--sidebar-bg\\)\\]')).toBeTruthy();
+    // Frame standard: top bar = sidebar color, backdrop unchanged (--bg),
+    // subtle divider line under the top bar (Jack correction 6).
+    const topbar = document.querySelector('.bg-\\[var\\(--sidebar-bg\\)\\]');
+    expect(topbar).toBeTruthy();
+    expect(topbar?.className).toContain('border-b');
+    expect(topbar?.className).toContain('border-[var(--border)]');
     expect(document.querySelector('.bg-\\[var\\(--bg\\)\\]')).toBeTruthy();
     vi.unstubAllGlobals();
   });
@@ -186,6 +190,9 @@ describe('PageFrame', () => {
     );
     expect(screen.getByRole('heading', { name: 'Contacts' })).toBeTruthy();
     expect(screen.getByText(/128 contacts/)).toBeTruthy();
+    // AI robot button removed for now (Jack correction 7): no launcher
+    // unless a page explicitly passes `assistant`.
+    expect(screen.queryByRole('button', { name: 'Ask Stone AI' })).toBeNull();
     expect(screen.queryByRole('tab')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Menu/ }));
     const menu = screen.getByRole('menu');
@@ -248,8 +255,8 @@ describe('EmptyState + Tag', () => {
     expect(plain.getAttribute('style')).toContain('color-mix');
     expect(plain.getAttribute('style')).toContain('var(--ds-tag-alpha)');
     expect(plain.className).toContain('border-transparent');
-    expect(plain.className).toContain('text-[var(--text-main)]');
-    expect(selected.getAttribute('style')).toContain('calc(var(--ds-tag-alpha) + 25%)');
+    expect(plain.className).toContain('text-[var(--ds-tag-text)]');
+    expect(selected.getAttribute('style')).toContain('var(--ds-tag-alpha-selected)');
     expect(selected.className).toContain('font-semibold');
     expect(screen.getByRole('button', { name: 'Lead' }).getAttribute('aria-pressed')).toBe('true');
   });

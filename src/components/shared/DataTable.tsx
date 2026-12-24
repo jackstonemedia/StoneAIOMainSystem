@@ -8,9 +8,10 @@ import { cn } from '../../lib/utils';
  * optional selection (select-all covers every matching item — the page owns
  * that logic and passes the resulting state in), sortable headers, and
  * per-column phone hiding so nothing is cut off at 390px.
- * Jack 2026-12-23 (correction 5): the column-header strip is exactly the
- * top bar / sidebar color (--sidebar-bg), so top bar + strip read as one
- * color; header text uses the sidebar text tokens. Rows/backdrop unchanged.
+ * Jack 2026-12-23 (corrections 5-6): the column-header strip is exactly
+ * the top bar / sidebar color (--sidebar-bg), with the PageFrame top
+ * bar's subtle border-b divider line separating the two; header text
+ * uses the sidebar text tokens. Rows/backdrop unchanged.
  */
 export interface TableColumn<Row> {
   key: string;
