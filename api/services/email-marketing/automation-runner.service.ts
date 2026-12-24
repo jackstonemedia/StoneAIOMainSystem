@@ -34,6 +34,7 @@ import { db } from '../../../infrastructure/database/client.js';
 import { assertPlan } from '../../middleware/plan-guard.js';
 import { EMAIL_AND_AUTOMATION_PLAN } from '../billing/plans.js';
 import { notify, notifyAutomationFailed } from '../notifications/producers.service.js';
+import { replaceEmailPlaceholders } from './mjml-compiler.service.js';
 
 export interface AutomationTriggerEvent {
   /** StoneAIOEvent string, e.g. 'contact.created', 'campaign.opened'. */
@@ -348,23 +349,26 @@ export async function evaluateAutomationTrigger(
   }
 }
 
-/** Render {{firstName}} / {{lastName}} / {{email}} / {{phone}} / {{company}} / {{fullName}}. Unknown keys stay as-is. */
+/**
+ * Render automation placeholders, including the template syntax
+ * {{contact.first_name | fallback:"there"}} (item 1.8) alongside
+ * {{firstName}} / {{lastName}} / {{email}} / {{phone}} / {{company}} /
+ * {{fullName}}. Unknown keys stay as-is.
+ */
 export function renderAutomationTemplate(
   text: string,
   contact: { firstName?: string | null; lastName?: string | null; email?: string | null; phone?: string | null },
   companyName?: string | null,
 ): string {
-  const values: Record<string, string> = {
-    firstName: contact.firstName ?? '',
-    lastName: contact.lastName ?? '',
-    fullName: [contact.firstName, contact.lastName].filter(Boolean).join(' '),
-    email: contact.email ?? '',
-    phone: contact.phone ?? '',
-    company: companyName ?? '',
-  };
-  return text.replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (m, key: string) =>
-    key in values ? values[key] : m,
-  );
+  return replaceEmailPlaceholders(text, {
+    contact: {
+      first_name: contact.firstName ?? null,
+      last_name: contact.lastName ?? null,
+      email: contact.email ?? null,
+      phone: contact.phone ?? null,
+    },
+    businessName: companyName ?? null,
+  });
 }
 
 function parseTags(tagsJson: string | null | undefined): string[] {
@@ -503,19 +507,30 @@ async function sendAutomationEmail(
     );
   }
   const fromName = typeof cfg.fromName === 'string' && cfg.fromName.trim() ? cfg.fromName.trim() : undefined;
-  const plainText = stripHtml(body);
+  // Item 1.7: automation emails carry the business postal address when one
+  // is on file (campaign/test sends are blocked without it; automation
+  // steps append-only so a running flow is not silently killed).
+  const { getWorkspaceMailingAddress, appendMailingAddressFooterHtml, appendMailingAddressFooterText } =
+    await import('./mailing-address.js');
+  const mailingAddress = await getWorkspaceMailingAddress(workspaceId).catch(() => null);
+  const bodyWithAddress = mailingAddress && body.includes('<')
+    ? appendMailingAddressFooterHtml(body, mailingAddress)
+    : body;
+  const plainText = mailingAddress
+    ? appendMailingAddressFooterText(stripHtml(bodyWithAddress), mailingAddress)
+    : stripHtml(body);
 
   try {
     if (mailbox.provider === 'gmail') {
       const { sendGmailMessage } = await import('../channels/gmail.service.js');
-      const result = await sendGmailMessage(mailbox.id, contact.email, subject, plainText, undefined, body, fromName);
+      const result = await sendGmailMessage(mailbox.id, contact.email, subject, plainText, undefined, bodyWithAddress, fromName);
       await recordSendSuccess(mailbox.id);
-      await writeAutomationEmailEvents(workspaceId, automationId, enrollmentId, contact, subject, body, result.messageId);
+      await writeAutomationEmailEvents(workspaceId, automationId, enrollmentId, contact, subject, bodyWithAddress, result.messageId);
     } else if (mailbox.provider === 'outlook') {
       const { sendOutlookEmail } = await import('../channels/outlook.service.js');
       await sendOutlookEmail(mailbox.id, contact.email, subject, plainText);
       await recordSendSuccess(mailbox.id);
-      await writeAutomationEmailEvents(workspaceId, automationId, enrollmentId, contact, subject, body, null);
+      await writeAutomationEmailEvents(workspaceId, automationId, enrollmentId, contact, subject, bodyWithAddress, null);
     } else {
       throw new Error(`Unsupported mailbox provider: ${String((mailbox as any).provider)}`);
     }

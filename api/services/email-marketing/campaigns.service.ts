@@ -349,13 +349,12 @@ export async function deleteCampaign(workspaceId: string, campaignId: string) {
  * Validates that the workspace has a mailing address configured.
  * Blocks sending if not — required by CAN-SPAM / section 2.6.
  */
-async function validateMailingAddress(workspaceId: string): Promise<string> {
-  const workspace = await db.workspace.findFirst({
-    where: { id: workspaceId },
-    select: { id: true, name: true },
-  });
-  if (!workspace) throw new Error('Workspace not found');
-  return workspace.name;
+async function validateMailingAddress(workspaceId: string) {
+  // Item 1.7: the real BusinessProfile postal address, or a blocked send
+  // naming the settings path. (This used to return the workspace name and
+  // validate nothing.)
+  const { requireWorkspaceMailingAddress } = await import('./mailing-address.js');
+  return requireWorkspaceMailingAddress(workspaceId);
 }
 
 /**
@@ -500,6 +499,9 @@ export async function sendCampaign(
   await assertOwnAudienceRefs(workspaceId, campaign as any);
   if (campaign.status === CampaignStatus.CANCELLED) throw new Error('Campaign is cancelled');
 
+  // Item 1.7: no postal address = no send, before any state changes.
+  await validateMailingAddress(workspaceId);
+
   if (campaign.status === CampaignStatus.SENDING) {
     return resumeAndCompleteSending(workspaceId, campaignId);
   }
@@ -521,9 +523,6 @@ export async function sendCampaign(
   if (campaign.status === CampaignStatus.SENT) {
     await db.campaignRecipient.deleteMany({ where: { campaignId } });
   }
-
-  // Validate mailing address (CAN-SPAM compliance)
-  await validateMailingAddress(workspaceId);
 
   // Transition to SENDING
   await db.campaign.updateMany({
@@ -761,7 +760,13 @@ export async function processScheduledCampaigns() {
 
     for (const campaign of dueCampaigns) {
       console.log(`[ScheduledCampaigns] Processing due campaign ${campaign.id}`);
-      await sendCampaign(campaign.workspaceId, campaign.id);
+      try {
+        await sendCampaign(campaign.workspaceId, campaign.id);
+      } catch (err) {
+        // e.g. postal address removed after scheduling — that campaign
+        // stays SCHEDULED and blocked; the rest still process.
+        console.error(`[ScheduledCampaigns] Campaign ${campaign.id} blocked:`, err instanceof Error ? err.message : err);
+      }
     }
 
     // Check active A/B tests with autoRollout enabled
@@ -801,6 +806,7 @@ export async function scheduleCampaign(
   campaignId: string,
   scheduledAtUtc: Date
 ) {
+  await validateMailingAddress(workspaceId);
   return db.campaign.updateMany({
     where: { id: campaignId, workspaceId, status: CampaignStatus.DRAFT },
     data: { status: CampaignStatus.SCHEDULED, scheduledAtUtc },
@@ -849,22 +855,26 @@ export async function previewCampaignHtml(
     rawBody = (variant === 'B' && abConfig?.subjectB) ? abConfig.subjectB : (campaign.subject || 'Campaign Message');
   }
 
-  let emailHtml = rawBody
-    .replace(/\{\{first_name\}\}/gi, 'John')
-    .replace(/\{\{firstName\}\}/gi, 'John')
-    .replace(/\{\{last_name\}\}/gi, 'Doe')
-    .replace(/\{\{lastName\}\}/gi, 'Doe')
-    .replace(/\{\{name\}\}/gi, 'John Doe')
-    .replace(/\{\{full_name\}\}/gi, 'John Doe')
-    .replace(/\{\{business_name\}\}/gi, 'Acme Corp')
-    .replace(/\{\{businessName\}\}/gi, 'Acme Corp')
-    .replace(/\{\{company\}\}/gi, 'Acme Corp')
-    .replace(/\{\{phone\}\}/gi, '+1 (555) 234-5678')
-    .replace(/\{\{email\}\}/gi, 'john.doe@example.com');
+  // Item 1.8: same placeholder replacement as the sender, incl.
+  // {{contact.first_name | fallback:"there"}} (sample contact = John Doe).
+  const { replaceEmailPlaceholders } = await import('./mjml-compiler.service.js');
+  let emailHtml = replaceEmailPlaceholders(rawBody, {
+    contact: { first_name: 'John', last_name: 'Doe', email: 'john.doe@example.com', phone: '+1 (555) 234-5678' },
+    businessName: 'Acme Corp',
+  });
 
   if (!emailHtml.includes('<') || !emailHtml.includes('>')) {
     emailHtml = `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 15px; color: #111827; line-height: 1.6;">${emailHtml.replace(/\n/g, '<br/>')}</div>`;
   }
+
+  // Item 1.7: preview footer shows the REAL postal address, or an honest
+  // add-it notice — never a fake preview address.
+  const { getWorkspaceMailingAddress, appendMailingAddressFooterHtml, missingMailingAddressPreviewHtml } =
+    await import('./mailing-address.js');
+  const mailingAddress = await getWorkspaceMailingAddress(workspaceId).catch(() => null);
+  emailHtml = mailingAddress
+    ? appendMailingAddressFooterHtml(emailHtml, mailingAddress)
+    : `${emailHtml}${missingMailingAddressPreviewHtml()}`;
 
   return emailHtml;
 }
@@ -881,6 +891,7 @@ export async function selectABTestWinner(
     where: { id: campaignId, workspaceId },
   });
   if (!campaign) throw new Error('Campaign not found');
+  await validateMailingAddress(workspaceId);
 
   const abConfig = (campaign.abTestConfig as any) || {};
   const updatedAbConfig = {

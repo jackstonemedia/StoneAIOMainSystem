@@ -86,6 +86,13 @@ vi.mock('../../infrastructure/database/client.js', () => ({
     campaignEmail: {
       updateMany: vi.fn(async () => ({ count: 0 })),
     },
+    // Item 1.7: campaign sends require a business postal address on file.
+    businessProfile: {
+      findUnique: vi.fn(async () => ({
+        businessName: 'Test Co',
+        physicalAddress: '1 Main St, Austin, TX 78701',
+      })),
+    },
     segment: {
       findFirst: vi.fn(async ({ where }: any) =>
         state.segments.find((s: any) => s.id === where.id && s.workspaceId === where.workspaceId) ?? null,

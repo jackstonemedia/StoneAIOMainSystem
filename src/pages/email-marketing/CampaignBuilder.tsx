@@ -77,96 +77,85 @@ const SEQUENCE_TEMPLATES: {
     threadWithPrevious: boolean;
   }>;
 }[] = [
+  // Honest starters (item 1.9): no invented stats, discounts, deadlines, or
+  // example links. Bracketed bits are for the sender to fill in, and the
+  // sign-off is [Your name] — {{name}} is the recipient's name.
   {
-    id: 'cold-outreach-3',
-    title: 'Cold Outreach Pitch (3 Steps)',
-    description: 'Proven 3-step sequence: Value Hook → Case Study / Social Proof → Breakup / Closing File.',
-    tag: 'Cold Outreach',
+    id: 'new-lead-follow-up-3',
+    title: 'New Lead Follow-Up (3 Steps)',
+    description: 'Reply to a new inquiry, follow up once, then close the loop politely.',
+    tag: 'New Leads',
     steps: [
       {
-        subject: 'Quick question regarding {{business_name}}',
+        subject: 'Thanks for reaching out — here is what happens next',
         delayDays: 0,
         delayHours: 0,
-        body: `Hi {{first_name}},\n\nI noticed {{business_name}} has been expanding lately. Are you currently looking for ways to streamline operations and drive higher conversion rates from your inbound leads?\n\nWe helped similar teams boost qualified pipeline by over 35% in under 60 days.\n\nWould you be open to a brief 5-minute chat this Thursday at 2:00 PM to see how this could look for {{business_name}}?\n\nBest regards,\n{{name}}`,
+        body: `Hi {{first_name}},\n\nThanks for contacting [Your business name]. We got your message about [what they asked about] and will get back to you within [one business day].\n\nIf it is easier, you can book a time that suits you here: [paste your Stone AIO booking link]\n\nAnything urgent? Just reply to this email.\n\nBest,\n[Your name], [Your business name]`,
         threadWithPrevious: false,
       },
       {
-        subject: 'Re: Quick question regarding {{business_name}}',
+        subject: 'Re: Thanks for reaching out — here is what happens next',
         delayDays: 2,
         delayHours: 0,
-        body: `Hi {{first_name}},\n\nFollowing up on my previous note. I wanted to share a quick 1-page case study of how we recently helped a partner achieve a 3.4x ROI within their first quarter.\n\nDo you have 10 minutes next Tuesday or Wednesday to explore if this is relevant for {{business_name}}?\n\nBest,\n{{name}}`,
+        body: `Hi {{first_name}},\n\nJust following up on your message. Happy to answer questions, talk through options, or book a time that works for you: [paste your Stone AIO booking link]\n\nNo pressure either way — a quick reply here works too.\n\nBest,\n[Your name], [Your business name]`,
         threadWithPrevious: true,
       },
       {
-        subject: 'Permission to close your file at {{business_name}}?',
+        subject: 'Should I close the loop?',
         delayDays: 4,
         delayHours: 0,
-        body: `Hi {{first_name}},\n\nI haven't heard back, so I assume improving your workflow isn't a priority right now.\n\nShould I close your file for now, or is this something you'd like to revisit next quarter?\n\nEither way, wishing you and {{business_name}} continued success!\n\nBest,\n{{name}}`,
+        body: `Hi {{first_name}},\n\nI have not heard back, so I will assume the timing is not right. Should I close the loop for now, or would you like me to check in again later?\n\nEither way, thanks for considering [Your business name].\n\nBest,\n[Your name], [Your business name]`,
         threadWithPrevious: true,
       },
     ],
   },
   {
-    id: 'lead-onboarding-4',
-    title: 'New Lead Onboarding (4 Steps)',
-    description: 'Nurture new leads from sign-up to discovery call booking.',
-    tag: 'Lead Nurture',
+    id: 'quote-follow-up-3',
+    title: 'Quote Follow-Up (3 Steps)',
+    description: 'Polite nudges after a quote goes quiet, with a clear next step each time.',
+    tag: 'Quotes',
     steps: [
       {
-        subject: 'Welcome to Stone AIO, {{first_name}}! Here is your quick start guide',
+        subject: 'Your quote from [Your business name] — any questions?',
         delayDays: 0,
         delayHours: 0,
-        body: `Hi {{first_name}},\n\nWelcome aboard! We are thrilled to partner with {{business_name}}.\n\nHere are 3 quick things you can set up right now:\n1. Connect your Gmail inbox\n2. Import your existing contacts or create a Smart List\n3. Launch your first outreach campaign\n\nIf you ever have questions, simply reply to this email!\n\nCheers,\n{{name}}`,
+        body: `Hi {{first_name}},\n\nJust checking in on the quote we sent for [the job]. Happy to walk through it, adjust the scope, or split it into phases if that helps.\n\nWant us to hold a slot? Reply here or book a quick call: [paste your Stone AIO booking link]\n\nBest,\n[Your name], [Your business name]`,
         threadWithPrevious: false,
       },
       {
-        subject: 'Pro tip for {{business_name}}: 3 features our top users love',
-        delayDays: 1,
-        delayHours: 0,
-        body: `Hi {{first_name}},\n\nHope you're having a great week! Did you know you can automate lead routing and set up automated follow-ups in seconds?\n\nCheck out your dashboard whenever you have a moment, or reply here if you'd like a guided walkthrough.\n\nBest,\n{{name}}`,
-        threadWithPrevious: true,
-      },
-      {
-        subject: 'How {{business_name}} can save 10+ hours every week',
+        subject: 'Re: Your quote from [Your business name] — any questions?',
         delayDays: 3,
         delayHours: 0,
-        body: `Hi {{first_name}},\n\nMost teams spend 15+ hours a week on manual data entry and follow-ups. Our automated workflows eliminate 90% of that friction.\n\nWould you like to hop on a 15-minute strategy session to tailor your setup?\n\nLet me know what time works best!\n\nBest,\n{{name}}`,
+        body: `Hi {{first_name}},\n\nFollowing up once more on your quote for [the job]. If the price, timing, or scope needs adjusting, tell me what would work and I will see what we can do.\n\nBest,\n[Your name], [Your business name]`,
         threadWithPrevious: true,
       },
       {
-        subject: 'Let’s get you scheduled: 1-on-1 strategy call for {{business_name}}',
+        subject: 'Still want us to hold your slot?',
         delayDays: 5,
         delayHours: 0,
-        body: `Hi {{first_name}},\n\nJust wanted to ensure you're getting maximum value from Stone AIO. Let's schedule a dedicated strategy call to review your pipeline.\n\nGrab any slot that works for you on our calendar: https://example.com/schedule\n\nLooking forward to speaking,\n{{name}}`,
+        body: `Hi {{first_name}},\n\nWe are scheduling [the next few weeks] now. If you would like us to hold a slot for [the job], reply here and we will lock in a date. If you have gone another direction, no hard feelings — just let me know.\n\nBest,\n[Your name], [Your business name]`,
         threadWithPrevious: true,
       },
     ],
   },
   {
-    id: 'webinar-nurture-3',
-    title: 'Event / Webinar Nurture (3 Steps)',
-    description: 'Confirmation, 24-hour reminder, and post-event replay delivery.',
-    tag: 'Events & Webinars',
+    id: 'appointment-reminder-2',
+    title: 'Appointment Reminder (2 Steps)',
+    description: 'Confirmation plus a day-before reminder that cuts no-shows.',
+    tag: 'Appointments',
     steps: [
       {
-        subject: 'You are registered: Live Masterclass Confirmation',
+        subject: 'You are booked with [Your business name]',
         delayDays: 0,
         delayHours: 0,
-        body: `Hi {{first_name}},\n\nYour spot is reserved for our upcoming Live Masterclass! We will be sharing actionable frameworks for accelerating revenue.\n\nAdd this to your calendar and bring any questions about {{business_name}} to the live Q&A.\n\nSee you there,\n{{name}}`,
+        body: `Hi {{first_name}},\n\nYou are booked with [Your business name] on [date] at [time] for [the service].\n\nNeed to change anything? Reply to this email and we will sort it out.\n\nSee you then,\n[Your name], [Your business name]`,
         threadWithPrevious: false,
       },
       {
-        subject: 'Starting tomorrow: Live Masterclass Checklist',
+        subject: 'Reminder: your appointment tomorrow',
         delayDays: 1,
         delayHours: 0,
-        body: `Hi {{first_name}},\n\nQuick reminder that our Live Masterclass kicks off tomorrow. We have prepared an exclusive resource kit for attendees.\n\nMake sure to join 5 minutes early to secure your spot.\n\nBest,\n{{name}}`,
-        threadWithPrevious: true,
-      },
-      {
-        subject: 'Recording & Resource Deck from yesterday’s session',
-        delayDays: 2,
-        delayHours: 0,
-        body: `Hi {{first_name}},\n\nThank you for joining our session! Here is the full replay recording and resource deck for you and your team at {{business_name}}.\n\nIf you have any questions, feel free to reply directly.\n\nWarm regards,\n{{name}}`,
+        body: `Hi {{first_name}},\n\nA quick reminder about your appointment with [Your business name] on [date] at [time].\n\nNeed to move it? Reply here and we will find another time — no problem at all.\n\nSee you then,\n[Your name], [Your business name]`,
         threadWithPrevious: true,
       },
     ],
@@ -174,21 +163,21 @@ const SEQUENCE_TEMPLATES: {
   {
     id: 'winback-2',
     title: 'Win-Back / Re-Engagement (2 Steps)',
-    description: 'Re-ignite inactive leads with a compelling special offer.',
+    description: 'Re-ignite past customers with an honest check-in and your real offer, if you have one.',
     tag: 'Re-engagement',
     steps: [
       {
-        subject: 'Are you still looking for solutions for {{business_name}}?',
+        subject: 'It has been a while, {{first_name}}',
         delayDays: 0,
         delayHours: 0,
-        body: `Hi {{first_name}},\n\nIt has been a little while since we last connected. Are you still exploring ways to optimize operations at {{business_name}}?\n\nWe recently rolled out major performance upgrades and would love to show you what is new.\n\nBest,\n{{name}}`,
+        body: `Hi {{first_name}},\n\nIt has been a while since we last helped you at [Your business name]. If [the service] is due again, we would love to take care of it.\n\nBook here: [paste your Stone AIO booking link] — or just reply.\n\nBest,\n[Your name], [Your business name]`,
         threadWithPrevious: false,
       },
       {
-        subject: 'Special offer for {{business_name}} (Expires this Friday)',
+        subject: 'A little something to welcome you back',
         delayDays: 3,
         delayHours: 0,
-        body: `Hi {{first_name}},\n\nTo help you get started, we are offering an exclusive 25% discount on all plans if you activate your account by this Friday.\n\nReply to this email or click here to claim your offer.\n\nBest,\n{{name}}`,
+        body: `Hi {{first_name}},\n\n[Optional: your returning-customer offer, e.g. 10% off your next visit through the end of the month. Delete this line if you are not running an offer.]\n\nBook here: [paste your Stone AIO booking link] — or just reply and we will get you sorted.\n\nBest,\n[Your name], [Your business name]`,
         threadWithPrevious: true,
       },
     ],
@@ -200,7 +189,7 @@ const SEQUENCE_TEMPLATES: {
 const MERGE_TAGS = [
   { label: 'First Name', tag: '{{first_name}}' },
   { label: 'Last Name', tag: '{{last_name}}' },
-  { label: 'Full Name', tag: '{{name}}' },
+  { label: 'Recipient Full Name', tag: '{{name}}' },
   { label: 'Business Name', tag: '{{business_name}}' },
   { label: 'Email', tag: '{{email}}' },
   { label: 'Phone', tag: '{{phone}}' },
@@ -244,6 +233,30 @@ function formatPlainContentToHtml(text: string): string {
     .split(/\n\n+/)
     .map(para => `<p style="margin: 0 0 16px 0; line-height: 1.6;">${para.trim().replace(/\n/g, '<br/>')}</p>`)
     .join('');
+}
+
+/**
+ * Preview placeholder replacement (item 1.8) — mirrors the sender, incl.
+ * {{contact.first_name | fallback:"there"}} (sample contact = John Doe, so
+ * the sample name wins over the fallback). Unknown tags stay as-is.
+ */
+function replacePreviewPlaceholders(text: string): string {
+  const values: Record<string, string> = {
+    first_name: 'John', firstName: 'John',
+    last_name: 'Doe', lastName: 'Doe',
+    name: 'John Doe', full_name: 'John Doe', fullName: 'John Doe',
+    email: 'john.doe@example.com',
+    business_name: 'Acme Corp', businessName: 'Acme Corp', company: 'Acme Corp',
+    phone: '+1 (555) 234-5678',
+  };
+  return (text || '').replace(/\{\{([^}]+)\}\}/g, (match, raw: string) => {
+    const [tagPart, fallbackPart] = raw.split('|').map((x) => x.trim());
+    const key = tagPart.replace(/^contact\./, '');
+    if (!(key in values)) return match;
+    if (values[key]) return values[key];
+    const fb = fallbackPart?.match(/^fallback:\s*"([^"]*)"/) || fallbackPart?.match(/^fallback:\s*'([^']*)'/);
+    return fb ? fb[1] : '';
+  });
 }
 
 export default function CampaignBuilder() {
@@ -378,6 +391,14 @@ export default function CampaignBuilder() {
     queryKey: ['email-marketing', 'outreach-capacity'],
     queryFn: () => apiClient.get('/email-marketing/outreach/capacity').then(r => r.data),
   });
+  // Item 1.7: real business postal address for the preview footer — or an
+  // honest warning. Never a fake preview address.
+  const { data: businessProfileData } = useQuery({
+    queryKey: ['email-marketing', 'business-profile'],
+    queryFn: () => apiClient.get('/email-marketing/create-with-ai/profile').then(r => r.data).catch(() => null),
+  });
+  const postalAddress: string = (businessProfileData?.profile?.physicalAddress || '').trim();
+  const profileBusinessName: string = (businessProfileData?.profile?.businessName || '').trim();
 
   // Pre-fill smartListId + campaign type from query params
   // (?type=drip is used by the Campaigns "Create → Drip sequence" menu.)
@@ -391,6 +412,40 @@ export default function CampaignBuilder() {
       setCampaignType('drip');
     }
   }, [searchParams]);
+
+  // Item 1.8: "Use in Campaign" arrives as ?templateId=… — load that
+  // template into the composer instead of opening blank.
+  const templateIdParam = searchParams.get('templateId');
+  const { data: sourceTemplate, isError: sourceTemplateError } = useQuery({
+    queryKey: ['email-marketing', 'templates', templateIdParam],
+    queryFn: () => apiClient.get(`/email-marketing/templates/${templateIdParam}`).then(r => r.data),
+    enabled: isNew && !!templateIdParam,
+  });
+  const appliedTemplateRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!sourceTemplate || !templateIdParam) return;
+    if (appliedTemplateRef.current === templateIdParam) return;
+    appliedTemplateRef.current = templateIdParam;
+    const bj = sourceTemplate.blockJson as
+      | { subject?: string; html?: string; body?: string }
+      | string
+      | null
+      | undefined;
+    const tplSubject = (typeof bj === 'object' ? bj?.subject : '') || sourceTemplate.subject || '';
+    const tplHtml = typeof bj === 'string' ? bj : (bj?.html || bj?.body || sourceTemplate.html || '');
+    setCampaignType('broadcast');
+    setName(sourceTemplate.name || 'New Campaign');
+    setSubject(tplSubject);
+    setBodyHtml(tplHtml);
+    toast('success', 'Template Loaded', `Loaded "${sourceTemplate.name || 'template'}" — review it before sending.`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sourceTemplate, templateIdParam]);
+  useEffect(() => {
+    if (sourceTemplateError && templateIdParam) {
+      toast('error', 'Template Not Found', 'That template could not be loaded, so the composer opened blank.');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sourceTemplateError, templateIdParam]);
 
   // Load existing campaign data
   useEffect(() => {
@@ -509,7 +564,7 @@ export default function CampaignBuilder() {
       subject: `Re: ${subject || 'Quick follow-up'}`,
       delayDays: 3,
       delayHours: 0,
-      body: `Hi {{first_name}},\n\nWanted to quickly follow up on my previous note. Do you have a few minutes this week to connect?\n\nBest,\n{{name}}`,
+      body: `Hi {{first_name}},\n\nWanted to quickly follow up on my previous note. Do you have a few minutes this week to connect?\n\nBest,\n[Your name]`,
       threadWithPrevious: true,
       stopOnReply: true,
     };
@@ -715,27 +770,14 @@ export default function CampaignBuilder() {
 
   useEffect(() => {
     const unsubUrl = '#';
-    const sampleFirstName = 'John';
-    const sampleLastName = 'Doe';
-    const sampleFullName = 'John Doe';
-    const sampleEmail = 'john.doe@example.com';
-    const sampleBusiness = 'Acme Corp';
-    const samplePhone = '+1 (555) 234-5678';
 
     const compileHtml = (bodyText: string, fromAuthor: string) => {
       const htmlToRender = formatPlainContentToHtml(bodyText);
-      const interpolated = htmlToRender
-        .replace(/\{\{first_name\}\}/gi, sampleFirstName)
-        .replace(/\{\{firstName\}\}/gi, sampleFirstName)
-        .replace(/\{\{last_name\}\}/gi, sampleLastName)
-        .replace(/\{\{lastName\}\}/gi, sampleLastName)
-        .replace(/\{\{name\}\}/gi, sampleFullName)
-        .replace(/\{\{full_name\}\}/gi, sampleFullName)
-        .replace(/\{\{email\}\}/gi, sampleEmail)
-        .replace(/\{\{business_name\}\}/gi, sampleBusiness)
-        .replace(/\{\{businessName\}\}/gi, sampleBusiness)
-        .replace(/\{\{company\}\}/gi, sampleBusiness)
-        .replace(/\{\{phone\}\}/gi, samplePhone);
+      const interpolated = replacePreviewPlaceholders(htmlToRender);
+      // Item 1.7: real postal address, or honest warning — no fake address.
+      const addressLine = postalAddress
+        ? `<p>${profileBusinessName ? `${profileBusinessName} · ` : ''}${postalAddress}</p>`
+        : `<p style="color: #b45309;">No business postal address on file. Add it in Email Marketing → Profile (/email-marketing/profile) — campaigns and test emails cannot send without it.</p>`;
 
       return `<!DOCTYPE html>
 <html>
@@ -751,7 +793,8 @@ export default function CampaignBuilder() {
 <body>
   ${interpolated || '<p style="color: #9ca3af; font-style: italic;">Start typing your email message on the left to see the live preview...</p>'}
   <div class="footer">
-    <p>Sent via ${fromAuthor || 'Stone AIO'} · 123 Business St, Suite 100</p>
+    <p>Sent via ${fromAuthor || 'Stone AIO'}</p>
+    ${addressLine}
     <p><a href="${unsubUrl}">Unsubscribe from future emails</a></p>
   </div>
 </body>
@@ -760,7 +803,7 @@ export default function CampaignBuilder() {
 
     setPreviewHtmlA(compileHtml(activeBodyA, sender.fromName));
     setPreviewHtmlB(compileHtml(activeBodyB, fromNameB || sender.fromName));
-  }, [activeBodyA, activeBodyB, sender.fromName, fromNameB]);
+  }, [activeBodyA, activeBodyB, sender.fromName, fromNameB, postalAddress, profileBusinessName]);
 
   // ── Save / Update Mutation ──────────────────────────────────────────────────
 
@@ -1171,6 +1214,17 @@ export default function CampaignBuilder() {
         </div>
 
         {/* Error banner */}
+        {businessProfileData && !postalAddress && (
+          <div className="bg-amber-500/10 border-b border-amber-500/20 px-6 py-2.5 text-xs font-medium text-amber-500 flex items-center gap-2 shrink-0">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>
+              No business postal address on file — campaigns and test emails cannot send without it.{' '}
+              <button onClick={() => navigate('/email-marketing/profile')} className="underline font-semibold">
+                Add it in Email Marketing → Profile
+              </button>
+            </span>
+          </div>
+        )}
         {errorMsg && (
           <div className="bg-red-500/10 border-b border-red-500/20 px-6 py-2.5 text-xs font-medium text-red-400 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2">
@@ -1633,7 +1687,7 @@ export default function CampaignBuilder() {
                     }
                   }}
                   rows={16}
-                  placeholder={`Hi {{first_name}},\n\nWrite your email message naturally here. Paragraphs and line breaks will format cleanly for your recipients.\n\nBest,\n{{name}}`}
+                  placeholder={`Hi {{first_name}},\n\nWrite your email message naturally here. Paragraphs and line breaks will format cleanly for your recipients.\n\nBest,\n[Your name]`}
                   className="w-full flex-1 bg-surface border border-border/60 rounded-xl p-4 text-[14px] text-text-main focus:outline-none focus:border-primary font-sans leading-relaxed resize-none shadow-inner"
                 />
               </div>
@@ -1714,7 +1768,7 @@ export default function CampaignBuilder() {
                     <div className="flex items-center gap-2">
                       <span className="text-text-muted w-14 font-medium">Subject:</span>
                       <span className="text-text-main font-semibold truncate">
-                        {previewVariant === 'B' ? activeSubjectB : (activeSubjectA || '(No subject line)')}
+                        {replacePreviewPlaceholders(previewVariant === 'B' ? activeSubjectB : (activeSubjectA || '(No subject line)'))}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">

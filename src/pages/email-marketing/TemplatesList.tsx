@@ -92,77 +92,52 @@ const STARTER_TEMPLATES = [
   },
   {
     id: 'starter-welcome',
-    name: '👋 Welcome & Onboarding',
-    subject: 'Welcome to our platform, {{contact.first_name | fallback:"there"}}! Here is your quick start guide',
+    name: 'Welcome New Customer',
+    subject: 'Welcome to [Your business name], {{contact.first_name | fallback:"there"}}',
     category: 'Onboarding',
-    description: 'Warm greeting email with getting started steps and helpful resource links.',
-    html: `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; padding: 32px; border-radius: 12px; border: 1px solid #e5e7eb;">
-  <h1 style="color: #52677D; font-size: 24px; font-weight: bold; margin-bottom: 16px;">Welcome aboard, {{contact.first_name | fallback:"there"}}! 🎉</h1>
-  <p style="color: #374151; font-size: 16px; line-height: 1.6;">We are thrilled to have you with us. Our mission is to help you grow your business effortlessly with powerful automated tools.</p>
-  
-  <div style="background-color: #f3f4f6; padding: 20px; border-radius: 8px; margin: 24px 0;">
-    <h3 style="margin-top: 0; color: #1f2937;">3 Quick Steps to Get Started:</h3>
-    <ol style="color: #4b5563; padding-left: 20px; line-height: 1.8;">
-      <li>Complete your user profile details</li>
-      <li>Connect your integrations & contacts</li>
-      <li>Launch your first automated campaign</li>
-    </ol>
-  </div>
-
-  <div style="text-align: center; margin: 32px 0;">
-    <a href="https://your-website.com" style="background-color: #52677D; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Go to Dashboard &rarr;</a>
-  </div>
-
-  <p style="color: #6b7280; font-size: 14px;">If you have any questions, reply directly to this email — our team is here for you.</p>
-  <hr style="border: none; border-top: 1px solid #e5e7eb; margin-top: 32px;" />
-  
+    description: 'Warm greeting for a new customer, with your real next steps and links.',
+    html: `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1f2937;">
+  <p>Hi {{contact.first_name | fallback:"there"}},</p>
+  <p>Welcome to [Your business name] — thanks for choosing us for [the service].</p>
+  <p>Here is what happens next:</p>
+  <ol>
+    <li>[Step one, e.g. We will confirm your appointment by text or email.]</li>
+    <li>[Step two, e.g. We will let you know when we are on the way.]</li>
+    <li>[Step three, e.g. After the job, we will check in to make sure everything is right.]</li>
+  </ol>
+  <p>Need to book or reschedule? [paste your Stone AIO booking link]</p>
+  <p>Questions? Just reply to this email.</p>
+  <p>— [Your name], [Your business name]</p>
 </div>`,
   },
   {
-    id: 'starter-promo',
-    name: '🎉 Special Discount Offer',
-    subject: 'Special offer inside: Save 25% on your next order, {{contact.first_name | fallback:"there"}}!',
+    id: 'starter-offer',
+    name: 'Special Offer (Your Real Offer)',
+    subject: 'A little something from [Your business name], {{contact.first_name | fallback:"there"}}',
     category: 'Promotional',
-    description: 'High-converting sales email with promotional coupon badge and CTA.',
-    html: `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; padding: 32px; border-radius: 12px; border: 1px solid #e5e7eb;">
-  <div style="background: #28364D; color: #ffffff; padding: 24px; border-radius: 10px; text-align: center; margin-bottom: 24px;">
-    <span style="background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 20px; font-size: 12px; text-transform: uppercase;">Exclusive VIP Offer</span>
-    <h1 style="font-size: 28px; margin: 12px 0 6px 0;">Get 25% Off Everything</h1>
-    <p style="margin: 0; opacity: 0.9;">Limited time offer for {{contact.first_name | fallback:"there"}}</p>
-  </div>
-
-  <p style="color: #374151; font-size: 16px; line-height: 1.6;">Hi {{contact.first_name | fallback:"there"}}, as one of our valued members, we want to give you an exclusive discount on your next service upgrade.</p>
-  
-  <div style="border: 2px dashed #52677D; background-color: #eef2f6; text-align: center; padding: 20px; border-radius: 10px; margin: 24px 0;">
-    <p style="color: #6b7280; font-size: 12px; text-transform: uppercase; margin: 0 0 6px 0;">Your Promo Code</p>
-    <span style="font-size: 26px; font-weight: bold; color: #52677D; letter-spacing: 2px;">SAVE25</span>
-  </div>
-
-  <div style="text-align: center; margin: 32px 0;">
-    <a href="https://your-website.com" style="background-color: #52677D; color: #ffffff; padding: 14px 32px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Claim 25% Discount Now &rarr;</a>
-  </div>
+    description: 'Announce an offer you are actually running — fill in the real terms before sending.',
+    html: `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1f2937;">
+  <p>Hi {{contact.first_name | fallback:"there"}},</p>
+  <p>[Your offer, in your own words — e.g. 10% off your next visit through the end of the month. Only send this if the offer is real.]</p>
+  <p>[How to claim it — e.g. Mention this email when you book, or use code [YOUR CODE] if you have one.]</p>
+  <p>Book here: [paste your Stone AIO booking link] — or just reply.</p>
+  <p>[Offer terms and end date, if any.]</p>
+  <p>— [Your name], [Your business name]</p>
 </div>`,
   },
   {
     id: 'starter-announcement',
-    name: '🚀 Product Launch / Announcement',
-    subject: 'Introducing our newest feature update for {{contact.first_name | fallback:"there"}}',
-    category: 'Product',
-    description: 'Clean announcement design with hero highlight and key feature list.',
-    html: `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; padding: 32px; border-radius: 12px; border: 1px solid #e5e7eb;">
-  <span style="color: #52677D; font-weight: bold; font-size: 14px; text-transform: uppercase;">Product Update</span>
-  <h1 style="color: #111827; font-size: 26px; margin: 8px 0 16px 0;">Big News: Smarter Campaigns Are Here 🚀</h1>
-  <p style="color: #4b5563; font-size: 16px; line-height: 1.6;">Hi {{contact.first_name | fallback:"there"}}, we just released our newest update designed to help you organize contacts and send personalized campaigns faster than ever.</p>
-
-  <ul style="color: #374151; font-size: 15px; line-height: 1.8; padding-left: 20px;">
-    <li><strong>Live Smart List Syncing</strong> — Filter contacts dynamically by tags</li>
-    <li><strong>Instant & Scheduled Sending</strong> — Deliver now or pick exact timing</li>
-    <li><strong>Personalization Tags</strong> — Automatically customize subject lines</li>
-  </ul>
-
-  <div style="text-align: center; margin: 32px 0;">
-    <a href="https://your-website.com" style="background-color: #111827; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Explore What's New &rarr;</a>
-  </div>
+    name: 'Announcement / What Is New',
+    subject: 'News from [Your business name]',
+    category: 'Announcement',
+    description: 'Tell customers about a real change: new service, new hours, new location.',
+    html: `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1f2937;">
+  <p>Hi {{contact.first_name | fallback:"there"}},</p>
+  <p>[Your news — e.g. We are now offering [new service], or our hours are changing to [new hours] starting [date].]</p>
+  <p>[What it means for customers, in one or two plain sentences.]</p>
+  <p>Questions, or want to book? Reply here or use our booking link: [paste your Stone AIO booking link]</p>
+  <p>Thanks for being a customer.</p>
+  <p>— [Your name], [Your business name]</p>
 </div>`,
   },
 ];

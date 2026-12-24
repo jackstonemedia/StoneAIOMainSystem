@@ -421,6 +421,24 @@ router.post('/campaigns/:campaignId/send-test', validate({ body: CampaignSendTes
   if (!email) { res.status(400).json({ error: 'Recipient email is required' }); return; }
   const workspaceId = getWid(req);
 
+  // Item 1.7: test emails require + carry the business postal address.
+  // Blocked honestly (with the settings path) before any send/simulated
+  // success. Item 1.8: placeholders resolve here too, so a literal
+  // {{contact.first_name | fallback:"there"}} never reaches the inbox.
+  const { getWorkspaceMailingAddress, appendMailingAddressFooterHtml, MissingMailingAddressError } =
+    await import('../services/email-marketing/mailing-address.js');
+  const mailingAddress = await getWorkspaceMailingAddress(workspaceId);
+  if (!mailingAddress) {
+    const err = new MissingMailingAddressError();
+    res.status(400).json({ error: err.message, code: err.code, settingsPath: err.settingsPath });
+    return;
+  }
+  const { replaceEmailPlaceholders } = await import('../services/email-marketing/mjml-compiler.service.js');
+  const testCtx = { contact: { first_name: null, last_name: null, email } };
+  const resolvedSubject = replaceEmailPlaceholders(subject || 'Campaign Preview', testCtx);
+  const resolvedHtml = appendMailingAddressFooterHtml(
+    replaceEmailPlaceholders(html || '', testCtx), mailingAddress);
+
   const { db } = await import('../../infrastructure/database/client.js');
   const gmailConn = await db.channelConnection.findFirst({
     where: { workspaceId, provider: 'gmail', isActive: true },
@@ -428,14 +446,14 @@ router.post('/campaigns/:campaignId/send-test', validate({ body: CampaignSendTes
 
   if (gmailConn) {
     const { sendGmailMessage } = await import('../services/channels/gmail.service.js');
-    const plainText = (html || '').replace(/<[^>]*>?/gm, '').trim();
+    const plainText = resolvedHtml.replace(/<[^>]*>?/gm, '').trim();
     await sendGmailMessage(
       gmailConn.id,
       email,
-      `[TEST] ${subject || 'Campaign Preview'}`,
+      `[TEST] ${resolvedSubject}`,
       plainText,
       undefined,
-      html,
+      resolvedHtml,
       fromName || 'Stone AIO Preview'
     );
     res.json({ ok: true, sentTo: email });
@@ -483,13 +501,16 @@ router.get('/automations', asyncHandler(async (req, res) => {
 // activation is plan-gated in the service preflight (plain-words reasons).
 router.get('/recipes', asyncHandler(async (req, res) => {
   const { listRecipes } = await import('../services/email-marketing/recipes.js');
-  res.json(await listRecipes(getWid(req)));
+  const { isPlatformAdmin } = await import('../services/billing/access.js');
+  // Item 1.2: internal (beta) recipe is platform-admin only.
+  res.json(await listRecipes(getWid(req), { isPlatformAdmin: isPlatformAdmin((req as any).userId) }));
 }));
 
 router.post('/recipes/:recipeKey/preview', asyncHandler(async (req, res) => {
   const { previewRecipe } = await import('../services/email-marketing/recipes.js');
+  const { isPlatformAdmin } = await import('../services/billing/access.js');
   try {
-    res.json({ previews: previewRecipe(req.params.recipeKey, (req.body?.config ?? {}) as Record<string, string>) });
+    res.json({ previews: previewRecipe(req.params.recipeKey, (req.body?.config ?? {}) as Record<string, string>, { isPlatformAdmin: isPlatformAdmin((req as any).userId) }) });
   } catch (err) {
     res.status(404).json({ error: err instanceof Error ? err.message : 'Recipe not found.' });
   }
@@ -497,8 +518,9 @@ router.post('/recipes/:recipeKey/preview', asyncHandler(async (req, res) => {
 
 router.post('/recipes/:recipeKey/activate', asyncHandler(async (req, res) => {
   const { activateRecipe, RecipePreflightError } = await import('../services/email-marketing/recipes.js');
+  const { isPlatformAdmin } = await import('../services/billing/access.js');
   try {
-    const result = await activateRecipe(getWid(req), req.params.recipeKey, (req.body?.config ?? {}) as Record<string, string>);
+    const result = await activateRecipe(getWid(req), req.params.recipeKey, (req.body?.config ?? {}) as Record<string, string>, { isPlatformAdmin: isPlatformAdmin((req as any).userId) });
     res.status(result.alreadyInstalled ? 200 : 201).json(result);
   } catch (err) {
     if (err instanceof RecipePreflightError) {
