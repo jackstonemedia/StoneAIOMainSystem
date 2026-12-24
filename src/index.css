@@ -47,21 +47,23 @@
 /* Control height: 32px desktop, at least 40px on phones (Step 2.2). */
 :root { --ds-control-h: 32px; --ds-topbar-h: 52px; }
 
-/* Tag palette (Jack 2026-12-23): exact Pastel Dream + Nordic Minimal
-   hexes, applied as a BRIGHT translucent highlight (alpha per theme via
-   --ds-tag-alpha: 88% dark/inbox, 96% light; selected = 100%). Dark ink
-   text (--ds-tag-text) so pastel pills pop with contrast on every theme.
-   Deterministic per tag
-   name — see TAG_PALETTE in src/components/shared/panels.tsx, which
-   mirrors these tokens. */
+/* Tag palette (Jack 2026-12-23): Pastel Dream + Nordic Minimal hues
+   TRANSFORMED vibrant-but-less-bright — same hue families (coral, pink,
+   amber, mint-green, blue, lavender, nordic slate-blues) deepened to
+   rich medium tones (lower lightness, higher saturation) so pills read
+   saturated, not pale/glowing. Translucent highlight via color-mix at
+   --ds-tag-alpha (85% dark/inbox, 92% light; selected same alpha +
+   semibold, keeping text contrast >= 4.5:1 composited on the backdrop).
+   Text --ds-tag-text: white on dark/inbox, ink on light. Deterministic
+   per tag name — see TAG_PALETTE in src/components/shared/panels.tsx,
+   which mirrors these tokens. */
 :root {
-  --ds-tag-pastel-1: #FFE4E1; --ds-tag-pastel-2: #FFD1DC;
-  --ds-tag-pastel-3: #FFF6D7; --ds-tag-pastel-4: #D1F0E0;
-  --ds-tag-pastel-5: #D6E4FF;
-  --ds-tag-nordic-1: #F1F5F9; --ds-tag-nordic-2: #E2E8F0;
-  --ds-tag-nordic-3: #CBD5E1; --ds-tag-nordic-4: #EAF2F8;
-  --ds-tag-nordic-5: #F8FAFC;
-  --ds-tag-text: #22252A;
+  --ds-tag-pastel-1: #D95D43; --ds-tag-pastel-2: #D94F7A;
+  --ds-tag-pastel-3: #A8740E; --ds-tag-pastel-4: #2E9163;
+  --ds-tag-pastel-5: #4A7CC9;
+  --ds-tag-nordic-1: #8574BA; --ds-tag-nordic-2: #5B7A99;
+  --ds-tag-nordic-3: #64829E; --ds-tag-nordic-4: #587A9B;
+  --ds-tag-nordic-5: #6E8199;
 }
 @media (max-width: 767px) {
   :root { --ds-control-h: 40px; --ds-topbar-h: 56px; }
@@ -94,7 +96,7 @@
     /* Solid borderless buttons (Jack 2026-12-23), one fill every variant,
        visible on the sidebar-colored top bar. Backdrop/tags unchanged. */
     --ds-button-bg: #2C3037; --ds-button-hover: #343943; --ds-button-text: #F4F5F7;
-    --ds-tag-alpha: 88%; --ds-tag-alpha-selected: 100%;
+    --ds-tag-alpha: 85%; --ds-tag-alpha-selected: 85%; --ds-tag-text: #FFFFFF;
     --shadow-luxury: 0 1px 3px rgba(0,0,0,0.45), 0 4px 12px rgba(0,0,0,0.35), 0 16px 40px rgba(0,0,0,0.28);
     --shadow-interactive: 0 4px 16px rgba(0,0,0,0.35), 0 2px 6px rgba(0,0,0,0.32);
     --shadow-card: 0 1px 2px rgba(0,0,0,0.42), 0 4px 16px rgba(0,0,0,0.28);
@@ -150,7 +152,7 @@
     --ds-selected: rgba(79,127,170,0.22); --ds-overlay: rgba(0,0,0,0.55);
     --ds-focus-ring: rgba(79,127,170,0.65);
     --ds-button-bg: #2C3036; --ds-button-hover: #363C44; --ds-button-text: #FFFFFF;
-    --ds-tag-alpha: 88%; --ds-tag-alpha-selected: 100%;
+    --ds-tag-alpha: 85%; --ds-tag-alpha-selected: 85%; --ds-tag-text: #FFFFFF;
 
     --shadow-luxury:      0 1px 3px rgba(0,0,0,0.45), 0 4px 12px rgba(0,0,0,0.35), 0 16px 40px rgba(0,0,0,0.28);
     --shadow-interactive: 0 4px 16px rgba(40,54,77,0.30), 0 2px 6px rgba(0,0,0,0.32);
@@ -181,7 +183,7 @@
     --ds-focus-ring: rgba(43,47,54,0.40);
     /* Darker than sidebar #E4E7EB so solid buttons read on the top bar. */
     --ds-button-bg: #D3D8DF; --ds-button-hover: #C6CCD5; --ds-button-text: #22252A;
-    --ds-tag-alpha: 96%; --ds-tag-alpha-selected: 100%;
+    --ds-tag-alpha: 92%; --ds-tag-alpha-selected: 92%; --ds-tag-text: #17191D;
     --shadow-luxury: 0 1px 3px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.06), 0 16px 40px rgba(0,0,0,0.04);
     --shadow-interactive: 0 4px 16px rgba(0,0,0,0.10), 0 2px 6px rgba(0,0,0,0.06);
     --shadow-card: 0 1px 2px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.05);

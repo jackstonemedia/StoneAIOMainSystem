@@ -159,18 +159,19 @@ export function StatCard({
 }
 
 /**
- * Tag palette (Jack 2026-12-23): exact Pastel Dream + Nordic Minimal
- * hexes (mirrored as --ds-tag-* tokens in index.css), applied as a
- * bright translucent highlight — background is the exact palette color
- * at --ds-tag-alpha (88% dark/inbox, 96% light; Jack: 38% was way too
- * dim), dark ink text (--ds-tag-text) for contrast on the pastel pill,
- * no outline. Color is deterministic per tag name (stable hash), so the
- * same tag is the same color everywhere. Selected (tag picker) =
- * full-strength alpha (100%) + semibold, aria-pressed on the button.
+ * Tag palette (Jack 2026-12-23): Pastel Dream + Nordic Minimal hues
+ * transformed vibrant-but-less-bright — coral/pink/amber/mint/blue/
+ * lavender/nordic slate-blues deepened to rich medium tones (mirrored
+ * as --ds-tag-* tokens in index.css), translucent highlight at
+ * --ds-tag-alpha (85% dark/inbox, 92% light), text --ds-tag-text
+ * (white dark/inbox, ink light; >= 4.5:1 composited), no outline.
+ * Deterministic per tag name (stable hash): same tag, same color
+ * everywhere. Selected (tag picker) = semibold at the same alpha
+ * (contrast-safe), aria-pressed on the button.
  */
 export const TAG_PALETTE = [
-  '#FFE4E1', '#FFD1DC', '#FFF6D7', '#D1F0E0', '#D6E4FF', // Pastel Dream
-  '#F1F5F9', '#E2E8F0', '#CBD5E1', '#EAF2F8', '#F8FAFC', // Nordic Minimal
+  '#D95D43', '#D94F7A', '#A8740E', '#2E9163', '#4A7CC9', // Pastel Dream hues, deepened
+  '#8574BA', '#5B7A99', '#64829E', '#587A9B', '#6E8199', // Nordic hues, deepened
 ] as const;
 
 export function tagColorFor(name: string): string {
@@ -193,7 +194,7 @@ export function Tag({
   children: ReactNode;
   tone?: 'neutral' | 'success' | 'warning' | 'danger';
   onClick?: () => void;
-  /** Chosen in a tag picker: full-strength highlight alpha + semibold. */
+  /** Chosen in a tag picker: semibold at the same contrast-safe alpha. */
   selected?: boolean;
   onRemove?: () => void;
   removeLabel?: string;

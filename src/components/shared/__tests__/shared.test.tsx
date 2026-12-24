@@ -238,7 +238,7 @@ describe('EmptyState + Tag', () => {
     expect(screen.getByRole('button', { name: 'Add Contact' })).toBeTruthy();
   });
 
-  it('tag is a translucent Pastel Dream/Nordic Minimal highlight, deterministic per name; selected stronger', () => {
+  it('tag is a vibrant deepened Pastel Dream/Nordic highlight, deterministic per name; selected semibold', () => {
     const { container } = render(
       <div>
         <Tag>VIP</Tag>
@@ -249,7 +249,7 @@ describe('EmptyState + Tag', () => {
     const [plain, sameName, selected] = [...container.querySelectorAll('span')].filter((el) =>
       el.className.includes('rounded-full'),
     );
-    const palette = ['#FFE4E1', '#FFD1DC', '#FFF6D7', '#D1F0E0', '#D6E4FF', '#F1F5F9', '#E2E8F0', '#CBD5E1', '#EAF2F8', '#F8FAFC'];
+    const palette = ['#D95D43', '#D94F7A', '#A8740E', '#2E9163', '#4A7CC9', '#8574BA', '#5B7A99', '#64829E', '#587A9B', '#6E8199'];
     expect(palette).toContain(plain.getAttribute('data-tag-color'));
     expect(sameName.getAttribute('data-tag-color')).toBe(plain.getAttribute('data-tag-color'));
     expect(plain.getAttribute('style')).toContain('color-mix');
