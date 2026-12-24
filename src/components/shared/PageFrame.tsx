@@ -13,7 +13,11 @@ import { AssistantLauncher, type AssistantLauncherProps } from '../assistant/Ass
  * There is no bottom bar on any page. Tabs are only for true in-page
  * sections — never duplicate a page that already exists elsewhere in the
  * sidebar (e.g. no smart-list tabs on Contacts; Smart Lists is its own
- * page). Jack 2026-12-23: the frame's left slot is the portable
+ * page). Jack 2026-12-23 (correction 7): the portable AI robot button is
+ * REMOVED from the header for now — Contacts passes no `assistant`, so
+ * the left slot is just the count; the slot capability below is kept in
+ * code, documented, and off until Jack brings it back. Earlier same day
+ * the frame's left slot was the portable
  * Ask Stone AI robot button on every migrated page: icon-only small
  * robot (Bot) with NO background — transparent, no border/shadow, just
  * the robot by itself (correction 5) — no visible text,
@@ -21,10 +25,11 @@ import { AssistantLauncher, type AssistantLauncherProps } from '../assistant/Ass
  * page's surface/context — no page title beside it; the count stays
  * for context. Frame colors (Jack 2026-12-23): the top bar is exactly
  * the sidebar color (--sidebar-bg), and the table column-header strip
- * directly underneath it is the same color, so the two read as one
- * (no divider line between them); the content backdrop/rows are
+ * directly underneath it is the same color, separated by one subtle
+ * divider line (border-b, theme --border) so they do not read as one
+ * giant bar (Jack correction 6); the content backdrop/rows are
  * unchanged (--bg); other buttons stay solid and borderless; tags are
- * neutral grey pills. Where real
+ * bright translucent Pastel Dream/Nordic Minimal pills. Where real
  * tabs do not fit (narrow frame, including phones) they move into the
  * Menu under View; a title-only page gets no View group. Long lists load more
  * rows as you scroll (the page owns the sentinel); "select all" covers every
@@ -45,7 +50,7 @@ export function PageFrame({
   narrowBelow = 900,
   children,
 }: {
-  /** Portable AI button in the left slot — the standard on every migrated page. */
+  /** Portable AI button in the left slot — capability kept, OFF for now (Jack 2026-12-23); pages pass nothing. */
   assistant?: Pick<AssistantLauncherProps, 'surface' | 'entity' | 'label' | 'initialPrompt' | 'initialMode' | 'onApplyDraft'>;
   /** Legacy page title, only for pages not yet on the AI-button standard. */
   title?: string;
@@ -99,7 +104,7 @@ export function PageFrame({
 
   return (
     <div ref={rootRef} className="flex flex-col h-full w-full min-h-0 bg-[var(--bg)]">
-      <div className="h-[var(--ds-topbar-h)] shrink-0 flex items-center gap-2 px-3 sm:px-4 bg-[var(--sidebar-bg)] relative z-20">
+      <div className="h-[var(--ds-topbar-h)] shrink-0 flex items-center gap-2 px-3 sm:px-4 bg-[var(--sidebar-bg)] border-b border-[var(--border)] relative z-20">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {assistant && <AssistantLauncher {...assistant} variant="frame" />}
           {showTabs ? (

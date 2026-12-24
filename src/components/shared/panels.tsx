@@ -161,11 +161,12 @@ export function StatCard({
 /**
  * Tag palette (Jack 2026-12-23): exact Pastel Dream + Nordic Minimal
  * hexes (mirrored as --ds-tag-* tokens in index.css), applied as a
- * translucent highlight — background is the exact palette color at
- * --ds-tag-alpha (38% dark/inbox, 85% light), never a solid fill, no
- * outline. Color is deterministic per tag name (stable hash), so the
+ * bright translucent highlight — background is the exact palette color
+ * at --ds-tag-alpha (88% dark/inbox, 96% light; Jack: 38% was way too
+ * dim), dark ink text (--ds-tag-text) for contrast on the pastel pill,
+ * no outline. Color is deterministic per tag name (stable hash), so the
  * same tag is the same color everywhere. Selected (tag picker) =
- * stronger alpha + semibold, aria-pressed on the button.
+ * full-strength alpha (100%) + semibold, aria-pressed on the button.
  */
 export const TAG_PALETTE = [
   '#FFE4E1', '#FFD1DC', '#FFF6D7', '#D1F0E0', '#D6E4FF', // Pastel Dream
@@ -192,7 +193,7 @@ export function Tag({
   children: ReactNode;
   tone?: 'neutral' | 'success' | 'warning' | 'danger';
   onClick?: () => void;
-  /** Chosen in a tag picker: stronger highlight alpha + semibold. */
+  /** Chosen in a tag picker: full-strength highlight alpha + semibold. */
   selected?: boolean;
   onRemove?: () => void;
   removeLabel?: string;
@@ -200,7 +201,7 @@ export function Tag({
 }) {
   const paletteHex = typeof children === 'string' ? tagColorFor(children) : TAG_PALETTE[0];
   const toneClass = {
-    neutral: `text-[var(--text-main)] border-transparent ${selected ? 'font-semibold' : ''}`,
+    neutral: `text-[var(--ds-tag-text)] border-transparent ${selected ? 'font-semibold' : ''}`,
     success: 'bg-[var(--ds-success-bg)] text-[var(--ds-success)] border-transparent',
     warning: 'bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] border-transparent',
     danger: 'bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] border-transparent',
@@ -213,7 +214,7 @@ export function Tag({
     tone === 'neutral'
       ? {
           backgroundColor: selected
-            ? `color-mix(in srgb, ${paletteHex} calc(var(--ds-tag-alpha) + 25%), transparent)`
+            ? `color-mix(in srgb, ${paletteHex} var(--ds-tag-alpha-selected), transparent)`
             : `color-mix(in srgb, ${paletteHex} var(--ds-tag-alpha), transparent)`,
         }
       : undefined;
