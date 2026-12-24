@@ -89,14 +89,21 @@ vi.mock('../../infrastructure/database/client.js', () => {
         }),
       },
       inboxConversation: {
-        findUnique: vi.fn(async ({ where }: any) => stores.conversations.get(where.id) ?? null),
+        findUnique: vi.fn(async ({ where }: any) => {
+          const row = stores.conversations.get(where.id);
+          if (!row) return null;
+          const channel = [...stores.channels.values()].find((c) => c.id === row.inboxChannelId);
+          return { ...row, inboxChannel: channel ?? null };
+        }),
         findFirst: vi.fn(async ({ where }: any) => {
           const row = stores.conversations.get(where.id);
           return row && row.workspaceId === where.workspaceId ? row : null;
         }),
         update: vi.fn(async ({ where, data }: any) => {
           const row = stores.conversations.get(where.id);
-          Object.assign(row, data);
+          for (const [k, v] of Object.entries<any>(data)) {
+            row[k] = v && typeof v === 'object' && 'increment' in v ? (row[k] ?? 0) + v.increment : v;
+          }
           return row;
         }),
       },
@@ -106,14 +113,23 @@ vi.mock('../../infrastructure/database/client.js', () => {
           stores.messages.push(row);
           return row;
         }),
-        findMany: vi.fn(async ({ where }: any) =>
-          stores.messages.filter(
+        findMany: vi.fn(async ({ where, orderBy, skip, take }: any) => {
+          let rows = stores.messages.filter(
             (m) =>
-              m.workspaceId === where.workspaceId &&
+              (where.workspaceId === undefined || m.workspaceId === where.workspaceId) &&
               m.conversationId === where.conversationId &&
               (where.private === undefined || !!m.private === where.private),
-          ),
-        ),
+          );
+          if (orderBy?.createdAt) {
+            rows = [...rows].sort((a, b) =>
+              orderBy.createdAt === 'desc'
+                ? +new Date(b.createdAt) - +new Date(a.createdAt) || stores.messages.indexOf(b) - stores.messages.indexOf(a)
+                : +new Date(a.createdAt) - +new Date(b.createdAt) || stores.messages.indexOf(a) - stores.messages.indexOf(b));
+          }
+          if (skip) rows = rows.slice(skip);
+          if (take) rows = rows.slice(0, take);
+          return rows;
+        }),
         count: vi.fn(async ({ where }: any) =>
           stores.messages.filter(
             (m) =>
@@ -193,6 +209,8 @@ vi.mock('../services/trigger-emitter.service.js', () => ({
 
 import widgetRouter from '../routes/inbox-widget.routes.js';
 import { listChannels, updateChannel } from '../services/inbox/inbox-channel.service.js';
+import { createMessage } from '../services/inbox/inbox-message.service.js';
+import { subscribeToWidget } from '../services/channels/realtime.service.js';
 import { readFileSync } from 'node:fs';
 
 const TOKEN = 'tok_test_123';
@@ -443,5 +461,99 @@ describe('Website widget (Tier 1 Fix 2)', () => {
     expect(updated.workspaceId).toBe('ws_test');
     expect(updated.embedToken).toBe(TOKEN);
     expect(updated.settingsJson).toBeUndefined();
+  });
+
+  // Step 6.6 E2E (local, seeded fake db): visitor capture → CRM contact +
+  // task → visitor message badges unread → agent reply reaches the
+  // visitor over widget realtime + history → private note never does.
+  it('E2E: chat capture → inbox conversation → agent reply → visitor realtime + history', async () => {
+    const app = buildApp();
+    const started = await request(app)
+      .post('/api/widget/conversations')
+      .set('x-inbox-token', TOKEN)
+      .send({ contact: { name: 'Visitor One', email: 'visitor@example.com' } });
+    expect(started.status).toBe(200);
+    const convId = started.body.conversation.id;
+    expect(stores.crmContacts.size).toBe(1);
+    expect(stores.tasks).toHaveLength(1);
+
+    const sent = await request(app)
+      .post(`/api/widget/conversations/${convId}/messages`)
+      .set('x-inbox-token', TOKEN)
+      .send({ content: 'Do you service my area?' });
+    expect(sent.status).toBe(200);
+    // New chat badges unread for the agent inbox.
+    expect(stores.conversations.get(convId).unreadCount).toBe(1);
+
+    // Visitor realtime stream receives the agent reply, not the note.
+    const received: any[] = [];
+    const unsub = subscribeToWidget(convId, (payload) => received.push(payload));
+    try {
+      await createMessage('ws_test', convId, {
+        senderType: 'agent', senderId: 'agent_1', content: 'Yes — we cover your area.', private: true,
+      });
+      await createMessage('ws_test', convId, {
+        senderType: 'agent', senderId: 'agent_1', content: 'Yes! We can come Thursday.',
+      });
+    } finally {
+      unsub();
+    }
+    const widgetPayloads = received.filter((p) => p.type === 'message.created');
+    expect(widgetPayloads.map((p) => p.payload.content)).toEqual(['Yes! We can come Thursday.']);
+    // Agent reply stamps firstReplyAt.
+    expect(stores.conversations.get(convId).firstReplyAt).toBeTruthy();
+
+    // Reload persistence: history has visitor + agent, never the note.
+    const listed = await request(app)
+      .get(`/api/widget/conversations/${convId}/messages`)
+      .set('x-inbox-token', TOKEN);
+    expect(listed.body.messages.map((m: any) => m.content)).toEqual([
+      'Do you service my area?',
+      'Yes! We can come Thursday.',
+    ]);
+  });
+
+  it('disabled channel rejects every widget call with 401', async () => {
+    stores.channels.get(TOKEN).isEnabled = false;
+    const app = buildApp();
+    for (const call of [
+      request(app).get('/api/widget/channels/current').set('x-inbox-token', TOKEN),
+      request(app).post('/api/widget/conversations').set('x-inbox-token', TOKEN)
+        .send({ contact: { name: 'V', email: 'v@x.com' } }),
+    ]) {
+      expect((await call).status).toBe(401);
+    }
+    expect(stores.conversations.size).toBe(0);
+  });
+
+  it('history reload returns the newest 100 messages, oldest-first within the page', async () => {
+    const app = buildApp();
+    const started = await request(app)
+      .post('/api/widget/conversations')
+      .set('x-inbox-token', TOKEN)
+      .send({ contact: { name: 'Visitor', email: 'v@x.com' } });
+    const convId = started.body.conversation.id;
+    for (let i = 1; i <= 105; i++) {
+      stores.messages.push({
+        id: `m_${i}`, workspaceId: 'ws_test', conversationId: convId,
+        senderType: i % 2 ? 'contact' : 'agent', content: `msg ${i}`,
+        private: false, createdAt: new Date(Date.UTC(2026, 11, 23, 0, 0, i)),
+      });
+    }
+    const listed = await request(app)
+      .get(`/api/widget/conversations/${convId}/messages`)
+      .set('x-inbox-token', TOKEN);
+    const contents = listed.body.messages.map((m: any) => m.content);
+    expect(contents).toHaveLength(100);
+    expect(contents[0]).toBe('msg 6');
+    expect(contents[99]).toBe('msg 105');
+  });
+
+  it('widget page marks failed sends honestly instead of faking delivery', () => {
+    const html = readFileSync('public/widget/v1/app.html', 'utf8');
+    expect(html).toContain('Not sent');
+    expect(html).toContain('if (!res.ok) throw');
+    // Dead stored conversation (401/403) is forgotten, not retried forever.
+    expect(html).toContain('removeItem(`inbox_conv_${TOKEN}`)');
   });
 });

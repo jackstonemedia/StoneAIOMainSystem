@@ -176,7 +176,7 @@ async function startServer() {
       },
       credentials: !publicEmbed,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'x-workspace-id', 'x-requested-with', 'x-capture-secret', 'x-capture-signature', 'x-widget-token'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'x-workspace-id', 'x-requested-with', 'x-capture-secret', 'x-capture-signature', 'x-widget-token', 'x-inbox-token'],
     })(req, res, next);
   });
 

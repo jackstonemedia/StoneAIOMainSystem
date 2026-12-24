@@ -158,7 +158,7 @@ router.post('/conversations', async (req, res) => {
 router.get('/conversations/:id/messages', async (req, res) => {
   const conv = await ownedConversation(req, req.params.id);
   if (!conv) return res.status(403).json({ error: 'Forbidden' });
-  res.json(await listMessages((req as any).workspaceId, req.params.id, 1, 100, { publicOnly: true }));
+  res.json(await listMessages((req as any).workspaceId, req.params.id, 1, 100, { publicOnly: true, latest: true }));
 });
 
 router.post('/conversations/:id/messages', async (req, res) => {

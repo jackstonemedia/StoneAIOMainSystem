@@ -10,6 +10,8 @@ import { z } from 'zod';
 import { validate } from '../middleware/validate.js';
 import * as svc from '../services/customer-workflows.service.js';
 import { CustomerWorkflowError } from '../services/customer-workflows.service.js';
+import { exportInvoices, parseInvoiceExportQuery } from '../services/invoice-export.service.js';
+import { requireRole } from '../middleware/requireRole.js';
 
 const lineItem = z.object({
   name: z.string().min(1).max(300),
@@ -132,6 +134,26 @@ router.post('/jobs/:id/tasks', validate(createJobTaskSchema), async (req, res) =
   catch (e) { sendErr(res, e); }
 });
 
+// Invoice CSV export (Step 6.2a): summary / quickbooks / xero layouts,
+// workspace-scoped, admin/owner only (bulk financial data leaves the
+// workspace). Filters: format, status (comma list, incl. derived
+// overdue), from/to (created date, inclusive), dealId, contactId,
+// accountCode + taxType (Xero), dateFormat (us|eu|iso). See
+// docs/invoice-export.md. Registered before /invoices/:id/* so
+// "export" is never read as an invoice id.
+router.get('/invoices/export', requireRole('admin', 'owner'), async (req, res) => {
+  try {
+    const filters = parseInvoiceExportQuery(req.query as Record<string, unknown>);
+    const result = await exportInvoices(ws(req), filters);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Invoice-Count', String(result.invoiceCount));
+    res.setHeader('X-Invoice-Total-Cents', String(result.totals.totalCents));
+    res.setHeader('X-Invoice-Balance-Due-Cents', String(result.totals.balanceDueCents));
+    res.send(result.csv);
+  } catch (e) { sendErr(res, e); }
+});
 router.get('/invoices', async (req, res) => {
   try { res.json(await svc.listInvoices(ws(req), { dealId: q(req, 'dealId'), contactId: q(req, 'contactId') })); }
   catch (e) { sendErr(res, e); }
