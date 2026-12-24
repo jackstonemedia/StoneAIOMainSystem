@@ -12,6 +12,10 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { apiClient } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
 import { HeaderPortal } from '../../components/layout/HeaderPortal';
+import Pagination from '../../components/ui/Pagination';
+import { paginate, totalPagesFor } from '../../lib/pagination';
+
+const PAGE_SIZE = 20;
 import { Plus, Trash2, X, Check, Shield, Filter, Loader2, AlertCircle, List, Search, Sparkles, RefreshCw, Send, Globe, Copy, CheckCircle2, Clock } from 'lucide-react';
 
 const api = {
@@ -27,8 +31,8 @@ const api = {
   getSegments: () => apiClient.get('/email-marketing/segments').then(r => r.data),
   createSegment: (data: any) => apiClient.post('/email-marketing/segments', data).then(r => r.data),
   deleteSegment: (id: string) => apiClient.delete(`/email-marketing/segments/${id}`),
-  getSuppression: (page: number) =>
-    apiClient.get(`/email-marketing/suppression?page=${page}&pageSize=50`).then(r => r.data),
+  getSuppression: (page: number, q: string) =>
+    apiClient.get(`/email-marketing/suppression?page=${page}&pageSize=${PAGE_SIZE}${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''}`).then(r => r.data),
   addSuppression: (email: string, reason: string) =>
     apiClient.post('/email-marketing/suppression', { email, reason }).then(r => r.data),
   removeSuppression: (email: string) =>
@@ -97,9 +101,15 @@ export default function ListsAndSegments() {
     queryFn: api.getSegments,
   });
 
+  // Real pagination (footer Prev/Next used to be decorative) and a search
+  // box that actually filters. Client tabs page locally; Suppression is
+  // server-paged. Tab/search changes return to page 1.
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [tab, searchQuery]);
+
   const { data: suppression } = useQuery({
-    queryKey: ['email-marketing', 'suppression', 1],
-    queryFn: () => api.getSuppression(1),
+    queryKey: ['email-marketing', 'suppression', tab === 'suppression' ? page : 1, searchQuery],
+    queryFn: () => api.getSuppression(tab === 'suppression' ? page : 1, searchQuery),
   });
 
   const { data: domains = [], isLoading: domainsLoading } = useQuery({
@@ -201,6 +211,27 @@ export default function ListsAndSegments() {
       setSyncingId(null);
     }
   };
+
+  const q = searchQuery.trim().toLowerCase();
+  const byName = (rows: any[], key = 'name') =>
+    q ? rows.filter(r => String(r?.[key] ?? '').toLowerCase().includes(q)) : rows;
+  const pagedSmartLists = paginate(byName(smartLists), page, PAGE_SIZE);
+  const pagedLists = paginate(byName(lists), page, PAGE_SIZE);
+  const pagedSegments = paginate(byName(segments), page, PAGE_SIZE);
+  const pagedDomains = paginate(byName(domains, 'domain'), page, PAGE_SIZE);
+  const suppressionTotal = suppression?.total ?? 0;
+  const footer = tab === 'smart-lists' ? { ...pagedSmartLists, noun: 'Smart Lists' }
+    : tab === 'lists' ? { ...pagedLists, noun: 'Lists' }
+    : tab === 'segments' ? { ...pagedSegments, noun: 'Segments' }
+    : tab === 'domains' ? { ...pagedDomains, noun: 'Domains' }
+    : {
+        page,
+        totalPages: totalPagesFor(suppressionTotal, PAGE_SIZE),
+        totalItems: suppressionTotal,
+        from: suppressionTotal === 0 ? 0 : (page - 1) * PAGE_SIZE + 1,
+        to: Math.min(page * PAGE_SIZE, suppressionTotal),
+        noun: 'Suppressed addresses',
+      };
 
   return (
     <div className="flex flex-col h-full w-full relative overflow-hidden z-0 bg-bg text-text-main min-h-screen">
@@ -307,15 +338,22 @@ export default function ListsAndSegments() {
             </tr>
           </thead>
           <tbody>
+            {footer.totalItems === 0 && (
+              <tr>
+                <td colSpan={6} className="p-10 text-center text-[13px] text-text-muted">
+                  {searchQuery.trim() ? 'Nothing matches your search.' : 'Nothing here yet.'}
+                </td>
+              </tr>
+            )}
             {/* ── CRM Smart Lists Tab ── */}
-            {tab === 'smart-lists' && smartLists.map((sl: any, idx: number) => (
+            {tab === 'smart-lists' && pagedSmartLists.rows.map((sl: any, idx: number) => (
               <tr 
                 key={sl.id}
                 className="border-b border-border/50 transition-colors cursor-pointer bg-black/5 hover:bg-black/10"
                 onClick={() => setViewingSmartList({ id: sl.id, name: sl.name })}
               >
                 <td className="p-3 text-center text-[12px] font-medium text-text-muted opacity-60">
-                  {idx + 1}
+                  {footer.from + idx}
                 </td>
                 <td className="p-3">
                   <div className="flex items-center gap-3">
@@ -357,13 +395,13 @@ export default function ListsAndSegments() {
             ))}
 
             {/* ── Workspace Lists Tab ── */}
-            {tab === 'lists' && lists.map((l: any, idx: number) => (
+            {tab === 'lists' && pagedLists.rows.map((l: any, idx: number) => (
               <tr 
                 key={l.id}
                 className="border-b border-border/50 transition-colors cursor-pointer bg-black/5 hover:bg-black/10"
               >
                 <td className="p-3 text-center text-[12px] font-medium text-text-muted opacity-60">
-                  {idx + 1}
+                  {footer.from + idx}
                 </td>
                 <td className="p-3 font-semibold text-text-main">{l.name}</td>
                 <td className="p-3 text-[13px] text-text-muted">Static List</td>
@@ -389,9 +427,9 @@ export default function ListsAndSegments() {
             ))}
 
             {/* ── Dynamic Segments Tab ── */}
-            {tab === 'segments' && segments.map((seg: any, idx: number) => (
+            {tab === 'segments' && pagedSegments.rows.map((seg: any, idx: number) => (
               <tr key={seg.id} className="border-b border-border/50 text-[13px]">
-                <td className="p-3 text-center text-text-muted opacity-60">{idx + 1}</td>
+                <td className="p-3 text-center text-text-muted opacity-60">{footer.from + idx}</td>
                 <td className="p-3 font-semibold text-text-main">{seg.name}</td>
                 <td className="p-3 text-text-muted">Dynamic Filter Rules</td>
                 <td className="p-3 font-semibold text-text-main">Dynamic</td>
@@ -410,7 +448,7 @@ export default function ListsAndSegments() {
             {/* ── Suppression Tab ── */}
             {tab === 'suppression' && (suppression?.entries || []).map((entry: any, idx: number) => (
               <tr key={entry.id} className="border-b border-border/50 text-[13px]">
-                <td className="p-3 text-center text-text-muted opacity-60">{idx + 1}</td>
+                <td className="p-3 text-center text-text-muted opacity-60">{footer.from + idx}</td>
                 <td className="p-3 font-semibold text-text-main flex items-center gap-2">
                   <Shield className="w-3.5 h-3.5 text-red-400" /> {entry.email}
                 </td>
@@ -429,13 +467,13 @@ export default function ListsAndSegments() {
             ))}
 
             {/* ── Domains Tab ── */}
-            {tab === 'domains' && domains.map((d: any, idx: number) => {
+            {tab === 'domains' && pagedDomains.rows.map((d: any, idx: number) => {
               const isVerified = d.status === 'VERIFIED';
               const isFailed = d.status === 'FAILED';
               const records = Array.isArray(d.dnsRecords) ? d.dnsRecords : [];
               return (
                 <tr key={d.id} className="border-b border-border/50 text-[13px] hover:bg-surface-hover/30 transition-colors">
-                  <td className="p-3 text-center text-text-muted opacity-60">{idx + 1}</td>
+                  <td className="p-3 text-center text-text-muted opacity-60">{footer.from + idx}</td>
                   <td className="p-3 font-semibold text-text-main flex items-center gap-2">
                     <Globe className="w-4 h-4 text-primary shrink-0" />
                     <span>{d.domain}</span>
@@ -529,13 +567,11 @@ export default function ListsAndSegments() {
         {/* Pagination Counter */}
         <div className="flex items-center gap-5">
           <span className="text-[13px] font-medium text-text-muted">
-            Audience Synced
+            {footer.totalItems === 0
+              ? `0 ${footer.noun}`
+              : `Showing ${footer.from}–${footer.to} of ${footer.totalItems} ${footer.noun}`}
           </span>
-          <div className="flex items-center gap-3 font-semibold">
-            <button className="text-[13px] font-medium text-text-muted hover:text-white transition-colors">Prev</button>
-            <button className="px-3 py-0.5 rounded-[6px] shadow-sm bg-primary text-white font-bold text-[12px]">1</button>
-            <button className="text-[13px] font-medium text-text-muted hover:text-white transition-colors">Next</button>
-          </div>
+          <Pagination page={footer.page} totalPages={footer.totalPages} onPageChange={setPage} label="Audience pages" />
         </div>
       </div>
 

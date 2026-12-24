@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
@@ -7,6 +7,10 @@ import { useToast } from '../../components/ui/Toast';
 import { HeaderPortal } from '../../components/layout/HeaderPortal';
 import { Plus, Send, Clock, CheckCircle2, XCircle, Pause, BarChart2, Edit2, Trash2, ChevronRight, Mail, Loader2, AlertCircle, Search, Filter, ChevronDown, Check, CheckSquare, X, Flame, Split, Copy, Sparkles } from 'lucide-react';
 import { AICampaignCopilotModal, type GeneratedCampaignPayload } from '../../components/email-marketing/AICampaignCopilotModal';
+import Pagination from '../../components/ui/Pagination';
+import { paginate } from '../../lib/pagination';
+
+const PAGE_SIZE = 20;
 
 interface Campaign {
   id: string;
@@ -231,6 +235,12 @@ export default function CampaignsList() {
 
     return result;
   }, [campaigns, searchQuery, statusFilter, typeFilter, sortConfig]);
+
+  // Real pagination over the filtered/sorted rows (the footer Prev/Next
+  // used to be decorative). Any search/filter/sort change returns to page 1.
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [searchQuery, statusFilter, typeFilter, sortConfig]);
+  const paged = paginate(processedCampaigns, page, PAGE_SIZE);
 
   const toggleSelect = (id: string) => {
     setSelected(prev => {
@@ -605,7 +615,7 @@ export default function CampaignsList() {
                   </td>
                 </tr>
               ) : (
-                processedCampaigns.map((campaign) => {
+                paged.rows.map((campaign) => {
                   const cfg = STATUS_CONFIG[campaign.status] || STATUS_CONFIG.DRAFT;
                   const StatusIcon = cfg.icon;
                   const isAb = campaign.abTestConfig?.enabled;
@@ -813,13 +823,11 @@ export default function CampaignsList() {
         {/* Counter & Pagination */}
         <div className="flex items-center gap-5">
           <span className="text-[13px] font-medium text-text-muted">
-            {processedCampaigns.length} Campaigns
+            {paged.totalItems === 0
+              ? '0 Campaigns'
+              : `Showing ${paged.from}–${paged.to} of ${paged.totalItems} Campaigns`}
           </span>
-          <div className="flex items-center gap-3 font-semibold">
-            <button className="text-[13px] font-medium text-text-muted hover:text-white transition-colors">Prev</button>
-            <button className="px-3 py-0.5 rounded-[6px] shadow-sm bg-primary text-white font-bold text-[12px]">1</button>
-            <button className="text-[13px] font-medium text-text-muted hover:text-white transition-colors">Next</button>
-          </div>
+          <Pagination page={paged.page} totalPages={paged.totalPages} onPageChange={setPage} label="Campaign pages" />
         </div>
       </div>
 

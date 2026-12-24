@@ -6,12 +6,16 @@
  * theme filter pills, and modern modal composer.
  */
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient, extractApiError } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
 import { HeaderPortal } from '../../components/layout/HeaderPortal';
+import Pagination from '../../components/ui/Pagination';
+import { paginate } from '../../lib/pagination';
+
+const PAGE_SIZE = 12;
 import {
   FileText, Plus, Trash2, Loader2, X, Edit3, Send, Sparkles,
   Eye, AlertCircle, Search, ChevronRight, Check, ChevronDown,
@@ -316,6 +320,12 @@ export default function TemplatesList() {
     });
   }, [allTemplates, activeFilter, searchQuery]);
 
+  // Real pagination shared by grid and table views (footer Prev/Next used
+  // to be decorative). Search/filter changes return to page 1.
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [searchQuery, activeFilter, viewMode]);
+  const paged = paginate(processedTemplates, page, PAGE_SIZE);
+
   return (
     <div className="flex flex-col h-full w-full relative overflow-hidden z-0 bg-bg text-text-main min-h-screen">
       {/* Full-tab frosted glass overlay */}
@@ -414,7 +424,7 @@ export default function TemplatesList() {
           {viewMode === 'grid' ? (
             /* ── GRID CARD GALLERY ── */
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {processedTemplates.map(tpl => (
+              {paged.rows.map(tpl => (
                 <div
                   key={tpl.id}
                   className="bg-surface/50 border border-border/60 rounded-2xl p-5 backdrop-blur-md shadow-card hover:border-primary/50 transition-all group flex flex-col justify-between"
@@ -524,14 +534,14 @@ export default function TemplatesList() {
                   </tr>
                 </thead>
                 <tbody>
-                  {processedTemplates.map((tpl, idx) => (
+                  {paged.rows.map((tpl, idx) => (
                     <tr 
                       key={tpl.id}
                       className="border-b border-border/50 transition-colors cursor-pointer bg-black/5 hover:bg-black/10"
                       onClick={() => openEditModal(tpl.raw)}
                     >
                       <td className="p-3 text-center text-[12px] font-medium text-text-muted opacity-60">
-                        {idx + 1}
+                        {paged.from + idx}
                       </td>
 
                       {/* Template Name */}
@@ -640,13 +650,11 @@ export default function TemplatesList() {
         {/* Counter & Pagination */}
         <div className="flex items-center gap-5">
           <span className="text-[13px] font-medium text-text-muted">
-            {processedTemplates.length} Templates
+            {paged.totalItems === 0
+              ? '0 Templates'
+              : `Showing ${paged.from}–${paged.to} of ${paged.totalItems} Templates`}
           </span>
-          <div className="flex items-center gap-3 font-semibold">
-            <button className="text-[13px] font-medium text-text-muted hover:text-white transition-colors">Prev</button>
-            <button className="px-3 py-0.5 rounded-[6px] shadow-sm bg-primary text-white font-bold text-[12px]">1</button>
-            <button className="text-[13px] font-medium text-text-muted hover:text-white transition-colors">Next</button>
-          </div>
+          <Pagination page={paged.page} totalPages={paged.totalPages} onPageChange={setPage} label="Template pages" />
         </div>
       </div>
 

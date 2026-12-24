@@ -428,16 +428,20 @@ export async function isEmailSuppressed(workspaceId: string, email: string): Pro
   return entry !== null;
 }
 
-export async function getSuppressionList(workspaceId: string, page = 1, pageSize = 50) {
+export async function getSuppressionList(workspaceId: string, page = 1, pageSize = 50, q?: string) {
   const skip = (page - 1) * pageSize;
+  const where = {
+    workspaceId,
+    ...(q?.trim() ? { email: { contains: q.trim().toLowerCase() } } : {}),
+  };
   const [entries, total] = await Promise.all([
     db.suppressionEntry.findMany({
-      where: { workspaceId },
+      where,
       skip,
       take: pageSize,
       orderBy: { createdAt: 'desc' },
     }),
-    db.suppressionEntry.count({ where: { workspaceId } }),
+    db.suppressionEntry.count({ where }),
   ]);
   return { entries, total, page, pageSize };
 }

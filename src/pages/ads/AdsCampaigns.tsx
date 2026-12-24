@@ -1,9 +1,20 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, List, Filter, ChevronDown, Search, Download, Plus, Settings } from 'lucide-react';
+import { AlertTriangle, List, Filter, ChevronDown, Search, Plus, Settings, Check } from 'lucide-react';
 import { useAdCampaigns, usePauseCampaign, useResumeCampaign, useDuplicateCampaign, useDeleteCampaign, useBulkCampaignAction } from '../../hooks/useAdCampaigns';
 import { useAdAccounts } from '../../hooks/useAdAccounts';
-import CampaignTable from '../../components/ads/CampaignTable';
+import CampaignTable, { ALL_COLUMNS, DEFAULT_VISIBLE, type SortKey, type SortDir } from '../../components/ads/CampaignTable';
+
+const SORT_OPTIONS: Array<{ label: string; key: SortKey; dir: SortDir }> = [
+  { label: 'Amount spent (high to low)', key: 'cachedSpend30dCents', dir: 'desc' },
+  { label: 'Amount spent (low to high)', key: 'cachedSpend30dCents', dir: 'asc' },
+  { label: 'Results (high to low)', key: 'cachedLeads30d', dir: 'desc' },
+  { label: 'Impressions (high to low)', key: 'impressions30d', dir: 'desc' },
+  { label: 'CTR (high to low)', key: 'cachedCtr30d', dir: 'desc' },
+  { label: 'Budget/day (high to low)', key: 'budgetAmountCents', dir: 'desc' },
+  { label: 'Name (A–Z)', key: 'name', dir: 'asc' },
+  { label: 'Name (Z–A)', key: 'name', dir: 'desc' },
+];
 
 
 export default function AdsCampaigns() {
@@ -15,6 +26,27 @@ export default function AdsCampaigns() {
   const [platformFilter, setPlatformFilter] = useState<'ALL' | 'GOOGLE' | 'FACEBOOK'>('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [filterDropdownOpen, setFilterDropdownOpen] = useState(false);
+  const [sortDropdownOpen, setSortDropdownOpen] = useState(false);
+  const [fieldsDropdownOpen, setFieldsDropdownOpen] = useState(false);
+  // Sort + visible columns live here so the toolbar menus and the table
+  // headers drive the same state.
+  const [sortKey, setSortKey] = useState<SortKey>('cachedSpend30dCents');
+  const [sortDir, setSortDir] = useState<SortDir>('desc');
+  const [visibleCols, setVisibleCols] = useState<Set<string>>(new Set(DEFAULT_VISIBLE));
+
+  const toggleColumn = (key: string) => {
+    setVisibleCols(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) {
+        // Keep at least the campaign name reachable: never hide everything.
+        if (next.size <= 2) return prev;
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  };
 
   const { mutate: pause }     = usePauseCampaign();
   const { mutate: resume }    = useResumeCampaign();
@@ -48,9 +80,30 @@ export default function AdsCampaigns() {
             </button>
             
             <div className="relative">
-              <button className="btn-secondary">
+              <button onClick={() => { setSortDropdownOpen(!sortDropdownOpen); setFieldsDropdownOpen(false); }} className="btn-secondary" aria-haspopup="menu" aria-expanded={sortDropdownOpen}>
                 <ChevronDown className="w-4 h-4" /> Sort
               </button>
+              {sortDropdownOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setSortDropdownOpen(false)} />
+                  <div className="absolute left-0 top-full mt-2 w-[240px] bg-surface border border-border shadow-xl rounded-xl overflow-hidden py-1 z-50" role="menu">
+                    {SORT_OPTIONS.map(opt => {
+                      const active = sortKey === opt.key && sortDir === opt.dir;
+                      return (
+                        <button
+                          key={`${opt.key}-${opt.dir}`}
+                          role="menuitem"
+                          onClick={() => { setSortKey(opt.key); setSortDir(opt.dir); setSortDropdownOpen(false); }}
+                          className={`w-full flex items-center justify-between px-4 py-2 text-[13px] font-medium transition-colors ${active ? 'text-primary' : 'text-text-muted hover:text-text-main hover:bg-surface-hover'}`}
+                        >
+                          {opt.label}
+                          {active && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
             </div>
             
             {filterDropdownOpen && (
@@ -91,10 +144,6 @@ export default function AdsCampaigns() {
               />
             </div>
             
-            <button className="btn-secondary">
-              <Download className="w-4 h-4" /> Import
-            </button>
-            
             <div className="relative flex items-center gap-1">
               <button
                 onClick={() => navigate('/ads/campaigns/new')}
@@ -107,9 +156,32 @@ export default function AdsCampaigns() {
             <div className="w-[1px] h-5 bg-border mx-1"></div>
 
             <div className="relative flex items-center gap-2">
-              <button className="btn-secondary">
+              <button onClick={() => { setFieldsDropdownOpen(!fieldsDropdownOpen); setSortDropdownOpen(false); }} className="btn-secondary" aria-haspopup="menu" aria-expanded={fieldsDropdownOpen}>
                 <Settings className="w-4 h-4" /> Manage fields
               </button>
+              {fieldsDropdownOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setFieldsDropdownOpen(false)} />
+                  <div className="absolute right-0 top-full mt-2 w-[220px] bg-surface border border-border shadow-xl rounded-xl overflow-hidden py-1 z-50" role="menu">
+                    <p className="px-4 pt-2 pb-1 text-[11px] font-bold text-text-muted uppercase tracking-wider">Visible columns</p>
+                    {ALL_COLUMNS.filter(c => c.label).map(col => {
+                      const visible = visibleCols.has(col.key);
+                      return (
+                        <button
+                          key={col.key}
+                          role="menuitemcheckbox"
+                          aria-checked={visible}
+                          onClick={() => toggleColumn(col.key)}
+                          className="w-full flex items-center justify-between px-4 py-2 text-[13px] font-medium text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
+                        >
+                          {col.label}
+                          {visible && <Check className="w-3.5 h-3.5 text-primary" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -139,6 +211,10 @@ export default function AdsCampaigns() {
           searchQuery={searchQuery}
           statusFilter={statusFilter}
           platformFilter={platformFilter}
+          sortKey={sortKey}
+          sortDir={sortDir}
+          onSortChange={(key, dir) => { setSortKey(key); setSortDir(dir); }}
+          visibleCols={visibleCols}
           onPause={id => pause(id)}
           onResume={id => resume(id)}
           onDuplicate={id => duplicate(id)}

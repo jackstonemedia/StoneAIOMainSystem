@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Play, Pause, Copy, Trash2, Search, ChevronDown, ChevronUp,
@@ -7,6 +7,8 @@ import {
 } from 'lucide-react';
 import type { AdCampaign, AdCampaignStatus } from '../../types/ads';
 import { formatCurrency } from '../../lib/utils';
+import Pagination from '../ui/Pagination';
+import { paginate } from '../../lib/pagination';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -30,14 +32,20 @@ interface CampaignTableProps {
   searchQuery: string;
   statusFilter: string;
   platformFilter: string;
+  /** Controlled sort (toolbar Sort menu + column headers share it). */
+  sortKey: SortKey;
+  sortDir: SortDir;
+  onSortChange: (key: SortKey, dir: SortDir) => void;
+  /** Controlled visible columns (toolbar Manage fields menu). */
+  visibleCols: Set<string>;
 }
 
-type SortKey =
+export type SortKey =
   | 'name' | 'status' | 'platform'
   | 'cachedSpend30dCents' | 'cachedLeads30d' | 'cachedCtr30d'
   | 'reach30d' | 'impressions30d' | 'clicks30d' | 'budgetAmountCents';
 
-type SortDir = 'asc' | 'desc';
+export type SortDir = 'asc' | 'desc';
 
 interface Column {
   key: string;
@@ -47,7 +55,7 @@ interface Column {
   width?: string;
 }
 
-const ALL_COLUMNS: Column[] = [
+export const ALL_COLUMNS: Column[] = [
   { key: 'delivery',    label: 'Delivery',       align: 'center', width: '80px' },
   { key: 'name',        label: 'Campaign Name',  sortKey: 'name', align: 'left' },
   { key: 'platform',    label: 'Platform',       sortKey: 'platform', align: 'left', width: '110px' },
@@ -65,7 +73,7 @@ const ALL_COLUMNS: Column[] = [
   { key: 'actions',     label: '',               align: 'right', width: '56px' },
 ];
 
-const DEFAULT_VISIBLE = new Set([
+export const DEFAULT_VISIBLE = new Set([
   'delivery', 'name', 'platform', 'status', 'budget',
   'results', 'impressions', 'ctr', 'spend', 'cpl', 'actions',
 ]);
@@ -141,16 +149,18 @@ export default function CampaignTable({
   searchQuery,
   statusFilter,
   platformFilter,
+  sortKey,
+  sortDir,
+  onSortChange,
+  visibleCols,
 }: CampaignTableProps) {
   const navigate = useNavigate();
 
-  // Table state
-  const [sortKey, setSortKey]         = useState<SortKey>('cachedSpend30dCents');
-  const [sortDir, setSortDir]         = useState<SortDir>('desc');
+  // Table state (sort + columns are controlled by the toolbar)
   const [selected, setSelected]       = useState<Set<string>>(new Set());
-  const [visibleCols, setVisibleCols] = useState<Set<string>>(new Set(DEFAULT_VISIBLE));
-  const [colPickerOpen, setColPickerOpen] = useState(false);
   const [openMenu, setOpenMenu]       = useState<string | null>(null);
+  const [page, setPage]               = useState(1);
+  const [pageSize, setPageSize]       = useState(20);
   const [bulkConfirm, setBulkConfirm]       = useState<null | 'pause' | 'resume' | 'delete'>(null);
 
   // Filtering + sorting
@@ -183,9 +193,14 @@ export default function CampaignTable({
   const selectedCount = [...selected].filter(id => filtered.some(c => c.id === id)).length;
 
   const toggleSort = useCallback((key: SortKey) => {
-    if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
-    else { setSortKey(key); setSortDir('desc'); }
-  }, [sortKey]);
+    if (sortKey === key) onSortChange(key, sortDir === 'asc' ? 'desc' : 'asc');
+    else onSortChange(key, 'desc');
+  }, [sortKey, sortDir, onSortChange]);
+
+  // Real pagination over filtered/sorted rows; any filter/sort change
+  // returns to page 1. Selection still spans the full filtered set.
+  useEffect(() => { setPage(1); }, [searchQuery, statusFilter, platformFilter, sortKey, sortDir, pageSize]);
+  const paged = paginate(filtered, page, pageSize);
 
   const toggleAll = () => {
     if (allSelected) {
@@ -260,7 +275,7 @@ export default function CampaignTable({
   return (
     <div className="flex flex-col h-full">
       {/* ── Table ───────────────────────────────────────────────────────── */}
-      <div className="flex-1 overflow-auto mx-8 mt-6 mb-6 rounded-[8px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 relative" onClick={() => { setOpenMenu(null); setColPickerOpen(false); }}>
+      <div className="flex-1 overflow-auto mx-8 mt-6 mb-6 rounded-[8px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 relative" onClick={() => { setOpenMenu(null); }}>
         <table className="w-full text-left">
           <thead className="sticky top-0 z-10 border-b border-border/50 bg-surface/80 backdrop-blur-md shadow-sm">
             <tr>
@@ -313,7 +328,7 @@ export default function CampaignTable({
               </tr>
             )}
 
-            {!isLoading && filtered.map(c => {
+            {!isLoading && paged.rows.map(c => {
               const isSelected = selected.has(c.id);
               const isMenuOpen = openMenu === c.id;
               const sc = statusConfig(c.status);
@@ -429,23 +444,29 @@ export default function CampaignTable({
       {/* Footer Paginator */}
       <div className="px-8 py-4 border-t border-border bg-surface flex items-center justify-between text-[13px] shrink-0 z-10 sticky bottom-0">
         <div className="font-semibold text-text-muted flex items-center gap-3">
-          Page 1 of 1
+          Page {paged.page} of {paged.totalPages}
           <div className="w-[1px] h-4 bg-border"></div>
           <span className="px-2.5 py-0.5 rounded-lg text-[13px] font-medium bg-bg text-text-main shadow-sm border border-border flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-primary/60"></span>
-            {campaigns.length} Campaigns
+            {paged.totalItems === 0 ? '0 Campaigns' : `Showing ${paged.from}–${paged.to} of ${paged.totalItems} Campaigns`}
           </span>
-          <span className="text-[11px] text-text-muted/60">Showing 30-day metrics · sorted by {sortKey.replace(/([A-Z])/g, ' $1').toLowerCase()}</span>
+          <span className="text-[11px] text-text-muted/60 hidden lg:inline">Showing 30-day metrics · sorted by {sortKey.replace(/([A-Z])/g, ' $1').toLowerCase()}</span>
         </div>
         <div className="flex items-center gap-5">
-          <div className="flex items-center gap-1.5 border border-border rounded-lg px-2.5 py-1.5 cursor-pointer font-semibold hover:border-primary/50 transition-colors bg-bg text-text-main">
-            20 <ChevronDown className="w-3.5 h-3.5 text-text-muted" />
-          </div>
-          <div className="flex items-center gap-1.5 font-semibold">
-            <button className="px-3 py-1.5 transition-colors text-text-muted hover:text-text-main">Prev</button>
-            <button className="px-3.5 py-1.5 rounded-lg shadow-sm text-bg font-bold" style={{ backgroundColor: 'var(--primary)' }}>1</button>
-            <button className="px-3 py-1.5 transition-colors text-text-muted hover:text-text-main">Next</button>
-          </div>
+          <label className="flex items-center gap-1.5 border border-border rounded-lg px-2.5 py-1.5 font-semibold hover:border-primary/50 transition-colors bg-bg text-text-main">
+            <span className="sr-only">Campaigns per page</span>
+            <select
+              value={pageSize}
+              onChange={e => setPageSize(Number(e.target.value))}
+              className="bg-transparent focus:outline-none cursor-pointer text-[13px] font-semibold"
+              aria-label="Campaigns per page"
+            >
+              {[10, 20, 50].map(sz => (
+                <option key={sz} value={sz}>{sz} / page</option>
+              ))}
+            </select>
+          </label>
+          <Pagination page={paged.page} totalPages={paged.totalPages} onPageChange={setPage} label="Ad campaign pages" />
         </div>
       </div>
 

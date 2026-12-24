@@ -235,7 +235,7 @@ export default function Companies() {
           <div className="w-[1px] h-5 bg-border mx-1" />
 
           <button onClick={() => setPanelOpen('filter')} className="btn-secondary">
-            <Filter className="w-4 h-4 text-white" /> Advanced filters
+            <Filter className="w-4 h-4" /> Advanced filters
           </button>
 
           <div className="relative">
