@@ -43,9 +43,11 @@ export function AssistantLauncher({
 
   // PageFrame standard (Jack 2026-12-23): the portable AI button sits in
   // the frame's left slot on every migrated page as an icon-only small
-  // robot (Bot) button — no visible "Ask Stone AI" text, accessible
-  // label/tooltip carry the name. Same solid borderless Button fill as
-  // Add/Menu. Identical on phones.
+  // robot (Bot) — no visible "Ask Stone AI" text, accessible
+  // label/tooltip carry the name. Jack correction 5: NO background —
+  // transparent fill, no border/outline/shadow, just the robot by
+  // itself; hover is icon opacity only. (Other frame buttons keep the
+  // solid borderless fill.) Identical on phones.
   if (variant === 'frame') {
     return (
       <>
@@ -56,7 +58,7 @@ export function AssistantLauncher({
           icon={<Bot className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden />}
           title={label}
           aria-label={label}
-          className={className}
+          className={`bg-transparent hover:bg-transparent border-transparent shadow-none text-[var(--sidebar-text-main)] opacity-80 hover:opacity-100 ${className}`}
         />
         <AssistantPanel
           isOpen={isOpen}

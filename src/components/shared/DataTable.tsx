@@ -8,6 +8,9 @@ import { cn } from '../../lib/utils';
  * optional selection (select-all covers every matching item — the page owns
  * that logic and passes the resulting state in), sortable headers, and
  * per-column phone hiding so nothing is cut off at 390px.
+ * Jack 2026-12-23 (correction 5): the column-header strip is exactly the
+ * top bar / sidebar color (--sidebar-bg), so top bar + strip read as one
+ * color; header text uses the sidebar text tokens. Rows/backdrop unchanged.
  */
 export interface TableColumn<Row> {
   key: string;
@@ -52,7 +55,7 @@ export function DataTable<Row>({
   return (
     <div className="flex-1 overflow-auto min-h-0">
       <table aria-label={ariaLabel} className="w-full border-collapse text-left">
-        <thead className="sticky top-0 z-10 bg-[var(--surface)] shadow-[0_1px_0_var(--border)]">
+        <thead className="sticky top-0 z-10 bg-[var(--sidebar-bg)] shadow-[0_1px_0_var(--border)]">
           <tr>
             {selectable && (
               <th scope="col" className="w-11 pl-4 pr-1 py-2.5">
@@ -70,7 +73,7 @@ export function DataTable<Row>({
                 scope="col"
                 aria-sort={col.sortDirection ? (col.sortDirection === 'asc' ? 'ascending' : 'descending') : undefined}
                 className={cn(
-                  'px-3 py-2.5 text-[length:var(--text-caption)] leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-[var(--text-muted)]',
+                  'px-3 py-2.5 text-[length:var(--text-caption)] leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-[var(--sidebar-text-muted)]',
                   i === 0 && !selectable && 'pl-4',
                   i === columns.length - 1 && 'pr-4',
                   col.align === 'right' && 'text-right',
@@ -84,8 +87,8 @@ export function DataTable<Row>({
                     onClick={col.onSort}
                     className={cn(
                       'inline-flex items-center gap-1 uppercase tracking-[0.06em] cursor-pointer rounded-[var(--radius-control)]',
-                      'hover:text-[var(--text-main)] focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]',
-                      col.sortDirection && 'text-[var(--text-main)]',
+                      'hover:text-[var(--sidebar-text-main)] focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]',
+                      col.sortDirection && 'text-[var(--sidebar-text-main)]',
                     )}
                   >
                     {col.label}

@@ -211,6 +211,10 @@ describe('DataTable', () => {
         selectAllState="some"
       />,
     );
+    // Header strip = top bar/sidebar color (Jack correction 5).
+    const thead = document.querySelector('thead');
+    expect(thead?.className).toContain('bg-[var(--sidebar-bg)]');
+    expect(thead?.className).not.toContain('bg-[var(--surface)]');
     const all = screen.getByRole('checkbox', { name: 'Select all matching' });
     expect(all.getAttribute('aria-checked')).toBe('mixed');
     fireEvent.click(all);
@@ -227,20 +231,26 @@ describe('EmptyState + Tag', () => {
     expect(screen.getByRole('button', { name: 'Add Contact' })).toBeTruthy();
   });
 
-  it('tag is a neutral grey pill (no colored tags); selected is darker neutral', () => {
+  it('tag is a translucent Pastel Dream/Nordic Minimal highlight, deterministic per name; selected stronger', () => {
     const { container } = render(
       <div>
         <Tag>VIP</Tag>
+        <Tag>vip</Tag>
         <Tag selected onClick={() => {}}>Lead</Tag>
       </div>,
     );
-    const [plain, selected] = [...container.querySelectorAll('span')].filter((el) =>
+    const [plain, sameName, selected] = [...container.querySelectorAll('span')].filter((el) =>
       el.className.includes('rounded-full'),
     );
-    expect(plain.className).toContain('bg-[var(--surface-hover)]');
-    expect(plain.className).toContain('text-[var(--text-muted)]');
-    expect(plain.className).not.toContain('--ds-tag');
-    expect(selected.className).toContain('bg-[var(--border)]');
+    const palette = ['#FFE4E1', '#FFD1DC', '#FFF6D7', '#D1F0E0', '#D6E4FF', '#F1F5F9', '#E2E8F0', '#CBD5E1', '#EAF2F8', '#F8FAFC'];
+    expect(palette).toContain(plain.getAttribute('data-tag-color'));
+    expect(sameName.getAttribute('data-tag-color')).toBe(plain.getAttribute('data-tag-color'));
+    expect(plain.getAttribute('style')).toContain('color-mix');
+    expect(plain.getAttribute('style')).toContain('var(--ds-tag-alpha)');
+    expect(plain.className).toContain('border-transparent');
+    expect(plain.className).toContain('text-[var(--text-main)]');
+    expect(selected.getAttribute('style')).toContain('calc(var(--ds-tag-alpha) + 25%)');
+    expect(selected.className).toContain('font-semibold');
     expect(screen.getByRole('button', { name: 'Lead' }).getAttribute('aria-pressed')).toBe('true');
   });
 

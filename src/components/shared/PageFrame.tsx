@@ -15,14 +15,16 @@ import { AssistantLauncher, type AssistantLauncherProps } from '../assistant/Ass
  * sidebar (e.g. no smart-list tabs on Contacts; Smart Lists is its own
  * page). Jack 2026-12-23: the frame's left slot is the portable
  * Ask Stone AI robot button on every migrated page: icon-only small
- * robot (Bot), no visible text, aria-label/tooltip "Ask Stone AI",
- * same solid borderless button fill as Add/Menu, opens the
- * AssistantPanel with the page's surface/context — no page title
- * beside it; the count stays for context. Frame colors (Jack
- * 2026-12-23): the top bar is exactly the sidebar color
- * (--sidebar-bg / --sidebar-border); the content backdrop is
- * unchanged (--bg, table header --surface); buttons stay solid and
- * borderless; tags are neutral grey pills. Where real
+ * robot (Bot) with NO background — transparent, no border/shadow, just
+ * the robot by itself (correction 5) — no visible text,
+ * aria-label/tooltip "Ask Stone AI", opens the AssistantPanel with the
+ * page's surface/context — no page title beside it; the count stays
+ * for context. Frame colors (Jack 2026-12-23): the top bar is exactly
+ * the sidebar color (--sidebar-bg), and the table column-header strip
+ * directly underneath it is the same color, so the two read as one
+ * (no divider line between them); the content backdrop/rows are
+ * unchanged (--bg); other buttons stay solid and borderless; tags are
+ * neutral grey pills. Where real
  * tabs do not fit (narrow frame, including phones) they move into the
  * Menu under View; a title-only page gets no View group. Long lists load more
  * rows as you scroll (the page owns the sentinel); "select all" covers every
@@ -97,7 +99,7 @@ export function PageFrame({
 
   return (
     <div ref={rootRef} className="flex flex-col h-full w-full min-h-0 bg-[var(--bg)]">
-      <div className="h-[var(--ds-topbar-h)] shrink-0 flex items-center gap-2 px-3 sm:px-4 border-b border-[var(--sidebar-border)] bg-[var(--sidebar-bg)] relative z-20">
+      <div className="h-[var(--ds-topbar-h)] shrink-0 flex items-center gap-2 px-3 sm:px-4 bg-[var(--sidebar-bg)] relative z-20">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {assistant && <AssistantLauncher {...assistant} variant="frame" />}
           {showTabs ? (

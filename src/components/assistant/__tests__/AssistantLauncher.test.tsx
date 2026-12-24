@@ -15,9 +15,13 @@ describe('AssistantLauncher frame variant (PageFrame standard)', () => {
     const btn = screen.getByRole('button', { name: 'Ask Stone AI' });
     expect(btn.textContent).toBe('');
     expect(btn.getAttribute('title')).toBe('Ask Stone AI');
-    // Solid borderless fill, same as Add/Menu.
-    expect(btn.className).toContain('bg-[var(--ds-button-bg)]');
+    // No background (Jack correction 5): transparent, no border/shadow,
+    // just the robot. Other frame buttons keep the solid fill.
+    expect(btn.className).toContain('bg-transparent');
+    expect(btn.className).toContain('hover:bg-transparent');
+    expect(btn.className).not.toContain('bg-[var(--ds-button-bg)]');
     expect(btn.className).toContain('border-transparent');
+    expect(btn.className).toContain('shadow-none');
     expect(screen.queryByTestId('assistant-panel')).toBeNull();
     fireEvent.click(btn);
     expect(screen.getByTestId('assistant-panel').getAttribute('data-surface')).toBe('crm');
