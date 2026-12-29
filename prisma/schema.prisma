@@ -168,6 +168,11 @@ model Workspace {
   campaignEmails              CampaignEmail[]
   aiActions                   AIAction[]
   sdrAgents                   AutonomousSdrAgent[]
+  leadSuppressions            LeadSuppression[]
+  leadCreditWallet            LeadCreditWallet?
+  leadCreditLedger            LeadCreditLedger[]
+  leadUnlocks                 LeadUnlock[]
+  leadProviderRuns            LeadProviderRun[]
 
   @@map("workspaces")
 }
@@ -682,6 +687,7 @@ model Contact {
   events                ContactEvent[]
   captureEvents         CaptureEvent[]
   feedbackItems         FeedbackItem[]
+  leadUnlocks             LeadUnlock[]
   smartListItems        SmartListItem[]
   relationshipsAsSource ContactRelation[] @relation("source_contact")
   relationshipsAsTarget ContactRelation[] @relation("target_contact")
@@ -735,6 +741,7 @@ model Company {
   activities       Activity[]
   events           CompanyEvent[]
   feedbackItems   FeedbackItem[]
+  leadUnlocks     LeadUnlock[]
 
   @@map("companies")
 }
@@ -3376,4 +3383,107 @@ model CustomerInvoice {
   @@index([workspaceId, status])
   @@index([workspaceId, status, dueDate])
   @@map("customer_invoices")
+}
+
+// ─── Lead Database MVP (2026-12-29) — ISOLATED INDEX, FAIL-CLOSED ─────────
+// Jack update: lead business data lives in a separate local DuckDB/Parquet/
+// SQLite file store (api/services/lead-database/lead-index-store.ts), NOT in
+// production Postgres/Railway. There are deliberately NO LeadBusiness /
+// LeadContact tables here. Only workspace-scoped state is designed for the
+// Stone DB (credits wallet+ledger, unlocks, suppression, provider-run
+// audit), the feature flag is OFF by default and routes fail closed, and
+// the migration SQL file is NOT applied to production. LeadUnlock.businessId
+// is an external id into the isolated index — plain string, no FK.
+// Paid enrichment providers are MOCKED and BLOCKED BY DEFAULT
+// (provider-gate.ts): zero spending/accounts/keys/paid APIs in the MVP.
+
+// Global suppression: workspaceId null = platform-wide (opt-out / provider
+// notice / legal); non-null = that workspace only. Values are hashed so
+// suppression survives deletion of the underlying record.
+model LeadSuppression {
+  id          String    @id @default(uuid())
+  workspaceId String?   @map("workspace_id")
+  kind        String // email|domain|phone|business
+  valueHash   String    @map("value_hash")
+  reason      String    @default("opt_out") // opt_out|provider_notice|bounce|manual|legal
+  source      String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, kind, valueHash])
+  @@index([kind, valueHash])
+  @@map("lead_suppressions")
+}
+
+model LeadCreditWallet {
+  id          String    @id @default(uuid())
+  workspaceId String    @unique @map("workspace_id")
+  balance     Int       @default(0)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("lead_credit_wallets")
+}
+
+// Append-only ledger. Balance on the wallet must always equal sum(delta);
+// every mutation writes both in one transaction with an idempotency key.
+model LeadCreditLedger {
+  id             String    @id @default(uuid())
+  workspaceId    String    @map("workspace_id")
+  delta          Int
+  reason         String // plan_grant|beta_grant|topup|unlock|refund|expiry|admin
+  unlockId       String?   @map("unlock_id")
+  idempotencyKey String    @unique @map("idempotency_key")
+  balanceAfter   Int       @map("balance_after")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@map("lead_credit_ledger")
+}
+
+model LeadUnlock {
+  id              String       @id @default(uuid())
+  workspaceId     String       @map("workspace_id")
+  businessId      String       @map("business_id")
+  unlockKind      String       @default("email") @map("unlock_kind") // email|mobile
+  status          String       @default("active") // pending|active|refunded|suppressed
+  creditsCharged  Int          @default(0) @map("credits_charged")
+  idempotencyKey  String       @unique @map("idempotency_key")
+  snapshotJson    String?      @map("snapshot_json") // field-level provenance copy for this workspace
+  contactId       String?      @map("contact_id")
+  companyId       String?      @map("company_id")
+  unlockedBy      String?      @map("unlocked_by")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+  workspace       Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contact         Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  company         Company?     @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, businessId, unlockKind])
+  @@index([workspaceId, createdAt])
+  @@map("lead_unlocks")
+}
+
+// Audit + budget accounting for every enrichment attempt. costCentsEst is
+// the amount counted against the global budget cap; mock runs record 0.
+model LeadProviderRun {
+  id             String    @id @default(uuid())
+  workspaceId    String?   @map("workspace_id")
+  unlockId       String?   @map("unlock_id")
+  provider       String // mock|<paid provider name>
+  paid           Boolean   @default(false)
+  fieldRequested String    @map("field_requested")
+  found          Boolean   @default(false)
+  blocked        Boolean   @default(false)
+  blockReason    String?   @map("block_reason")
+  costCentsEst   Int       @default(0) @map("cost_cents_est")
+  errorCode      String?   @map("error_code")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  workspace      Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([workspaceId, createdAt])
+  @@map("lead_provider_runs")
 }

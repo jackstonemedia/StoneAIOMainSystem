@@ -11,6 +11,7 @@ import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { AuthTokenProvider } from './lib/AuthTokenProvider';
 import { CLERK_PUBLISHABLE_KEY, IS_DEV_AUTH_BYPASS, CLERK_AUTH_STATE } from './lib/clerkConfig';
 import { FEATURES } from './config/features';
+import { LEAD_FINDER_ENABLED } from './pages/lead-finder/featureFlag';
 
 // Layout (keep eager — needed immediately on every route)
 import AppShell from './components/layout/AppShell';
@@ -99,6 +100,8 @@ const CampaignDetail         = lazy(() => import('./pages/ads/CampaignDetail'));
 
 // Lead Studio
 const LeadStudio             = lazy(() => import('./pages/leads/LeadStudio'));
+// Lead Finder (Lead Database MVP — new feature, NOT Lead Studio)
+const LeadFinder             = lazy(() => import('./pages/lead-finder/LeadFinder'));
 
 // Email Marketing
 const EmailMarketingLayout = lazy(() => import('./pages/email-marketing/EmailMarketingLayout'));
@@ -316,6 +319,10 @@ function AppRoutes({ withAuth = false }: { withAuth?: boolean }) {
 
             {/* Lead Studio */}
             <Route path="/leads" element={FEATURES.leads ? <ErrorBoundary><Protect withAuth={withAuth}><LeadStudio /></Protect></ErrorBoundary> : <Navigate to="/dashboard" replace />} />
+
+            {/* Lead Finder — top-level until CrmLayout's migrated set
+                includes it (see pages/lead-finder/CONTRACT.md #7) */}
+            <Route path="/lead-finder" element={LEAD_FINDER_ENABLED ? <ErrorBoundary><Protect withAuth={withAuth}><LeadFinder /></Protect></ErrorBoundary> : <Navigate to="/dashboard" replace />} />
 
             {/* Email Marketing */}
             <Route path="/email-marketing" element={<ErrorBoundary><Protect withAuth={withAuth}><EmailMarketingLayout /></Protect></ErrorBoundary>}>

@@ -15,6 +15,7 @@ import { apiFetch } from '../../lib/apiClient';
 import { getSelectedWorkspaceId, setSelectedWorkspaceId } from '../../lib/workspaceSelection';
 import { IS_DEV_AUTH_BYPASS } from '../../lib/clerkConfig';
 import { FEATURES } from '../../config/features';
+import { LEAD_FINDER_ENABLED } from '../../pages/lead-finder/featureFlag';
 import { SUPPORT_URL } from '../../lib/community';
 
 interface SidebarProps {
@@ -132,7 +133,8 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
             { name: 'Companies', path: '/crm/companies' },
             { name: 'Tasks', path: '/crm/tasks' },
             { name: 'Documents', path: '/crm/documents' },
-            { name: 'Smart Lists', path: '/crm/smart-lists' }
+            { name: 'Smart Lists', path: '/crm/smart-lists' },
+            ...(LEAD_FINDER_ENABLED ? [{ name: 'Lead Finder', path: '/lead-finder' }] : [])
           ]
         },
         {
@@ -219,7 +221,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
       if (itemPath === '/agents') return location.pathname === '/agents' && !searchParams.get('type');
       if (itemPath === '/business') return location.pathname === itemPath;
       if (itemPath === '#') return false;
-      if (itemPath.startsWith('/crm/')) return location.pathname.startsWith('/crm/');
+      if (itemPath.startsWith('/crm/')) return location.pathname.startsWith('/crm/') || location.pathname === '/lead-finder';
       if (itemPath.startsWith('/sales/')) return location.pathname.startsWith('/sales/');
       if (itemPath.startsWith('/email-marketing')) return location.pathname.startsWith('/email-marketing');
       if (itemPath === '/ads/overview') return location.pathname.startsWith('/ads');

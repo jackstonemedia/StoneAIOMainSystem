@@ -76,6 +76,7 @@ import inboxWidgetRouter from './api/routes/inbox-widget.routes.js';
 import inboxCopilotRouter from './api/routes/inbox-copilot.routes.js';
 import conversationCopilotRouter from './api/routes/conversation-copilot.routes.js';
 import searchRouter from './api/routes/search.routes.js';
+import leadDatabaseRouter from './api/routes/lead-database.routes.js';
 import outboxRouter from './api/routes/outbox.routes.js';
 import jobsRouter from './api/routes/jobs.routes.js';
 
@@ -407,6 +408,8 @@ async function startServer() {
   app.use('/api/conversations/copilot', aiLimiter, conversationCopilotRouter);
   // Global search (Cmd-K): workspace-scoped, see search.service.ts.
   app.use('/api/search', searchRouter);
+  // Lead Database MVP: fail-closed unless LEAD_DATABASE_ENABLED=true; isolated file index, paid providers blocked by default.
+  app.use('/api/lead-database', leadDatabaseRouter);
   app.use('/api/outbox', outboxRouter); // Slice E event-outbox visibility/retry
   // Background-job visibility + retry (Unified Slice H).
   app.use('/api/jobs', jobsRouter);

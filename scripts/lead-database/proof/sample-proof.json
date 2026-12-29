@@ -1,0 +1,250 @@
+{
+ "release": "2026-12-16.0",
+ "input": {
+  "path": "/home/hatch/workspace/launch/lead-database-phase0/data/sample-businesses.csv",
+  "rows": 4686,
+  "csv_bytes": 1408309
+ },
+ "clean_dedupe_wall_s": 0.246,
+ "dedupe": {
+  "input_rows": 4686,
+  "output_rows": 4598,
+  "merged_rows": 88,
+  "merged_pct": 1.88,
+  "clusters_with_merges": 84,
+  "largest_cluster": 4,
+  "rule_hits": {
+   "name_geo_street": 55,
+   "name_phone_geo": 27,
+   "name_domain_zip": 6
+  }
+ },
+ "quality_verdict": "pass",
+ "metrics": {
+  "rows": 4598,
+  "showable_rows": 3906,
+  "showable_pct": 84.95,
+  "tiers": {
+   "A": 2587,
+   "B": 1319,
+   "C": 692
+  },
+  "coverage_pct": {
+   "phone": 98.46,
+   "website": 73.68,
+   "email": 25.29,
+   "address": 98.83,
+   "domain": 73.68
+  },
+  "name_missing_pct": 0.0,
+  "state_invalid_pct": 0.0,
+  "geo_outside_us_pct": 0.0,
+  "geo_missing_pct": 0.0,
+  "closed_pct": 0.0,
+  "confidence_mean": 0.756,
+  "confidence_missing_pct": 0.0,
+  "by_trade": {
+   "hvac": 1920,
+   "flooring": 354,
+   "plumbing": 1534,
+   "painting": 605,
+   "fence_deck": 185
+  },
+  "by_trade_source": {
+   "taxonomy_primary": 4598
+  },
+  "candidate_category_rows": 0,
+  "by_state_top": {
+   "NY": 1721,
+   "NJ": 1249,
+   "CA": 893,
+   "TX": 729,
+   "WA": 2,
+   "AZ": 1,
+   "FL": 1,
+   "CT": 1,
+   "IN": 1
+  },
+  "email_generic_pct_of_emails": 26.31,
+  "email_freemail_pct_of_emails": 50.39,
+  "dedupe": {
+   "input_rows": 4686,
+   "output_rows": 4598,
+   "merged_rows": 88,
+   "merged_pct": 1.88,
+   "clusters_with_merges": 84,
+   "largest_cluster": 4,
+   "rule_hits": {
+    "name_geo_street": 55,
+    "name_phone_geo": 27,
+    "name_domain_zip": 6
+   }
+  }
+ },
+ "gates": [
+  {
+   "gate": "rows_nonempty",
+   "value": 4598,
+   "warn_at": 1,
+   "fail_at": 0,
+   "status": "pass"
+  },
+  {
+   "gate": "name_missing_pct",
+   "value": 0.0,
+   "warn_at": 0.1,
+   "fail_at": 1.0,
+   "status": "pass"
+  },
+  {
+   "gate": "state_invalid_pct",
+   "value": 0.0,
+   "warn_at": 2.0,
+   "fail_at": 10.0,
+   "status": "pass"
+  },
+  {
+   "gate": "geo_outside_us_pct",
+   "value": 0.0,
+   "warn_at": 0.5,
+   "fail_at": 2.0,
+   "status": "pass"
+  },
+  {
+   "gate": "closed_pct",
+   "value": 0.0,
+   "warn_at": 10.0,
+   "fail_at": 25.0,
+   "status": "pass"
+  },
+  {
+   "gate": "confidence_missing_pct",
+   "value": 0.0,
+   "warn_at": 1.0,
+   "fail_at": 5.0,
+   "status": "pass"
+  },
+  {
+   "gate": "coverage_phone_pct",
+   "value": 98.46,
+   "warn_at": 95.0,
+   "fail_at": 90.0,
+   "status": "pass"
+  },
+  {
+   "gate": "coverage_website_pct",
+   "value": 73.68,
+   "warn_at": 70.0,
+   "fail_at": 60.0,
+   "status": "pass"
+  },
+  {
+   "gate": "coverage_email_pct",
+   "value": 25.29,
+   "warn_at": 20.0,
+   "fail_at": 10.0,
+   "status": "pass"
+  },
+  {
+   "gate": "merged_pct",
+   "value": 1.88,
+   "warn_at": 5.0,
+   "fail_at": 15.0,
+   "status": "pass"
+  }
+ ],
+ "sqlite": {
+  "bytes": 2674688,
+  "bytes_per_row": 581.7,
+  "load_swap_s": 0.06,
+  "queries": {
+   "trade_state": {
+    "median_ms": 0.154,
+    "min_ms": 0.15,
+    "repeats": 21
+   },
+   "name_contains": {
+    "median_ms": 1.751,
+    "min_ms": 1.711,
+    "repeats": 21
+   },
+   "facets": {
+    "median_ms": 0.46,
+    "min_ms": 0.45,
+    "repeats": 21
+   },
+   "facet_groups": 23
+  }
+ },
+ "parquet": {
+  "duckdb_version": "2.0.1",
+  "compression": "zstd",
+  "slim_no_sources": {
+   "path": "/tmp/lead-db-proof/businesses-slim.parquet",
+   "rows": 4598,
+   "bytes": 405482,
+   "bytes_per_row": 88.2
+  },
+  "full_with_sources": {
+   "path": "/tmp/lead-db-proof/businesses-full.parquet",
+   "rows": 4598,
+   "bytes": 408084,
+   "bytes_per_row": 88.8
+  },
+  "provenance_only": {
+   "path": "/tmp/lead-db-proof/provenance.parquet",
+   "rows": 4598,
+   "bytes": 115899,
+   "bytes_per_row": 25.2
+  },
+  "queries": {
+   "trade_state": {
+    "median_ms": 6.652,
+    "min_ms": 5.962,
+    "repeats": 21
+   },
+   "name_contains": {
+    "median_ms": 8.863,
+    "min_ms": 7.592,
+    "repeats": 21
+   },
+   "facets": {
+    "median_ms": 2.515,
+    "min_ms": 2.162,
+    "repeats": 21
+   }
+  }
+ },
+ "extrapolation": {
+  "all_us_raw_21.19m": {
+   "rows": 21194968,
+   "parquet_slim_gb": 1.87,
+   "parquet_full_gb": 1.88,
+   "sqlite_gb": 12.33
+  },
+  "cleaned_usable_10.5m_est": {
+   "rows": 10500000,
+   "parquet_slim_gb": 0.93,
+   "parquet_full_gb": 0.93,
+   "sqlite_gb": 6.11
+  },
+  "home_services_1.1m": {
+   "rows": 1100000,
+   "parquet_slim_gb": 0.1,
+   "parquet_full_gb": 0.1,
+   "sqlite_gb": 0.64
+  },
+  "named_trades_200k_est": {
+   "rows": 200000,
+   "parquet_slim_gb": 0.02,
+   "parquet_full_gb": 0.02,
+   "sqlite_gb": 0.12
+  }
+ },
+ "extrapolation_caveats": [
+  "Sample is 5 trades x 3 metros: contact-field richness is above all-US average (phone 98.5% vs 85.9% third-party), so bytes/row likely overstates all-US slim size.",
+  "Small-file parquet overhead inflates bytes/row vs 21M rows; dictionary encoding improves with scale. Treat as upper bound.",
+  "SQLite bytes include 7 indexes + live table only (no prev). Monthly swap needs ~2x live size on disk.",
+  "Query times are sample-scale (4.6k rows, warm cache, this VM). Full-US query speed is unverified until the real load; parquet row-group pruning + SQLite indexes are the design, not a measured guarantee."
+ ]
+}

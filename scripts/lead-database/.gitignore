@@ -1,0 +1,7 @@
+data/
+*.db
+*.db-journal
+*.parquet
+*.part
+__pycache__/
+.venv/
