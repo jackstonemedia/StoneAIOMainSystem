@@ -54,7 +54,11 @@ SELECT_COLUMNS = """
 # fallback covers rows where country is missing but region is 'US-XX'.
 # VERIFY with describe_sql() on first run against a new release --
 # schema changed as recently as Sep 2026 (categories removed).
-US_WHERE = "(addresses[1].country = 'US' OR addresses[1].region LIKE 'US-%')"
+US_WHERE = ("(addresses[1].country = 'US' OR addresses[1].region LIKE 'US-%') "
+            "AND bbox.xmin BETWEEN -180 AND -64 AND bbox.ymin BETWEEN 17 AND 72")
+# bbox clause enables parquet row-group pruning on remote reads (parts are
+# geographically clustered); verified 2026-12-29 part-00000: all 1,539,015
+# US rows inside the bbox, none lost.
 
 
 def _quote(path: str) -> str:

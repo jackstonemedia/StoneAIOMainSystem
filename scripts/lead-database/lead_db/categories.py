@@ -1,11 +1,11 @@
 """Overture taxonomy -> Stone trade mapping.
 
 Verified category names come from the Phase 0 sample extract
-(2026-12-16.0 release, 4,686 rows). Candidate names for broader home
-services are plausible Overture taxonomy values that were NOT observed
-in Phase 0; they are flagged verified=False and must be confirmed with
-the category-probe query (extract.category_probe_sql) before a full
-load is trusted. Unmapped categories are stored as-is (trade=None) and
+(2026-12-16.0 release, 4,686 rows). Candidate names were probed against release 2026-12-16.0 part-00000
+on 2026-12-29: electrician, roofing, landscaping, cleaning_service
+observed in US rows (verified=True); electrical_contractor,
+roofing_contractor, landscape_contractor, house_cleaning not observed
+in that part and remain flagged verified=False. Unmapped categories are stored as-is (trade=None) and
 counted by the quality report -- never silently dropped.
 """
 from __future__ import annotations
@@ -28,13 +28,13 @@ TRADE_CATEGORIES: dict[str, list[tuple[str, bool]]] = {
         ("altering_and_remodeling_contractor", True),
     ],
     "cleaning": [("carpet_cleaning", True), ("house_cleaning", False),
-                 ("cleaning_service", False)],
+                 ("cleaning_service", True)],
     "general_contractor": [("contractor", True), ("building_contractor", True)],
     "handyman": [("handyman", True)],
     # Candidate home-service categories: verify against release taxonomy.
-    "electrical": [("electrician", False), ("electrical_contractor", False)],
-    "roofing": [("roofing_contractor", False), ("roofing", False)],
-    "landscaping": [("landscaping", False), ("landscape_contractor", False)],
+    "electrical": [("electrician", True), ("electrical_contractor", False)],
+    "roofing": [("roofing_contractor", False), ("roofing", True)],
+    "landscaping": [("landscaping", True), ("landscape_contractor", False)],
 }
 
 CATEGORY_TO_TRADE: dict[str, str] = {}

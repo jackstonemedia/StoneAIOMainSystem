@@ -117,9 +117,12 @@ class TestCategories(unittest.TestCase):
         self.assertEqual((m["trade"], m["trade_source"]), (None, "unmapped"))
 
     def test_candidate_flagged(self):
-        m = map_category("electrician")
+        # electrician verified in release 2026-12-16.0 probe 2026-12-29;
+        # electrical_contractor remains an unverified candidate.
+        m = map_category("electrical_contractor")
         self.assertEqual(m["trade"], "electrical")
         self.assertTrue(m["candidate"])
+        self.assertFalse(map_category("electrician")["candidate"])
 
     def test_classify_name(self):
         self.assertEqual(classify_name("Bay Area Fence Works")[0], "fence_deck")
