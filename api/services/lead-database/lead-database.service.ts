@@ -19,10 +19,11 @@ import {
   providerGateConfig,
   type ProviderGateConfig,
 } from './provider-gate.js';
-import type {
-  LeadBusinessRecord,
-  LeadIndexStore,
-  LeadSearchQuery,
+import {
+  normalizeBusinessName,
+  type LeadBusinessRecord,
+  type LeadIndexStore,
+  type LeadSearchQuery,
 } from './lead-index-store.js';
 
 export const UNLOCK_CREDIT_COST: Record<'email' | 'mobile', number> = {
@@ -79,27 +80,43 @@ export function previewBusiness(r: LeadBusinessRecord) {
   return {
     id: r.id,
     name: r.name,
+    normalizedName: r.normalizedName ?? null,
     trade: r.trade ?? null,
     categories: r.categories ?? [],
+    addressLine1: r.addressLine1 ?? null,
     city: r.city ?? null,
     state: r.state ?? null,
     postalCode: r.postalCode ?? null,
+    distanceMi: r.distanceMi ?? null,
+    qualityTier: r.qualityTier ?? null,
+    release: r.release ?? null,
     website: r.website ?? null,
     domain: r.domainNormalized ?? normalizeDomain(r.website),
     mainPhoneMasked: maskPhone(r.mainPhone),
     status: r.status,
     confidence: r.confidence ?? null,
     hasGenericEmail: Boolean(r.genericEmail),
+    hasContactRoute: Boolean(r.genericEmail) || r.contacts.some((c) => c.email),
     hasOwnerEmail: r.contacts.some((c) => c.email && c.emailKind === 'owner'),
     hasMobile: r.contacts.some((c) => c.phone && c.phoneKind === 'mobile'),
     ownerIdentified: Boolean(owner?.fullName),
-    ownerRole: owner?.role ?? null,
+    ownerRole: owner?.fullName ? owner.role : null,
     provenance: r.sources.map((s) => ({
       source: s.source,
       licenseBasis: s.licenseBasis ?? null,
       retrievedAt: s.retrievedAt ?? null,
       confidence: s.confidence ?? null,
     })),
+    // Route honesty pre-unlock: whether a route exists and its kind —
+    // never the value. "unknown" kind = published business email whose
+    // owner was not established; it is never presented as owner email.
+    contactRouteKind: r.contacts.some((c) => c.email && c.emailKind === 'owner')
+      ? 'owner'
+      : r.genericEmail
+        ? 'generic'
+        : r.contacts.some((c) => c.email)
+          ? 'unknown'
+          : null,
     lastSeenAt: r.lastSeenAt ?? null,
   };
 }
@@ -123,14 +140,28 @@ export async function searchLeadBusinesses(
   env: NodeJS.ProcessEnv = process.env,
 ) {
   assertLeadDatabaseEnabled(env);
+  const index = requireStore(store);
+  let query = q;
   if (q.radiusMi != null && (q.lat == null || q.lng == null)) {
-    throw new LeadDatabaseError(
-      400,
-      'RADIUS_NEEDS_CENTER',
-      'radiusMi requires lat and lng (no geocoding service is configured).',
-    );
+    // No geocoding service ($0): the center is the mean lat/lng of the
+    // index's own businesses in that city/ZIP. Radius then searches
+    // around the place, so the exact city/ZIP/state filters drop.
+    const center =
+      q.city || q.zip
+        ? await index.resolveCenter?.({ city: q.city, state: q.state, zip: q.zip })
+        : null;
+    if (!center) {
+      throw new LeadDatabaseError(
+        400,
+        'RADIUS_NEEDS_CENTER',
+        q.city || q.zip
+          ? 'That place is not in the lead index yet, so a radius search cannot be centered on it. Try a nearby city or ZIP.'
+          : 'radiusMi requires a city, ZIP, or lat/lng center.',
+      );
+    }
+    query = { ...q, lat: center.lat, lng: center.lng, city: undefined, state: undefined, zip: undefined };
   }
-  const { rows, total } = await requireStore(store).search(q);
+  const { rows, total } = await index.search(query);
   const unlocks = rows.length
     ? await db.leadUnlock.findMany({
         where: { workspaceId, businessId: { in: rows.map((r) => r.id) }, status: 'active' },
@@ -148,6 +179,85 @@ export async function searchLeadBusinesses(
     });
   }
   return { results, total, limit: q.limit, offset: q.offset };
+}
+
+/**
+ * Detail preview for one business: same masked shape as search, plus
+ * suppression/unlock state. Owner email/mobile values never leave here.
+ */
+export async function previewLeadBusiness(
+  db: any,
+  store: LeadIndexStore | null,
+  workspaceId: string,
+  businessId: string,
+  env: NodeJS.ProcessEnv = process.env,
+  hint?: { normalizedName?: string | null },
+) {
+  assertLeadDatabaseEnabled(env);
+  const record = await requireStore(store).getById(businessId, hint);
+  if (!record || record.status === 'closed') {
+    throw new LeadDatabaseError(404, 'LEAD_NOT_FOUND', 'Lead business not found.');
+  }
+  const unlocks = await db.leadUnlock.findMany({
+    where: { workspaceId, businessId, status: 'active' },
+    select: { unlockKind: true },
+  });
+  const kinds = new Set(unlocks.map((u: any) => u.unlockKind));
+  return {
+    ...previewBusiness(record),
+    unlockedEmail: kinds.has('email'),
+    unlockedMobile: kinds.has('mobile'),
+    suppressed: await isSuppressed(db, workspaceId, record),
+  };
+}
+
+/**
+ * Server-authoritative unlock quote. Charges nothing. When no free
+ * published route exists, the paid path stays mocked/blocked ($0 hard
+ * rule) and the quote says so instead of promising a lookup.
+ */
+export async function quoteUnlock(
+  db: any,
+  store: LeadIndexStore | null,
+  opts: { workspaceId: string; businessId: string; kind: 'email' | 'mobile'; normalizedName?: string | null },
+  env: NodeJS.ProcessEnv = process.env,
+  gate: ProviderGateConfig = providerGateConfig(env),
+) {
+  assertLeadDatabaseEnabled(env);
+  const record = await requireStore(store).getById(opts.businessId, {
+    normalizedName: opts.normalizedName,
+  });
+  if (!record || record.status === 'closed') {
+    throw new LeadDatabaseError(404, 'LEAD_NOT_FOUND', 'Lead business not found.');
+  }
+  if (await isSuppressed(db, opts.workspaceId, record)) {
+    throw new LeadDatabaseError(403, 'SUPPRESSED', 'This lead is suppressed. No charge was made.');
+  }
+  const credits = UNLOCK_CREDIT_COST[opts.kind];
+  const { balance } = await getCredits(db, opts.workspaceId, env);
+  const free = freeContactFor(record, opts.kind);
+  const routeKind = free
+    ? free.contact?.emailKind === 'owner'
+      ? 'owner'
+      : free.contact
+        ? 'unknown'
+        : 'generic'
+    : null;
+  return {
+    businessId: opts.businessId,
+    kind: opts.kind,
+    credits,
+    balance,
+    balanceAfter: balance - credits,
+    affordable: balance >= credits,
+    routeAvailable: Boolean(free),
+    routeKind,
+    // Paid enrichment is mocked/blocked by default; a route-less unlock
+    // cannot be bought until Jack approves a provider + budget cap.
+    paidBlockedReason: free ? null : gate.mockEnabled ? null : paidBlockReason(gate, 0, PAID_LOOKUP_EST_CENTS) ?? 'NO_PROVIDER_IMPLEMENTED',
+    refundTerms:
+      'If the unlocked contact hard-bounces or turns out to be mislabeled, the credit is refunded automatically.',
+  };
 }
 
 // ── Suppression (global + workspace + existing email suppression) ───────────
@@ -306,7 +416,7 @@ function snapshotFor(r: LeadBusinessRecord, found: any, methodOverride?: string)
     phone: found.phone ?? null,
     fullName: c?.fullName ?? found.fullName ?? null,
     role: c?.role ?? found.role ?? null,
-    emailKind: c?.emailKind ?? (found.email ? 'owner' : null),
+    emailKind: c?.emailKind ?? (found.email ? 'generic' : null),
     phoneKind: c?.phoneKind ?? null,
     method: methodOverride ?? c?.method ?? 'published',
     verificationStatus: c?.verificationStatus ?? found.verificationStatus ?? 'unverified',
@@ -327,6 +437,7 @@ export async function unlockLead(
     businessId: string;
     kind: 'email' | 'mobile';
     idempotencyKey: string;
+    normalizedName?: string | null;
   },
   env: NodeJS.ProcessEnv = process.env,
   gate: ProviderGateConfig = providerGateConfig(env),
@@ -335,7 +446,9 @@ export async function unlockLead(
   if (!opts.idempotencyKey) {
     throw new LeadDatabaseError(400, 'IDEMPOTENCY_KEY_REQUIRED', 'idempotencyKey is required.');
   }
-  const record = await requireStore(store).getById(opts.businessId);
+  const record = await requireStore(store).getById(opts.businessId, {
+    normalizedName: opts.normalizedName,
+  });
   if (!record || record.status === 'closed') {
     throw new LeadDatabaseError(404, 'LEAD_NOT_FOUND', 'Lead business not found.');
   }
@@ -514,7 +627,15 @@ export async function saveUnlockToCrm(
   if (unlock.status !== 'active') {
     throw new LeadDatabaseError(409, 'UNLOCK_NOT_ACTIVE', `Unlock is ${unlock.status}.`);
   }
-  const record = await requireStore(store).getById(unlock.businessId);
+  const snapForHint = safeParse(unlock.snapshotJson) ?? {};
+  let record: LeadBusinessRecord | null = null;
+  try {
+    record = await requireStore(store).getById(unlock.businessId, {
+      normalizedName: normalizeBusinessName(snapForHint.businessName),
+    });
+  } catch {
+    record = null; // snapshot still carries everything save needs
+  }
   if (record && (await isSuppressed(db, opts.workspaceId, record))) {
     throw new LeadDatabaseError(403, 'SUPPRESSED', 'This lead is suppressed.');
   }

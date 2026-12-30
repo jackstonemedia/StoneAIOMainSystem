@@ -17,12 +17,17 @@ import {
 import {
   InMemoryLeadIndexStore,
   JsonlLeadIndexStore,
+  leadIndexStoreFromEnv,
+  normalizeTrade,
+  parseSources,
   SqliteLeadIndexStore,
   type LeadBusinessRecord,
 } from '../services/lead-database/lead-index-store.js';
 import {
   addSuppression,
   grantCredits,
+  previewLeadBusiness,
+  quoteUnlock,
   saveUnlockToCrm,
   searchLeadBusinesses,
   unlockLead,
@@ -201,8 +206,18 @@ describe('isolated index search (trade/city/ZIP/radius, masked)', () => {
     );
     expect(byRadius.results.map((r: any) => r.id)).toEqual(['biz1']);
 
+    // Radius centers on the index's own businesses in that ZIP ($0, no
+    // geocoder): biz1 sits in 07102, Far HVAC is outside 5 mi.
+    const byZipRadius = await searchLeadBusinesses(
+      db, store, 'ws1', { zip: '07102', radiusMi: 5, limit: 10, offset: 0 }, ON,
+    );
+    expect(byZipRadius.results.map((r: any) => r.id)).toEqual(['biz1']);
+    expect(byZipRadius.results[0].distanceMi).toBe(0);
     await expect(
-      searchLeadBusinesses(db, store, 'ws1', { zip: '07102', radiusMi: 5, limit: 10, offset: 0 }, ON),
+      searchLeadBusinesses(db, store, 'ws1', { radiusMi: 5, limit: 10, offset: 0 }, ON),
+    ).rejects.toMatchObject({ code: 'RADIUS_NEEDS_CENTER' });
+    await expect(
+      searchLeadBusinesses(db, store, 'ws1', { city: 'Nowhereville', radiusMi: 5, limit: 10, offset: 0 }, ON),
     ).rejects.toMatchObject({ code: 'RADIUS_NEEDS_CENTER' });
   });
 
@@ -422,4 +437,148 @@ describe('route fail-closed (flag off = 410, nothing touched)', () => {
       .send({ businessId: 'biz1', kind: 'email', idempotencyKey: 'u1' });
     expect(unlock.status).toBe(410);
   }, 30000);
+});
+
+describe('real full-US file schema (lead_businesses_live)', () => {
+  async function liveStore() {
+    const { DatabaseSync } = await import('node:sqlite' as any).catch(() => ({} as any));
+    if (!DatabaseSync) return null;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lead-live-'));
+    const dbPath = path.join(dir, 'lead.db');
+    const w = new DatabaseSync(dbPath);
+    w.exec(`CREATE TABLE lead_businesses_live (
+      gers_id TEXT, name TEXT, normalized_name TEXT, category TEXT,
+      basic_category TEXT, trade TEXT, trade_source TEXT,
+      trade_candidate INTEGER, address TEXT, city TEXT, state TEXT,
+      state_valid INTEGER, zip5 TEXT, zip4 TEXT, lat REAL, lon REAL,
+      geohash6 TEXT, phone TEXT, phone_valid INTEGER, website TEXT,
+      domain TEXT, email TEXT, email_generic INTEGER, email_freemail INTEGER,
+      confidence REAL, operating_status TEXT, quality_tier TEXT,
+      showable INTEGER, sources TEXT, release TEXT, dedupe_key TEXT,
+      merged_count INTEGER DEFAULT 0, merged_gers_ids TEXT);
+      CREATE INDEX idx_t ON lead_businesses_live(trade, state);
+      CREATE INDEX idx_c ON lead_businesses_live(state, city);
+      CREATE INDEX idx_z ON lead_businesses_live(zip5);`);
+    const ins = w.prepare(`INSERT INTO lead_businesses_live VALUES
+      (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    const row = (o: any) => [
+      o.id, o.name, o.name.toLowerCase().replace(' llc',''), o.category ?? 'painting_service',
+      'home_service', o.trade ?? 'painting', 'taxonomy_primary', 0,
+      o.address ?? '1 Main St', o.city ?? 'Newark', o.state ?? 'NJ', 1,
+      o.zip ?? '07102', null, o.lat ?? 40.7357, o.lon ?? -74.1724, 'dr5r',
+      o.phone ?? '+19735550111', 1, o.website ?? 'https://example.com',
+      'example.com', o.email ?? null, o.generic ?? 0, 0,
+      o.confidence ?? 0.9, o.status ?? 'open', o.tier ?? 'A',
+      o.showable ?? 1,
+      'Microsoft/microsoft (CDLA-Permissive-2.0); Overture/overture (CDLA-Permissive-2.0)',
+      '2026-12-16.0', 'key', 0, null,
+    ];
+    ins.run(...row({ id: 'g1', name: 'Real Painters LLC', email: 'info@realpainters.example', generic: 1 }));
+    ins.run(...row({ id: 'g2', name: 'Solo Painter', email: 'solo@gmail.example', generic: 0, confidence: 0.8 }));
+    ins.run(...row({ id: 'g3', name: 'Closed Painters', status: 'permanently_closed' }));
+    ins.run(...row({ id: 'g4', name: 'Tier C Painters', showable: 0, tier: 'C' }));
+    ins.run(...row({ id: 'g5', name: 'Far Painters', city: 'Austin', state: 'TX', zip: '78701', lat: 30.27, lon: -97.74 }));
+    ins.run(...row({ id: 'g6', name: 'No Website Painters', website: null, email: null, confidence: 0.85 }));
+    w.close();
+    return new SqliteLeadIndexStore(dbPath);
+  }
+
+  it('searches trade/city/ZIP/radius with honest totals, masking, provenance', async () => {
+    const store = await liveStore();
+    if (!store) return;
+    const db = fakeDb();
+    // UI label "Painting" + lowercase city both resolve.
+    const byCity = await searchLeadBusinesses(
+      db, store, 'ws1', { trade: 'Painting', city: 'newark', state: 'NJ', limit: 10, offset: 0 }, ON,
+    );
+    expect(byCity.total).toBe(3); // closed + tier-C excluded
+    expect(byCity.results.map((r: any) => r.id)).toEqual(['g1', 'g6', 'g2']);
+    const g1 = byCity.results[0] as any;
+    expect(g1.hasGenericEmail).toBe(true);
+    expect(g1.hasOwnerEmail).toBe(false);
+    expect(g1.ownerIdentified).toBe(false);
+    expect(g1.contactRouteKind).toBe('generic');
+    expect(g1.mainPhoneMasked).toBe('***-***-0111');
+    expect(g1.addressLine1).toBe('1 Main St');
+    expect(g1.release).toBe('2026-12-16.0');
+    expect(g1.provenance.map((x: any) => x.source)).toEqual(['Microsoft/microsoft', 'Overture/overture']);
+    expect(g1.provenance[0].licenseBasis).toBe('CDLA-Permissive-2.0');
+    // No email value of any kind leaves pre-unlock.
+    expect(JSON.stringify(byCity)).not.toContain('@realpainters.example');
+    expect(JSON.stringify(byCity)).not.toContain('solo@gmail.example');
+    const g2 = byCity.results.find((r: any) => r.id === 'g2') as any;
+    expect(g2.contactRouteKind).toBe('unknown'); // never relabeled owner
+
+    const byZip = await searchLeadBusinesses(db, store, 'ws1', { zip: '78701', limit: 10, offset: 0 }, ON);
+    expect(byZip.results.map((r: any) => r.id)).toEqual(['g5']);
+
+    const byRadius = await searchLeadBusinesses(
+      db, store, 'ws1', { trade: 'painting', city: 'Newark', state: 'NJ', radiusMi: 10, limit: 10, offset: 0 }, ON,
+    );
+    expect(byRadius.total).toBe(3);
+    expect(byRadius.results[0].distanceMi).toBeLessThan(1);
+
+    const filtered = await searchLeadBusinesses(
+      db, store, 'ws1', { trade: 'painting', city: 'Newark', hasWebsite: true, hasEmail: true, limit: 10, offset: 0 }, ON,
+    );
+    expect(filtered.total).toBe(2);
+    // No owner identification in the real load yet: honest zero.
+    const owners = await searchLeadBusinesses(
+      db, store, 'ws1', { trade: 'painting', ownerIdentified: true, limit: 10, offset: 0 }, ON,
+    );
+    expect(owners.total).toBe(0);
+    // Paging is real LIMIT/OFFSET.
+    const page2 = await searchLeadBusinesses(
+      db, store, 'ws1', { trade: 'painting', city: 'Newark', limit: 2, offset: 2 }, ON,
+    );
+    expect(page2.results).toHaveLength(1);
+    expect(page2.total).toBe(3);
+  });
+
+  it('preview + quote are masked, exact, and paid-blocked when route-less', async () => {
+    const store = await liveStore();
+    if (!store) return;
+    const db = fakeDb();
+    await expect(store.getById('g2')).rejects.toMatchObject({ code: 'LEAD_INDEX_UNAVAILABLE' });
+    const preview: any = await previewLeadBusiness(db, store, 'ws1', 'g2', ON, { normalizedName: 'solo painter' });
+    expect(preview.contactRouteKind).toBe('unknown');
+    expect(JSON.stringify(preview)).not.toContain('solo@gmail.example');
+
+    await grantCredits(db, 'ws1', 5, 'test', 'grant-quote', ON);
+    const quote = await quoteUnlock(db, store, { workspaceId: 'ws1', businessId: 'g1', kind: 'email', normalizedName: 'real painters' }, ON);
+    expect(quote).toMatchObject({ credits: 1, balance: 5, balanceAfter: 4, affordable: true, routeKind: 'generic', paidBlockedReason: null });
+    // Mobile: mainline is never a mobile route; paid path blocked ($0).
+    const mobile = await quoteUnlock(db, store, { workspaceId: 'ws1', businessId: 'g1', kind: 'mobile', normalizedName: 'real painters' }, ON);
+    expect(mobile.routeAvailable).toBe(false);
+    expect(mobile.paidBlockedReason).toBe('PAID_PROVIDERS_DISABLED');
+    // Unlocking the generic route labels it generic, never owner.
+    const unlocked = await unlockLead(
+      db, store,
+      { workspaceId: 'ws1', businessId: 'g1', kind: 'email', idempotencyKey: 'u-g1', normalizedName: 'real painters' }, ON,
+    );
+    expect(unlocked.snapshot.emailKind).toBe('generic');
+    expect(unlocked.charged).toBe(1);
+  });
+
+  it('fails closed on missing/unrecognized index files; env unset = no store', async () => {
+    expect(leadIndexStoreFromEnv({} as NodeJS.ProcessEnv)).toBeNull();
+    const missing = leadIndexStoreFromEnv({ LEAD_INDEX_SQLITE_PATH: '/tmp/does-not-exist-lead.db' } as NodeJS.ProcessEnv);
+    await expect(missing!.search({ limit: 1, offset: 0 })).rejects.toMatchObject({
+      code: 'LEAD_INDEX_UNAVAILABLE',
+    });
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lead-bad-'));
+    const bad = path.join(dir, 'bad.db');
+    fs.writeFileSync(bad, 'not sqlite');
+    await expect(new SqliteLeadIndexStore(bad).search({ limit: 1, offset: 0 })).rejects.toMatchObject({
+      code: 'LEAD_INDEX_UNAVAILABLE',
+    });
+  });
+
+  it('trade aliases + source parsing', () => {
+    expect(normalizeTrade('Fence & deck')).toBe('fence_deck');
+    expect(normalizeTrade('HVAC')).toBe('hvac');
+    expect(normalizeTrade('General contractor')).toBe('general_contractor');
+    expect(parseSources('meta/meta (CDLA-Permissive-2.0)', { release: '2026-12-16.0' })[0])
+      .toMatchObject({ source: 'meta/meta', licenseBasis: 'CDLA-Permissive-2.0', retrievedAt: '2026-12-16' });
+  });
 });

@@ -24,16 +24,21 @@ import {
   type LeadSearchParams,
 } from './types';
 
+// Exactly the trades the real index carries today — no trade is offered
+// that would always come back empty.
 const TRADES = [
   'Painting',
-  'Fence & deck',
-  'Flooring',
-  'Remodeling',
-  'Cleaning',
-  'Pressure washing',
   'Plumbing',
   'HVAC',
-  'Dentistry',
+  'Electrical',
+  'Roofing',
+  'Landscaping',
+  'Cleaning',
+  'Flooring',
+  'Fence & deck',
+  'Remodeling',
+  'General contractor',
+  'Handyman',
 ];
 
 type SearchState =
@@ -336,7 +341,7 @@ export default function LeadFinder({ client: clientProp }: { client?: LeadFinder
           {searchState.kind === 'results' && searchState.businesses.length === 0 && (
             <EmptyState
               title="No businesses found here yet"
-              description="Coverage is still growing area by area, and this search came up empty. Widen the radius or drop a filter — searching is free."
+              description="No showable businesses in the index match this search. Widen the radius or drop a filter — searching is free."
               action={
                 <>
                   <Button

@@ -61,6 +61,14 @@ export interface LeadBusinessSummary {
   /** Stream 2 search preview flags (method/verification not exposed pre-unlock). */
   hasContactRoute?: boolean;
   hasMobile?: boolean;
+  addressLine?: string | null;
+  confidence?: number | null;
+  qualityTier?: string | null;
+  release?: string | null;
+  /** owner | generic | unknown (published, owner not established) */
+  contactRouteKind?: 'owner' | 'generic' | 'unknown' | null;
+  normalizedName?: string | null;
+  provenance?: { source: string; licenseBasis: string | null; retrievedAt: string | null }[];
   unlockedEmail?: boolean;
   unlockedMobile?: boolean;
   ownerRole?: LeadOwnerRole | null;
@@ -108,6 +116,8 @@ export interface LeadBusinessPreview {
 
 export interface LeadUnlockQuote {
   quoteId: string;
+  routeKind?: 'owner' | 'generic' | 'unknown' | null;
+  paidBlockedReason?: string | null;
   businessId: string;
   fields: UnlockField[];
   credits: number;

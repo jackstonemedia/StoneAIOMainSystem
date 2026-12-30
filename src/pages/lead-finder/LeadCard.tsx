@@ -1,6 +1,6 @@
 import { Building2, Globe, MapPin, Phone } from 'lucide-react';
 import { Button, Tag } from '../../components/shared';
-import { formatDate, METHOD_LABEL, VERIFICATION_LABEL } from './labels';
+import { formatDate, METHOD_LABEL, prettify, tradeLabel, VERIFICATION_LABEL } from './labels';
 import type { LeadBusinessSummary } from './types';
 
 /**
@@ -54,10 +54,13 @@ export function LeadCard({
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        {business.trade && <Tag>{business.trade}</Tag>}
-        {business.signals.map((signal) => (
-          <Tag key={signal}>{signal}</Tag>
-        ))}
+        {business.trade && <Tag>{tradeLabel(business.trade)}</Tag>}
+        {business.signals
+          .filter((signal) => signal.toLowerCase() !== String(business.trade ?? '').toLowerCase())
+          .slice(0, 2)
+          .map((signal) => (
+            <Tag key={signal}>{prettify(signal)}</Tag>
+          ))}
         {business.ownerIdentified ? (
           <Tag tone="success">Owner identified</Tag>
         ) : (
@@ -69,7 +72,11 @@ export function LeadCard({
             {business.routeVerification ? ` · ${VERIFICATION_LABEL[business.routeVerification]}` : ''}
           </Tag>
         ) : business.hasContactRoute ? (
-          <Tag>Contact route available</Tag>
+          <Tag>
+            {business.contactRouteKind === 'owner'
+              ? 'Owner email on file'
+              : 'Business email on file'}
+          </Tag>
         ) : (
           <Tag tone="warning">No contact route found yet</Tag>
         )}
@@ -88,7 +95,11 @@ export function LeadCard({
         <p className="flex items-center gap-1 text-caption text-[var(--text-muted)]">
           <Building2 className="w-3.5 h-3.5" aria-hidden />
           {business.sourceName ? `Source: ${business.sourceName}` : 'Source not recorded'}
+          {business.release ? ` · Overture ${business.release}` : ''}
           {lastSeen ? ` · Last seen ${lastSeen}` : ''}
+          {business.confidence != null
+            ? ` · ${Math.round(business.confidence * 100)}% confidence`
+            : ''}
         </p>
       )}
     </article>

@@ -10,7 +10,7 @@ import {
   Tag,
 } from '../../components/shared';
 import type { LeadFinderClient } from './api';
-import { formatDate, KIND_LABEL, METHOD_LABEL, ROLE_LABEL, VERIFICATION_LABEL } from './labels';
+import { formatDate, KIND_LABEL, METHOD_LABEL, ROLE_LABEL, tradeLabel, VERIFICATION_LABEL } from './labels';
 import type {
   LeadBusinessPreview,
   LeadBusinessSummary,
@@ -98,7 +98,7 @@ export function LeadDetailPanel({
     setBusy(true);
     setError(null);
     try {
-      setQuote(await client.quote(summary.id, fields));
+      setQuote(await client.quote(summary.id, fields, summary.normalizedName));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not quote this unlock.');
     } finally {
@@ -111,7 +111,7 @@ export function LeadDetailPanel({
     setBusy(true);
     setError(null);
     try {
-      const result = await client.unlock(summary.id, fields, quote.quoteId);
+      const result = await client.unlock(summary.id, fields, quote.quoteId, summary.normalizedName);
       onCreditsChange(result.balanceAfter);
       const next = { ...summary, unlockId: result.unlockId };
       onBusinessChange(next);
@@ -138,7 +138,7 @@ export function LeadDetailPanel({
       // the unlock returns the existing row at zero charge.
       let unlockId = summary.unlockId;
       if (!unlockId) {
-        const replay = await client.unlock(summary.id, ['email'], 'replay');
+        const replay = await client.unlock(summary.id, ['email'], 'replay', summary.normalizedName);
         unlockId = replay.unlockId;
         onBusinessChange({ ...summary, unlockId });
         setPreview((p) => (p ? { ...p, routes: replay.routes } : p));
@@ -185,7 +185,7 @@ export function LeadDetailPanel({
     <SidePanel open title={summary.name} onClose={onClose} width={440}>
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap gap-1.5">
-          {summary.trade && <Tag>{summary.trade}</Tag>}
+          {summary.trade && <Tag>{tradeLabel(summary.trade)}</Tag>}
           {summary.suppressed && <Tag tone="danger">Suppressed — opted out</Tag>}
           {summary.savedToCrm ? <Tag tone="success">Saved to CRM</Tag> : summary.alreadyInCrm ? <Tag>Already in CRM</Tag> : null}
           {unlocked && <Tag tone="success">Unlocked</Tag>}
@@ -314,6 +314,12 @@ export function LeadDetailPanel({
                     <p className="font-medium">
                       {quote.credits} credit{quote.credits === 1 ? '' : 's'} · balance after: {quote.balanceAfter}
                     </p>
+                    {quote.routeKind && quote.routeKind !== 'owner' && (
+                      <p className="mt-0.5 text-caption text-[var(--text-muted)]">
+                        This unlocks the published business email — the owner has not been
+                        identified for this record yet.
+                      </p>
+                    )}
                     <p className="mt-0.5 text-caption text-[var(--text-muted)]">{quote.refundTerms}</p>
                     <div className="mt-2.5 flex gap-2">
                       <Button variant="primary" disabled={busy} onClick={() => setConfirmOpen(true)}>
@@ -363,6 +369,32 @@ export function LeadDetailPanel({
                 )}
               </section>
             )}
+
+            <section aria-label="Provenance" className="border-t border-[var(--border)] pt-3">
+              <h3 className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
+                Where this record came from
+              </h3>
+              {summary.provenance && summary.provenance.length > 0 ? (
+                <ul className="mt-1.5 flex flex-col gap-1 text-caption text-[var(--text-muted)]">
+                  {summary.provenance.map((src, i) => (
+                    <li key={`${src.source}-${i}`}>
+                      {src.source}
+                      {src.licenseBasis ? ` · ${src.licenseBasis}` : ''}
+                      {formatDate(src.retrievedAt) ? ` · ${formatDate(src.retrievedAt)}` : ''}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-1.5 text-caption text-[var(--text-muted)]">Source not recorded.</p>
+              )}
+              <p className="mt-1 text-caption text-[var(--text-muted)]">
+                {summary.release ? `Dataset release ${summary.release}. ` : ''}
+                {summary.confidence != null
+                  ? `Record confidence ${Math.round(summary.confidence * 100)}%. `
+                  : ''}
+                {summary.qualityTier ? `Quality tier ${summary.qualityTier}.` : ''}
+              </p>
+            </section>
 
             <section aria-label="Report or suppress" className="border-t border-[var(--border)] pt-3 flex flex-col gap-2">
               <div className="flex flex-wrap gap-2">

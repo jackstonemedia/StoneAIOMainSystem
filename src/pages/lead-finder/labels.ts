@@ -42,3 +42,22 @@ export function formatDate(iso: string | null): string | null {
   if (Number.isNaN(d.getTime())) return null;
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
+
+const TRADE_LABEL: Record<string, string> = {
+  painting: 'Painting', plumbing: 'Plumbing', hvac: 'HVAC',
+  electrical: 'Electrical', roofing: 'Roofing', landscaping: 'Landscaping',
+  cleaning: 'Cleaning', flooring: 'Flooring', fence_deck: 'Fence & deck',
+  remodeling: 'Remodeling', general_contractor: 'General contractor',
+  handyman: 'Handyman',
+};
+
+/** Index values are snake_case; display them as plain words. */
+export function tradeLabel(trade: string | null | undefined): string | null {
+  if (!trade) return null;
+  return TRADE_LABEL[trade.toLowerCase()] ?? prettify(trade);
+}
+
+export function prettify(value: string): string {
+  const words = value.replace(/_/g, ' ').trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : words;
+}

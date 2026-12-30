@@ -20,6 +20,8 @@ import {
   getCredits,
   grantCredits,
   leadDatabaseEnabled,
+  previewLeadBusiness,
+  quoteUnlock,
   saveUnlockToCrm,
   searchLeadBusinesses,
   unlockLead,
@@ -65,8 +67,48 @@ router.get('/search', requireRole('viewer'), async (req, res) => {
         lat: num(q.lat),
         lng: num(q.lng),
         radiusMi: num(q.radiusMi),
+        hasWebsite: q.hasWebsite === 'true' || undefined,
+        hasEmail: q.hasEmail === 'true' || undefined,
+        ownerIdentified: q.ownerIdentified === 'true' || undefined,
         limit,
         offset,
+      }),
+    );
+  } catch (e) {
+    handle(res, e);
+  }
+});
+
+router.get('/businesses/:id/preview', requireRole('viewer'), async (req, res) => {
+  try {
+    res.json(
+      await previewLeadBusiness(
+        db,
+        leadIndexStoreFromEnv(),
+        req.workspaceId,
+        req.params.id,
+        process.env,
+        { normalizedName: typeof req.query.name === 'string' ? req.query.name : null },
+      ),
+    );
+  } catch (e) {
+    handle(res, e);
+  }
+});
+
+// Quote charges nothing; paid route-less unlocks stay blocked ($0 rule).
+router.post('/unlocks/quote', requireRole('viewer'), async (req, res) => {
+  try {
+    const { businessId, kind, normalizedName } = req.body ?? {};
+    if (!businessId || !['email', 'mobile'].includes(kind)) {
+      return res.status(400).json({ error: 'businessId and kind (email|mobile) are required' });
+    }
+    res.json(
+      await quoteUnlock(db, leadIndexStoreFromEnv(), {
+        workspaceId: req.workspaceId,
+        businessId: String(businessId),
+        kind,
+        normalizedName: normalizedName ? String(normalizedName) : null,
       }),
     );
   } catch (e) {
@@ -102,7 +144,7 @@ router.post('/credits/grant', requireRole('admin'), async (req, res) => {
 
 router.post('/unlocks', requireRole('member'), async (req, res) => {
   try {
-    const { businessId, kind, idempotencyKey } = req.body ?? {};
+    const { businessId, kind, idempotencyKey, normalizedName } = req.body ?? {};
     if (!businessId || !['email', 'mobile'].includes(kind)) {
       return res.status(400).json({ error: 'businessId and kind (email|mobile) are required' });
     }
@@ -113,6 +155,7 @@ router.post('/unlocks', requireRole('member'), async (req, res) => {
         businessId: String(businessId),
         kind,
         idempotencyKey: String(idempotencyKey ?? ''),
+        normalizedName: normalizedName ? String(normalizedName) : null,
       }),
     );
   } catch (e) {

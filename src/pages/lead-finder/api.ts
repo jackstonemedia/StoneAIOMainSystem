@@ -1,20 +1,16 @@
 /**
  * Lead Finder API client — the only file that talks to Stream 2's API.
  *
- * Aligned 2026-12-29 to the routes Stream 2 actually landed in this
- * worktree (api/routes/lead-database.routes.ts, mount note:
- * /api/lead-database; fail-closed 410 LEAD_DATABASE_DISABLED until
- * LEAD_DATABASE_ENABLED=true). Gaps vs the blueprint, handled here so
- * the UI stays honest — see CONTRACT.md:
- * - No preview endpoint: preview is synthesized from the search row
- *   (owner name / route method / verification are withheld pre-unlock
- *   by the API, and the UI says so instead of inventing them).
- * - No quote endpoint: quote mirrors UNLOCK_CREDIT_COST (email 1,
- *   mobile 8 total) + live balance; the server charge is authoritative.
+ * Wired 2026-12-29 (step 3) to the real isolated file database via
+ * /api/lead-database (fail-closed 410 until LEAD_DATABASE_ENABLED=true;
+ * LEAD_INDEX_SQLITE_PATH points at the local 20M-row index):
+ * - Search sends trade/city/state/ZIP/radius + hasWebsite/hasEmail/
+ *   ownerIdentified; radius is centered server-side on the index's own
+ *   businesses in that city/ZIP (no geocoding service, $0).
+ * - Preview + quote are real endpoints; quote charges nothing and
+ *   route-less paid unlocks stay mocked/blocked ($0 hard rule).
  * - No report endpoint: report() throws an honest unavailable error.
- * - Search is limit/offset (cursor here = offset) and radiusMi needs
- *   lat/lng, so radius is not sent (no geocoding yet); hasWebsite /
- *   hasEmail / ownerIdentified filters apply to the returned page.
+ * - Search is limit/offset (cursor here = offset).
  * Error body: { error: message, code }.
  *
  * Uses fetch + getStoredToken instead of apiFetch/apiClient because
@@ -41,8 +37,8 @@ import {
 export interface LeadFinderClient {
   search(params: LeadSearchParams): Promise<LeadSearchResult>;
   preview(business: LeadBusinessSummary): Promise<LeadBusinessPreview>;
-  quote(businessId: string, fields: UnlockField[]): Promise<LeadUnlockQuote>;
-  unlock(businessId: string, fields: UnlockField[], quoteId: string): Promise<LeadUnlockResult>;
+  quote(businessId: string, fields: UnlockField[], normalizedName?: string | null): Promise<LeadUnlockQuote>;
+  unlock(businessId: string, fields: UnlockField[], quoteId: string, normalizedName?: string | null): Promise<LeadUnlockResult>;
   save(unlockId: string, createDeal: boolean): Promise<LeadSaveResult>;
   credits(): Promise<LeadCredits>;
   suppress(business: LeadBusinessSummary): Promise<void>;
@@ -50,8 +46,6 @@ export interface LeadFinderClient {
 }
 
 const BASE = '/api/lead-database';
-/** Mirrors UNLOCK_CREDIT_COST in lead-database.service.ts (server wins). */
-const UNLOCK_COST: Record<UnlockField, number> = { email: 1, mobile: 8 };
 const REFUND_TERMS =
   'If the unlocked contact hard-bounces or turns out to be mislabeled, the credit is refunded automatically.';
 const PAGE_SIZE = 25;
@@ -117,7 +111,7 @@ function normalizeSummary(raw: any): LeadBusinessSummary {
     ownerRole: raw?.ownerRole ?? null,
     routeMethod: null,
     routeVerification: null,
-    hasContactRoute: Boolean(raw?.hasOwnerEmail || raw?.hasGenericEmail),
+    hasContactRoute: Boolean(raw?.hasContactRoute || raw?.hasOwnerEmail || raw?.hasGenericEmail),
     hasMobile: Boolean(raw?.hasMobile),
     unlockedEmail: Boolean(raw?.unlockedEmail),
     unlockedMobile: Boolean(raw?.unlockedMobile),
@@ -129,6 +123,17 @@ function normalizeSummary(raw: any): LeadBusinessSummary {
     sourceName: provenance[0]?.source ?? null,
     lastSeenAt: raw?.lastSeenAt ?? provenance[0]?.retrievedAt ?? null,
     signals: Array.isArray(raw?.categories) ? raw.categories.map(String) : [],
+    addressLine: raw?.addressLine1 ?? null,
+    confidence: typeof raw?.confidence === 'number' ? raw.confidence : null,
+    qualityTier: raw?.qualityTier ?? null,
+    release: raw?.release ?? null,
+    contactRouteKind: raw?.contactRouteKind ?? null,
+    normalizedName: raw?.normalizedName ?? null,
+    provenance: provenance.map((x: any) => ({
+      source: String(x?.source ?? ''),
+      licenseBasis: x?.licenseBasis ?? null,
+      retrievedAt: x?.retrievedAt ?? null,
+    })),
   };
 }
 
@@ -145,7 +150,9 @@ function snapshotRoutes(snapshot: any): LeadContactRoute[] {
     : null;
   if (snapshot.email) {
     routes.push({
-      kind: snapshot.emailKind === 'generic' ? 'generic_email' : 'owner_email',
+      // Only an established owner route is labeled owner; generic and
+      // unknown-kind published emails are business email.
+      kind: snapshot.emailKind === 'owner' ? 'owner_email' : 'generic_email',
       displayValue: snapshot.email,
       unlocked: true,
       method,
@@ -175,16 +182,18 @@ export const leadFinderApi: LeadFinderClient = {
     if (params.city) qs.set('city', params.city);
     if (params.state) qs.set('state', params.state);
     if (params.zip) qs.set('zip', params.zip);
-    // radiusMi intentionally not sent: the API requires lat/lng and no
-    // geocoding exists yet (RADIUS_NEEDS_CENTER). See CONTRACT.md.
+    // Radius searches around the city/ZIP (server centers it on the
+    // index itself). Without a place there is nothing to center on.
+    if (params.radiusMi && (params.city || params.zip)) {
+      qs.set('radiusMi', String(params.radiusMi));
+    }
+    if (params.hasWebsite) qs.set('hasWebsite', 'true');
+    if (params.hasEmail) qs.set('hasEmail', 'true');
+    if (params.ownerIdentified) qs.set('ownerIdentified', 'true');
     qs.set('limit', String(PAGE_SIZE));
     qs.set('offset', params.cursor ?? '0');
     const raw: any = await request(`${BASE}/search?${qs.toString()}`);
-    let businesses = (raw?.results ?? []).map(normalizeSummary);
-    // Filters the API does not support yet — applied to this page only.
-    if (params.hasWebsite) businesses = businesses.filter((b) => b.websiteDomain);
-    if (params.hasEmail) businesses = businesses.filter((b) => b.hasContactRoute);
-    if (params.ownerIdentified) businesses = businesses.filter((b) => b.ownerIdentified);
+    const businesses = (raw?.results ?? []).map(normalizeSummary);
     const total = typeof raw?.total === 'number' ? raw.total : businesses.length;
     const offset = Number(params.cursor ?? '0') || 0;
     return {
@@ -195,70 +204,91 @@ export const leadFinderApi: LeadFinderClient = {
   },
 
   async preview(business) {
-    // No preview endpoint yet — synthesize from the search row, honestly.
+    const hint = business.normalizedName
+      ? `?name=${encodeURIComponent(business.normalizedName)}`
+      : '';
+    const raw: any = await request(
+      `${BASE}/businesses/${encodeURIComponent(business.id)}/preview${hint}`,
+    );
+    const summary = normalizeSummary(raw);
     const routes: LeadContactRoute[] = [];
-    if (business.hasContactRoute) {
+    if (summary.hasContactRoute) {
       routes.push({
-        kind: 'owner_email',
-        displayValue: business.websiteDomain ? `••••@${business.websiteDomain}` : 'Email on file',
-        unlocked: Boolean(business.unlockedEmail),
-        method: null,
-        verification: null,
-        sourceName: business.sourceName,
-        observedAt: business.lastSeenAt,
+        kind: summary.contactRouteKind === 'owner' ? 'owner_email' : 'generic_email',
+        displayValue: summary.websiteDomain
+          ? `••••@${summary.websiteDomain}`
+          : 'Business email on file',
+        unlocked: Boolean(summary.unlockedEmail),
+        method: 'published',
+        verification: 'unverified',
+        sourceName: summary.sourceName,
+        observedAt: summary.lastSeenAt,
       });
     }
     const unlockableFields: UnlockField[] = [];
-    if (business.hasContactRoute && !business.unlockedEmail) unlockableFields.push('email');
-    if (business.hasMobile && !business.unlockedMobile) unlockableFields.push('mobile');
+    if (summary.hasContactRoute && !summary.unlockedEmail) unlockableFields.push('email');
+    if (summary.hasMobile && !summary.unlockedMobile) unlockableFields.push('mobile');
     return {
-      business,
-      addressLine: null,
-      owner: business.ownerIdentified
+      business: summary,
+      addressLine:
+        [summary.addressLine, [summary.city, summary.state].filter(Boolean).join(', '), summary.zip]
+          .filter(Boolean)
+          .join(' · ') || null,
+      owner: summary.ownerIdentified
         ? {
             name: null,
-            role: business.ownerRole ?? 'owner',
+            role: summary.ownerRole ?? 'owner',
             confidence: null,
             evidenceUrl: null,
             method: null,
-            observedAt: business.lastSeenAt,
+            observedAt: summary.lastSeenAt,
           }
         : null,
       routes,
-      // Server accepts mobile unlocks when a verified mobile is on file;
-      // the field only renders when hasMobile, never as a guess.
-      mobileUnlockEnabled: Boolean(business.hasMobile),
+      mobileUnlockEnabled: Boolean(summary.hasMobile),
       unlockableFields,
     };
   },
 
-  async quote(businessId, fields) {
-    const credits = fields.includes('mobile') ? UNLOCK_COST.mobile : UNLOCK_COST.email;
-    const { balance } = await leadFinderApi.credits();
-    if (credits > balance) {
+  async quote(businessId, fields, normalizedName) {
+    const kind: UnlockField = fields.includes('mobile') ? 'mobile' : 'email';
+    const raw: any = await request(`${BASE}/unlocks/quote`, {
+      method: 'POST',
+      body: JSON.stringify({ businessId, kind, normalizedName: normalizedName ?? null }),
+    });
+    if (raw?.paidBlockedReason) {
+      throw new LeadFinderError(
+        'PROVIDER_UNAVAILABLE',
+        'No published contact route is on file for this business, and paid enrichment is turned off. Nothing was charged.',
+      );
+    }
+    if (!raw?.affordable) {
       throw new LeadFinderError(
         'INSUFFICIENT_CREDITS',
-        `Unlock needs ${credits} credits; balance is ${balance}. No charge was made.`,
+        `Unlock needs ${raw?.credits} credits; balance is ${raw?.balance}. No charge was made.`,
       );
     }
     return {
-      quoteId: `client-quote:${businessId}`,
+      quoteId: `server-quote:${businessId}:${kind}`,
       businessId,
       fields,
-      credits,
-      balanceAfter: balance - credits,
-      refundTerms: REFUND_TERMS,
+      credits: raw.credits,
+      balanceAfter: raw.balanceAfter,
+      refundTerms: raw.refundTerms ?? REFUND_TERMS,
       expiresAt: null,
+      routeKind: raw.routeKind ?? null,
+      paidBlockedReason: raw.paidBlockedReason ?? null,
     };
   },
 
-  async unlock(businessId, fields, quoteId) {
+  async unlock(businessId, fields, quoteId, normalizedName) {
     const kind: UnlockField = fields.includes('mobile') ? 'mobile' : 'email';
     const raw: any = await request(`${BASE}/unlocks`, {
       method: 'POST',
       body: JSON.stringify({
         businessId,
         kind,
+        normalizedName: normalizedName ?? null,
         idempotencyKey: `lead-unlock:${businessId}:${kind}:${quoteId}`,
       }),
     });
