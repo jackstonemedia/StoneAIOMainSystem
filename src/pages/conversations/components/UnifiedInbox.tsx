@@ -483,7 +483,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
       {/* Header strip: sidebar color, one subtle divider above (frame),
           no divider under pane headers. */}
       <div className="flex h-[var(--ds-topbar-h)] shrink-0 items-center bg-[var(--sidebar-bg)] text-[var(--sidebar-text-main)]">
-        <div className={`${mobileThread ? 'hidden md:flex' : 'flex'} w-full shrink-0 items-center gap-2 px-4 md:w-[360px]`}>
+        <div className={`${mobileThread ? 'hidden md:flex' : 'flex'} w-full shrink-0 items-center gap-2 px-4 md:w-[320px]`}>
           <span className="text-body-lg font-semibold">{VIEW_LABELS[view]}</span>
           <span className="text-caption text-[var(--sidebar-text-muted)] tabular-nums">
             {channel !== 'all' ? `${channel === 'email' ? 'Email' : 'Live chat'} · ` : ''}{total}
@@ -499,7 +499,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                 onClick={() => setMobileThread(false)}
                 icon={<ArrowLeft className="h-4 w-4" aria-hidden />}
               />
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 max-w-[220px] shrink">
                 <p className="truncate text-body font-semibold" title={thread.subject ?? thread.contactLabel}>
                   {thread.contactLabel}
                   {thread.subject ? <span className="font-normal text-[var(--sidebar-text-muted)]"> · {thread.subject}</span> : null}
@@ -510,7 +510,6 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                   {thread.assignedUserId ? ` · ${memberName(thread.assignedUserId)}` : ' · Unassigned'}
                 </p>
               </div>
-              <span className="hidden max-w-44 truncate text-body-lg font-semibold lg:block">{thread.contactLabel}</span>
               <span className="hidden items-center gap-3 text-body lg:flex" aria-hidden>
                 <span className="border-b-2 border-[var(--text-main)] pb-1 font-semibold">Conversation</span>
                 <span className="pb-1 text-[var(--sidebar-text-muted)]">Shared</span>
@@ -548,7 +547,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
           <div className="hidden w-[340px] shrink-0 items-center gap-2 px-4 xl:flex">
             <div role="tablist" aria-label="Right panel" className="flex items-center gap-1">
               {([['ai','AI Assistant'],['profile','Contact Profile']] as const).map(([id,label])=>(
-                <button key={id} role="tab" aria-selected={rightTab===id} onClick={()=>setRightTab(id)} className={`rounded-[var(--radius-control)] px-2.5 py-1.5 text-body ${rightTab===id?'bg-[var(--ds-selected)] font-semibold':'text-[var(--sidebar-text-muted)] hover:bg-[var(--surface-hover)]'}`}>{label}</button>
+                <button key={id} role="tab" aria-selected={rightTab===id} onClick={()=>setRightTab(id)} className={`border-b-2 px-1 pb-1 pt-1 text-body ${rightTab===id?'border-[var(--text-main)] font-semibold':'border-transparent text-[var(--sidebar-text-muted)] hover:text-[var(--text-main)]'}`}>{label}</button>
               ))}
             </div>
           </div>
@@ -560,7 +559,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
         {/* Thread list */}
         <nav
           aria-label="Conversations"
-          className={`${mobileThread ? 'hidden md:flex' : 'flex'} w-full shrink-0 flex-col border-r border-[var(--border)] md:w-[360px] bg-[var(--surface)]`}
+          className={`${mobileThread ? 'hidden md:flex' : 'flex'} w-full shrink-0 flex-col border-r border-[var(--border)] md:w-[320px] bg-[var(--surface)]`}
           onKeyDown={(e) => {
             if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
             const idx = threads.findIndex((t) => t.id === selected?.id);
@@ -633,8 +632,8 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectThread(t); }
                   }}
-                  className={`cursor-pointer rounded-[var(--radius-control)] px-2.5 py-2.5 transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)] ${
-                    isSelected ? 'bg-[var(--bg)] shadow-[var(--shadow-card)] ring-1 ring-[var(--ds-card-border)]' : 'hover:bg-[var(--surface-hover)]'
+                  className={`cursor-pointer rounded-[var(--radius-control)] px-2.5 py-2 transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)] ${
+                    isSelected ? 'bg-[var(--bg)] ring-1 ring-[var(--ds-card-border)]' : 'hover:bg-[var(--surface-hover)]'
                   }`}
                 >
                   <div className="flex items-start gap-2.5">
@@ -760,7 +759,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
               )}
 
               {/* Composer */}
-              <div className="shrink-0 px-4 pb-4 pt-2 md:px-6"><div className="rounded-[var(--radius-panel)] border border-[var(--ds-card-border)] bg-[var(--surface)] p-3 shadow-[var(--shadow-card)]">
+              <div className="shrink-0 px-4 pb-4 pt-2 md:px-6"><div className="rounded-lg border border-[var(--ds-card-border)] bg-[var(--surface)] px-3 py-2">
                 {dndBlocked && (
                   <p role="alert" className="mb-2 flex items-center gap-1.5 rounded-[var(--radius-control)] bg-[var(--ds-danger-bg)] px-3 py-2 text-body text-[var(--text-main)]">
                     <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden />
@@ -891,7 +890,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
         <SidePanel open={contextSheet} title={rightTab==='ai'?'AI Assistant':'Contact Profile'} onClose={() => setContextSheet(false)} width={400}>
           <div role="tablist" aria-label="Right panel" className="flex gap-1 p-3 pb-0">
             {([['ai','AI Assistant'],['profile','Contact Profile']] as const).map(([id,label])=>(
-              <button key={id} role="tab" aria-selected={rightTab===id} onClick={()=>setRightTab(id)} className={`rounded-[var(--radius-control)] px-2.5 py-1.5 text-body ${rightTab===id?'bg-[var(--ds-selected)] font-semibold text-[var(--text-main)]':'text-[var(--text-muted)]'}`}>{label}</button>
+              <button key={id} role="tab" aria-selected={rightTab===id} onClick={()=>setRightTab(id)} className={`border-b-2 px-1 pb-1 pt-1 text-body ${rightTab===id?'border-[var(--text-main)] font-semibold text-[var(--text-main)]':'border-transparent text-[var(--text-muted)]'}`}>{label}</button>
             ))}
           </div>
           {rightTab==='ai' ? (
@@ -933,24 +932,24 @@ function AiAssistantPanel({ thread, output, loading, onRun, onCreateTask }: {
       <p className="mt-2 text-body text-[var(--text-muted)]">
         Working on {thread.contactLabel} via {thread.channelLabel}. Drafts land in the composer for your exact review — nothing sends on its own.
       </p>
-      <div className="mt-4 flex flex-col gap-2">
-        <Button icon={<Sparkles className="h-4 w-4" aria-hidden />} loading={loading==='draft'} disabled={!!loading} onClick={()=>onRun('draft')}>Draft reply</Button>
-        <Button icon={<FileText className="h-4 w-4" aria-hidden />} loading={loading==='summarize'} disabled={!!loading} onClick={()=>onRun('summarize')}>Summarize conversation</Button>
-        <Button icon={<CheckSquare className="h-4 w-4" aria-hidden />} loading={loading==='action-items'} disabled={!!loading} onClick={()=>onRun('action-items')}>Find action items</Button>
+      <div className="mt-3 flex flex-col divide-y divide-[var(--border)] border-y border-[var(--border)]">
+        <Button icon={<Sparkles className="h-4 w-4" aria-hidden />} loading={loading==='draft'} disabled={!!loading} className="justify-start" onClick={()=>onRun('draft')}>Draft reply</Button>
+        <Button icon={<FileText className="h-4 w-4" aria-hidden />} loading={loading==='summarize'} disabled={!!loading} className="justify-start" onClick={()=>onRun('summarize')}>Summarize conversation</Button>
+        <Button icon={<CheckSquare className="h-4 w-4" aria-hidden />} loading={loading==='action-items'} disabled={!!loading} className="justify-start" onClick={()=>onRun('action-items')}>Find action items</Button>
       </div>
       {output ? (
-        <div className="mt-4 rounded-[var(--radius-panel)] bg-[var(--bg)] p-3 shadow-[var(--shadow-card)]">
+        <div className="mt-4 border-t border-[var(--border)] pt-3">
           <p className="text-body font-semibold text-[var(--text-main)]">{output.title}</p>
-          <p className="mt-1 whitespace-pre-wrap text-body-lg leading-5 text-[var(--text-main)]">{output.content}</p>
+          <p className="mt-1 whitespace-pre-wrap text-body leading-5 text-[var(--text-main)]">{output.content}</p>
           {output.title==='Action items' && <Button className="mt-2" onClick={onCreateTask}>Create task</Button>}
         </div>
       ) : (
-        <p className="mt-4 rounded-[var(--radius-panel)] bg-[var(--bg)] p-3 text-body text-[var(--text-muted)]">
+        <p className="mt-4 border-t border-[var(--border)] pt-3 text-body text-[var(--text-muted)]">
           Ask for a summary or action items and the result shows here, beside the conversation.
         </p>
       )}
       <div className="mt-auto pt-4">
-        <div className="rounded-[var(--radius-panel)] border border-[var(--ds-card-border)] bg-[var(--bg)] p-3 shadow-[var(--shadow-card)]">
+        <div className="rounded-lg border border-[var(--ds-card-border)] bg-[var(--bg)] px-3 py-2.5">
           <p className="text-body text-[var(--text-muted)]">Message AI Assistant</p>
           <p className="mt-1 text-caption text-[var(--text-muted)]">Use Draft, Summarize, or Action items above. Free-form chat stays in the AI Agent page.</p>
         </div>
@@ -1001,7 +1000,7 @@ function MessageStream({
               <span className="w-8 shrink-0">
                 {!grouped && !outbound && <InitialsDisc label={customerLabel} size={32} />}
               </span>
-              <div className={`min-w-0 max-w-[72%] rounded-[var(--radius-panel)] px-3.5 py-2.5 shadow-[var(--shadow-card)] ${m.private ? 'bg-[var(--ds-warning-bg)]' : outbound ? 'bg-[var(--ds-selected)]' : 'bg-[var(--surface)]'}`}>
+              <div className={`min-w-0 max-w-[64%] rounded-md px-3 py-2 ${m.private ? 'bg-[var(--ds-warning-bg)]' : outbound ? 'bg-[var(--ds-selected)]' : 'bg-[var(--surface)]'}`}>
                 {!grouped && (
                   <p className="flex flex-wrap items-baseline gap-x-2">
                     <span className="text-body font-semibold text-[var(--text-main)]">{senderName}</span>
@@ -1039,7 +1038,7 @@ function MessageBody({ body }: { body: string }) {
   const quoted = quoteAt > 0 ? lines.slice(quoteAt).join('\n') : null;
   return (
     <>
-      <p className="whitespace-pre-wrap break-words text-body-lg text-[var(--text-main)]">{main}</p>
+      <p className="whitespace-pre-wrap break-words text-body leading-5 text-[var(--text-main)]">{main}</p>
       {quoted && (
         <>
           <Button className="mt-1" aria-expanded={showQuoted} onClick={() => setShowQuoted((v) => !v)}>
