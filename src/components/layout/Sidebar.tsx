@@ -8,7 +8,7 @@ import {
   LogOut, ChevronsUpDown, List, PanelLeftClose, PanelLeftOpen,
   Building2, Briefcase, AlignEndVertical, ListFilter, Mail, MessageSquareText,
   AppWindow, Share2, CheckSquare, LayoutList, Sparkles, Megaphone,
-  Shield, History, Package, Bot, Receipt, Network, Lock, PaintBucket, Key, Link2, Table2, GitMerge, Play, Target, MailOpen, CreditCard, Check, Plus, Copy, LifeBuoy
+  Shield, History, Package, Bot, Receipt, Network, Lock, PaintBucket, Key, Link2, Table2, GitMerge, Play, Target, MailOpen, CreditCard, Check, Plus, Copy, LifeBuoy, Search
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../../lib/apiClient';
@@ -360,7 +360,33 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
           </button>
         </div>
 
-
+        {/* Search opens the command palette (Cmd/Ctrl+K). Restored
+            exactly as in the preview before the shell-fix adjustment
+            removed it (Jack, 2026-12-30). Icon-only when collapsed. */}
+        {collapsed ? (
+          <div className="px-2 pt-2 pb-1 shrink-0 flex justify-center">
+            <button
+              onClick={() => { setMobileOpen?.(false); document.dispatchEvent(new CustomEvent('open-command-palette')); }}
+              className="flex w-8 h-8 items-center justify-center rounded-[var(--radius-row)] bg-[var(--ds-panel)] border border-[var(--ds-border)] text-[var(--ds-text-muted)] hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)] transition-colors duration-100"
+              aria-label="Search (Command K)"
+              title="Search (⌘K)"
+            >
+              <Search className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+            </button>
+          </div>
+        ) : (
+          <div className="px-2 pt-2 pb-1 shrink-0">
+            <button
+              onClick={() => { setMobileOpen?.(false); document.dispatchEvent(new CustomEvent('open-command-palette')); }}
+              className="flex w-full items-center gap-2.5 h-[var(--ds-row-h)] px-2.5 rounded-[var(--radius-row)] bg-[var(--ds-panel)] border border-[var(--ds-border)] text-body-lg text-[var(--ds-text-muted)] hover:bg-[var(--ds-hover)] transition-colors duration-100"
+              aria-label="Search (Command K)"
+            >
+              <Search className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+              <span className="flex-1 text-left">Search</span>
+              <span aria-hidden className="text-caption text-[var(--ds-text-muted)]">⌘K</span>
+            </button>
+          </div>
+        )}
 
         {/* ── Scrollable Nav Body ── */}
         <nav className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col">
