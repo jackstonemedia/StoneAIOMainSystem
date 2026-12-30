@@ -71,12 +71,12 @@
 /* Control height: 32px desktop, at least 40px on phones (Step 2.2). */
 :root {
   --ds-control-h: 32px;
-  /* Stone shell geometry (original, Jack 2026-12-30 fix): 200px sidebar
-     collapsing to 60px, 52px top bar seamless with the sidebar header.
-     Only the colors changed to Macro neutrals. Interior Macro pages keep
-     32px rows / 36px large rows. */
-  --ds-topbar-h: 52px;
-  --ds-header-h: 52px;
+  /* Stone sidebar structure/search (Jack 2026-12-30): 200px sidebar
+     collapsing to 60px, darker than page sidebars. Top bar is Macro
+     exact: 50px header on the app background (--topbar-bg), hairline
+     border, NOT the Stone sidebar-color strip. */
+  --ds-topbar-h: 50px;
+  --ds-header-h: 50px;
   --ds-row-h: 32px;
   --ds-row-h-lg: 36px;
   /* Motion: hover 100ms background-only, menus fade+scale 120ms,
@@ -118,14 +118,15 @@
 @layer base {
 
   /* Phase 1 shell (Macro-standard measured spec, Stone identity/copy):
-     rail #0E0E0E, app/sidebar #121212, panel/composer #171717,
+     main sidebar/topbar #0E0E0E (darker than page sidebars, Jack
+     2026-12-30), app/page-sidebar #121212, panel/composer #171717,
      raised #1B1B1B, selected #1F1F1F, borders #262626, text #FFFFFF,
      secondary #C7C7C7, muted #818181. White primary actions, black text.
      One Stone accent, used ONLY for focus, active indicator, unread.
      Legacy vars (--bg/--surface/...) map onto the canonical --ds-*
      tokens so every existing page inherits the shell palette. */
   :root, .theme-graphite-dark {
-    --ds-rail: #0E0E0E; --ds-app: #121212; --ds-sidebar: #121212;
+    --ds-rail: #0E0E0E; --ds-app: #121212; --ds-sidebar: #0E0E0E;
     --ds-panel: #171717; --ds-composer: #171717; --ds-card: #171717;
     --ds-raised: #1B1B1B; --ds-selected: #1F1F1F; --ds-hover: #1B1B1B;
     --ds-border: #262626; --ds-border-subtle: rgba(255,255,255,0.08);
@@ -140,7 +141,7 @@
     --accent-green:#22C55E; --accent-amber:#F59E0B; --accent-purple:#8B5CF6; --accent-light-purple:#A78BFA;
     --accent-teal:#14B8A6; --accent-red:#EF4444; --accent-blue:#6B9DFF; --accent-orange:#F97316;
     --glow-color: rgba(255,255,255,0.08); --glow-color-strong: rgba(255,255,255,0.16);
-    --sidebar-bg: var(--ds-sidebar); --sidebar-border: var(--ds-border); --sidebar-active: var(--ds-selected);
+    --sidebar-bg: var(--ds-sidebar); --topbar-bg: var(--ds-app); --sidebar-border: var(--ds-border); --sidebar-active: var(--ds-selected);
     --sidebar-active-text: #FFFFFF; --sidebar-text-main: #FFFFFF; --sidebar-text-muted: #C7C7C7;
     --btn-bg: #FFFFFF; --btn-hover: #E8E8E8; --btn-border: transparent; --btn-text: #000000;
     --ds-on-primary: #000000; --ds-danger: #EF4444; --ds-danger-bg: rgba(239,68,68,0.12);
@@ -161,7 +162,7 @@
   /* Inbox Dark keeps its name/setting; values now follow the same
      Phase 1 dark spec (one dark shell, no second palette). */
   .theme-inbox-dark {
-    --ds-rail: #0E0E0E; --ds-app: #121212; --ds-sidebar: #121212;
+    --ds-rail: #0E0E0E; --ds-app: #121212; --ds-sidebar: #0E0E0E;
     --ds-panel: #171717; --ds-composer: #171717; --ds-card: #171717;
     --ds-raised: #1B1B1B; --ds-selected: #1F1F1F; --ds-hover: #1B1B1B;
     --ds-border: #262626; --ds-border-subtle: rgba(255,255,255,0.08);
@@ -176,7 +177,7 @@
     --accent-green:#22C55E; --accent-amber:#F59E0B; --accent-purple:#8B5CF6; --accent-light-purple:#A78BFA;
     --accent-teal:#14B8A6; --accent-red:#EF4444; --accent-blue:#6B9DFF; --accent-orange:#F97316;
     --glow-color: rgba(255,255,255,0.08); --glow-color-strong: rgba(255,255,255,0.16);
-    --sidebar-bg: var(--ds-sidebar); --sidebar-border: var(--ds-border); --sidebar-active: var(--ds-selected);
+    --sidebar-bg: var(--ds-sidebar); --topbar-bg: var(--ds-app); --sidebar-border: var(--ds-border); --sidebar-active: var(--ds-selected);
     --sidebar-active-text: #FFFFFF; --sidebar-text-main: #FFFFFF; --sidebar-text-muted: #C7C7C7;
     --btn-bg: #FFFFFF; --btn-hover: #E8E8E8; --btn-border: transparent; --btn-text: #000000;
     --ds-on-primary: #000000; --ds-danger: #EF4444; --ds-danger-bg: rgba(239,68,68,0.14);
@@ -198,7 +199,7 @@
      selected #EEEEEE, text #0D0D0D. Primary action inverts (near-black
      bg, white text) so it stays the strongest surface. */
   .theme-graphite-light {
-    --ds-rail: #F5F5F5; --ds-app: #FCFCFC; --ds-sidebar: #FCFCFC;
+    --ds-rail: #F5F5F5; --ds-app: #FCFCFC; --ds-sidebar: #F5F5F5;
     --ds-panel: #F5F5F5; --ds-composer: #F5F5F5; --ds-card: #FFFFFF;
     --ds-raised: #F5F5F5; --ds-selected: #EEEEEE; --ds-hover: #F5F5F5;
     --ds-border: #E5E5E5; --ds-border-subtle: rgba(13,13,13,0.08);
@@ -213,7 +214,7 @@
     --accent-green:#15803D; --accent-amber:#B45309; --accent-purple:#7C3AED; --accent-light-purple:#8B5CF6;
     --accent-teal:#0D9488; --accent-red:#DC2626; --accent-blue:#2563EB; --accent-orange:#C2410C;
     --glow-color: rgba(13,13,13,0.06); --glow-color-strong: rgba(13,13,13,0.12);
-    --sidebar-bg: var(--ds-sidebar); --sidebar-border: var(--ds-border); --sidebar-active: var(--ds-selected);
+    --sidebar-bg: var(--ds-sidebar); --topbar-bg: var(--ds-app); --sidebar-border: var(--ds-border); --sidebar-active: var(--ds-selected);
     --sidebar-active-text: #0D0D0D; --sidebar-text-main: #0D0D0D; --sidebar-text-muted: #404040;
     --btn-bg: #0D0D0D; --btn-hover: #262626; --btn-border: transparent; --btn-text: #FFFFFF;
     --ds-on-primary: #FFFFFF; --ds-danger: #DC2626; --ds-danger-bg: rgba(220,38,38,0.08);

@@ -130,9 +130,9 @@ describe('PageFrame', () => {
     expect(screen.getByRole('tab', { name: 'Overview' })).toBeTruthy();
     expect(screen.getByText(/12 contacts/)).toBeTruthy();
     expect(screen.getByText(/\$4,200 pipeline/)).toBeTruthy();
-    // Frame standard: top bar = sidebar color, backdrop unchanged (--bg),
-    // subtle divider line under the top bar (Jack correction 6).
-    const topbar = document.querySelector('.bg-\\[var\\(--sidebar-bg\\)\\]');
+    // Frame standard (Jack 2026-12-30): Macro top bar = app background
+    // (--topbar-bg), hairline divider under it; sidebar stays darker.
+    const topbar = document.querySelector('.bg-\\[var\\(--topbar-bg\\)\\]');
     expect(topbar).toBeTruthy();
     expect(topbar?.className).toContain('border-b');
     expect(topbar?.className).toContain('border-[var(--border)]');

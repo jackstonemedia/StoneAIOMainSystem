@@ -1574,7 +1574,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
         ) : (
           <>
             {/* Main header: title, segmented triage / inline search, actions */}
-            <div className="flex h-[var(--ds-topbar-h)] shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--sidebar-bg)] px-3 sm:px-4">
+            <div className="flex h-[var(--ds-topbar-h)] shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--topbar-bg)] px-3 sm:px-4">
               <Button className="mi-icon-btn md:hidden" iconOnly aria-label="Open folders"
                 onClick={() => setFoldersOpen(true)}
                 icon={<Inbox className="h-4 w-4" aria-hidden />} />

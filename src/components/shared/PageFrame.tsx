@@ -23,8 +23,9 @@ import { AssistantLauncher, type AssistantLauncherProps } from '../assistant/Ass
  * the robot by itself (correction 5) — no visible text,
  * aria-label/tooltip "Ask Stone AI", opens the AssistantPanel with the
  * page's surface/context — no page title beside it; the count stays
- * for context. Frame colors (Jack 2026-12-23): the top bar is exactly
- * the sidebar color (--sidebar-bg), and the table column-header strip
+ * for context. Frame colors (Jack 2026-12-30, Macro top bar): the top
+ * bar is the app background (--topbar-bg), 50px, hairline border — not
+ * the darker Stone sidebar color; the table column-header strip
  * directly underneath it is the same color, separated by one subtle
  * divider line (border-b, theme --border) so they do not read as one
  * giant bar (Jack correction 6); the content backdrop/rows are
@@ -104,7 +105,7 @@ export function PageFrame({
 
   return (
     <div ref={rootRef} className="flex flex-col h-full w-full min-h-0 bg-[var(--bg)]">
-      <div className="h-[var(--ds-topbar-h)] shrink-0 flex items-center gap-2 px-3 sm:px-4 bg-[var(--sidebar-bg)] border-b border-[var(--border)] relative z-20">
+      <div className="h-[var(--ds-topbar-h)] shrink-0 flex items-center gap-2 px-3 sm:px-4 bg-[var(--topbar-bg)] border-b border-[var(--border)] relative z-20">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {assistant && <AssistantLauncher {...assistant} variant="frame" />}
           {showTabs ? (
