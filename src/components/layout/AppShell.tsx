@@ -10,13 +10,15 @@ import BetaAccessBanner from './BetaAccessBanner';
 import CommandPalette from '../ui/CommandPalette';
 import NotificationPanel from '../ui/NotificationPanel';
 
-import { ToastProvider } from '../ui/Toast';
+import { ContentSkeleton } from '../shared/feedback';
 import TwoFactorGate from '../auth/TwoFactorGate';
 import { apiFetch } from '../../lib/apiClient';
 import { getSelectedWorkspaceId } from '../../lib/workspaceSelection';
 
 function ContentFallback() {
-  return <div className="flex-1 h-full w-full" style={{ background: 'var(--bg)' }} />;
+  // Never blank: the shell (sidebar + top bar) is already painted, so the
+  // content area shows its skeleton while the lazy page chunk loads.
+  return <ContentSkeleton />;
 }
 
 export default function AppShell() {
@@ -64,7 +66,6 @@ export default function AppShell() {
   }, []);
 
   const content = (
-    <ToastProvider>
       <ThemeProvider>
           <div
             className="flex h-screen overflow-hidden relative"
@@ -145,7 +146,6 @@ export default function AppShell() {
         <CommandPalette isOpen={commandPaletteOpen} onClose={() => setCommandPaletteOpen(false)} />
         <NotificationPanel isOpen={notificationPanelOpen} onClose={() => setNotificationPanelOpen(false)} />
       </ThemeProvider>
-    </ToastProvider>
   );
 
   if (isDevBypass) return content;

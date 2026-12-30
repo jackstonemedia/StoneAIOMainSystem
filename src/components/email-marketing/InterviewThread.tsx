@@ -9,6 +9,7 @@
  */
 
 import React, { useEffect, useRef } from 'react';
+import { scrollBehavior } from '../../lib/reducedMotion';
 import type { ChatMessageState } from '../../lib/createWithAiApi';
 
 export default function InterviewThread({
@@ -21,7 +22,7 @@ export default function InterviewThread({
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView?.({ behavior: scrollBehavior() });
   }, [messages.length, sending]);
 
   return (

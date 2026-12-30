@@ -140,7 +140,7 @@
     --sidebar-bg:           #16191D;
     --sidebar-border:       transparent;
     --sidebar-active:       #28364D;
-    --sidebar-active-text:  #4F7FAA;
+    --sidebar-active-text:  #FFFFFF; /* was #4F7FAA on #28364D = 2.87:1; white = 12.17:1 (WCAG AA) */
     --sidebar-text-main:    #FFFFFF;
     --sidebar-text-muted:   #CBD5E1;
 
@@ -198,7 +198,9 @@
 
   * {
     box-sizing: border-box;
-    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.15s ease;
+    /* No global transition: components opt into their own scoped
+       transition-colors where motion helps. A universal color
+       transition made every hover/theme switch animate the whole tree. */
   }
 
   html, body {
@@ -214,17 +216,6 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     letter-spacing: -0.01em;
-  }
-
-  /* Fine dot-grid texture on the page bg */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    background-image: radial-gradient(var(--border-subtle) 1px, transparent 1px);
-    background-size: 28px 28px;
-    pointer-events: none;
-    z-index: 0;
   }
 
   #root {
@@ -425,7 +416,9 @@
     transform: translateY(-50%);
     width: 2px;
     height: 60%;
-    background: var(--primary);
+    /* Active text token, not --primary: in Inbox Dark --primary equals
+       --sidebar-active, so the bar was invisible there. */
+    background: var(--sidebar-active-text);
     border-radius: 0 2px 2px 0;
   }
 
@@ -623,6 +616,12 @@
     to   { opacity: 1; transform: translateY(0)    scale(1);    }
   }
 
+  @keyframes toast-progress {
+    from { transform: scaleX(1); }
+    to   { transform: scaleX(0); }
+  }
+  .toast-progress { animation: toast-progress linear forwards; }
+
   @keyframes spin-slow {
     to { transform: rotate(360deg); }
   }
@@ -757,3 +756,23 @@
   /* Graphite Silver Dark: silver primary takes dark text (palette accentText) */
   .theme-graphite-dark .bg-primary, .theme-graphite-dark .bg-primary * { color: #191B1F !important; }
   .theme-graphite-dark .btn-secondary { --btn-text: #191B1F; }
+
+/* ── Reduced motion ──────────────────────────────────────────────────────
+   Honor prefers-reduced-motion globally: entrance/stagger/shimmer/hover
+   motion collapses to instant, staggered children are simply visible,
+   skeletons hold still. The loading spinner keeps turning — it is a
+   functional progress indicator paired with a text label, not decoration.
+   JS smooth-scrolls check the same preference via
+   src/lib/reducedMotion.ts (scrollBehavior()). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .animate-spin { animation-duration: 1s !important; animation-iteration-count: infinite !important; }
+  .skeleton { animation: none !important; }
+  .stagger-children > * { opacity: 1 !important; animation: none !important; }
+  .glass-card-hover:hover, .card-hover-lift:hover, .btn-danger:hover { transform: none !important; }
+}

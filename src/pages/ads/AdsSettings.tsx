@@ -4,8 +4,10 @@ import { Bell, BellOff, Wand2 } from 'lucide-react';
 import { useAdAccounts, useInitAdOAuth, useDisconnectAdAccount, useCompleteAdOAuth } from '../../hooks/useAdAccounts';
 import { useAdSettings, useUpdateAdSettings } from '../../hooks/useAdSettings';
 import AdAccountCard from '../../components/ads/AdAccountCard';
+import { useToast } from '../../components/shared/feedback';
 
 export default function AdsSettings() {
+  const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const { data: accounts = [], isLoading: isLoadingAccounts } = useAdAccounts();
   const { data: settings, isLoading: isLoadingSettings } = useAdSettings();
@@ -33,7 +35,7 @@ export default function AdsSettings() {
   useEffect(() => {
     const error = searchParams.get('oauth_error');
     if (error) {
-      alert(`OAuth Error: ${error}`);
+      toast('error', 'OAuth error', error);
       setSearchParams({});
     }
     const step = searchParams.get('oauth_step');
@@ -52,7 +54,7 @@ export default function AdsSettings() {
       }
       setSearchParams({});
     }
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams, toast]);
 
   const handleSaveSettings = (updates: any) => {
     updateSettings(updates);

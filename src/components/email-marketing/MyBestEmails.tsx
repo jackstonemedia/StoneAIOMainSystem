@@ -18,6 +18,7 @@ import {
 } from '../../lib/createWithAiApi';
 import { extractApiError } from '../../lib/apiClient';
 import { useToast } from '../ui/Toast';
+import { useDialog } from '../shared/feedback';
 
 function summaryLines(summary: Record<string, unknown> | null): Array<[string, string]> {
   if (!summary) return [];
@@ -44,6 +45,7 @@ export default function MyBestEmails({
 }) {
   const copy = createWithAiCopy.profile.samples;
   const { toast } = useToast();
+  const dialog = useDialog();
   const [showAdd, setShowAdd] = useState(false);
   const [addMode, setAddMode] = useState<'paste' | 'upload'>('paste');
   const [title, setTitle] = useState('');
@@ -79,12 +81,13 @@ export default function MyBestEmails({
     }
   };
 
-  const act = async (fn: () => Promise<unknown>, okMsg: string) => {
+  const act = async (fn: () => Promise<unknown>, okMsg: string, undo?: () => Promise<unknown>) => {
     setBusy(true);
     setError('');
     try {
       await fn();
-      toast('success', okMsg);
+      // Reversible actions carry an Undo toast action (pauses on hover).
+      toast('success', okMsg, undo ? { action: { label: 'Undo', onClick: () => act(undo, 'Undone') } } : undefined);
       onRefresh();
     } catch (err) {
       setError(extractApiError(err));
@@ -244,9 +247,20 @@ export default function MyBestEmails({
                     <Button
                       type="button"
                       disabled={busy}
-                      onClick={() => {
-                        const next = window.prompt('New title', s.title);
-                        if (next !== null) act(() => updateSample(s.id, { title: next }), 'Sample updated');
+                      onClick={async () => {
+                        const next = await dialog.prompt({
+                          title: 'Rename sample',
+                          label: 'New title',
+                          initialValue: s.title,
+                          confirmLabel: 'Rename',
+                        });
+                        if (next !== null && next !== s.title) {
+                          act(
+                            () => updateSample(s.id, { title: next }),
+                            'Sample renamed',
+                            () => updateSample(s.id, { title: s.title }),
+                          );
+                        }
                       }}
                       className="btn-secondary text-xs"
                     >
@@ -255,8 +269,14 @@ export default function MyBestEmails({
                     <Button
                       type="button"
                       disabled={busy}
-                      onClick={() => {
-                        if (window.confirm(copy.deleteConfirm)) act(() => deleteSample(s.id), 'Sample deleted');
+                      onClick={async () => {
+                        const confirmed = await dialog.confirm({
+                          title: 'Delete sample?',
+                          body: copy.deleteConfirm,
+                          confirmLabel: 'Delete',
+                          danger: true,
+                        });
+                        if (confirmed) act(() => deleteSample(s.id), 'Sample deleted');
                       }}
                       className="btn-secondary text-xs"
                     >

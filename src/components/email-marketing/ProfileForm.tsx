@@ -8,6 +8,7 @@
  */
 
 import React, { useState } from 'react';
+import { scrollBehavior } from '../../lib/reducedMotion';
 import { Button } from '../shared/Button';
 import { Globe, Check } from 'lucide-react';
 import { createWithAiCopy } from '../../lib/createWithAiCopy';
@@ -160,7 +161,7 @@ export default function ProfileForm({
     setLocalErrors(errs);
     if (Object.keys(errs).length === 0) {
       setScreen((s) => Math.min(3, s + 1));
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: scrollBehavior() });
     }
   };
 

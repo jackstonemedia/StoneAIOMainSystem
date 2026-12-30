@@ -9,6 +9,7 @@ import { useAdCampaign, usePauseCampaign, useResumeCampaign, useDeleteCampaign, 
 import { useCampaignMetrics } from '../../hooks/useAdMetrics';
 import { useAdLeads, useRetryLeadSync, useBulkRetryLeadSync } from '../../hooks/useAdLeads';
 import { formatCurrency } from '../../lib/utils';
+import { useDialog } from '../../components/shared/feedback';
 import type { AdCampaignStatus } from '../../types/ads';
 
 
@@ -291,6 +292,7 @@ function LeadsTab({ campaignId }: { campaignId: string }) {
 
 function SettingsTab({ campaign }: { campaign: any }) {
   const navigate = useNavigate();
+  const dialog = useDialog();
   const { mutate: updateCampaignMut, isPending: isUpdating } = useUpdateCampaign();
   const { mutate: removeCampaignMut, isPending: isDeleting } = useDeleteCampaign();
 
@@ -332,8 +334,14 @@ function SettingsTab({ campaign }: { campaign: any }) {
     );
   };
 
-  const handleDelete = () => {
-    if (window.confirm(`Are you sure you want to permanently delete "${campaign.name}"? Active campaigns will be paused on the ad platform first.`)) {
+  const handleDelete = async () => {
+    const confirmed = await dialog.confirm({
+      title: `Permanently delete "${campaign.name}"?`,
+      body: 'Active campaigns will be paused on the ad platform first. This cannot be undone.',
+      confirmLabel: 'Delete campaign',
+      danger: true,
+    });
+    if (confirmed) {
       removeCampaignMut(campaign.id, {
         onSuccess: () => {
           navigate('/ads/campaigns');
@@ -452,6 +460,7 @@ const TABS = [
 export default function CampaignDetail() {
   const { id }     = useParams<{ id: string }>();
   const navigate   = useNavigate();
+  const dialog = useDialog();
   const [tab, setTab] = useState('overview');
 
   const { data: rawCampaign, isLoading } = useAdCampaign(id || '');
@@ -582,8 +591,14 @@ export default function CampaignDetail() {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  if (window.confirm('Delete this campaign? This can\'t be undone.')) {
+                onClick={async () => {
+                  const confirmed = await dialog.confirm({
+                    title: 'Delete this campaign?',
+                    body: "This can't be undone.",
+                    confirmLabel: 'Delete campaign',
+                    danger: true,
+                  });
+                  if (confirmed) {
                     remove(campaign.id, {
                       onSuccess: () => navigate('/ads/campaigns'),
                     });

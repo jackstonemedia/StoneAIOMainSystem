@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Tag, Edit2, Trash2, Check, X, Plus } from 'lucide-react';
 import { useToast } from '../../components/ui/Toast';
+import { useDialog } from '../../components/shared/feedback';
 import { apiFetch } from '../../lib/apiClient';
 
 export function TagsSettings() {
   const qc = useQueryClient();
   const { toast } = useToast();
+  const dialog = useDialog();
 
   const { data: tags = [], isLoading } = useQuery<any[]>({
     queryKey: ['crm_tags'],
@@ -159,7 +161,7 @@ export function TagsSettings() {
                           <Edit2 className="w-4 h-4" />
                         </button>
                         <button 
-                          onClick={() => { if (confirm('Delete this tag from all contacts?')) deleteTag.mutate(tag.id); }}
+                          onClick={async () => { const confirmed = await dialog.confirm({ title: 'Delete this tag from all contacts?', body: 'The tag is removed from every contact that has it.', confirmLabel: 'Delete tag', danger: true }); if (confirmed) deleteTag.mutate(tag.id); }}
                           className="p-1.5 text-text-muted hover:text-accent-red transition-colors rounded hover:bg-surface-hover"
                         >
                           <Trash2 className="w-4 h-4" />

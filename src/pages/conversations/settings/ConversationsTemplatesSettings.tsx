@@ -4,6 +4,7 @@ import { conversationsApi } from '../../../lib/api/conversations';
 import { Plus, Trash2, Loader2, Pencil, MessageSquare } from 'lucide-react';
 import type { ConversationTemplate } from '../../../types/conversation';
 import { useToast } from '../../../components/ui/Toast';
+import { useDialog } from '../../../components/shared/feedback';
 
 const CHANNELS: { value: 'email' | 'sms' | 'both'; label: string }[] = [
   { value: 'email', label: 'Email' },
@@ -107,6 +108,7 @@ function TemplateForm({
 export default function ConversationsTemplatesSettings() {
   const qc = useQueryClient();
   const { toast } = useToast();
+  const dialog = useDialog();
   const onError = (fallback: string) => (err: { response?: { data?: { error?: string } }; message?: string }) =>
     toast('error', err?.response?.data?.error || err?.message || fallback);
   const [showCreate, setShowCreate] = useState(false);
@@ -220,7 +222,7 @@ export default function ConversationsTemplatesSettings() {
                   <button onClick={() => setEditId(t.id)} className="p-1.5 text-text-muted hover:text-text-main rounded-lg transition-colors">
                     <Pencil className="w-4 h-4" />
                   </button>
-                  <button onClick={() => { if (confirm(`Delete "${t.name}"?`)) del.mutate(t.id); }} className="p-1.5 text-text-muted hover:text-red rounded-lg transition-colors">
+                  <button onClick={async () => { const confirmed = await dialog.confirm({ title: `Delete "${t.name}"?`, body: 'This template is removed permanently.', confirmLabel: 'Delete template', danger: true }); if (confirmed) del.mutate(t.id); }} className="p-1.5 text-text-muted hover:text-red rounded-lg transition-colors">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>

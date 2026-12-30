@@ -7,6 +7,7 @@
  * submit handling. Pass `onSubmit` for the live public form.
  */
 import { useState } from 'react';
+import { scrollBehavior } from '../../lib/reducedMotion';
 import type { PageSection } from '../../types';
 import { hasFormSection } from '../../lib/landingPageSections';
 import { Button, TextAreaField, TextField } from '../shared';
@@ -30,7 +31,7 @@ function str(config: Record<string, unknown>, key: string): string {
 }
 
 function scrollToForm() {
-  document.getElementById('lp-form')?.scrollIntoView({ behavior: 'smooth' });
+  document.getElementById('lp-form')?.scrollIntoView({ behavior: scrollBehavior() });
 }
 
 function SectionForm({

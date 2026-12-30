@@ -4,13 +4,15 @@
  */
 
 import React, { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { ClerkProvider, Show, RedirectToSignIn } from '@clerk/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { AuthTokenProvider } from './lib/AuthTokenProvider';
 import { CLERK_PUBLISHABLE_KEY, IS_DEV_AUTH_BYPASS, CLERK_AUTH_STATE } from './lib/clerkConfig';
 import { FEATURES } from './config/features';
+import { RouteTitles } from './lib/routeTitles';
+import { DialogProvider, ShellSkeleton, ToastProvider } from './components/shared/feedback';
 
 // Layout (keep eager — needed immediately on every route)
 import AppShell from './components/layout/AppShell';
@@ -156,11 +158,28 @@ function RedirectOpportunityDetail() {
   return <Navigate to={`/crm/opportunities/${id}`} replace />;
 }
 
+const APP_PATH_PREFIXES = [
+  '/dashboard', '/assistant', '/sdr', '/automations', '/workflows',
+  '/business', '/calendar', '/crm', '/sales', '/opportunities',
+  '/settings', '/billing', '/leads', '/email-marketing',
+  '/conversations', '/inbox', '/ads',
+];
+
+/** Top-level Suspense fallback: shell skeleton, never a blank page. */
+function RouteFallback() {
+  const { pathname } = useLocation();
+  const isApp = APP_PATH_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+  return <ShellSkeleton variant={isApp ? 'shell' : 'public'} />;
+}
+
 function AppRoutes({ withAuth = false }: { withAuth?: boolean }) {
   return (
     <ThemeProvider>
+    <ToastProvider>
+    <DialogProvider>
     <ErrorBoundary>
-      <Suspense fallback={null}>
+      <RouteTitles />
+      <Suspense fallback={<RouteFallback />}>
         <Routes>
           {/* ── Public ─────────────────────────────────────────────────────── */}
           <Route path="/"           element={<Landing />} />
@@ -395,6 +414,8 @@ function AppRoutes({ withAuth = false }: { withAuth?: boolean }) {
         </Routes>
       </Suspense>
     </ErrorBoundary>
+    </DialogProvider>
+    </ToastProvider>
     </ThemeProvider>
   );
 }

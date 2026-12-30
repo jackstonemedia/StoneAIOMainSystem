@@ -4,11 +4,43 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Stone AIO — the business platform for service companies: capture leads, follow up by email, book more work, with an AI agent that asks before anything risky." />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="theme-color" content="#191B1F" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/favicon.svg" />
     <title>Stone AIO — AI Agent Platform</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Pre-React shell skeleton: painted from HTML alone so first paint
+           is never blank; React replaces it on mount. Colors mirror the
+           pre-JS default theme (Graphite Silver Dark, :root in index.css). -->
+      <div role="status" aria-busy="true" aria-label="Loading Stone AIO…" style="height:100vh;display:flex;overflow:hidden;background:#191B1F;font-family:system-ui,sans-serif">
+        <div aria-hidden="true" style="width:240px;flex-shrink:0;background:#131518;padding:16px 12px;box-sizing:border-box">
+          <div style="display:flex;align-items:center;gap:10px;padding:0 4px 16px">
+            <div style="width:32px;height:32px;border-radius:8px;background:#2C3037"></div>
+            <div style="width:96px;height:16px;border-radius:4px;background:#2C3037"></div>
+          </div>
+          <div style="height:32px;border-radius:8px;background:#22252A;margin-bottom:6px"></div>
+          <div style="height:32px;border-radius:8px;background:#22252A;margin-bottom:6px;width:86%"></div>
+          <div style="height:32px;border-radius:8px;background:#22252A;margin-bottom:6px;width:74%"></div>
+          <div style="height:32px;border-radius:8px;background:#22252A;margin-bottom:6px;width:90%"></div>
+          <div style="height:32px;border-radius:8px;background:#22252A;width:80%"></div>
+        </div>
+        <div aria-hidden="true" style="flex:1;min-width:0;display:flex;flex-direction:column">
+          <div style="height:52px;flex-shrink:0;background:#131518;display:flex;align-items:center;padding:0 24px;box-sizing:border-box">
+            <div style="width:128px;height:16px;border-radius:4px;background:#2C3037"></div>
+          </div>
+          <div style="padding:20px 24px">
+            <div style="width:192px;height:24px;border-radius:4px;background:#22252A"></div>
+            <div style="width:288px;max-width:100%;height:14px;border-radius:4px;background:#22252A;margin-top:10px"></div>
+            <div style="height:320px;border-radius:12px;background:#22252A;margin-top:24px"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <noscript>
+      <p style="font-family:system-ui,sans-serif;padding:24px">Stone AIO needs JavaScript enabled to run. Please enable JavaScript and reload.</p>
+    </noscript>
     <script>
       // Log-only: never wipe #root. The old handler replaced the whole app
       // with an error box on ANY unhandled rejection (e.g. Clerk failing to

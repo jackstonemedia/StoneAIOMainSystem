@@ -1,4 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { scrollBehavior } from '../../lib/reducedMotion';
+import { useDialog } from '../shared/feedback';
 import {
   Copy, Check, RotateCcw, ThumbsUp, ThumbsDown,
   Edit2, ArrowDown, AlertTriangle, ShieldAlert, Volume2, VolumeX,
@@ -43,6 +45,7 @@ export function AssistantThread({
   lastError,
   isTemporary = false,
 }: AssistantThreadProps) {
+  const dialog = useDialog();
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editInput, setEditInput] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -97,7 +100,7 @@ export function AssistantThread({
   // Auto-scroll on new streaming text
   useEffect(() => {
     if (!showScrollBottom && typeof threadEndRef.current?.scrollIntoView === 'function') {
-      threadEndRef.current.scrollIntoView({ behavior: 'smooth' });
+      threadEndRef.current.scrollIntoView({ behavior: scrollBehavior() });
     }
   }, [messages, streamingText, isThinking, showScrollBottom]);
 
@@ -125,9 +128,15 @@ export function AssistantThread({
     setEditInput(text);
   };
 
-  const handleConfirmEdit = (messageId: string) => {
+  const handleConfirmEdit = async (messageId: string) => {
     if (!editInput.trim()) return;
-    if (window.confirm('Editing will remove the replies after this message.')) {
+    const confirmed = await dialog.confirm({
+      title: 'Edit this message?',
+      body: 'Editing will remove the replies after this message.',
+      confirmLabel: 'Edit message',
+      danger: true,
+    });
+    if (confirmed) {
       onEditMessage(messageId, editInput.trim());
       setEditingMessageId(null);
     }
@@ -135,7 +144,7 @@ export function AssistantThread({
 
   const scrollToBottom = () => {
     if (typeof threadEndRef.current?.scrollIntoView === 'function') {
-      threadEndRef.current.scrollIntoView({ behavior: 'smooth' });
+      threadEndRef.current.scrollIntoView({ behavior: scrollBehavior() });
     }
     setShowScrollBottom(false);
   };

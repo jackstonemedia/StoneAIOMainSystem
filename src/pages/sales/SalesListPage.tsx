@@ -92,7 +92,7 @@ export default function SalesListPage({ kind }: { kind: SalesKind }) {
   const [detail, setDetail] = useState<SalesRecord | null>(null);
   const [createOpen, setCreateOpen] = useState(searchParams.get('new') === '1');
   const [editing, setEditing] = useState<SalesRecord | null>(null);
-  const [confirm, setConfirm] = useState<{ title: string; body: string; label: string; run: () => void } | null>(null);
+  const [confirmState, setConfirmState] = useState<{ title: string; body: string; label: string; run: () => void } | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => setSearch(searchInput.trim()), 250);
@@ -536,23 +536,23 @@ export default function SalesListPage({ kind }: { kind: SalesKind }) {
             setDetail(null);
           }}
           act={act.mutate}
-          confirm={setConfirm}
+          askConfirm={setConfirmState}
           navigate={navigate}
         />
       )}
 
-      {confirm && (
+      {confirmState && (
         <ConfirmDialog
           open
-          title={confirm.title}
-          body={confirm.body}
-          confirmLabel={confirm.label}
+          title={confirmState.title}
+          body={confirmState.body}
+          confirmLabel={confirmState.label}
           danger
           loading={busy}
-          onCancel={() => setConfirm(null)}
+          onCancel={() => setConfirmState(null)}
           onConfirm={() => {
-            confirm.run();
-            setConfirm(null);
+            confirmState.run();
+            setConfirmState(null);
           }}
         />
       )}
@@ -567,7 +567,7 @@ function SalesDetailPanel({
   onClose,
   onEdit,
   act,
-  confirm,
+  askConfirm,
   navigate,
 }: {
   kind: SalesKind;
@@ -576,7 +576,7 @@ function SalesDetailPanel({
   onClose: () => void;
   onEdit: () => void;
   act: (input: { url: string; method?: string; body?: unknown; done: string }) => void;
-  confirm: (c: { title: string; body: string; label: string; run: () => void }) => void;
+  askConfirm: (c: { title: string; body: string; label: string; run: () => void }) => void;
   navigate: (path: string) => void;
 }) {
   const meta = KIND_META[kind];
@@ -826,7 +826,7 @@ function SalesDetailPanel({
                 variant="quiet"
                 disabled={busy}
                 onClick={() =>
-                  confirm({
+                  askConfirm({
                     title: 'Cancel this job?',
                     body: 'The job stays on record as cancelled and can be rescheduled later.',
                     label: 'Cancel job',
@@ -874,7 +874,7 @@ function SalesDetailPanel({
                 variant="quiet"
                 disabled={busy}
                 onClick={() =>
-                  confirm({
+                  askConfirm({
                     title: 'Void this invoice?',
                     body: 'Voiding is final for this invoice. The customer can no longer pay it.',
                     label: 'Void invoice',
@@ -892,7 +892,7 @@ function SalesDetailPanel({
               variant="quiet"
               disabled={busy}
               onClick={() =>
-                confirm({
+                askConfirm({
                   title: `Delete this draft ${meta.singular}?`,
                   body: 'This draft is removed permanently.',
                   label: 'Delete draft',

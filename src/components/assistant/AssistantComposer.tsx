@@ -6,6 +6,7 @@ import {
   CornerDownLeft, Check, Folder
 } from 'lucide-react';
 import { assistantApi, type AssistantProject } from '../../lib/api/assistant';
+import { useToast } from '../shared/feedback';
 
 export type AccessMode = 'read_only' | 'draft' | 'full';
 export type ThinkingMode = 'auto' | 'deep' | 'standard';
@@ -62,6 +63,7 @@ export function AssistantComposer({
   placeholder,
 }: AssistantComposerProps) {
   const navigate = useNavigate();
+  const { toast } = useToast();
 
   // Attachments and recording
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
@@ -176,7 +178,7 @@ export function AssistantComposer({
 
   const toggleRecording = () => {
     if (!recognitionRef.current) {
-      alert('Speech recognition is not supported in this browser.');
+      toast('warning', 'Speech recognition is not supported in this browser.');
       return;
     }
     if (isRecording) {

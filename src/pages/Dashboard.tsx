@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { scrollBehavior } from '../lib/reducedMotion';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, RefreshCw } from 'lucide-react';
@@ -536,7 +537,7 @@ export default function Dashboard() {
                 label="Waiting on you"
                 value={queueTotal == null ? '—' : String(Math.max(queueTotal, 0))}
                 hint="approvals, replies, tasks, failures, new leads"
-                onClick={() => queueRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                onClick={() => queueRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })}
               />
             </div>
           )}

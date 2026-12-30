@@ -162,6 +162,27 @@ export default tseslint.config(
     },
   },
   {
+    // Enterprise global signals: native browser dialogs are banned in the
+    // product. Use useDialog() (confirm/prompt/alert) or useToast() from
+    // src/components/shared/feedback. Tests may stub/inspect globals.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'alert', message: 'Use useToast() or useDialog().alert() from src/components/shared/feedback instead of native alert().' },
+        { name: 'confirm', message: 'Use useDialog().confirm() from src/components/shared/feedback instead of native confirm().' },
+        { name: 'prompt', message: 'Use useDialog().prompt() from src/components/shared/feedback instead of native prompt().' },
+      ],
+      'no-restricted-properties': [
+        'error',
+        { object: 'window', property: 'alert', message: 'Use useToast() or useDialog().alert() from src/components/shared/feedback instead of window.alert().' },
+        { object: 'window', property: 'confirm', message: 'Use useDialog().confirm() from src/components/shared/feedback instead of window.confirm().' },
+        { object: 'window', property: 'prompt', message: 'Use useDialog().prompt() from src/components/shared/feedback instead of window.prompt().' },
+      ],
+    },
+  },
+  {
     // Design system itself: raw elements live here, colors still theme-only.
     files: ['src/components/shared/**/*.{ts,tsx}'],
     plugins: { 'stone-ds': stoneDsPlugin },

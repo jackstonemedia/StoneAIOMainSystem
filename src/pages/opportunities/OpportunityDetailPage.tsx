@@ -11,6 +11,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { opportunitiesApi } from '../../lib/api/opportunities';
 import { apiFetch } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
+import { useDialog } from '../../components/shared/feedback';
 import { NotionEditor } from '../../components/editor/NotionEditor';
 import { WonLostReasonModal } from './components/WonLostReasonModal';
 import { RequiredFieldsModal } from './components/RequiredFieldsModal';
@@ -35,6 +36,7 @@ export default function OpportunityDetailPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { toast } = useToast();
+  const dialog = useDialog();
 
   const [hideEmptyFields, setHideEmptyFields] = useState(false);
   const [commsTab, setCommsTab] = useState<'internal'>('internal');
@@ -277,8 +279,14 @@ export default function OpportunityDetailPage() {
               id: 'delete',
               label: 'Delete Opportunity',
               danger: true,
-              onSelect: () => {
-                if (window.confirm('Delete this opportunity permanently?')) deleteMut.mutate();
+              onSelect: async () => {
+                const confirmed = await dialog.confirm({
+                  title: 'Delete this opportunity permanently?',
+                  body: 'This cannot be undone.',
+                  confirmLabel: 'Delete opportunity',
+                  danger: true,
+                });
+                if (confirmed) deleteMut.mutate();
               },
             },
           ],

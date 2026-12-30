@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Search } from 'lucide-react';
 import { useToast } from '../ui/Toast';
+import { useDialog } from '../shared/feedback';
 import { accessFetch } from '../../lib/accessApi';
 
 interface Row {
@@ -25,6 +26,7 @@ const fmt = (v: string | null) => v ? new Date(v).toLocaleDateString('en-US', { 
 
 export default function PlatformAdminMonitor() {
   const { toast } = useToast(); const qc = useQueryClient();
+  const dialog = useDialog();
   const [search, setSearch] = useState(''); const [filter, setFilter] = useState('all'); const [sort, setSort] = useState('recent');
   const [reason, setReason] = useState<Record<string, string>>({});
   const q = useQuery({
@@ -132,7 +134,7 @@ export default function PlatformAdminMonitor() {
                         {[7, 14, 30].map(d => <button key={d} disabled={act.isPending}
                           onClick={() => act.mutate({ grantId: w.grant!.id, kind: 'extend', days: d })}
                           className="px-2 py-1 rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-caption text-text-main  disabled:opacity-50">+{d}d</button>)}
-                        <button disabled={act.isPending} onClick={() => { if (window.confirm(`Revoke beta access for ${w.name}?`)) act.mutate({ grantId: w.grant!.id, kind: 'revoke' }); }}
+                        <button disabled={act.isPending} onClick={async () => { const confirmed = await dialog.confirm({ title: `Revoke beta access for ${w.name}?`, body: 'They will lose beta access immediately.', confirmLabel: 'Revoke', danger: true }); if (confirmed) act.mutate({ grantId: w.grant!.id, kind: 'revoke' }); }}
                           className="px-2 py-1 rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-caption text-[var(--ds-danger)]  disabled:opacity-50">Revoke</button>
                       </div>
                     </div>) : <span className="text-text-muted">—</span>}</td>

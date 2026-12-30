@@ -27,6 +27,7 @@ import { nanoid } from 'nanoid';
 import { Button, TextField, Tag, EmptyState, LoadingState } from '../../components/shared';
 import { apiClient, extractApiError } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
+import { useDialog } from '../../components/shared/feedback';
 
 const NODE_TYPES = {
   nativeStep: NativeStepNode,
@@ -37,6 +38,7 @@ export default function WorkflowBuilder() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const dialog = useDialog();
 
   // Basic Details
   const { data: workflow, isLoading: isLoadingWorkflow, error } = useWorkflow(id!);
@@ -406,7 +408,13 @@ export default function WorkflowBuilder() {
   const handleTest = useCallback(async () => {
     // Phase 2 Slice 2 honesty: "Test" runs the workflow for real — emails
     // send, records change. There is no dry-run engine yet, so say so.
-    if (!window.confirm('Test runs this workflow for real — emails will send and records will change. Continue?')) return;
+    const confirmed = await dialog.confirm({
+      title: 'Run this workflow for real?',
+      body: 'Test runs this workflow for real — emails will send and records will change.',
+      confirmLabel: 'Run test',
+      danger: true,
+    });
+    if (!confirmed) return;
     setTestError(null);
     try {
       await handleSave();
@@ -415,7 +423,7 @@ export default function WorkflowBuilder() {
     } catch (e: any) {
       setTestError(extractApiError(e));
     }
-  }, [handleSave, testNative]);
+  }, [handleSave, testNative, dialog]);
 
   // Slice 3: Run now — a real production run, not a test. Saves first,
   // then enqueues mode 'manual' so side effects actually happen.
@@ -499,8 +507,15 @@ export default function WorkflowBuilder() {
             aria-label="Back to Workflows"
             title="Back to Workflows"
             icon={<ArrowLeft className="w-4 h-4" aria-hidden />}
-            onClick={() => {
-              if (!isDirty || window.confirm('Leave with unsaved changes?')) navigate('/automations');
+            onClick={async () => {
+              if (!isDirty) { navigate('/automations'); return; }
+              const confirmed = await dialog.confirm({
+                title: 'Leave with unsaved changes?',
+                body: 'Your unsaved changes to this workflow will be lost.',
+                confirmLabel: 'Leave',
+                danger: true,
+              });
+              if (confirmed) navigate('/automations');
             }}
           />
           <TextField

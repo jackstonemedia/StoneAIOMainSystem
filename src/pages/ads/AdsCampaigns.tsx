@@ -4,6 +4,7 @@ import { AlertTriangle, List, Filter, ChevronDown, Search, Plus, Settings, Check
 import { useAdCampaigns, usePauseCampaign, useResumeCampaign, useDuplicateCampaign, useDeleteCampaign, useBulkCampaignAction } from '../../hooks/useAdCampaigns';
 import { useAdAccounts } from '../../hooks/useAdAccounts';
 import CampaignTable, { ALL_COLUMNS, DEFAULT_VISIBLE, type SortKey, type SortDir } from '../../components/ads/CampaignTable';
+import { useDialog } from '../../components/shared/feedback';
 
 const SORT_OPTIONS: Array<{ label: string; key: SortKey; dir: SortDir }> = [
   { label: 'Amount spent (high to low)', key: 'cachedSpend30dCents', dir: 'desc' },
@@ -19,6 +20,7 @@ const SORT_OPTIONS: Array<{ label: string; key: SortKey; dir: SortDir }> = [
 
 export default function AdsCampaigns() {
   const navigate  = useNavigate();
+  const dialog = useDialog();
   const { data: accounts = [] } = useAdAccounts();
   const { data: rawCampaigns = [], isLoading, refetch } = useAdCampaigns();
 
@@ -218,10 +220,14 @@ export default function AdsCampaigns() {
           onPause={id => pause(id)}
           onResume={id => resume(id)}
           onDuplicate={id => duplicate(id)}
-          onDelete={id => {
-            if (confirm('Delete this campaign? Active campaigns will be paused on the platform first. This can\'t be undone.')) {
-              remove(id);
-            }
+          onDelete={async id => {
+            const confirmed = await dialog.confirm({
+              title: 'Delete this campaign?',
+              body: "Active campaigns will be paused on the platform first. This can't be undone.",
+              confirmLabel: 'Delete campaign',
+              danger: true,
+            });
+            if (confirmed) remove(id);
           }}
           onBulkPause={ids => bulk({ action: 'pause', ids })}
           onBulkResume={ids => bulk({ action: 'resume', ids })}

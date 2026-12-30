@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import type { ChannelConnection } from '../../../types/conversation';
 import { useToast } from '../../../components/ui/Toast';
+import { useDialog } from '../../../components/shared/feedback';
 
 // ── Gmail section ─────────────────────────────────────────────────────────────
 function GmailSection({ connections, onDisconnect, onReconnect }: {
@@ -165,6 +166,7 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
 export default function ConversationsChannelsSettings() {
   const qc = useQueryClient();
   const { toast } = useToast();
+  const dialog = useDialog();
   const { data: connections = [], isLoading } = useQuery({
     queryKey: queryKeys.conversations.channelConnections(),
     queryFn: channelConnectionsApi.list,
@@ -198,7 +200,15 @@ export default function ConversationsChannelsSettings() {
         </div>
         <GmailSection
           connections={gmailConns}
-          onDisconnect={id => { if (confirm('Disconnect this mailbox?')) disconnect.mutate(id); }}
+          onDisconnect={async id => {
+            const confirmed = await dialog.confirm({
+              title: 'Disconnect this mailbox?',
+              body: 'New mail from this mailbox will stop arriving in the inbox.',
+              confirmLabel: 'Disconnect',
+              danger: true,
+            });
+            if (confirmed) disconnect.mutate(id);
+          }}
           onReconnect={() => channelConnectionsApi.connectGmail()}
         />
       </section>

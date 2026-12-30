@@ -21,6 +21,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { scrollBehavior } from '../../lib/reducedMotion';
 import { buildChain, branchConditionLabel, branchActionLabel } from './sequenceGraphModel';
 import OverflowMenu from './OverflowMenu';
 import {
@@ -129,7 +130,7 @@ export default function SequenceGraph({
   const branchEditorRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (addingBranchFor !== null) {
-      branchEditorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      branchEditorRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' });
     }
   }, [addingBranchFor]);
 

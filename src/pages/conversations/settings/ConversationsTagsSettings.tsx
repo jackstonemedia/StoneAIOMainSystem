@@ -4,6 +4,7 @@ import { conversationsApi } from '../../../lib/api/conversations';
 import { Plus, Trash2, Loader2, Pencil, Tag } from 'lucide-react';
 import type { ConversationTag } from '../../../types/conversation';
 import { useToast } from '../../../components/ui/Toast';
+import { useDialog } from '../../../components/shared/feedback';
 
 const PRESET_COLORS = [
   '#ef4444', '#f97316', '#eab308', '#22c55e',
@@ -103,6 +104,7 @@ function MergeModal({ source, allTags, onConfirm, onCancel }: {
 export default function ConversationsTagsSettings() {
   const qc = useQueryClient();
   const { toast } = useToast();
+  const dialog = useDialog();
   const onError = (fallback: string) => (err: { response?: { data?: { error?: string } }; message?: string }) =>
     toast('error', err?.response?.data?.error || err?.message || fallback);
   const [showCreate, setShowCreate] = useState(false);
@@ -236,7 +238,15 @@ export default function ConversationsTagsSettings() {
               key={tag.id}
               tag={tag}
               onEdit={() => startEdit(tag)}
-              onDelete={() => { if (confirm(`Delete tag "${tag.name}"?`)) del.mutate(tag.id); }}
+              onDelete={async () => {
+                const confirmed = await dialog.confirm({
+                  title: `Delete tag "${tag.name}"?`,
+                  body: 'The tag is removed from every conversation that has it.',
+                  confirmLabel: 'Delete tag',
+                  danger: true,
+                });
+                if (confirmed) del.mutate(tag.id);
+              }}
               onMerge={() => setMergeSourceId(tag.id)}
             />
           ))}
