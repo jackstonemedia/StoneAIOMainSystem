@@ -63,6 +63,7 @@ const Reputation          = lazy(() => import('./pages/business/Reputation'));
 // Conversations module (unified inbox — Email + SMS)
 const ConvLayout        = lazy(() => import('./pages/conversations/ConversationsLayout'));
 const ConvInbox         = lazy(() => import('./pages/conversations/ConversationsInbox'));
+const TeamConv          = lazy(() => import('./pages/conversations/TeamConversationsPage'));
 const ConvSettingsLayout = lazy(() => import('./pages/conversations/settings/ConversationsSettingsLayout'));
 const ConvChannels      = lazy(() => import('./pages/conversations/settings/ConversationsChannelsSettings'));
 const ConvLiveChat      = lazy(() => import('./pages/conversations/settings/ConversationsLiveChatSettings'));
@@ -355,6 +356,10 @@ function AppRoutes({ withAuth = false }: { withAuth?: boolean }) {
                 <Route path="templates" element={<ErrorBoundary><ConvTemplates /></ErrorBoundary>} />
                 <Route path="tags"      element={<ErrorBoundary><ConvTags /></ErrorBoundary>} />
               </Route>
+            </Route>
+
+            <Route path="/team-conversations" element={<ErrorBoundary><Protect withAuth={withAuth}><ConvLayout /></Protect></ErrorBoundary>}>
+              <Route index element={<ErrorBoundary><TeamConv /></ErrorBoundary>} />
             </Route>
 
             {/* Ad Manager (Parked) */}

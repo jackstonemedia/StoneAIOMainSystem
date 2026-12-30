@@ -27,18 +27,10 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
   const location = useLocation();
 
   const isAssistant = location.pathname.startsWith('/assistant');
-  const [collapsed, setCollapsed] = useState(() => isAssistant);
+  const [collapsed, setCollapsed] = useState(false);
   const prevIsAssistantRef = useRef(isAssistant);
   const userCollapsedOutsideAssistantRef = useRef(false);
 
-  useEffect(() => {
-    if (isAssistant && !prevIsAssistantRef.current) {
-      setCollapsed(true);
-    } else if (!isAssistant && prevIsAssistantRef.current) {
-      setCollapsed(userCollapsedOutsideAssistantRef.current);
-    }
-    prevIsAssistantRef.current = isAssistant;
-  }, [isAssistant]);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   // Phase 1 shell: 220px sidebar, drag-resizable 180-320, persisted.
   const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
@@ -177,6 +169,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
           path: '/conversations',      
           icon: MessageSquare,
         },
+        { name: 'Conversations', path: '/team-conversations', icon: MessageSquareText },
         ...(FEATURES.assistant ? [{
           name: 'AI Agent',
           hint: 'G A',
@@ -333,80 +326,11 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
         />
       )}
 
-      {/* ── Icon rail (50px, desktop): Stone mark, sections, utilities.
-          Active section = selected fill + accent indicator (the one
-          accent use in the shell besides focus/unread). ── */}
-      <div
-        className="hidden md:flex w-[var(--ds-rail-w)] shrink-0 flex-col items-center gap-1 py-2 border-r z-50"
-        style={{ background: 'var(--ds-rail)', borderColor: 'var(--ds-border)' }}
-        aria-label="Sections"
-      >
-        <button
-          onClick={() => navigate('/dashboard')}
-          className="stone-logo w-8 h-8 text-[14px] mb-2 shrink-0"
-          title="Stone AIO"
-          aria-label="Stone AIO — Dashboard"
-        >
-          S
-        </button>
-        {navGroups[0].items.map((item: any) => {
-          const active = location.pathname.startsWith(item.path.split('?')[0].replace(/\/(contacts|estimates|overview)$/, ''));
-          return (
-            <NavLink
-              key={item.name}
-              to={item.path}
-              title={item.hint ? `${item.name} (${item.hint})` : item.name}
-              aria-label={item.name}
-              aria-current={active ? 'page' : undefined}
-              className={`relative flex items-center justify-center w-9 h-9 rounded-[var(--radius-row)] transition-colors duration-100 ${
-                active
-                  ? 'bg-[var(--ds-selected)] text-[var(--ds-text)]'
-                  : 'text-[var(--ds-text-muted)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-hover)]'
-              }`}
-            >
-              {active && <span aria-hidden className="absolute left-[-5px] top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-full bg-[var(--ds-accent)]" />}
-              <item.icon className="w-[18px] h-[18px]" strokeWidth={active ? 2 : 1.75} />
-            </NavLink>
-          );
-        })}
-        <div className="mt-auto flex flex-col items-center gap-1">
-          <button
-            onClick={() => document.dispatchEvent(new CustomEvent('open-command-palette'))}
-            className="flex items-center justify-center w-9 h-9 rounded-[var(--radius-row)] text-[var(--ds-text-muted)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-hover)] transition-colors duration-100"
-            title="Search (⌘K)"
-            aria-label="Search"
-          >
-            <Search className="w-[18px] h-[18px]" strokeWidth={1.75} />
-          </button>
-          <button
-            onClick={() => document.dispatchEvent(new CustomEvent('open-notifications'))}
-            className="flex items-center justify-center w-9 h-9 rounded-[var(--radius-row)] text-[var(--ds-text-muted)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-hover)] transition-colors duration-100"
-            title="Notifications"
-            aria-label="Notifications"
-          >
-            <Bell className="w-[18px] h-[18px]" strokeWidth={1.75} />
-          </button>
-          <button
-            onClick={() => navigate('/settings')}
-            className="flex items-center justify-center w-9 h-9 rounded-[var(--radius-row)] text-[var(--ds-text-muted)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-hover)] transition-colors duration-100"
-            title="Settings (G S)"
-            aria-label="Settings"
-          >
-            <Settings className="w-[18px] h-[18px]" strokeWidth={1.75} />
-          </button>
-          <button
-            onClick={() => { const next = !collapsed; setCollapsed(next); if (!isAssistant) userCollapsedOutsideAssistantRef.current = next; }}
-            className="flex items-center justify-center w-9 h-9 rounded-[var(--radius-row)] text-[var(--ds-text-muted)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-hover)] transition-colors duration-100"
-            title={collapsed ? 'Show sidebar' : 'Hide sidebar'}
-            aria-label={collapsed ? 'Show sidebar' : 'Hide sidebar'}
-          >
-            {collapsed
-              ? <PanelLeftOpen className="w-[18px] h-[18px]" strokeWidth={1.75} />
-              : <PanelLeftClose className="w-[18px] h-[18px]" strokeWidth={1.75} />}
-          </button>
-        </div>
-      </div>
-
+      {collapsed && (
+        <button onClick={() => { setCollapsed(false); userCollapsedOutsideAssistantRef.current = false; }}
+          className="hidden md:flex fixed top-2 left-2 z-[60] w-8 h-8 rounded-[var(--radius-row)] items-center justify-center bg-[var(--ds-sidebar)] border border-[var(--ds-border)] text-[var(--ds-text-muted)] hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)] transition-colors duration-100"
+          title="Show sidebar" aria-label="Show sidebar"><PanelLeftOpen className="w-4 h-4" strokeWidth={1.75} /></button>
+      )}
       <aside
         className={`relative flex flex-col h-full shrink-0 z-50
           fixed md:relative top-0 bottom-0 left-0

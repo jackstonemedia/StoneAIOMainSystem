@@ -130,6 +130,7 @@ export default function AppShell() {
             {!location.pathname.startsWith('/crm') &&
              !location.pathname.startsWith('/sales') &&
              !location.pathname.startsWith('/conversations') &&
+             !location.pathname.startsWith('/team-conversations') &&
              !location.pathname.startsWith('/inbox') &&
              !location.pathname.startsWith('/marketing') &&
              !location.pathname.startsWith('/email-marketing') &&

@@ -85,3 +85,68 @@ export const unifiedInboxApi = {
       .get<{ members: { userId: string; role: string; displayName: string }[] }>('/inbox/unified/members')
       .then((r) => r.data.members),
 };
+
+/**
+ * Teams + live-chat channels (Macro-standard Conversations tree).
+ * These are the REAL existing entities: InboxTeam routes customer
+ * conversations to a team; InboxChannel is a customer live-chat
+ * channel. There is no internal team-chat / DM API — see NOT_BUILT in
+ * pages/conversations/components/macroTree.ts.
+ */
+export interface InboxTeam {
+  id: string;
+  name: string;
+  description: string | null;
+  members?: { teamId: string; userId: string }[];
+}
+
+export interface InboxChannelRow {
+  id: string;
+  name: string;
+  channelType: string;
+  welcomeMessage: string | null;
+  isEnabled: boolean;
+  agents?: { inboxChannelId: string; userId: string; availabilityStatus: string }[];
+}
+
+export interface RoutedConversation {
+  id: string;
+  subject: string | null;
+  status: string;
+  unreadCount: number;
+  lastActivityAt: string | null;
+  inboxContact?: { name: string | null; email: string | null } | null;
+  inboxChannel?: { id: string; name: string; channelType: string } | null;
+}
+
+export const conversationsTreeApi = {
+  listTeams: () => apiClient.get<InboxTeam[]>('/inbox/teams').then((r) => r.data),
+  createTeam: (name: string, description?: string) =>
+    apiClient.post<InboxTeam>('/inbox/teams', { name, description }).then((r) => r.data),
+  updateTeam: (id: string, patch: { name?: string; description?: string }) =>
+    apiClient.patch<InboxTeam>(`/inbox/teams/${id}`, patch).then((r) => r.data),
+  addTeamMember: (id: string, userId: string) =>
+    apiClient.post(`/inbox/teams/${id}/members`, { userId }).then((r) => r.data),
+  removeTeamMember: (id: string, userId: string) =>
+    apiClient.delete(`/inbox/teams/${id}/members/${userId}`).then((r) => r.data),
+
+  listChannels: () => apiClient.get<InboxChannelRow[]>('/inbox/channels').then((r) => r.data),
+  createChannel: (name: string) =>
+    apiClient
+      .post<InboxChannelRow>('/inbox/channels', { name, channelType: 'live_chat' })
+      .then((r) => r.data),
+  updateChannel: (id: string, patch: { name?: string; welcomeMessage?: string }) =>
+    apiClient.patch<InboxChannelRow>(`/inbox/channels/${id}`, patch).then((r) => r.data),
+  addChannelAgent: (id: string, userId: string) =>
+    apiClient.post(`/inbox/channels/${id}/agents`, { userId }).then((r) => r.data),
+  removeChannelAgent: (id: string, userId: string) =>
+    apiClient.delete(`/inbox/channels/${id}/agents/${userId}`).then((r) => r.data),
+
+  /** Customer conversations routed to a team / through a channel. */
+  routedConversations: (filter: { teamId?: string; inboxChannelId?: string }) =>
+    apiClient
+      .get<{ conversations: RoutedConversation[]; total: number }>('/inbox/conversations', {
+        params: { ...filter, pageSize: 25 },
+      })
+      .then((r) => r.data),
+};
