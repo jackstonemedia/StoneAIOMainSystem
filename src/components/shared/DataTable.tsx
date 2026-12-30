@@ -105,19 +105,57 @@ export function DataTable<Row>({
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody
+          onKeyDown={
+            onRowClick
+              ? (e) => {
+                  // Keyboard rows (enterprise proof): arrows move focus
+                  // row to row, Enter/Space opens — same order the eye
+                  // sees. Keys typed into a cell editor/checkbox/button
+                  // belong to that control, not the row.
+                  const target = e.target as HTMLElement;
+                  const tr = target.closest('tr[data-row-id]') as HTMLTableRowElement | null;
+                  if (!tr) return;
+                  const interactive = target.closest('input, textarea, select, button, a, [contenteditable]');
+                  if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+                    if (interactive && target !== tr) return;
+                    const all = Array.from(
+                      tr.closest('tbody')?.querySelectorAll<HTMLTableRowElement>('tr[data-row-id]') ?? [],
+                    );
+                    const idx = all.indexOf(tr);
+                    const next =
+                      e.key === 'Home' ? all[0]
+                      : e.key === 'End' ? all[all.length - 1]
+                      : all[idx + (e.key === 'ArrowDown' ? 1 : -1)];
+                    if (next) {
+                      e.preventDefault();
+                      next.focus();
+                    }
+                  } else if ((e.key === 'Enter' || e.key === ' ') && target === tr) {
+                    e.preventDefault();
+                    const row = rows.find((r) => rowKey(r) === tr.dataset.rowId);
+                    if (row) onRowClick(row);
+                  }
+                }
+              : undefined
+          }
+        >
           {rows.map((row) => {
             const id = rowKey(row);
             const selected = selectable && selectedIds.has(id);
             return (
               <tr
                 key={id}
+                data-row-id={id}
+                tabIndex={onRowClick ? 0 : undefined}
+                aria-selected={selectable ? !!selected : undefined}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 className={cn(
                   'border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)] transition-colors duration-100',
-                  onRowClick && 'cursor-pointer',
+                  onRowClick &&
+                    'cursor-pointer focus:outline-none focus-visible:bg-[var(--surface-hover)] focus-visible:shadow-[inset_0_0_0_2px_var(--ds-focus-ring)]',
                   selected
-                    ? 'bg-[var(--ds-selected)] shadow-[inset_2px_0_0_var(--text-main)]'
+                    ? 'bg-[var(--ds-selected)] shadow-[inset_2px_0_0_var(--text-main)] focus-visible:shadow-[inset_2px_0_0_var(--text-main),inset_0_0_0_2px_var(--ds-focus-ring)]'
                     : 'hover:bg-[var(--surface-hover)]',
                 )}
               >

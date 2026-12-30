@@ -1,41 +1,6 @@
 /** Shared bits for the rebuilt Inbox panes (Contacts standard). */
 
-export function initials(label: string): string {
-  const parts = label.replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean);
-  if (parts.length === 0) return '?';
-  return parts.slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
-}
-
-/** Initials disc — data, not a profile picture. Real avatarUrl only. */
-export function InitialsDisc({
-  label,
-  avatarUrl,
-  size = 32,
-}: {
-  label: string;
-  avatarUrl?: string | null;
-  size?: number;
-}) {
-  if (avatarUrl) {
-    return (
-      <img
-        src={avatarUrl}
-        alt=""
-        className="rounded-full object-cover shrink-0"
-        style={{ width: size, height: size }}
-      />
-    );
-  }
-  return (
-    <span
-      aria-hidden
-      className="rounded-full shrink-0 inline-flex items-center justify-center bg-[var(--surface-hover)] text-[var(--text-main)] font-semibold select-none"
-      style={{ width: size, height: size, fontSize: size <= 20 ? 10 : 12 }}
-    >
-      {initials(label)}
-    </span>
-  );
-}
+export { avatarInitials as initials, Avatar as InitialsDisc } from '../../../components/shared/panels';
 
 export function timeAgo(iso: string | null | undefined): string {
   if (!iso) return '';

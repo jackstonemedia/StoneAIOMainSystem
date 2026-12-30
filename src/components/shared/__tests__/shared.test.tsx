@@ -4,7 +4,8 @@ import { Button } from '../Button';
 import { Menu } from '../Menu';
 import { PageFrame } from '../PageFrame';
 import { DataTable } from '../DataTable';
-import { EmptyState, Tag } from '../panels';
+import { Avatar, EmptyState, Tag } from '../panels';
+import { ErrorState } from '../feedback';
 
 // The real launcher mounts AssistantPanel (API on open); stub it to prove
 // PageFrame puts the portable AI button in the left slot with context.
@@ -276,5 +277,78 @@ describe('EmptyState + Tag', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Remove tag VIP' }));
     expect(onRemove).toHaveBeenCalledTimes(1);
+  });
+});
+
+
+describe('ErrorState (enterprise proof)', () => {
+  it('is an alert with a working retry — never an empty list in disguise', () => {
+    const onRetry = vi.fn();
+    render(
+      <ErrorState
+        title="Contacts could not load"
+        description="This is a load failure, not an empty list."
+        onRetry={onRetry}
+      />,
+    );
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.getByText('Contacts could not load')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('DataTable keyboard rows (enterprise proof)', () => {
+  const rows = [
+    { id: '1', name: 'Marisol Vega' },
+    { id: '2', name: 'Daniel Osei' },
+    { id: '3', name: 'Priya Ramanathan' },
+  ];
+  const renderTable = (onRowClick = vi.fn()) => {
+    render(
+      <DataTable
+        ariaLabel="Contacts"
+        rows={rows}
+        rowKey={(r) => r.id}
+        columns={[{ key: 'name', label: 'Name', render: (r) => r.name }]}
+        selectedIds={new Set(['2'])}
+        onToggleRow={() => {}}
+        onRowClick={onRowClick}
+      />,
+    );
+    return onRowClick;
+  };
+
+  it('rows are focusable, arrows move focus in displayed order, Enter opens', () => {
+    const onRowClick = renderTable();
+    const trs = [...document.querySelectorAll<HTMLTableRowElement>('tbody tr')];
+    expect(trs.map((tr) => tr.tabIndex)).toEqual([0, 0, 0]);
+    expect(trs[1].getAttribute('aria-selected')).toBe('true');
+    trs[0].focus();
+    fireEvent.keyDown(trs[0], { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(trs[1]);
+    fireEvent.keyDown(trs[1], { key: 'End' });
+    expect(document.activeElement).toBe(trs[2]);
+    fireEvent.keyDown(trs[2], { key: 'Home' });
+    expect(document.activeElement).toBe(trs[0]);
+    fireEvent.keyDown(trs[0], { key: 'Enter' });
+    expect(onRowClick).toHaveBeenCalledWith(rows[0]);
+  });
+
+  it('keys inside a cell control belong to the control, not the row', () => {
+    const onRowClick = renderTable();
+    const checkbox = screen.getAllByRole('checkbox', { name: 'Select row' })[0];
+    fireEvent.keyDown(checkbox, { key: 'Enter' });
+    fireEvent.keyDown(checkbox, { key: 'ArrowDown' });
+    expect(onRowClick).not.toHaveBeenCalled();
+  });
+});
+
+describe('Avatar (enterprise proof)', () => {
+  it('initials disc without a photo, real photo when one exists', () => {
+    const { container, rerender } = render(<Avatar label="Marisol Vega" size={30} />);
+    expect(container.textContent).toContain('MV');
+    rerender(<Avatar label="Marisol Vega" avatarUrl="https://example.com/m.jpg" size={30} />);
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('https://example.com/m.jpg');
   });
 });

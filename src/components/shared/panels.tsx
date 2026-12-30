@@ -102,6 +102,48 @@ export function ConfirmDialog({
   );
 }
 
+/**
+ * Avatar — real photo when one exists, initials disc otherwise.
+ * Identity at scanning distance; never a decorative stock face.
+ * (Promoted from the Inbox panes so Contacts rows carry the same
+ * identity mark — enterprise proof, Inbox+Contacts.)
+ */
+export function avatarInitials(label: string): string {
+  const parts = label.replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  return parts.slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
+}
+
+export function Avatar({
+  label,
+  avatarUrl,
+  size = 32,
+}: {
+  label: string;
+  avatarUrl?: string | null;
+  size?: number;
+}) {
+  if (avatarUrl) {
+    return (
+      <img
+        src={avatarUrl}
+        alt=""
+        className="rounded-full object-cover shrink-0"
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden
+      className="rounded-full shrink-0 inline-flex items-center justify-center bg-[var(--surface-hover)] text-[var(--text-main)] font-semibold select-none"
+      style={{ width: size, height: size, fontSize: size <= 20 ? 10 : 12 }}
+    >
+      {avatarInitials(label)}
+    </span>
+  );
+}
+
 /** Minimal empty state — no onboarding clutter (Outline Step 2.3, Jack 2026-12-23). */
 export function EmptyState({
   title,

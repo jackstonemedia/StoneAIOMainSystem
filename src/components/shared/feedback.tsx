@@ -28,12 +28,59 @@ export function SkeletonRows({ rows = 8 }: { rows?: number }) {
           className="flex items-center gap-4 px-4 py-[13px] border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)]"
         >
           <div className="skeleton w-4 h-4 rounded-[4px] shrink-0" />
+          <div className="skeleton h-[30px] w-[30px] rounded-full shrink-0" />
           <div className="skeleton h-3.5 w-36 rounded" />
           <div className="skeleton h-3.5 w-28 rounded hidden sm:block" />
           <div className="skeleton h-3.5 w-44 rounded hidden md:block" />
           <div className="skeleton h-3.5 w-24 rounded hidden lg:block" />
+          <div className="skeleton h-3.5 w-20 rounded hidden lg:block" />
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Error state — a load FAILURE, never dressed as an empty list
+ * (enterprise proof, Inbox+Contacts). Distinct from EmptyState by
+ * role="alert", the warning mark, and a required retry path: the
+ * user must be able to tell "nothing here" from "it broke", and
+ * recover without reloading the page.
+ */
+export function ErrorState({
+  title,
+  description,
+  onRetry,
+  retryLabel = 'Retry',
+  className,
+}: {
+  title: string;
+  description?: string;
+  onRetry?: () => void;
+  retryLabel?: string;
+  className?: string;
+}) {
+  return (
+    <div
+      role="alert"
+      className={cn('flex flex-col items-center justify-center text-center px-6 py-16', className)}
+    >
+      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--ds-danger-bg)]">
+        <AlertTriangle className="h-5 w-5 text-[var(--ds-danger)]" aria-hidden />
+      </span>
+      <p className="mt-3 text-body-lg font-medium text-[var(--text-main)]">{title}</p>
+      {description && <p className="mt-1 text-body text-[var(--text-muted)] max-w-[400px]">{description}</p>}
+      {onRetry && (
+        <div className="mt-4">
+          <button
+            type="button"
+            onClick={onRetry}
+            className="inline-flex items-center gap-2 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] px-3.5 py-2 text-body font-medium text-[var(--text-main)] cursor-pointer transition-colors duration-100 hover:bg-[var(--ds-button-hover)] focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]"
+          >
+            {retryLabel}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useUser } from '@clerk/react';
 import {
-  Button, EmptyState, Menu, PageFrame, SearchInput, SidePanel, Tag,
+  Button, EmptyState, ErrorState, Menu, PageFrame, SearchInput, SidePanel, Tabs, Tag,
   TextAreaField, useToast, type MenuGroup,
 } from '../../../components/shared';
 import { apiFetch } from '../../../lib/apiClient';
@@ -145,6 +145,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
       pages.reduce((n, p) => n + p.threads.length, 0) < last.total ? pages.length + 1 : undefined,
     staleTime: 5_000,
     refetchInterval: 10_000,
+    retry: 1, // fail fast into ErrorState; polling recovers on its own
   });
   const threads: UnifiedThread[] = useMemo(() => {
     const seen = new Set<string>();
@@ -160,6 +161,18 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   const groupedThreads = useMemo(()=>[...threads].sort((a,b)=>Number(b.unreadCount>0||!!b.waitingSince)-Number(a.unreadCount>0||!!a.waitingSince)),[threads]);
   const total = listQ.data?.pages[0]?.total ?? 0;
   const unreadTotal = listQ.data?.pages[0]?.unreadTotal ?? 0;
+  const needsReplyThreads = useMemo(
+    () => groupedThreads.filter((t) => t.status === 'open' && (t.unreadCount > 0 || !!t.waitingSince)),
+    [groupedThreads],
+  );
+  const unassignedCount = useMemo(
+    () => threads.filter((t) => !t.assignedUserId && t.status === 'open').length,
+    [threads],
+  );
+  const oldestWaiting = useMemo(() => {
+    const waits = threads.filter((t) => t.status === 'open').map((t) => t.waitingSince).filter(Boolean) as string[];
+    return waits.length ? waits.sort()[0] : null;
+  }, [threads]);
 
   const sentinelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -212,8 +225,12 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     queryFn: () => unifiedInboxApi.members(),
     staleTime: 60_000,
   });
-  const memberName = (userId: string | null) =>
-    userId ? members.find((m) => m.userId === userId)?.displayName ?? 'Assigned' : null;
+  const memberName = (userId: string | null) => {
+    if (!userId) return null;
+    const name = members.find((m) => m.userId === userId)?.displayName;
+    // No profile name on file: say "Assigned", never print a raw user id.
+    return name && name !== userId ? name : 'Assigned';
+  };
 
   const { data: linkedContact } = useQuery({
     queryKey: ['crm-contact', thread?.contactId],
@@ -486,7 +503,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
         <div className={`${mobileThread ? 'hidden md:flex' : 'flex'} w-full shrink-0 items-center gap-2 px-4 md:w-[320px]`}>
           <span className="text-body-lg font-semibold">{VIEW_LABELS[view]}</span>
           <span className="text-caption text-[var(--sidebar-text-muted)] tabular-nums">
-            {channel !== 'all' ? `${channel === 'email' ? 'Email' : 'Live chat'} · ` : ''}{total}
+            {channel !== 'all' ? `${channel === 'email' ? 'Email' : 'Live chat'} · ` : ''}{listQ.isError && threads.length === 0 ? '—' : total}
           </span>
         </div>
         <div className={`${mobileThread ? 'flex' : 'hidden md:flex'} min-w-0 flex-1 items-center gap-2 px-3 md:px-4`}>
@@ -510,10 +527,6 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                   {thread.assignedUserId ? ` · ${memberName(thread.assignedUserId)}` : ' · Unassigned'}
                 </p>
               </div>
-              <span className="hidden items-center gap-3 text-body lg:flex" aria-hidden>
-                <span className="border-b-2 border-[var(--text-main)] pb-1 font-semibold">Conversation</span>
-                <span className="pb-1 text-[var(--sidebar-text-muted)]">Shared</span>
-              </span>
               <span className="hidden sm:contents">
                 <Menu groups={assignGroups} label="Assign" />
                 <Menu groups={snoozeGroups} label="Snooze" />
@@ -543,13 +556,14 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
             <span className="text-body text-[var(--sidebar-text-muted)]">No conversation selected</span>
           )}
         </div>
-        {showContext && (
+        {showContext && thread && (
           <div className="hidden w-[340px] shrink-0 items-center gap-2 px-4 xl:flex">
-            <div role="tablist" aria-label="Right panel" className="flex items-center gap-1">
-              {([['ai','AI Assistant'],['profile','Contact Profile']] as const).map(([id,label])=>(
-                <button key={id} role="tab" aria-selected={rightTab===id} onClick={()=>setRightTab(id)} className={`border-b-2 px-1 pb-1 pt-1 text-body ${rightTab===id?'border-[var(--text-main)] font-semibold':'border-transparent text-[var(--sidebar-text-muted)] hover:text-[var(--text-main)]'}`}>{label}</button>
-              ))}
-            </div>
+            <Tabs
+              ariaLabel="Right panel"
+              tabs={[{ id: 'ai', label: 'AI Assistant' }, { id: 'profile', label: 'Contact Profile' }]}
+              activeId={rightTab}
+              onChange={(id) => setRightTab(id as 'ai' | 'profile')}
+            />
           </div>
         )}
       </div>
@@ -561,10 +575,27 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
           aria-label="Conversations"
           className={`${mobileThread ? 'hidden md:flex' : 'flex'} w-full shrink-0 flex-col border-r border-[var(--border)] md:w-[320px] bg-[var(--surface)]`}
           onKeyDown={(e) => {
-            if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-            const idx = threads.findIndex((t) => t.id === selected?.id);
-            const next = e.key === 'ArrowDown' ? Math.min(threads.length - 1, idx + 1) : Math.max(0, idx - 1);
-            if (threads[next]) { e.preventDefault(); selectThread(threads[next]); }
+            if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+            // Walk the DISPLAYED order (needs-reply grouping), and move
+            // DOM focus with the selection so the ring is never lost.
+            const idx = groupedThreads.findIndex(
+              (t) => t.id === selected?.id && t.source === selected?.source,
+            );
+            const nextIdx =
+              e.key === 'Home' ? 0
+              : e.key === 'End' ? groupedThreads.length - 1
+              : e.key === 'ArrowDown' ? Math.min(groupedThreads.length - 1, idx + 1)
+              : Math.max(0, idx - 1);
+            const next = groupedThreads[nextIdx];
+            if (next) {
+              e.preventDefault();
+              selectThread(next);
+              requestAnimationFrame(() => {
+                document
+                  .querySelector<HTMLElement>(`[data-thread-key="${next.source}:${next.id}"]`)
+                  ?.focus();
+              });
+            }
           }}
         >
           <div className="min-h-0 flex-1 overflow-y-auto">
@@ -582,11 +613,17 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
               </div>
             )}
             {listQ.isError && threads.length === 0 && (
-              <EmptyState
+              <ErrorState
                 title="Conversations could not load"
                 description="This is a load failure, not an empty inbox."
-                action={<Button onClick={() => listQ.refetch()}>Retry</Button>}
+                onRetry={() => listQ.refetch()}
               />
+            )}
+            {listQ.isError && threads.length > 0 && (
+              <div role="alert" className="flex items-center gap-2 bg-[var(--ds-danger-bg)] px-3 py-2">
+                <p className="flex-1 text-caption text-[var(--text-main)]">Refresh failed — showing last loaded.</p>
+                <Button variant="quiet" onClick={() => listQ.refetch()}>Retry</Button>
+              </div>
             )}
             {!listQ.isLoading && !listQ.isError && threads.length === 0 && (
               <EmptyState
@@ -626,14 +663,17 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                 <div
                   role="button"
                   tabIndex={0}
+                  data-thread-key={`${t.source}:${t.id}`}
                   aria-current={isSelected || undefined}
                   aria-label={`${unread ? `Unread, ${t.unreadCount} messages, ` : ''}from ${t.contactLabel}${t.subject ? `, ${t.subject}` : ''}`}
                   onClick={() => selectThread(t)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectThread(t); }
                   }}
-                  className={`cursor-pointer rounded-[var(--radius-control)] px-2.5 py-2 transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)] ${
-                    isSelected ? 'bg-[var(--bg)] ring-1 ring-[var(--ds-card-border)]' : 'hover:bg-[var(--surface-hover)]'
+                  className={`cursor-pointer rounded-[var(--radius-control)] px-2.5 py-2 transition-colors duration-100 focus:outline-none focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)] ${
+                    isSelected
+                      ? 'bg-[var(--ds-selected)] shadow-[inset_2px_0_0_var(--text-main)]'
+                      : 'hover:bg-[var(--surface-hover)]'
                   }`}
                 >
                   <div className="flex items-start gap-2.5">
@@ -665,9 +705,9 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                         <span className="inline-flex items-center gap-1">
                           <ChannelIcon channel={t.channel} />{t.channelLabel}
                         </span>
-                        {t.assignedUserId
+                        {t.assignedUserId && memberName(t.assignedUserId) !== 'Assigned'
                           ? <span className="inline-flex items-center gap-1"><InitialsDisc label={memberName(t.assignedUserId) ?? 'A'} size={16} />{memberName(t.assignedUserId)}</span>
-                          : <span>Unassigned</span>}
+                          : <span>{t.assignedUserId ? 'Assigned' : 'Unassigned'}</span>}
                         {waiting && t.status === 'open' && <span>{waiting}</span>}
                         {t.status === 'snoozed' && t.snoozedUntil && (
                           <span className="inline-flex items-center gap-1">
@@ -676,8 +716,12 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                           </span>
                         )}
                         {t.priority && <span>{t.priority} priority</span>}
-                        {(t.tags ?? []).slice(0, 2).map((tag) => <Tag key={tag}>{tag}</Tag>)}
-                        {(t.tags?.length ?? 0) > 2 && <span>+{(t.tags!.length) - 2}</span>}
+                        {(t.tags ?? []).slice(0, 1).map((tag) => <Tag key={tag}>{tag}</Tag>)}
+                        {(t.tags?.length ?? 0) > 1 && (
+                          <span className="tabular-nums" title={(t.tags ?? []).slice(1).join(', ')}>
+                            +{(t.tags!.length) - 1}
+                          </span>
+                        )}
                       </span>
                     </span>
                   </div>
@@ -686,9 +730,13 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
               );
             })}
             <div ref={sentinelRef} aria-hidden className="h-1" />
-            {listQ.isFetchingNextPage && (
+            {listQ.isFetchingNextPage ? (
               <p className="px-4 py-3 text-center text-caption text-[var(--text-muted)]">Loading more…</p>
-            )}
+            ) : threads.length > 0 ? (
+              <p className="px-4 py-3 text-center text-caption text-[var(--text-muted)] tabular-nums">
+                Showing {threads.length.toLocaleString()} of {total.toLocaleString()}
+              </p>
+            ) : null}
           </div>
         </nav>
 
@@ -698,13 +746,67 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
           className={`${mobileThread ? 'flex' : 'hidden md:flex'} min-w-0 flex-1 flex-col`}
         >
           {!selected || !thread ? (
-            <div className="flex flex-1 items-center justify-center">
-              <EmptyState
-                title="Select a conversation"
-                description="Read, reply, assign, and take the next action without leaving the thread."
-                action={<Button variant="primary" onClick={() => setShowNew(true)}>New email</Button>}
-              />
-            </div>
+            threads.length === 0 ? (
+              listQ.isError ? (
+                <div className="flex-1" aria-hidden />
+              ) : (
+              <div className="flex flex-1 items-center justify-center">
+                <EmptyState
+                  title="Select a conversation"
+                  description="Read, reply, assign, and take the next action without leaving the thread."
+                  action={<Button variant="primary" onClick={() => setShowNew(true)}>New email</Button>}
+                />
+              </div>
+              )
+            ) : (
+              /* Queue summary — the pane earns its space with the real
+                 state of the inbox instead of a centered placeholder. */
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-6">
+                <div className="mx-auto w-full max-w-[640px]">
+                  <h2 className="text-title font-semibold text-[var(--text-main)]">
+                    {needsReplyThreads.length > 0
+                      ? `${threads.length < total ? 'At least ' : ''}${needsReplyThreads.length} conversation${needsReplyThreads.length === 1 ? '' : 's'} need${needsReplyThreads.length === 1 ? 's' : ''} a reply`
+                      : 'You are caught up'}
+                  </h2>
+                  <p className="mt-1 text-body text-[var(--text-muted)] tabular-nums">
+                    {unreadTotal} unread · {unassignedCount} unassigned · {total.toLocaleString()} total
+                    {oldestWaiting ? ` · oldest waiting ${waitingLabel(oldestWaiting)?.replace('waiting ', '')}` : ''}
+                  </p>
+                  {needsReplyThreads.length > 0 && (
+                    <div className="mt-5 overflow-hidden rounded-[var(--radius-panel)] border border-[var(--border)]">
+                      {needsReplyThreads.slice(0, 8).map((t) => (
+                        <div
+                          key={`${t.source}:${t.id}`}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`Open conversation with ${t.contactLabel}`}
+                          onClick={() => selectThread(t)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectThread(t); }
+                          }}
+                          className="flex w-full items-center gap-3 border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)] px-3.5 py-2.5 text-left transition-colors duration-100 last:border-b-0 hover:bg-[var(--surface-hover)] focus:outline-none focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)] cursor-pointer"
+                        >
+                          <InitialsDisc label={t.contactLabel} avatarUrl={t.contactAvatarUrl} size={30} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-body font-medium text-[var(--text-main)]">
+                              {t.contactLabel}
+                              {t.subject ? <span className="font-normal text-[var(--text-muted)]"> · {t.subject}</span> : null}
+                            </span>
+                            <span className="block truncate text-caption text-[var(--text-muted)]">{t.preview || ''}</span>
+                          </span>
+                          <span className="shrink-0 text-caption text-[var(--text-muted)] tabular-nums">
+                            {t.waitingSince ? waitingLabel(t.waitingSince) : timeAgo(t.lastActivityAt)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <p className="mt-5 text-caption text-[var(--text-muted)]">
+                    ↑ ↓ move between conversations · Enter opens · search filters the list
+                  </p>
+                </div>
+              </div>
+            )
           ) : (
             <>
               {copilotOutput && (
@@ -737,10 +839,11 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                 {threadQ.isLoading && messages.length === 0 && (
                   <p className="text-body text-[var(--text-muted)]">Loading messages…</p>
                 )}
-                {threadQ.isError && (
-                  <EmptyState
+                {threadQ.isError && messages.length === 0 && (
+                  <ErrorState
                     title="This conversation could not load"
-                    action={<Button onClick={() => threadQ.refetch()}>Retry</Button>}
+                    description="The thread is still there — this load failed."
+                    onRetry={() => threadQ.refetch()}
                   />
                 )}
                 <MessageStream
@@ -888,10 +991,13 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
 
       {selected && thread && (
         <SidePanel open={contextSheet} title={rightTab==='ai'?'AI Assistant':'Contact Profile'} onClose={() => setContextSheet(false)} width={400}>
-          <div role="tablist" aria-label="Right panel" className="flex gap-1 p-3 pb-0">
-            {([['ai','AI Assistant'],['profile','Contact Profile']] as const).map(([id,label])=>(
-              <button key={id} role="tab" aria-selected={rightTab===id} onClick={()=>setRightTab(id)} className={`border-b-2 px-1 pb-1 pt-1 text-body ${rightTab===id?'border-[var(--text-main)] font-semibold text-[var(--text-main)]':'border-transparent text-[var(--text-muted)]'}`}>{label}</button>
-            ))}
+          <div className="px-3 pt-1">
+            <Tabs
+              ariaLabel="Right panel"
+              tabs={[{ id: 'ai', label: 'AI Assistant' }, { id: 'profile', label: 'Contact Profile' }]}
+              activeId={rightTab}
+              onChange={(id) => setRightTab(id as 'ai' | 'profile')}
+            />
           </div>
           {rightTab==='ai' ? (
             <AiAssistantPanel thread={thread} output={copilotOutput} loading={copilotLoading} onRun={runCopilot} onCreateTask={()=>openContextAction('task')} />

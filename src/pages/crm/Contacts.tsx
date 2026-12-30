@@ -19,10 +19,12 @@ import {
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  Avatar,
   Button,
   ConfirmDialog,
   DataTable,
   EmptyState,
+  ErrorState,
   Field,
   PageFrame,
   Radio,
@@ -62,6 +64,10 @@ interface Contact {
   updatedAt: string;
   tags: string[];
   color: string;
+  title?: string | null;
+  source?: string | null;
+  status?: string | null;
+  avatarUrl?: string | null;
 }
 
 interface DuplicateGroup {
@@ -71,20 +77,34 @@ interface DuplicateGroup {
   contacts: { id: string; name: string; email: string | null; phone: string | null; createdAt: string }[];
 }
 
-const ALL_COLUMNS = ['Contact name', 'Phone', 'Email', 'Business name', 'Created', 'Last activity', 'Tags'];
+const ALL_COLUMNS = ['Contact name', 'Phone', 'Email', 'Business name', 'Stage', 'Created', 'Last activity', 'Tags'];
 const PAGE_SIZE = 50;
 
 type Panel = 'filter' | 'manage' | 'new_contact' | 'duplicates' | 'bulk_tags' | null;
 type SortField = 'name' | 'createdAt' | 'updatedAt';
 
 const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+const formatDateTime = (iso: string) =>
   new Date(iso).toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
+    month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
   });
+
+/** Last activity the way an operator scans it: relative when recent. */
+const formatActivity = (iso: string) => {
+  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days}d ago`;
+  return formatDate(iso);
+};
+
+/** An empty cell says so quietly instead of leaving a hole. */
+const Dash = () => <span className="text-[var(--text-muted)]" aria-label="Not set">—</span>;
 
 export default function Contacts() {
   const qc = useQueryClient();
@@ -152,7 +172,8 @@ export default function Contacts() {
         ? `/api/crm/smart-lists/${activeListId}/contacts?${q.toString()}`
         : `/api/crm/contacts?${q.toString()}`;
     const r = await apiFetch(url);
-    if (!r.ok) return { contacts: [] as Contact[], total: 0, page, limit: PAGE_SIZE };
+    // A failed load is an error, never an empty list (enterprise proof).
+    if (!r.ok) throw new Error(`Contacts could not load (HTTP ${r.status})`);
     const data = await r.json();
     if (Array.isArray(data)) return { contacts: data as Contact[], total: data.length, page: 1, limit: PAGE_SIZE };
     return {
@@ -166,6 +187,8 @@ export default function Contacts() {
   const {
     data: pagesData,
     isLoading,
+    isError,
+    refetch: refetchContacts,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
@@ -173,6 +196,7 @@ export default function Contacts() {
     queryKey: ['contacts', { activeListId, filters, filterMatchMode, searchQuery, sortConfig }],
     initialPageParam: 1,
     queryFn: ({ pageParam }) => fetchPage(pageParam),
+    retry: 1, // fail fast into ErrorState; the Retry button is the recovery
     getNextPageParam: (lastPage, allPages) => {
       const loaded = allPages.reduce((n, p) => n + p.contacts.length, 0);
       return loaded < lastPage.total ? allPages.length + 1 : undefined;
@@ -544,24 +568,19 @@ export default function Contacts() {
         />
       );
     }
+    // Click-to-edit only: a tab stop per cell (150+ on a full page)
+    // buries keyboard row navigation. Keyboard users open the record.
+    const empty = display === '' || display == null;
     return (
       <span
-        role="button"
-        tabIndex={0}
         title="Click to edit"
         className="block truncate cursor-text border-b border-transparent hover:border-[var(--border)] transition-colors"
         onClick={(e) => {
           e.stopPropagation();
           setEditingCell({ id: c.id, field });
         }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.stopPropagation();
-            setEditingCell({ id: c.id, field });
-          }
-        }}
       >
-        {display}
+        {empty ? <Dash /> : display}
       </span>
     );
   };
@@ -584,8 +603,18 @@ export default function Contacts() {
             label: 'Contact name',
             ...sortHeader('name'),
             render: (c: Contact) => (
-              <span className="font-medium whitespace-nowrap truncate max-w-[180px] sm:max-w-none block">
-                {c.name ?? 'Unknown'}
+              <span className="flex items-center gap-2.5 min-w-0">
+                <Avatar label={c.name ?? 'Unknown'} avatarUrl={c.avatarUrl} size={30} />
+                <span className="min-w-0">
+                  <span className="block font-medium whitespace-nowrap truncate max-w-[160px] sm:max-w-[220px]">
+                    {c.name ?? 'Unknown'}
+                  </span>
+                  {(c.title || c.source) && (
+                    <span className="block truncate text-caption text-[var(--text-muted)] max-w-[160px] sm:max-w-[220px]">
+                      {c.title || `via ${c.source}`}
+                    </span>
+                  )}
+                </span>
               </span>
             ),
           } as TableColumn<Contact>,
@@ -630,6 +659,23 @@ export default function Contacts() {
           } as TableColumn<Contact>,
         ]
       : []),
+    ...(visibleCols.has('Stage')
+      ? [
+          {
+            key: 'status',
+            label: 'Stage',
+            hideBelow: 'lg' as const,
+            render: (c: Contact) =>
+              c.status ? (
+                <span className="whitespace-nowrap text-[var(--text-muted)]">
+                  {c.status.charAt(0).toUpperCase() + c.status.slice(1)}
+                </span>
+              ) : (
+                <Dash />
+              ),
+          } as TableColumn<Contact>,
+        ]
+      : []),
     ...(visibleCols.has('Created')
       ? [
           {
@@ -638,7 +684,9 @@ export default function Contacts() {
             hideBelow: 'lg' as const,
             ...sortHeader('createdAt'),
             render: (c: Contact) => (
-              <span className="text-caption text-[var(--text-muted)] whitespace-nowrap">{formatDate(c.createdAt)}</span>
+              <span className="text-caption text-[var(--text-muted)] whitespace-nowrap tabular-nums" title={formatDateTime(c.createdAt)}>
+                {formatDate(c.createdAt)}
+              </span>
             ),
           } as TableColumn<Contact>,
         ]
@@ -651,7 +699,9 @@ export default function Contacts() {
             hideBelow: 'lg' as const,
             ...sortHeader('updatedAt'),
             render: (c: Contact) => (
-              <span className="text-caption text-[var(--text-muted)] whitespace-nowrap">{formatDate(c.updatedAt)}</span>
+              <span className="text-caption text-[var(--text-muted)] whitespace-nowrap tabular-nums" title={formatDateTime(c.updatedAt)}>
+                {formatActivity(c.updatedAt)}
+              </span>
             ),
           } as TableColumn<Contact>,
         ]
@@ -662,14 +712,24 @@ export default function Contacts() {
             key: 'tags',
             label: 'Tags',
             hideBelow: 'md' as const,
-            render: (c: Contact) => (
-              <span className="flex items-center gap-1.5 flex-wrap max-w-[180px]">
-                {(c.tags || []).slice(0, 2).map((tag) => (
-                  <Tag key={tag}>{tag}</Tag>
-                ))}
-                {(c.tags || []).length > 2 && <Tag>+{(c.tags || []).length - 2}</Tag>}
-              </span>
-            ),
+            render: (c: Contact) =>
+              (c.tags || []).length === 0 ? (
+                <Dash />
+              ) : (
+                <span className="flex items-center gap-1.5 flex-wrap max-w-[200px]">
+                  {(c.tags || []).slice(0, 2).map((tag) => (
+                    <Tag key={tag}>{tag}</Tag>
+                  ))}
+                  {(c.tags || []).length > 2 && (
+                    <span
+                      className="text-caption text-[var(--text-muted)] tabular-nums"
+                      title={(c.tags || []).slice(2).join(', ')}
+                    >
+                      +{(c.tags || []).length - 2}
+                    </span>
+                  )}
+                </span>
+              ),
           } as TableColumn<Contact>,
         ]
       : []),
@@ -778,10 +838,14 @@ export default function Contacts() {
   return (
     <PageFrame
       count={
-        <>
-          {totalContacts.toLocaleString()}
-          <span className="hidden sm:inline"> contact{totalContacts === 1 ? '' : 's'}</span>
-        </>
+        isLoading || (isError && contacts.length === 0) ? (
+          'Contacts'
+        ) : (
+          <>
+            {totalContacts.toLocaleString()}
+            <span className="hidden sm:inline"> contact{totalContacts === 1 ? '' : 's'}</span>
+          </>
+        )
       }
       search={
         <SearchInput
@@ -802,7 +866,13 @@ export default function Contacts() {
       banner={banner}
     >
       {isLoading ? (
-        <SkeletonRows />
+        <SkeletonRows rows={14} />
+      ) : isError && contacts.length === 0 ? (
+        <ErrorState
+          title="Contacts could not load"
+          description="This is a load failure, not an empty list. Your contacts are still there."
+          onRetry={() => refetchContacts()}
+        />
       ) : contacts.length === 0 ? (
         searchQuery ? (
           <EmptyState
@@ -847,6 +917,17 @@ export default function Contacts() {
           />
         )
       ) : (
+        <>
+        {isError && (
+          <div role="alert" className="flex shrink-0 items-center gap-3 bg-[var(--ds-danger-bg)] px-4 py-2">
+            <p className="flex-1 text-body text-[var(--text-main)]">
+              Refresh failed — showing the last loaded contacts.
+            </p>
+            <Button variant="secondary" onClick={() => refetchContacts()}>
+              Retry
+            </Button>
+          </div>
+        )}
         <DataTable
           ariaLabel="Contacts"
           columns={columns}
@@ -867,12 +948,15 @@ export default function Contacts() {
                 <span className="tabular-nums">
                   Showing {contacts.length.toLocaleString()} of {totalContacts.toLocaleString()}
                 </span>
-              ) : totalContacts > PAGE_SIZE ? (
-                <span className="tabular-nums">Showing all {totalContacts.toLocaleString()} contacts</span>
+              ) : totalContacts > 0 ? (
+                <span className="tabular-nums">
+                  Showing {contacts.length.toLocaleString()} of {totalContacts.toLocaleString()} contacts
+                </span>
               ) : null}
             </div>
           }
         />
+        </>
       )}
 
       <SidePanel

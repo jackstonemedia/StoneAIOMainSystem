@@ -1,7 +1,18 @@
 /**
  * prisma/seed.ts
  * Run with: npx tsx prisma/seed.ts
- * Populates the database with a default workspace + realistic sample data.
+ *
+ * Dev/demo workspace for a home-services business (the launch beachhead):
+ * dense, uneven, realistic data — missing fields, repeat customers,
+ * stale leads, threads waiting hours and threads waiting weeks.
+ * Deliberately NOT the old tell-tale seed (Acme Corp, +1 (555) numbers,
+ * every row created in the same second, hot/warm/cold statuses).
+ *
+ * Deterministic (seeded RNG) and date-relative: timestamps are offsets
+ * from run time, so "waiting 2h" is true whenever the seed runs.
+ * Idempotent: removes only seed-owned rows (known legacy ids + the
+ * `seed_` prefix) before inserting, never other workspace data.
+ * Phone numbers use the reserved fictional 555-01xx range.
  */
 
 import 'dotenv/config';
@@ -10,176 +21,560 @@ import { PrismaClient } from '@prisma/client';
 const db = new PrismaClient();
 
 const WORKSPACE_ID = 'ws_default_stone_aio';
-const OWNER_ID     = 'user_dev_jack_stone';
+const OWNER_ID = 'user_dev_jack_stone';
+const NOW = Date.now();
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const DAY = 24 * HOUR;
+const ago = (ms: number) => new Date(NOW - ms);
+const fromNow = (ms: number) => new Date(NOW + ms);
+
+// Deterministic RNG so every run produces the same workspace shape.
+let state = 0x5eed1234;
+const rand = () => {
+  state |= 0; state = (state + 0x6d2b79f5) | 0;
+  let t = Math.imul(state ^ (state >>> 15), 1 | state);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(rand() * arr.length)];
+const between = (lo: number, hi: number) => lo + rand() * (hi - lo);
+const chance = (p: number) => rand() < p;
+
+// ── Companies: property managers, realtors, GCs, HOAs ─────────────────────
+const COMPANIES: [string, string, string, string, string][] = [
+  // id suffix, name, domain, industry, location
+  ['harborview', 'Harborview Property Group', 'harborviewpg.com', 'Property management', 'Oakland, CA'],
+  ['lindqvist', 'Lindqvist Realty', 'lindqvistrealty.com', 'Real estate', 'Berkeley, CA'],
+  ['marsh', 'Marsh & Delgado Construction', 'marshdelgado.com', 'General contracting', 'Richmond, CA'],
+  ['cielo', 'Cielo Vista HOA', 'cielovistahoa.org', 'HOA', 'Walnut Creek, CA'],
+  ['bayline', 'Bayline Facilities', 'baylinefacilities.com', 'Facilities', 'South San Francisco, CA'],
+  ['okafor', 'Okafor Design Studio', 'okafordesign.com', 'Interior design', 'San Francisco, CA'],
+  ['petrov', 'Petrov Rentals LLC', 'petrovrentals.com', 'Property management', 'Daly City, CA'],
+  ['sunset', 'Sunset Terrace Apartments', 'sunsetterraceapts.com', 'Multifamily', 'San Leandro, CA'],
+  ['hartwell', 'Hartwell Senior Living', 'hartwellliving.com', 'Senior living', 'Pleasanton, CA'],
+  ['greystone', 'Greystone Commercial', 'greystonecommercial.com', 'Commercial real estate', 'San Jose, CA'],
+  ['almaden', 'Almaden Hills HOA', 'almadenhillshoa.org', 'HOA', 'San Jose, CA'],
+  ['foster', 'Foster & Sons Remodeling', 'fosterandsons.com', 'Remodeling', 'Fremont, CA'],
+];
+
+// ── People ─────────────────────────────────────────────────────────────────
+// [first, last, companySuffix|null, title|null, city]
+const PEOPLE: [string, string, string | null, string | null, string][] = [
+  ['Marisol', 'Vega', null, null, 'Oakland, CA'],
+  ['Daniel', 'Osei', null, null, 'Berkeley, CA'],
+  ['Priya', 'Ramanathan', null, null, 'Fremont, CA'],
+  ['Tom', 'Kowalski', null, null, 'Alameda, CA'],
+  ['Grace', 'Liu', 'harborview', 'Property Manager', 'Oakland, CA'],
+  ['Marcus', 'Bell', null, null, 'Richmond, CA'],
+  ['Ingrid', 'Lindqvist', 'lindqvist', 'Broker Associate', 'Berkeley, CA'],
+  ['Sofia', 'Delgado', 'marsh', 'Project Manager', 'Richmond, CA'],
+  ['James', 'Whitfield', null, null, 'Walnut Creek, CA'],
+  ['Amara', 'Okafor', 'okafor', 'Principal Designer', 'San Francisco, CA'],
+  ['Victor', 'Petrov', 'petrov', 'Owner', 'Daly City, CA'],
+  ['Hannah', 'Kim', null, null, 'San Jose, CA'],
+  ['Robert', 'Alvarez Jr.', null, null, 'Hayward, CA'],
+  ['Mei-Ling', 'Chen', null, null, 'Cupertino, CA'],
+  ['David', "O'Brien", 'bayline', 'Facilities Director', 'South San Francisco, CA'],
+  ['Fatima', 'Al-Sayed', null, null, 'San Leandro, CA'],
+  ['George', 'Papadopoulos', null, null, 'Pleasanton, CA'],
+  ['Karen', 'Doyle', 'cielo', 'HOA Board President', 'Walnut Creek, CA'],
+  ['Luis', 'Herrera', null, null, 'San Pablo, CA'],
+  ['Nadia', 'Rahman', null, null, 'Union City, CA'],
+  ['Peter', 'Novak', 'greystone', 'Asset Manager', 'San Jose, CA'],
+  ['Angela', 'Russo', null, null, 'Concord, CA'],
+  ['Kevin', 'Tran', null, null, 'Milpitas, CA'],
+  ['Sarah', 'Goldstein', 'lindqvist', 'Realtor', 'Albany, CA'],
+  ['Omar', 'Haddad', null, null, 'Oakland, CA'],
+  ['Julia', 'Kowalska', null, null, 'El Cerrito, CA'],
+  ['Brian', 'Foster', 'foster', 'Owner', 'Fremont, CA'],
+  ['Tanya', 'Mbeki', 'sunset', 'Community Manager', 'San Leandro, CA'],
+  ['Chris', 'Donnelly', null, null, 'Martinez, CA'],
+  ['Yuki', 'Tanaka', null, null, 'San Mateo, CA'],
+  ['Miguel', 'Santos', null, null, 'Daly City, CA'],
+  ['Laura', 'Fitzgerald', 'hartwell', 'Operations Manager', 'Pleasanton, CA'],
+  ['Sam', 'Iyer', null, null, 'Sunnyvale, CA'],
+  ['Elena', 'Vasquez', null, null, 'Redwood City, CA'],
+  ['Josh', 'Mendelsohn', null, null, 'Palo Alto, CA'],
+  ['Aisha', 'Bello', null, null, 'Oakland, CA'],
+  ['Frank', 'DiMaggio', 'almaden', 'HOA Treasurer', 'San Jose, CA'],
+  ['Ruth', 'Abramowitz', null, null, 'Berkeley, CA'],
+  ['Carlos', 'Mendez', null, null, 'San Jose, CA'],
+  ['Dana', 'Whitaker', 'harborview', 'Leasing Coordinator', 'Oakland, CA'],
+  ['Henry', 'Cho', null, null, 'Santa Clara, CA'],
+  ['Marta', 'Kowalczyk', null, null, 'San Francisco, CA'],
+  ['Andre', 'Boateng', null, null, 'Richmond, CA'],
+  ['Lisa', 'Nguyen', null, null, 'San Jose, CA'],
+  ['Paul', 'Hendricks', null, null, 'Livermore, CA'],
+  ['Rosa', 'Jimenez', null, null, 'Hayward, CA'],
+  ['Steve', 'Marchetti', 'marsh', 'Estimator', 'Richmond, CA'],
+  ['Irene', 'Park', null, null, 'Dublin, CA'],
+  ['Ahmed', 'El-Amin', null, null, 'Oakland, CA'],
+  ['Beth', 'Callahan', null, null, 'Orinda, CA'],
+  ['Ravi', 'Chandran', null, null, 'Fremont, CA'],
+  ['Monica', 'Salazar', null, null, 'San Leandro, CA'],
+  ['Greg', 'Ostrowski', null, null, 'Pleasant Hill, CA'],
+  ['Tina', 'Farkas', 'okafor', 'Design Assistant', 'San Francisco, CA'],
+  ['Will', 'Abernathy', null, null, 'Castro Valley, CA'],
+  ['June', 'Park', null, null, 'San Jose, CA'],
+  ['Oscar', 'Lindgren', null, null, 'Berkeley, CA'],
+  ['Dee', 'Washington', null, null, 'Oakland, CA'],
+  ['Nils', 'Bergstrom', 'bayline', 'Maintenance Supervisor', 'South San Francisco, CA'],
+  ['Carmen', 'Ortiz', null, null, 'Union City, CA'],
+  ['Adam', 'Krol', null, null, 'San Mateo, CA'],
+  ['Faith', 'Muthoni', null, null, 'Concord, CA'],
+  ['Hugo', 'Barros', null, null, 'San Pablo, CA'],
+  ['Gwen', 'Takahashi', null, null, 'Alameda, CA'],
+];
+
+const TAG_POOL = [
+  'repeat-customer', 'referral', 'estimate-sent', 'follow-up', 'commercial',
+  'hoa', 'realtor', 'warranty', 'exterior', 'interior', 'cabinet-refinish',
+  'turnover', 'seasonal', 'price-sensitive', 'decision-maker',
+] as const;
+const SOURCES = [
+  'Google', 'Referral', 'Website form', 'Yelp', 'Repeat customer',
+  'Nextdoor', 'Angi', 'Door hanger', 'Realtor partner', 'Walk-in',
+] as const;
+const AREA_CODES = ['415', '510', '925', '408', '650', '669'] as const;
+const MAIL_DOMAINS = ['gmail.com', 'yahoo.com', 'icloud.com', 'outlook.com', 'gmail.com', 'comcast.net'] as const;
+const COLORS = ['#7dd3fc', '#c4b5fd', '#86efac', '#fde68a', '#93c5fd', '#fca5a5', '#fdba74', '#6ee7b7', '#f9a8d4', '#a5b4fc'] as const;
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
+function phone(): string {
+  const area = pick(AREA_CODES);
+  const line = String(100 + Math.floor(rand() * 100)).padStart(4, '0'); // 555-01xx fictional range
+  const style = rand();
+  if (style < 0.55) return `(${area}) 555-${line}`;
+  if (style < 0.85) return `${area}-555-${line}`;
+  return `+1 ${area} 555 ${line}`;
+}
+function emailFor(first: string, last: string, companySuffix: string | null): string {
+  const f = slug(first); const l = slug(last.replace(/ Jr\.$/, ''));
+  if (companySuffix) {
+    const domain = COMPANIES.find((c) => c[0] === companySuffix)![2];
+    return chance(0.7) ? `${f}.${l}@${domain}` : `${f[0]}${l}@${domain}`;
+  }
+  const local = pick([`${f}.${l}`, `${f}${l}`, `${f[0]}.${l}`, `${f}.${l}${Math.floor(between(2, 98))}`, `${l}.${f}`]);
+  return `${local}@${pick(MAIL_DOMAINS)}`;
+}
+
+const LEGACY_IDS = {
+  companies: ['co_acme', 'co_techstart', 'co_global', 'co_nexus', 'co_bright'],
+  contacts: ['ct_alice', 'ct_bob', 'ct_carol', 'ct_david', 'ct_elena', 'ct_frank', 'ct_grace', 'ct_henry', 'ct_irene', 'ct_jack', 'ct_karen', 'ct_liam'],
+  deals: ['dl_1', 'dl_2', 'dl_3', 'dl_4', 'dl_5', 'dl_6', 'dl_7', 'dl_8'],
+  tasks: ['tk_1', 'tk_2', 'tk_3', 'tk_4', 'tk_5', 'tk_6'],
+  activities: ['ac_1', 'ac_2', 'ac_3', 'ac_4', 'ac_5', 'ac_6', 'ac_7', 'ac_8', 'ac_9', 'ac_10'],
+  conversations: ['cv_1', 'cv_2', 'cv_3', 'cv_4', 'cv_5'],
+};
+
+async function cleanupSeedRows() {
+  // Children first (FK order). Only seed-owned ids, scoped to the workspace.
+  await db.conversationMessage.deleteMany({
+    where: { OR: [{ id: { startsWith: 'seed_msg_' } }, { conversationId: { in: LEGACY_IDS.conversations } }] },
+  });
+  await db.conversation.deleteMany({
+    where: { workspaceId: WORKSPACE_ID, OR: [{ id: { startsWith: 'seed_cv_' } }, { id: { in: LEGACY_IDS.conversations } }] },
+  });
+  await db.activity.deleteMany({
+    where: { workspaceId: WORKSPACE_ID, OR: [{ id: { startsWith: 'seed_ac_' } }, { id: { in: LEGACY_IDS.activities } }] },
+  });
+  await db.task.deleteMany({
+    where: { workspaceId: WORKSPACE_ID, OR: [{ id: { startsWith: 'seed_tk_' } }, { id: { in: LEGACY_IDS.tasks } }] },
+  });
+  await db.appointment.deleteMany({
+    where: { workspaceId: WORKSPACE_ID, OR: [{ id: { startsWith: 'seed_apt_' } }, { id: { startsWith: 'apt_' } }] },
+  });
+  await db.deal.deleteMany({
+    where: { workspaceId: WORKSPACE_ID, OR: [{ id: { startsWith: 'seed_dl_' } }, { id: { in: LEGACY_IDS.deals } }] },
+  });
+  await db.contact.deleteMany({
+    where: { workspaceId: WORKSPACE_ID, OR: [{ id: { startsWith: 'seed_ct_' } }, { id: { in: LEGACY_IDS.contacts } }] },
+  });
+  await db.company.deleteMany({
+    where: { workspaceId: WORKSPACE_ID, OR: [{ id: { startsWith: 'seed_co_' } }, { id: { in: LEGACY_IDS.companies } }] },
+  });
+  await db.tag.deleteMany({
+    where: { workspaceId: WORKSPACE_ID, OR: [{ id: { startsWith: 'seed_tg_' } }, { id: { in: ['tg_1', 'tg_2', 'tg_3', 'tg_4'] } }] },
+  });
+  await db.smartList.deleteMany({
+    where: { workspaceId: WORKSPACE_ID, OR: [{ id: { startsWith: 'seed_sl_' } }, { id: { in: ['sl_1', 'sl_2', 'sl_3'] } }] },
+  });
+}
+
+// ── Conversation threads ───────────────────────────────────────────────────
+// [personIndex, channel, subject, status, assignedToOwner, unread,
+//  messages: [direction, body, minutesAgo][]]  (oldest first)
+type Msg = ['inbound' | 'outbound', string, number];
+const THREADS: [number, string, string | null, string, boolean, number, Msg[]][] = [
+  [0, 'email', 'Exterior repaint — 4180 Lakeshore Ave', 'open', true, 1, [
+    ['inbound', 'Hi, we got your number from our neighbor on Lakeshore. The stucco on the south side is peeling pretty badly and we would like a quote before the rains come back. Two-story, about 2,100 sq ft.', 60 * 26],
+    ['outbound', 'Thanks Marisol — happy to take a look. I can stop by Thursday between 10 and noon to measure and check the stucco. Does that window work?', 60 * 25],
+    ['inbound', 'Thursday works. Gate code is 4417, and the dog is friendly but loud. We are leaning toward a warm white, something like Swiss Coffee, with darker trim.', 60 * 3],
+  ]],
+  [4, 'email', 'Turnover paint — Unit 12B, 88 Bay Farm Rd', 'open', true, 2, [
+    ['inbound', 'Tenant moves out on the 14th. Same spec as last time: walls Swiss Coffee eggshell, trim semi-gloss white, patch the living room where the TV mount was.', 60 * 50],
+    ['outbound', 'Got it, Grace. Crew can start the morning of the 15th, two days. I will send the work order once you confirm the carpet is being replaced first.', 60 * 49],
+    ['inbound', 'Carpet crew is in on the 14th afternoon, so paint on the 15th is perfect. Also the bathroom ceiling has a water stain — can your guys look and tell me if it is just cosmetic?', 60 * 5],
+    ['inbound', 'Adding: new tenant signed, move-in is the 20th, so the 15th-16th window is firm.', 42],
+  ]],
+  [6, 'email', 'Listing prep — 1214 Euclid Ave', 'open', false, 1, [
+    ['inbound', 'Ingrid Lindqvist here. Listing a Craftsman on Euclid in about three weeks. Interior needs a full repaint, and the front porch steps are peeling. Seller is price-sensitive but wants it to photograph well.', 60 * 30],
+    ['outbound', 'Hi Ingrid — we did the Spruce St listing for Sarah last spring. I can walk Euclid tomorrow afternoon and give you a line-item quote the same evening.', 60 * 28],
+    ['inbound', 'Tomorrow after 3 works, lockbox is on the side gate. Please quote the kitchen cabinets separately — seller may skip them if the number is high.', 60 * 7],
+  ]],
+  [2, 'live_chat', null, 'open', false, 1, [
+    ['inbound', 'Hi, do you do cabinet painting? Our kitchen cabinets are oak and we want them white but not a full remodel.', 55],
+    ['outbound', 'We do — spray finish in our shop or on site depending on the doors. How many doors and drawers, roughly?', 48],
+    ['inbound', 'About 22 doors and 8 drawers. Island too. Can someone come measure this week?', 12],
+  ]],
+  [9, 'email', 'Color consult follow-up — Noe Valley project', 'open', true, 0, [
+    ['outbound', 'Amara, samples are up on the living room wall: Farrow & Ball Strong White, Benjamin Moore White Dove, and the limewash option. Photos attached in daylight and evening light.', 60 * 72],
+    ['inbound', 'White Dove wins, the Strong White reads pink at night. Let us lock it and schedule the bedrooms for the week of the 22nd.', 60 * 70],
+    ['outbound', 'Locked. Crew is booked that Monday, I will confirm the exact start once the flooring crew gives me their finish date.', 60 * 69],
+  ]],
+  [12, 'email', 'Re: Invoice #1047 — fence staining', 'open', false, 1, [
+    ['outbound', 'Robert, invoice #1047 for the fence staining is attached. Net 15 as agreed.', 60 * 24 * 6],
+    ['inbound', 'Got it. Quick question — the back gate already looks lighter than the rest after two weeks. Is that normal or does it need another coat?', 60 * 9],
+  ]],
+  [17, 'email', 'Clubhouse repaint — board approval', 'snoozed', true, 0, [
+    ['inbound', 'The board approved the clubhouse repaint at Tuesday\'s meeting, with the condition that work happens on weekdays only. Your bid from October still good?', 60 * 24 * 9],
+    ['outbound', 'Still good through the end of the month, Karen. Weekdays only is fine. I will send the contract and the color confirmation form for the board to sign.', 60 * 24 * 8],
+  ]],
+  [21, 'live_chat', null, 'open', false, 1, [
+    ['inbound', 'How much to paint a 3 bed 2 bath interior, walls only, about 1,400 sq ft? Moving in next month.', 60 * 4],
+    ['inbound', 'Also — do you patch nail holes or is that extra?', 60 * 4 - 6],
+  ]],
+  [10, 'email', 'Three turnovers in January', 'open', true, 0, [
+    ['inbound', 'Victor here. Three units turning in January: two 1-beds in Daly City, one 2-bed in Pacifica. Same paint spec as the Mission St building. Can you hold crew time?', 60 * 24 * 3],
+    ['outbound', 'Holding the second and third weeks of January for you. Send me the unit addresses when the notices are firm and I will sequence them.', 60 * 24 * 3 + 40],
+    ['inbound', 'Will do. The Pacifica one may slip to February, tenant is negotiating.', 60 * 24 * 2],
+  ]],
+  [26, 'email', 'Subcontract — drywall + paint, Foster remodel', 'open', false, 1, [
+    ['inbound', 'Brian Foster. We are gutting a kitchen in Fremont, drywall hangs the week of the 12th. Need your crew for prime + paint after. 900 sq ft of new board plus the existing living room.', 60 * 24 * 4],
+    ['inbound', 'Following up — GC schedule moved up, drywall might hang a week earlier. Can you flex?', 60 * 11],
+  ]],
+  [30, 'email', 'Warranty touch-up — hallway scuffs', 'open', false, 1, [
+    ['inbound', 'Hi, you painted our place last March (Alvarado St). There are scuffs in the hallway from moving a dresser. Is touch-up covered or should we just book an hour?', 60 * 24 * 2],
+    ['outbound', 'Scuffs from furniture are not warranty, Miguel, but we keep your leftover paint on file. A one-hour touch-up visit is $145 and we can usually fit it within the week.', 60 * 24 * 2 + 90],
+    ['inbound', 'Book it. Any morning next week works, I work from home.', 60 * 20],
+  ]],
+  [33, 'email', 'Estimate for nursery + primary bedroom', 'open', true, 0, [
+    ['inbound', 'We would like the nursery painted before the baby comes in March, and the primary bedroom at the same time. Low-VOC paint is a must. Can you estimate this week?', 60 * 24 * 5],
+    ['outbound', 'Congratulations! We use zero-VOC lines for nurseries as standard. I can come by Wednesday at 5:30 to measure both rooms.', 60 * 24 * 5 + 55],
+    ['inbound', 'Wednesday 5:30 confirmed. We have paint chips picked out already.', 60 * 24 * 4],
+  ]],
+  [14, 'email', 'Warehouse office repaint — 14k sq ft', 'open', true, 1, [
+    ['inbound', 'David O\'Brien, Bayline Facilities. Repainting our office block inside the warehouse, roughly 14,000 sq ft of walls, nights and weekends only. Need your COI and a per-sq-ft number for procurement.', 60 * 24 * 7],
+    ['outbound', 'David — COI attached. Night/weekend work we price per phase; I would like to walk it before quoting so procurement gets a firm number, not a range.', 60 * 24 * 6],
+    ['inbound', 'Walk-through Thursday 6pm after the shift change. Bring your safety lead if you have one, procurement will ask about lift certification.', 60 * 24 * 1],
+  ]],
+  [38, 'live_chat', null, 'open', false, 0, [
+    ['inbound', 'Do you paint exteriors in winter or should we wait for spring?', 60 * 24 * 12],
+    ['outbound', 'We paint exteriors year-round here as long as it is dry and above 50 degrees. Stucco and siding are fine; we watch the forecast and cover everything nightly.', 60 * 24 * 12 + 30],
+    ['inbound', 'Good to know. We will call in February once the roof is done.', 60 * 24 * 11],
+  ]],
+  [40, 'email', 'Re: Estimate — two-story exterior, Willow Glen', 'open', false, 1, [
+    ['outbound', 'Henry, attached is the estimate for the exterior: prep, stucco repair on the chimney chase, two coats. The deck staining is line-itemed separately as requested.', 60 * 24 * 8],
+    ['inbound', 'Thanks. The total is higher than the other bid by about $1,800. What accounts for the difference?', 60 * 24 * 6],
+    ['outbound', 'Mostly prep: we are including full caulk replacement and the chimney stucco repair, which the other bid lists as exclusions. Happy to walk the house with you and show you both scopes side by side.', 60 * 24 * 6 + 120],
+    ['inbound', 'That would help. Saturday morning?', 60 * 24 * 2],
+  ]],
+  [45, 'email', 'Thank you + referral', 'archived', false, 0, [
+    ['inbound', 'The crew just left and the place looks incredible. The cabinet color is exactly what I pictured. I gave your number to my sister in Hayward, she needs her whole interior done.', 60 * 24 * 18],
+    ['outbound', 'Rosa, that means a lot — thank you. We will take good care of your sister. Your leftover paint is labeled in the garage if you ever need touch-ups.', 60 * 24 * 17],
+  ]],
+  [36, 'email', 'HOA common-area repaint — phase 2', 'open', true, 1, [
+    ['inbound', 'Frank DiMaggio, Almaden Hills HOA. Phase 1 (clubhouse + pool house) held up great. Board wants phase 2 pricing: entry monuments and the perimeter fence along Almaden Expy.', 60 * 24 * 10],
+    ['inbound', 'Bumping this — board meets next Tuesday and I need at least a ballpark for the budget line.', 60 * 6],
+  ]],
+  [52, 'live_chat', null, 'open', false, 1, [
+    ['inbound', 'my landlord said i can paint if i use neutral colors. 1 bedroom apt, how much and do i need to paint it back when i leave', 95],
+  ]],
+  [55, 'email', 'Exterior color change — HOA approval attached', 'open', false, 0, [
+    ['inbound', 'HOA approved the color change (approval letter attached). Body: Sherwin-Williams Accessible Beige, trim: Alabaster. When is your next exterior slot?', 60 * 24 * 13],
+    ['outbound', 'Thanks June — next exterior opening is three weeks out, weather permitting. I have penciled you in and will confirm once we are a week away.', 60 * 24 * 12],
+  ]],
+  [58, 'email', 'Re: Payment for Unit 4 turnover', 'archived', false, 0, [
+    ['outbound', 'Nils, confirming payment received for the Unit 4 turnover. Receipt attached for your records.', 60 * 24 * 21],
+    ['inbound', 'Received, thanks. Next turnover list comes out in February.', 60 * 24 * 20],
+  ]],
+  [23, 'email', 'Quick turnaround — condo listing photos Friday', 'open', true, 2, [
+    ['inbound', 'Sarah Goldstein, Lindqvist Realty. Condo on College Ave needs walls + trim before photos Friday. 850 sq ft, empty unit, keys in lockbox. Is that even possible?', 60 * 8],
+    ['inbound', 'Sorry to double-send — seller just confirmed budget. If you can do Wed/Thu we are a yes.', 60 * 2],
+  ]],
+  [35, 'email', 'Deck + fence staining quote', 'snoozed', false, 0, [
+    ['inbound', 'Deck is about 400 sq ft, fence maybe 90 linear feet, both redwood, last stained four years ago. No rush, spring is fine.', 60 * 24 * 16],
+    ['outbound', 'Aisha — ballpark $2,400–$2,900 depending on prep. I will firm it up with a site visit in February when we schedule spring exterior work.', 60 * 24 * 15],
+  ]],
+  [62, 'live_chat', null, 'open', false, 1, [
+    ['inbound', 'Hello, we are closing on a house in Alameda next week and want the interior painted before furniture arrives. 4 bed, 2.5 bath. What is your availability?', 26],
+  ]],
+  [7, 'email', 'Paint schedule — Marsh & Delgado, Richmond job', 'open', true, 0, [
+    ['inbound', 'Sofia here. Richmond job: drywall finishes Friday, we need prime Monday, finish coats Wed-Fri. Two units, same colors as the last phase.', 60 * 24 * 1 + 180],
+    ['outbound', 'Crew confirmed for Monday prime. I will have the foreman text you when they are on site.', 60 * 24 * 1 + 60],
+  ]],
+];
 
 async function main() {
-  console.log('🌱 Seeding Stone AIO database...\n');
+  console.log('Seeding Stone AIO dev workspace (home-services demo data)…\n');
+  await cleanupSeedRows();
 
-  // ── Workspace ──────────────────────────────────────────
   const workspace = await db.workspace.upsert({
     where: { id: WORKSPACE_ID },
     update: {},
-    create: {
-      id:      WORKSPACE_ID,
-      name:    'Stone AIO',
-      ownerId: OWNER_ID,
-      plan:    'pro',
-    },
+    create: { id: WORKSPACE_ID, name: 'Stone AIO', ownerId: OWNER_ID, plan: 'pro' },
   });
-  console.log(`✅ Workspace: ${workspace.name}`);
-
-  // ── Companies ──────────────────────────────────────────
-  const companies = await Promise.all([
-    db.company.upsert({ where: { id: 'co_acme' }, update: {}, create: { id: 'co_acme', workspaceId: WORKSPACE_ID, name: 'Acme Corp', website: 'acmecorp.com', industry: 'Manufacturing', location: 'San Francisco, CA', employees: '1,000-5,000', revenue: '$100M-$500M', description: 'Leading manufacturer of industrial equipment.' } }),
-    db.company.upsert({ where: { id: 'co_techstart' }, update: {}, create: { id: 'co_techstart', workspaceId: WORKSPACE_ID, name: 'TechStart', website: 'techstart.io', industry: 'Software', location: 'Austin, TX', employees: '50-200', revenue: '$10M-$50M', description: 'Fast-growing B2B software startup.' } }),
-    db.company.upsert({ where: { id: 'co_global' }, update: {}, create: { id: 'co_global', workspaceId: WORKSPACE_ID, name: 'Global Solutions', website: 'globalsol.com', industry: 'Consulting', location: 'Chicago, IL', employees: '500-1,000', revenue: '$50M-$100M', description: 'Management consulting firm.' } }),
-    db.company.upsert({ where: { id: 'co_nexus' }, update: {}, create: { id: 'co_nexus', workspaceId: WORKSPACE_ID, name: 'Nexus LLC', website: 'nexusllc.com', industry: 'Logistics', location: 'Seattle, WA', employees: '200-500', revenue: '$20M-$50M', description: 'Regional logistics and distribution.' } }),
-    db.company.upsert({ where: { id: 'co_bright' }, update: {}, create: { id: 'co_bright', workspaceId: WORKSPACE_ID, name: 'BrightCo', website: 'brightco.com', industry: 'Marketing', location: 'Miami, FL', employees: '10-50', revenue: '$1M-$5M', description: 'Digital marketing agency.' } }),
-  ]);
-  console.log(`✅ Companies: ${companies.length}`);
-
-  // ── Contacts ──────────────────────────────────────────
-  const contacts = await Promise.all([
-    db.contact.upsert({ where: { id: 'ct_alice' },  update: {}, create: { id: 'ct_alice',  workspaceId: WORKSPACE_ID, companyId: 'co_acme',     firstName: 'Alice',  lastName: 'Freeman', email: 'alice@acmecorp.com',  phone: '+1 (555) 123-4567', location: 'San Francisco, CA', title: 'VP of Engineering',   status: 'hot',     tagsJson: JSON.stringify(['enterprise','vip']),        source: 'Outbound',    about: 'Key decision maker for enterprise software purchases.', color: '#7dd3fc' } }),
-    db.contact.upsert({ where: { id: 'ct_bob' },    update: {}, create: { id: 'ct_bob',    workspaceId: WORKSPACE_ID, companyId: 'co_techstart', firstName: 'Bob',    lastName: 'Smith',   email: 'bob@techstart.io',   phone: '+1 (555) 987-6543', location: 'Austin, TX',         title: 'Director of IT',      status: 'warm',    tagsJson: JSON.stringify(['smb']),                     source: 'Inbound',     about: 'Looking to upgrade their current infrastructure.',     color: '#c4b5fd' } }),
-    db.contact.upsert({ where: { id: 'ct_carol' },  update: {}, create: { id: 'ct_carol',  workspaceId: WORKSPACE_ID, companyId: 'co_global',   firstName: 'Carol',  lastName: 'Nguyen',  email: 'carol@globalsol.com', phone: '+1 (555) 234-5678', location: 'Chicago, IL',        title: 'CEO',                 status: 'hot',     tagsJson: JSON.stringify(['enterprise','ceo']),        source: 'Referral',    about: 'Interested in our enterprise tier.',                  color: '#86efac' } }),
-    db.contact.upsert({ where: { id: 'ct_david' },  update: {}, create: { id: 'ct_david',  workspaceId: WORKSPACE_ID, companyId: 'co_nexus',    firstName: 'David',  lastName: 'Park',    email: 'david@nexusllc.com', phone: '+1 (555) 345-6789', location: 'Seattle, WA',        title: 'Head of Procurement', status: 'warm',    tagsJson: JSON.stringify(['mid-market']),              source: 'Google',      about: 'Evaluating vendors for Q4 purchase.',                 color: '#fde68a' } }),
-    db.contact.upsert({ where: { id: 'ct_elena' },  update: {}, create: { id: 'ct_elena',  workspaceId: WORKSPACE_ID, companyId: 'co_bright',   firstName: 'Elena',  lastName: 'Torres',  email: 'elena@brightco.com', phone: '+1 (555) 456-7890', location: 'Miami, FL',          title: 'Marketing Director',  status: 'neutral', tagsJson: JSON.stringify(['marketing']),               source: 'LinkedIn',    about: 'Interested in our marketing automation.',             color: '#93c5fd', ownerId: OWNER_ID } }),
-    db.contact.upsert({ where: { id: 'ct_frank' },  update: {}, create: { id: 'ct_frank',  workspaceId: WORKSPACE_ID, companyId: 'co_acme',     firstName: 'Frank',  lastName: 'Muller',  email: 'frank@apex.com',      phone: '+1 (555) 567-8901', location: 'New York, NY',       title: 'CTO',                 status: 'hot',     tagsJson: JSON.stringify(['enterprise','cto']),        source: 'Conference',  about: 'Met at SaaStr. Very interested in API access.',        color: '#d1d5db', ownerId: OWNER_ID } }),
-    db.contact.upsert({ where: { id: 'ct_grace' },  update: {}, create: { id: 'ct_grace',  workspaceId: WORKSPACE_ID, companyId: 'co_techstart', firstName: 'Grace',  lastName: 'Kim',     email: 'grace@techstart.io', phone: '+1 (555) 678-9012', location: 'Austin, TX',         title: 'Product Manager',     status: 'cold',    tagsJson: JSON.stringify(['smb']),                     source: 'Inbound',     about: 'Evaluated last quarter but no budget then.',          color: '#a5b4fc', ownerId: OWNER_ID } }),
-    db.contact.upsert({ where: { id: 'ct_henry' },  update: {}, create: { id: 'ct_henry',  workspaceId: WORKSPACE_ID, companyId: 'co_acme',     firstName: 'Henry',  lastName: 'Walsh',   email: 'henry@acmecorp.com',  phone: '+1 (555) 789-0123', location: 'San Francisco, CA', title: 'CFO',                 status: 'warm',    tagsJson: JSON.stringify(['enterprise','finance']),    source: 'Outbound',    about: 'Controls budget approvals for Acme.',                 color: '#fca5a5', ownerId: OWNER_ID } }),
-    db.contact.upsert({ where: { id: 'ct_irene' },  update: {}, create: { id: 'ct_irene',  workspaceId: WORKSPACE_ID, companyId: 'co_nexus',    firstName: 'Irene',  lastName: 'Chang',   email: 'irene@nexusllc.com',  phone: '+1 (555) 890-1234', location: 'Seattle, WA',        title: 'VP of Operations',    status: 'warm',    tagsJson: JSON.stringify(['mid-market','ops']),        source: 'Webinar',     about: 'Looking to streamline warehouse operations.',         color: '#fdba74', ownerId: OWNER_ID } }),
-    db.contact.upsert({ where: { id: 'ct_jack' },   update: {}, create: { id: 'ct_jack',   workspaceId: WORKSPACE_ID, companyId: 'co_global',   firstName: 'Jack',   lastName: 'OConnor', email: 'jack@globalsol.com',  phone: '+1 (555) 901-2345', location: 'Chicago, IL',        title: 'Partner',             status: 'hot',     tagsJson: JSON.stringify(['enterprise','partner']),    source: 'Referral',    about: 'Introduced by Carol. Wants a demo.',                  color: '#6ee7b7', ownerId: OWNER_ID } }),
-    db.contact.upsert({ where: { id: 'ct_karen' },  update: {}, create: { id: 'ct_karen',  workspaceId: WORKSPACE_ID, companyId: 'co_bright',   firstName: 'Karen',  lastName: 'Lee',     email: 'karen@brightco.com',  phone: '+1 (555) 012-3456', location: 'Miami, FL',          title: 'Account Executive',   status: 'neutral', tagsJson: JSON.stringify(['marketing','sales']),       source: 'Inbound',     about: 'Interested in CRM tools for her team.',               color: '#f9a8d4', ownerId: OWNER_ID } }),
-    db.contact.upsert({ where: { id: 'ct_liam' },   update: {}, create: { id: 'ct_liam',   workspaceId: WORKSPACE_ID, companyId: 'co_techstart', firstName: 'Liam',   lastName: 'Patel',   email: 'liam@techstart.io',  phone: '+1 (555) 123-9876', location: 'Austin, TX',         title: 'Lead Developer',      status: 'cold',    tagsJson: JSON.stringify(['smb','tech']),              source: 'Github',      about: 'Checking out our open source components.',            color: '#d8b4fe', ownerId: OWNER_ID } }),
-  ]);
-  console.log(`✅ Contacts: ${contacts.length}`);
-
-  // ── Pipeline ──────────────────────────────────────────
-  const pipeline = await db.pipeline.upsert({
-    where: { id: 'pl_standard' },
+  await db.workspaceMember.upsert({
+    where: { workspaceId_userId: { workspaceId: WORKSPACE_ID, userId: OWNER_ID } },
     update: {},
+    create: { workspaceId: WORKSPACE_ID, userId: OWNER_ID, role: 'admin' },
+  });
+  console.log(`Workspace: ${workspace.name}`);
+
+  for (const [suffix, name, domain, industry, location] of COMPANIES) {
+    await db.company.create({
+      data: {
+        id: `seed_co_${suffix}`, workspaceId: WORKSPACE_ID, name,
+        website: domain, industry, location,
+        employees: pick(['1-10', '11-50', '11-50', '51-200']),
+        createdAt: ago(between(90, 420) * DAY), updatedAt: ago(between(1, 60) * DAY),
+      },
+    });
+  }
+  console.log(`Companies: ${COMPANIES.length}`);
+
+  const contactIds: string[] = [];
+  for (let i = 0; i < PEOPLE.length; i++) {
+    const [first, last, companySuffix, title, city] = PEOPLE[i];
+    const id = `seed_ct_${i}`;
+    contactIds.push(id);
+    const created = ago(between(3, 430) * DAY);
+    // Last activity: a few today, most within weeks, some stale for months.
+    const activityRoll = rand();
+    const updated = activityRoll < 0.18 ? ago(between(0.2, 20) * HOUR)
+      : activityRoll < 0.65 ? ago(between(1, 21) * DAY)
+      : ago(between(22, 180) * DAY);
+    // Tags mean something: commercial/hoa/realtor only where they apply.
+    const pool = TAG_POOL.filter((t) =>
+      t === 'commercial' ? !!companySuffix
+      : t === 'hoa' ? companySuffix === 'cielo' || companySuffix === 'almaden'
+      : t === 'realtor' ? companySuffix === 'lindqvist'
+      : t === 'turnover' ? ['harborview', 'petrov', 'sunset'].includes(companySuffix ?? '')
+      : true);
+    const tagCount = chance(0.22) ? 0 : chance(0.45) ? 1 : chance(0.7) ? 2 : chance(0.9) ? 3 : 4;
+    const shuffled = [...pool];
+    for (let k = shuffled.length - 1; k > 0; k--) {
+      const j = Math.floor(rand() * (k + 1));
+      [shuffled[k], shuffled[j]] = [shuffled[j], shuffled[k]];
+    }
+    const tags: string[] = shuffled.slice(0, tagCount);
+    if (companySuffix && chance(0.6) && !tags.includes('commercial')) tags.push('commercial');
+    const status = companySuffix
+      ? pick(['Client', 'Client', 'Prospect', 'Lead'] as const)
+      : pick(['Lead', 'Lead', 'Prospect', 'Prospect', 'Client', 'Client'] as const);
+    await db.contact.create({
+      data: {
+        id, workspaceId: WORKSPACE_ID,
+        companyId: companySuffix ? `seed_co_${companySuffix}` : null,
+        firstName: first, lastName: last, title,
+        email: chance(0.09) ? null : emailFor(first, last, companySuffix),
+        phone: chance(0.14) ? null : phone(),
+        location: city, status, tagsJson: JSON.stringify(tags),
+        source: pick(SOURCES), color: pick(COLORS),
+        leadScore: Math.floor(between(5, 96)),
+        ownerId: chance(0.7) ? OWNER_ID : null,
+        lastContactedAt: updated,
+        createdAt: created, updatedAt: updated > created ? updated : created,
+      },
+    });
+  }
+  console.log(`Contacts: ${PEOPLE.length}`);
+
+  // Pipeline (kept from the original seed; stages are product defaults).
+  await db.pipeline.upsert({
+    where: { id: 'pl_standard' }, update: {},
     create: { id: 'pl_standard', workspaceId: WORKSPACE_ID, name: 'Standard Sales', isDefault: true },
   });
-  const stages = await Promise.all([
-    db.pipelineStage.upsert({ where: { id: 'ps_lead' },        update: {}, create: { id: 'ps_lead',        pipelineId: 'pl_standard', name: 'Lead',        color: '#64748b', order: 0, probability: 10  } }),
-    db.pipelineStage.upsert({ where: { id: 'ps_qualified' },   update: {}, create: { id: 'ps_qualified',   pipelineId: 'pl_standard', name: 'Qualified',   color: '#818cf8', order: 1, probability: 30  } }),
-    db.pipelineStage.upsert({ where: { id: 'ps_proposal' },    update: {}, create: { id: 'ps_proposal',    pipelineId: 'pl_standard', name: 'Proposal',    color: '#fbbf24', order: 2, probability: 60  } }),
-    db.pipelineStage.upsert({ where: { id: 'ps_negotiation' }, update: {}, create: { id: 'ps_negotiation', pipelineId: 'pl_standard', name: 'Negotiation', color: '#a78bfa', order: 3, probability: 80  } }),
-    db.pipelineStage.upsert({ where: { id: 'ps_won' },         update: { isWon: true }, create: { id: 'ps_won',         pipelineId: 'pl_standard', name: 'Won',         color: '#34d399', order: 4, probability: 100, isWon: true } }),
-    db.pipelineStage.upsert({ where: { id: 'ps_lost' },        update: { isLost: true }, create: { id: 'ps_lost',        pipelineId: 'pl_standard', name: 'Lost',        color: '#ef4444', order: 5, probability: 0, isLost: true } }),
-  ]);
-  console.log(`✅ Pipeline: ${pipeline.name} (${stages.length} stages)`);
-
-  // ── Deals ──────────────────────────────────────────────
-  const deals = await Promise.all([
-    db.deal.upsert({ where: { id: 'dl_1' }, update: {}, create: { id: 'dl_1', workspaceId: WORKSPACE_ID, companyId: 'co_acme',     contactId: 'ct_alice', pipelineStageId: 'ps_proposal',    title: 'Q3 Enterprise License',    amount: 120000, probability: 60, priority: 'high',   closeDate: new Date('2026-09-30'), ownerId: OWNER_ID, description: 'Enterprise license for 500 users.' } }),
-    db.deal.upsert({ where: { id: 'dl_2' }, update: {}, create: { id: 'dl_2', workspaceId: WORKSPACE_ID, companyId: 'co_techstart', contactId: 'ct_bob',   pipelineStageId: 'ps_qualified',   title: 'Infrastructure Upgrade',   amount:  45000, probability: 30, priority: 'medium', closeDate: new Date('2026-10-15'), ownerId: OWNER_ID, description: 'Server infrastructure upgrade bundle.' } }),
-    db.deal.upsert({ where: { id: 'dl_3' }, update: {}, create: { id: 'dl_3', workspaceId: WORKSPACE_ID, companyId: 'co_bright',   contactId: 'ct_elena', pipelineStageId: 'ps_negotiation', title: 'Marketing Automation',     amount:  28000, probability: 75, priority: 'high',   closeDate: new Date('2026-08-31'), ownerId: OWNER_ID, description: 'Full automation suite implementation.' } }),
-    db.deal.upsert({ where: { id: 'dl_4' }, update: {}, create: { id: 'dl_4', workspaceId: WORKSPACE_ID, companyId: 'co_global',   contactId: 'ct_carol', pipelineStageId: 'ps_won',         title: 'Consulting Retainer',      amount:  72000, probability: 100,priority: 'high',   closeDate: new Date('2026-07-01'), ownerId: OWNER_ID, description: 'Annual consulting retainer.' } }),
-    db.deal.upsert({ where: { id: 'dl_5' }, update: {}, create: { id: 'dl_5', workspaceId: WORKSPACE_ID, companyId: 'co_nexus',    contactId: 'ct_david', pipelineStageId: 'ps_lead',        title: 'Logistics Platform',       amount:  95000, probability: 15, priority: 'low',    closeDate: new Date('2026-11-30'), ownerId: OWNER_ID, description: 'Custom logistics tracking platform.' } }),
-    db.deal.upsert({ where: { id: 'dl_6' }, update: {}, create: { id: 'dl_6', workspaceId: WORKSPACE_ID, companyId: 'co_techstart', contactId: 'ct_grace', pipelineStageId: 'ps_qualified',   title: 'API Access — Startup',     amount:  12000, probability: 45, priority: 'medium', closeDate: new Date('2026-09-15'), ownerId: OWNER_ID, description: 'Startup plan with full API access.' } }),
-    db.deal.upsert({ where: { id: 'dl_7' }, update: {}, create: { id: 'dl_7', workspaceId: WORKSPACE_ID, companyId: 'co_acme',     contactId: 'ct_frank', pipelineStageId: 'ps_proposal',    title: 'Enterprise Expansion',     amount: 240000, probability: 55, priority: 'high',   closeDate: new Date('2026-10-01'), ownerId: OWNER_ID, description: 'Expanding existing license to 2,000 users.' } }),
-    db.deal.upsert({ where: { id: 'dl_8' }, update: {}, create: { id: 'dl_8', workspaceId: WORKSPACE_ID, companyId: 'co_bright',   contactId: 'ct_elena', pipelineStageId: 'ps_won',         title: 'SMB Starter Pack',         amount:   8400, probability: 100,priority: 'low',    closeDate: new Date('2026-06-15'), ownerId: OWNER_ID, description: 'SMB starter kit with onboarding.' } }),
-  ]);
-  console.log(`✅ Deals: ${deals.length}`);
-
-  // ── Tasks ──────────────────────────────────────────────
-  const now = new Date();
-  const tasks = await Promise.all([
-    db.task.upsert({ where: { id: 'tk_1' }, update: {}, create: { id: 'tk_1', workspaceId: WORKSPACE_ID, contactId: 'ct_alice', title: 'Follow up on enterprise proposal', type: 'follow_up', priority: 'high',   status: 'pending', dueDate: new Date(now.getTime() + 0) } }),
-    db.task.upsert({ where: { id: 'tk_2' }, update: {}, create: { id: 'tk_2', workspaceId: WORKSPACE_ID, contactId: 'ct_bob',   title: 'Send revised contract',            type: 'email',     priority: 'high',   status: 'overdue', dueDate: new Date(now.getTime() - 86400000) } }),
-    db.task.upsert({ where: { id: 'tk_3' }, update: {}, create: { id: 'tk_3', workspaceId: WORKSPACE_ID, contactId: 'ct_carol', title: 'Initial discovery call',           type: 'call',      priority: 'medium', status: 'pending', dueDate: new Date(now.getTime() + 86400000) } }),
-    db.task.upsert({ where: { id: 'tk_4' }, update: {}, create: { id: 'tk_4', workspaceId: WORKSPACE_ID, contactId: 'ct_david', title: 'Demo scheduling for procurement',  type: 'meeting',   priority: 'medium', status: 'pending', dueDate: new Date(now.getTime() + 172800000) } }),
-    db.task.upsert({ where: { id: 'tk_5' }, update: {}, create: { id: 'tk_5', workspaceId: WORKSPACE_ID, contactId: 'ct_elena', title: 'Send pricing breakdown',          type: 'email',     priority: 'low',    status: 'pending', dueDate: new Date(now.getTime() + 259200000) } }),
-    db.task.upsert({ where: { id: 'tk_6' }, update: {}, create: { id: 'tk_6', workspaceId: WORKSPACE_ID, contactId: 'ct_frank', title: 'Confirm technical requirements',  type: 'task',      priority: 'high',   status: 'completed', dueDate: new Date(now.getTime() - 172800000) } }),
-  ]);
-  console.log(`✅ Tasks: ${tasks.length}`);
-
-  // ── Activities ─────────────────────────────────────────
-  const activities = await Promise.all([
-    db.activity.upsert({ where: { id: 'ac_1' }, update: {}, create: { id: 'ac_1', workspaceId: WORKSPACE_ID, dealId: 'dl_1', contactId: 'ct_alice', type: 'email',   title: 'Sent Q3 proposal email' } }),
-    db.activity.upsert({ where: { id: 'ac_2' }, update: {}, create: { id: 'ac_2', workspaceId: WORKSPACE_ID, dealId: 'dl_2', contactId: 'ct_bob',   type: 'call',    title: 'Discovery call completed' } }),
-    db.activity.upsert({ where: { id: 'ac_3' }, update: {}, create: { id: 'ac_3', workspaceId: WORKSPACE_ID, dealId: 'dl_4', contactId: 'ct_carol', type: 'meeting', title: 'Product demo — Enterprise tier' } }),
-    db.activity.upsert({ where: { id: 'ac_4' }, update: {}, create: { id: 'ac_4', workspaceId: WORKSPACE_ID, dealId: 'dl_5', contactId: 'ct_david', type: 'note',    title: 'Added follow-up note' } }),
-    db.activity.upsert({ where: { id: 'ac_5' }, update: {}, create: { id: 'ac_5', workspaceId: WORKSPACE_ID, dealId: 'dl_3', contactId: 'ct_elena', type: 'call',    title: 'Negotiation call' } }),
-    db.activity.upsert({ where: { id: 'ac_6' }, update: {}, create: { id: 'ac_6', workspaceId: WORKSPACE_ID, dealId: 'dl_6', contactId: 'ct_grace', type: 'email',   title: 'Sent API documentation' } }),
-    db.activity.upsert({ where: { id: 'ac_7' }, update: {}, create: { id: 'ac_7', workspaceId: WORKSPACE_ID, dealId: 'dl_7', contactId: 'ct_frank', type: 'meeting', title: 'Technical review meeting' } }),
-    db.activity.upsert({ where: { id: 'ac_8' }, update: {}, create: { id: 'ac_8', workspaceId: WORKSPACE_ID, dealId: 'dl_8', contactId: 'ct_elena', type: 'note',    title: 'Onboarding kickoff complete' } }),
-    db.activity.upsert({ where: { id: 'ac_9' }, update: {}, create: { id: 'ac_9', workspaceId: WORKSPACE_ID, dealId: 'dl_1', contactId: 'ct_henry', type: 'email',   title: 'Sent vendor assessment form' } }),
-    db.activity.upsert({ where: { id: 'ac_10' }, update: {}, create: { id: 'ac_10', workspaceId: WORKSPACE_ID, dealId: 'dl_5', contactId: 'ct_irene', type: 'call',    title: 'Introductory call with operations' } }),
-  ]);
-  console.log(`✅ Activities: ${activities.length}`);
-
-
-  // ── Appointments ───────────────────────────────────────
-  const weekStart = new Date();
-  weekStart.setDate(weekStart.getDate() - weekStart.getDay() + 1);
-  const apts = [];
-  for (let d = 0; d < 5; d++) {
-    const day = new Date(weekStart);
-    day.setDate(weekStart.getDate() + d);
-    apts.push(
-      db.appointment.upsert({ where: { id: `apt_${d}_1` }, update: {}, create: { id: `apt_${d}_1`, workspaceId: WORKSPACE_ID, contactId: 'ct_alice', title: 'Discovery Call', type: 'call',    status: 'scheduled', startTime: new Date(new Date(day).setHours(10,0,0,0)), endTime: new Date(new Date(day).setHours(11,0,0,0)), location: 'Zoom' } }),
-      db.appointment.upsert({ where: { id: `apt_${d}_2` }, update: {}, create: { id: `apt_${d}_2`, workspaceId: WORKSPACE_ID, contactId: 'ct_bob',   title: 'Product Demo',   type: 'meeting', status: 'scheduled', startTime: new Date(new Date(day).setHours(14,0,0,0)), endTime: new Date(new Date(day).setHours(15,0,0,0)), location: 'Google Meet' } }),
-    );
+  const stages: [string, string, string, number, number][] = [
+    ['ps_lead', 'Lead', '#64748b', 0, 10],
+    ['ps_qualified', 'Qualified', '#818cf8', 1, 30],
+    ['ps_proposal', 'Proposal', '#fbbf24', 2, 60],
+    ['ps_negotiation', 'Negotiation', '#a78bfa', 3, 80],
+    ['ps_won', 'Won', '#34d399', 4, 100],
+    ['ps_lost', 'Lost', '#ef4444', 5, 0],
+  ];
+  for (const [id, name, color, order, probability] of stages) {
+    await db.pipelineStage.upsert({
+      where: { id },
+      update: { isWon: id === 'ps_won', isLost: id === 'ps_lost' },
+      create: { id, pipelineId: 'pl_standard', name, color, order, probability, isWon: id === 'ps_won', isLost: id === 'ps_lost' },
+    });
   }
-  const aptResults = await Promise.all(apts);
-  console.log(`✅ Appointments: ${aptResults.length}`);
 
-  // ── Conversations ─────────────────────────────────────
-  const convos = await Promise.all([
-    db.conversation.upsert({ where: { id: 'cv_1' }, update: {}, create: { id: 'cv_1', workspaceId: WORKSPACE_ID, contactId: 'ct_alice', channel: 'email', status: 'open',   unreadCount: 2 } }),
-    db.conversation.upsert({ where: { id: 'cv_2' }, update: {}, create: { id: 'cv_2', workspaceId: WORKSPACE_ID, contactId: 'ct_bob',   channel: 'sms',   status: 'open',   unreadCount: 1 } }),
-    db.conversation.upsert({ where: { id: 'cv_3' }, update: {}, create: { id: 'cv_3', workspaceId: WORKSPACE_ID, contactId: 'ct_carol', channel: 'chat',  status: 'closed', unreadCount: 0 } }),
-    db.conversation.upsert({ where: { id: 'cv_4' }, update: {}, create: { id: 'cv_4', workspaceId: WORKSPACE_ID, contactId: 'ct_david', channel: 'email', status: 'open',   unreadCount: 3 } }),
-    db.conversation.upsert({ where: { id: 'cv_5' }, update: {}, create: { id: 'cv_5', workspaceId: WORKSPACE_ID, contactId: 'ct_elena', channel: 'sms',   status: 'open',   unreadCount: 0 } }),
-  ]);
-  await Promise.all([
-    db.conversationMessage.upsert({ where: { id: 'msg_1' }, update: {}, create: { id: 'msg_1', conversationId: 'cv_1', sender: 'contact', body: 'Hi! I wanted to follow up on the proposal you sent last week.', direction: 'inbound' } }),
-    db.conversationMessage.upsert({ where: { id: 'msg_2' }, update: {}, create: { id: 'msg_2', conversationId: 'cv_1', sender: 'user',    body: "Of course! The Q3 Enterprise License proposal covers 500 seats. Happy to walk you through the pricing breakdown on a call?", direction: 'outbound' } }),
-    db.conversationMessage.upsert({ where: { id: 'msg_3' }, update: {}, create: { id: 'msg_3', conversationId: 'cv_1', sender: 'contact', body: 'That would be great. Can we schedule for Thursday at 2pm?', direction: 'inbound' } }),
-    db.conversationMessage.upsert({ where: { id: 'msg_4' }, update: {}, create: { id: 'msg_4', conversationId: 'cv_1', sender: 'user',    body: 'Thursday 2pm works perfectly. Sending over a calendar invite now!', direction: 'outbound' } }),
-    db.conversationMessage.upsert({ where: { id: 'msg_5' }, update: {}, create: { id: 'msg_5', conversationId: 'cv_1', sender: 'contact', body: 'One more thing — can you include the API add-on pricing as well?', direction: 'inbound' } }),
-    db.conversationMessage.upsert({ where: { id: 'msg_6' }, update: {}, create: { id: 'msg_6', conversationId: 'cv_2', sender: 'contact', body: 'Hey, saw your SMS blast about the Black Friday sale. What are the enterprise discounts?', direction: 'inbound' } }),
-    db.conversationMessage.upsert({ where: { id: 'msg_7' }, update: {}, create: { id: 'msg_7', conversationId: 'cv_2', sender: 'user',    body: 'Hey Bob! Enterprise gets 25% off annual plans + dedicated support. Want me to send details?', direction: 'outbound' } }),
-    db.conversationMessage.upsert({ where: { id: 'msg_8' }, update: {}, create: { id: 'msg_8', conversationId: 'cv_4', sender: 'user',    body: 'Following up on our conversation from the conference. Ready to move forward with procurement?', direction: 'outbound' } }),
-    db.conversationMessage.upsert({ where: { id: 'msg_9' }, update: {}, create: { id: 'msg_9', conversationId: 'cv_4', sender: 'contact', body: 'Yes, we need a formal quote sent to our procurement team.', direction: 'inbound' } }),
-  ]);
-  console.log(`✅ Conversations: ${convos.length}`);
+  const DEALS: [number, string, number, string, number][] = [
+    // personIndex, title, amount, stageId, closeInDays
+    [0, 'Exterior repaint — Lakeshore Ave', 11800, 'ps_proposal', 12],
+    [4, 'Turnover paint — Unit 12B', 1650, 'ps_negotiation', 3],
+    [6, 'Listing prep — Euclid Ave interior', 7400, 'ps_qualified', 18],
+    [9, 'Noe Valley interior — bedrooms', 9200, 'ps_won', -6],
+    [17, 'Clubhouse repaint — Cielo Vista HOA', 28400, 'ps_proposal', 24],
+    [10, 'January turnovers (3 units)', 4950, 'ps_negotiation', 9],
+    [14, 'Warehouse office repaint — Bayline', 46300, 'ps_qualified', 31],
+    [40, 'Two-story exterior — Willow Glen', 13900, 'ps_proposal', 15],
+    [36, 'HOA phase 2 — monuments + fence', 19750, 'ps_lead', 40],
+    [2, 'Cabinet refinish — 22 doors', 6800, 'ps_lead', 21],
+    [23, 'Condo listing paint — College Ave', 3100, 'ps_negotiation', 2],
+    [55, 'Exterior color change — June Park', 10200, 'ps_won', -11],
+    [26, 'Drywall prime + paint — Foster remodel', 5600, 'ps_qualified', 14],
+    [33, 'Nursery + primary bedroom', 3900, 'ps_proposal', 8],
+    [35, 'Deck + fence staining', 2650, 'ps_lost', -20],
+    [21, 'Interior walls — 3 bed move-in', 4700, 'ps_lead', 26],
+  ];
+  for (let i = 0; i < DEALS.length; i++) {
+    const [person, title, amount, stageId, closeInDays] = DEALS[i];
+    await db.deal.create({
+      data: {
+        id: `seed_dl_${i}`, workspaceId: WORKSPACE_ID,
+        contactId: contactIds[person],
+        companyId: PEOPLE[person][2] ? `seed_co_${PEOPLE[person][2]}` : null,
+        pipelineStageId: stageId, title, amount,
+        probability: stages.find((s) => s[0] === stageId)![4],
+        priority: pick(['low', 'medium', 'medium', 'high'] as const),
+        closeDate: fromNow(closeInDays * DAY), ownerId: OWNER_ID,
+        status: stageId === 'ps_won' ? 'won' : stageId === 'ps_lost' ? 'lost' : 'open',
+        createdAt: ago(between(2, 45) * DAY), updatedAt: ago(between(0.1, 9) * DAY),
+      },
+    });
+  }
+  console.log(`Deals: ${DEALS.length}`);
 
-  // ── Custom Fields ──────────────────────────────────────
-  const customFields = await Promise.all([
-    db.customField.upsert({ where: { id: 'cf_1' }, update: {}, create: { id: 'cf_1', workspaceId: WORKSPACE_ID, entityType: 'contact', label: 'Birthday', type: 'date', order: 0 } }),
-    db.customField.upsert({ where: { id: 'cf_2' }, update: {}, create: { id: 'cf_2', workspaceId: WORKSPACE_ID, entityType: 'contact', label: 'VIP Level', type: 'select', optionsJson: JSON.stringify(['Gold', 'Silver', 'Bronze']), order: 1 } }),
-    db.customField.upsert({ where: { id: 'cf_3' }, update: {}, create: { id: 'cf_3', workspaceId: WORKSPACE_ID, entityType: 'deal', label: 'Expected ARR', type: 'number', order: 0 } }),
-    db.customField.upsert({ where: { id: 'cf_4' }, update: {}, create: { id: 'cf_4', workspaceId: WORKSPACE_ID, entityType: 'deal', label: 'Competitors', type: 'text', order: 1 } }),
-    db.customField.upsert({ where: { id: 'cf_5' }, update: {}, create: { id: 'cf_5', workspaceId: WORKSPACE_ID, entityType: 'company', label: 'Registration Number', type: 'text', order: 0 } }),
-  ]);
-  console.log(`✅ Custom Fields: ${customFields.length}`);
+  const TASKS: [number, string, string, string, number][] = [
+    [0, 'Measure Lakeshore exterior + stucco check', 'meeting', 'high', 1],
+    [4, 'Send Unit 12B work order to Grace', 'email', 'high', 0],
+    [23, 'Confirm Wed/Thu crew for College Ave condo', 'task', 'high', 0],
+    [36, 'Ballpark phase 2 numbers for HOA board', 'email', 'medium', 2],
+    [40, 'Saturday walk-through — Willow Glen scope compare', 'meeting', 'medium', 3],
+    [14, 'Bring COI + lift certs to Bayline walk-through', 'task', 'medium', 2],
+    [30, 'Schedule hallway touch-up hour', 'call', 'low', 4],
+    [6, 'Line-item quote — Euclid Ave (cabinets separate)', 'email', 'high', 1],
+    [12, 'Inspect back gate stain fade', 'task', 'low', -1],
+    [33, 'Order zero-VOC nursery paint', 'task', 'medium', 5],
+  ];
+  for (let i = 0; i < TASKS.length; i++) {
+    const [person, title, type, priority, dueInDays] = TASKS[i];
+    await db.task.create({
+      data: {
+        id: `seed_tk_${i}`, workspaceId: WORKSPACE_ID, contactId: contactIds[person],
+        title, type, priority,
+        status: dueInDays < 0 ? 'overdue' : 'pending',
+        dueDate: fromNow(dueInDays * DAY + between(8, 17) * HOUR),
+        assigneeId: OWNER_ID, createdAt: ago(between(0.2, 6) * DAY),
+      },
+    });
+  }
+  console.log(`Tasks: ${TASKS.length}`);
 
-  // ── Tags ───────────────────────────────────────────────
-  const tags = await Promise.all([
-    db.tag.upsert({ where: { workspaceId_name: { workspaceId: WORKSPACE_ID, name: 'hot' } }, update: {}, create: { id: 'tg_1', workspaceId: WORKSPACE_ID, name: 'hot', color: '#ef4444' } }),
-    db.tag.upsert({ where: { workspaceId_name: { workspaceId: WORKSPACE_ID, name: 'vip' } }, update: {}, create: { id: 'tg_2', workspaceId: WORKSPACE_ID, name: 'vip', color: '#eab308' } }),
-    db.tag.upsert({ where: { workspaceId_name: { workspaceId: WORKSPACE_ID, name: 'follow-up' } }, update: {}, create: { id: 'tg_3', workspaceId: WORKSPACE_ID, name: 'follow-up', color: '#3b82f6' } }),
-    db.tag.upsert({ where: { workspaceId_name: { workspaceId: WORKSPACE_ID, name: 'enterprise' } }, update: {}, create: { id: 'tg_4', workspaceId: WORKSPACE_ID, name: 'enterprise', color: '#8b5cf6' } }),
-  ]);
-  console.log(`✅ Tags: ${tags.length}`);
+  let msgCount = 0;
+  for (let i = 0; i < THREADS.length; i++) {
+    const [person, channel, subject, status, assigned, unread, messages] = THREADS[i];
+    const last = messages[messages.length - 1];
+    await db.conversation.create({
+      data: {
+        id: `seed_cv_${i}`, workspaceId: WORKSPACE_ID, contactId: contactIds[person],
+        channel, subject, status, unreadCount: unread,
+        assignedUserId: assigned ? OWNER_ID : null,
+        snoozedUntil: status === 'snoozed' ? fromNow(between(1, 4) * DAY) : null,
+        lastMessageAt: ago(last[2] * MIN),
+        createdAt: ago(messages[0][2] * MIN), updatedAt: ago(last[2] * MIN),
+      },
+    });
+    for (let j = 0; j < messages.length; j++) {
+      const [direction, body, minutesAgo] = messages[j];
+      await db.conversationMessage.create({
+        data: {
+          id: `seed_msg_${i}_${j}`, conversationId: `seed_cv_${i}`,
+          sender: direction === 'inbound' ? 'contact' : 'user',
+          body, direction, channel, status: direction === 'inbound' ? 'received' : 'sent',
+          createdAt: ago(minutesAgo * MIN),
+        },
+      });
+      msgCount++;
+    }
+  }
+  console.log(`Conversations: ${THREADS.length} (${msgCount} messages)`);
 
-  // ── Smart Lists ────────────────────────────────────────
-  const smartLists = await Promise.all([
-    db.smartList.upsert({ where: { id: 'sl_1' }, update: {}, create: { id: 'sl_1', workspaceId: WORKSPACE_ID, name: 'Hot Leads', filtersJson: JSON.stringify([{ field: 'leadScore', operator: 'gt', value: 80 }]) } }),
-    db.smartList.upsert({ where: { id: 'sl_2' }, update: {}, create: { id: 'sl_2', workspaceId: WORKSPACE_ID, name: 'Enterprise Contacts', filtersJson: JSON.stringify([{ field: 'tags', operator: 'contains', value: 'enterprise' }]) } }),
-    db.smartList.upsert({ where: { id: 'sl_3' }, update: {}, create: { id: 'sl_3', workspaceId: WORKSPACE_ID, name: 'Recently Active', filtersJson: JSON.stringify([{ field: 'status', operator: 'in', value: ['warm', 'hot'] }]) } }),
-  ]);
-  console.log(`✅ Smart Lists: ${smartLists.length}`);
+  const ACTIVITIES: [number, string, string][] = [
+    [0, 'call', 'Intro call — exterior scope and timeline'],
+    [4, 'email', 'Sent Unit 12B turnover confirmation'],
+    [9, 'meeting', 'Color sample review — White Dove selected'],
+    [17, 'note', 'Board approved clubhouse repaint, weekdays only'],
+    [40, 'email', 'Sent Willow Glen exterior estimate'],
+    [45, 'note', 'Referred sister in Hayward for interior'],
+    [14, 'email', 'Sent COI to Bayline procurement'],
+    [23, 'call', 'Rush listing paint — photos Friday'],
+  ];
+  for (let i = 0; i < ACTIVITIES.length; i++) {
+    const [person, type, title] = ACTIVITIES[i];
+    await db.activity.create({
+      data: {
+        id: `seed_ac_${i}`, workspaceId: WORKSPACE_ID, contactId: contactIds[person],
+        type, title, createdAt: ago(between(0.3, 14) * DAY),
+      },
+    });
+  }
 
-  console.log('\n✨ Seed complete! Database is ready.\n');
+  const APPOINTMENTS: [number, string, number, string][] = [
+    [0, 'Estimate — Lakeshore exterior', 1, '4180 Lakeshore Ave, Oakland'],
+    [6, 'Walk-through — Euclid Ave listing', 1, '1214 Euclid Ave, Berkeley'],
+    [33, 'Measure nursery + primary bedroom', 2, 'Redwood City'],
+    [14, 'Bayline warehouse walk-through', 2, 'South San Francisco'],
+    [40, 'Scope compare walk — Willow Glen', 3, 'Willow Glen, San Jose'],
+    [4, 'Turnover paint start — Unit 12B', 4, '88 Bay Farm Rd, Oakland'],
+  ];
+  for (let i = 0; i < APPOINTMENTS.length; i++) {
+    const [person, title, inDays, location] = APPOINTMENTS[i];
+    const start = fromNow(inDays * DAY);
+    start.setHours(9 + i, i % 2 ? 30 : 0, 0, 0);
+    await db.appointment.create({
+      data: {
+        id: `seed_apt_${i}`, workspaceId: WORKSPACE_ID, contactId: contactIds[person],
+        title, type: 'meeting', status: 'scheduled', location,
+        startTime: start, endTime: new Date(start.getTime() + HOUR),
+      },
+    });
+  }
+
+  const TAGS: [string, string][] = [
+    ['repeat-customer', '#2E9163'], ['referral', '#4A7CC9'], ['estimate-sent', '#A8740E'],
+    ['follow-up', '#D95D43'], ['commercial', '#587A9B'], ['hoa', '#8574BA'],
+    ['realtor', '#D94F7A'], ['warranty', '#64829E'], ['exterior', '#5B7A99'],
+    ['interior', '#6E8199'],
+  ];
+  for (let i = 0; i < TAGS.length; i++) {
+    await db.tag.upsert({
+      where: { workspaceId_name: { workspaceId: WORKSPACE_ID, name: TAGS[i][0] } },
+      update: { color: TAGS[i][1] },
+      create: { id: `seed_tg_${i}`, workspaceId: WORKSPACE_ID, name: TAGS[i][0], color: TAGS[i][1] },
+    });
+  }
+
+  const LISTS: [string, string][] = [
+    ['Estimate follow-ups', JSON.stringify([{ field: 'tags', operator: 'contains', value: 'estimate-sent' }])],
+    ['Repeat customers', JSON.stringify([{ field: 'tags', operator: 'contains', value: 'repeat-customer' }])],
+    ['Commercial accounts', JSON.stringify([{ field: 'tags', operator: 'contains', value: 'commercial' }])],
+  ];
+  for (let i = 0; i < LISTS.length; i++) {
+    await db.smartList.create({
+      data: { id: `seed_sl_${i}`, workspaceId: WORKSPACE_ID, name: LISTS[i][0], filtersJson: LISTS[i][1] },
+    });
+  }
+
+  console.log('\nSeed complete.');
   console.log(`   Workspace ID : ${WORKSPACE_ID}`);
   console.log(`   Owner ID     : ${OWNER_ID}`);
 }
 
 main()
-  .catch((e) => { console.error('❌ Seed failed:', e); process.exit(1); })
+  .catch((e) => { console.error('Seed failed:', e); process.exit(1); })
   .finally(() => db.$disconnect());
