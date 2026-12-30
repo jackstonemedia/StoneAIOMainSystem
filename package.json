@@ -25,6 +25,7 @@
   "dependencies": {
     "@clerk/express": "^2.1.111",
     "@clerk/react": "^6.22.3",
+    "@base-ui/react": "^1.10.0",
     "@hello-pangea/dnd": "^18.0.1",
     "@prisma/client": "^6.4.1",
     "@radix-ui/react-dialog": "^1.1.17",

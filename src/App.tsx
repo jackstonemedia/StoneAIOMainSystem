@@ -24,6 +24,7 @@ import Signup from './pages/Signup';
 import SSOCallback from './pages/SSOCallback';
 import Onboarding from './pages/Onboarding';
 const PublicBookingPage   = lazy(() => import('./pages/public/PublicBookingPage'));
+const ComponentFoundationPrototype = lazy(() => import('./pages/ComponentFoundationPrototype'));
 const PublicLandingPage   = lazy(() => import('./pages/public/PublicLandingPage'));
 const PublicFunnelStep    = lazy(() => import('./pages/public/PublicFunnelStep'));
 const InviteAcceptPage    = lazy(() => import('./pages/InviteAccept'));
@@ -380,6 +381,9 @@ function AppRoutes({ withAuth = false }: { withAuth?: boolean }) {
             <Route path="/ads/campaigns/:id/edit"  element={<ErrorBoundary><Protect withAuth={withAuth}><CampaignBuilder /></Protect></ErrorBoundary>} />
           </>
         )}
+
+        {/* Prototype only (agent/enterprise-component-foundation, not in nav) */}
+        <Route path="/__prototype/components" element={<ErrorBoundary><ComponentFoundationPrototype /></ErrorBoundary>} />
 
         {/* Redirect unknown routes */}
           {withAuth ? (
