@@ -71,14 +71,12 @@
 /* Control height: 32px desktop, at least 40px on phones (Step 2.2). */
 :root {
   --ds-control-h: 32px;
-  /* Phase 1 shell geometry: 50px icon rail, 220px sidebar (resizable
-     180-320, persisted), 50px header, 32px rows / 36px large rows. */
-  --ds-topbar-h: 50px;
-  --ds-header-h: 50px;
-  --ds-rail-w: 50px;
-  --ds-sidebar-w: 220px;
-  --ds-sidebar-min: 180px;
-  --ds-sidebar-max: 320px;
+  /* Stone shell geometry (original, Jack 2026-12-30 fix): 200px sidebar
+     collapsing to 60px, 52px top bar seamless with the sidebar header.
+     Only the colors changed to Macro neutrals. Interior Macro pages keep
+     32px rows / 36px large rows. */
+  --ds-topbar-h: 52px;
+  --ds-header-h: 52px;
   --ds-row-h: 32px;
   --ds-row-h-lg: 36px;
   /* Motion: hover 100ms background-only, menus fade+scale 120ms,
@@ -110,7 +108,7 @@
   --ds-tag-nordic-5: #6E8199;
 }
 @media (max-width: 767px) {
-  :root { --ds-control-h: 40px; --ds-topbar-h: 50px; --ds-header-h: 50px; }
+  :root { --ds-control-h: 40px; --ds-topbar-h: 56px; --ds-header-h: 56px; }
 }
 
 /* ============================================

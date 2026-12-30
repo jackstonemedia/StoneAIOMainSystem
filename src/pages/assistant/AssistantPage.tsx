@@ -755,7 +755,7 @@ export default function AssistantPage() {
         {/* Right Detail Chat Thread & Composer Canvas */}
         <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden relative" style={{ background: "var(--ma-bg)" }}>
           {/* Top Bar matching Claude */}
-          <div className="h-[52px] px-3 sm:px-4 flex items-center justify-between shrink-0 z-20 select-none" style={{ borderBottom: "1px solid var(--ma-border)" }}>
+          <div className="h-[var(--ds-topbar-h)] px-3 sm:px-4 flex items-center justify-between shrink-0 z-20 select-none bg-[var(--sidebar-bg)]" style={{ borderBottom: "1px solid var(--border)" }}>
             {/* Left: Mobile trigger & Conversation Title Dropdown */}
             <div className="flex items-center gap-2 min-w-0">
               <button

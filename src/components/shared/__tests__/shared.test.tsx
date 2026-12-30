@@ -39,7 +39,7 @@ describe('shared Button', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('primary is white/black, other variants neutral raised (Phase 1 shell spec)', () => {
+  it('every variant same neutral solid fill, no one-button-different-color (Jack 2026-12-23, restored 2026-12-30)', () => {
     const { container } = render(
       <div>
         <Button variant="primary">Primary</Button>
@@ -49,11 +49,7 @@ describe('shared Button', () => {
       </div>,
     );
     const classes = [...container.querySelectorAll('button')].map((b) => b.className);
-    // Primary action: white bg, black text (dark) via --ds-primary-*.
-    expect(classes[0]).toContain('bg-[var(--ds-primary-bg)]');
-    expect(classes[0]).toContain('text-[var(--ds-primary-text)]');
-    expect(classes[0]).toContain('hover:bg-[var(--ds-primary-hover)]');
-    for (const cls of classes.slice(1)) {
+    for (const cls of classes) {
       expect(cls).toContain('bg-[var(--ds-button-bg)]');
       expect(cls).toContain('text-[var(--ds-button-text)]');
       expect(cls).toContain('hover:bg-[var(--ds-button-hover)]');
@@ -63,7 +59,7 @@ describe('shared Button', () => {
       expect(cls).not.toContain('border-[var(--border)]');
       expect(cls).not.toContain('--btn-bg');
       expect(cls).not.toContain('--ds-danger');
-      expect(cls).toContain('text-[length:var(--text-body-lg)]');
+      expect(cls).toContain('text-[length:var(--text-body)]');
       expect(cls).toContain('duration-100');
     }
     expect(classes[0]).toContain('font-semibold');

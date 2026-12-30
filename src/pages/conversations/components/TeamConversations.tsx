@@ -1213,7 +1213,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
         ) : (
           <>
             {/* Channel header */}
-            <header className="shrink-0 border-b border-[var(--mc-border)] px-3 pb-2.5 pt-3 md:px-5">
+            <header className="shrink-0 border-b border-[var(--border)] bg-[var(--sidebar-bg)] px-3 pb-2.5 pt-2.5 sm:px-4">
               <div className="flex items-center gap-2.5">
                 <span className="md:hidden">
                   <CircleAction label="Back to conversations" onClick={() => setMobileMain(false)}>
