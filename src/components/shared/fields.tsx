@@ -5,10 +5,10 @@ import { cn } from '../../lib/utils';
 /** Form fields (Outline Step 2.3) — one look for every form in the product. */
 
 const controlClass =
-  'w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-control)] border border-[var(--border)] ' +
-  'bg-[var(--bg)] text-[var(--text-main)] text-[length:var(--text-body)] leading-[18px] placeholder:text-[var(--text-muted)] ' +
+  'w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] ' +
+  'bg-[var(--ds-panel)] text-[var(--ds-text)] text-[length:var(--text-body-lg)] leading-5 placeholder:text-[var(--ds-text-muted)] ' +
   'outline-none transition-colors duration-100 ' +
-  'focus:border-[var(--primary)] focus:shadow-[0_0_0_3px_var(--glow-color)] ' +
+  'focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] ' +
   'disabled:opacity-45 disabled:cursor-not-allowed';
 
 export function Field({
@@ -98,7 +98,7 @@ export function SearchInput({
         aria-label={ariaLabel ?? placeholder}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className={cn(controlClass, 'pl-8', value ? 'pr-8' : 'pr-3', 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent placeholder:text-[var(--text-muted)] [&::-webkit-search-cancel-button]:hidden')}
+        className={cn(controlClass, 'pl-8', value ? 'pr-8' : 'pr-3', 'bg-[var(--ds-panel)] text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] [&::-webkit-search-cancel-button]:hidden')}
       />
       {value && (
         <button

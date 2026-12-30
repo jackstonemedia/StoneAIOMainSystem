@@ -19,11 +19,10 @@ export default function TopBar({ onOpenCommandPalette, onOpenNotifications }: To
 
   return (
     <div 
-      className="h-[60px] flex items-center justify-between px-6 shrink-0 border-b z-20"
-      style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
+      className="h-[var(--ds-header-h)] flex items-center justify-between px-4 shrink-0 border-b border-[var(--ds-border)] z-20 bg-[var(--ds-app)]"
     >
       <div className="flex items-center gap-4">
-        <h1 className="text-lg font-semibold tracking-tight" style={{ color: 'var(--text-main)' }}>
+        <h1 className="text-body-lg font-semibold tracking-tight text-[var(--ds-text)]">
           {title}
         </h1>
         {pathParts.length > 1 && (
@@ -37,12 +36,11 @@ export default function TopBar({ onOpenCommandPalette, onOpenNotifications }: To
       <div className="flex items-center gap-3">
         <button 
           onClick={onOpenCommandPalette}
-          className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-colors hover:opacity-80"
-          style={{ background: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text-muted)' }}
+          className="hidden md:flex items-center gap-2 px-2.5 h-[var(--ds-row-h)] rounded-[var(--radius-row)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-[var(--ds-text-muted)] hover:bg-[var(--ds-hover)] transition-colors duration-100"
         >
           <Search className="w-4 h-4" />
-          <span className="text-sm">Search</span>
-          <div className="flex items-center gap-1 ml-4 px-1.5 py-0.5 rounded text-[10px] uppercase font-bold" style={{ background: 'var(--surface-hover)' }}>
+          <span className="text-body-lg">Search</span>
+          <div className="flex items-center gap-0.5 ml-6 text-caption text-[var(--ds-text-muted)]">
             <Command className="w-3 h-3" />
             <span>K</span>
           </div>
@@ -52,12 +50,11 @@ export default function TopBar({ onOpenCommandPalette, onOpenNotifications }: To
 
         <button 
           onClick={onOpenNotifications}
-          className="relative p-2 rounded-lg transition-colors"
-          style={{ color: 'var(--text-main)' }}
+          className="relative flex h-8 w-8 items-center justify-center rounded-[var(--radius-row)] text-[var(--ds-text-secondary)] hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)] transition-colors duration-100" aria-label="Notifications"
         >
-          <Bell className="w-5 h-5" />
+          <Bell className="w-[18px] h-[18px]" strokeWidth={1.75} />
           {unreadCount > 0 && (
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 ring-2 ring-surface" />
+            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[var(--ds-accent)]" />
           )}
         </button>
 

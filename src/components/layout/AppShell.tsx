@@ -1,4 +1,4 @@
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import { ThemeProvider } from '../../context/ThemeContext';
@@ -13,16 +13,21 @@ import NotificationPanel from '../ui/NotificationPanel';
 import { ToastProvider } from '../ui/Toast';
 import TwoFactorGate from '../auth/TwoFactorGate';
 import { apiFetch } from '../../lib/apiClient';
+import { PageSkeleton, ShortcutsDialog } from '../shared/shell';
+import { GO_WINDOW_MS, goShortcutFor, isTypingTarget } from '../../lib/shortcuts';
 import { getSelectedWorkspaceId } from '../../lib/workspaceSelection';
 
 function ContentFallback() {
-  return <div className="flex-1 h-full w-full" style={{ background: 'var(--bg)' }} />;
+  // Loading is never a blank screen (Phase 1 shell spec).
+  return <PageSkeleton />;
 }
 
 export default function AppShell() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [notificationPanelOpen, setNotificationPanelOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const goPendingAt = useRef(0);
   const isDevBypass = IS_DEV_AUTH_BYPASS;
   const location = useLocation();
   const navigate = useNavigate();
@@ -63,37 +68,49 @@ export default function AppShell() {
     };
   }, []);
 
+  // G-then-key navigation + "?" shortcut help (Cmd/Ctrl+K lives in the
+  // palette). Inert while typing or with modifiers held.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
+      if (e.key === '?' && !commandPaletteOpen) { setShortcutsOpen(true); return; }
+      if (e.key === 'Escape') { setShortcutsOpen(false); goPendingAt.current = 0; return; }
+      const now = Date.now();
+      if (goPendingAt.current && now - goPendingAt.current <= GO_WINDOW_MS) {
+        const target = goShortcutFor(e.key);
+        goPendingAt.current = 0;
+        if (target) { e.preventDefault(); navigate(target.path); }
+        return;
+      }
+      if (e.key.toLowerCase() === 'g' && !commandPaletteOpen && !shortcutsOpen) {
+        goPendingAt.current = now;
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [navigate, commandPaletteOpen, shortcutsOpen]);
+
   const content = (
     <ToastProvider>
       <ThemeProvider>
           <div
             className="flex h-screen overflow-hidden relative"
-            style={{ background: 'var(--bg)' }}
+            style={{ background: 'var(--ds-app)' }}
           >
           {/* Mobile Header */}
           <div
-            className="md:hidden h-[var(--ds-topbar-h)] flex items-center px-4 justify-between shrink-0 absolute top-0 left-0 right-0 z-40 border-b border-[var(--border)]"
-            style={{ background: 'var(--sidebar-bg)' }}
+            className="md:hidden h-[var(--ds-header-h)] flex items-center px-3 justify-between shrink-0 absolute top-0 left-0 right-0 z-40 border-b border-[var(--ds-border)] bg-[var(--ds-sidebar)]"
           >
             <div className="flex items-center gap-2">
-              <img
-                src="https://res.cloudinary.com/dbdrkehcp/image/upload/v1779753173/ChatGPT_Image_May_25_2026_07_51_34_PM_shkd53.png"
-                alt="Stone AIO"
-                className="w-9 h-9 object-contain shrink-0"
-                style={{ filter: 'invert(1)', mixBlendMode: 'screen' }}
-                onError={(e) => { e.currentTarget.style.display = 'none'; }}
-              />
-              <span
-                className="font-bold text-[14.5px] tracking-tight"
-                style={{ color: 'var(--sidebar-text-main, var(--text-main))' }}
-              >
+              <span className="stone-logo w-8 h-8 text-[14px] shrink-0" aria-hidden>S</span>
+              <span className="font-semibold text-body-lg tracking-tight text-[var(--ds-text)]">
                 Stone AIO
               </span>
             </div>
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-1.5 rounded-lg transition-colors"
-              style={{ color: 'var(--sidebar-text-muted, var(--text-muted))' }}
+              className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-row)] text-[var(--ds-text-secondary)] hover:bg-[var(--ds-hover)] transition-colors duration-100"
+              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
             >
               {mobileMenuOpen
                 ? <X className="w-5 h-5" />
@@ -107,8 +124,8 @@ export default function AppShell() {
 
           {/* Main Content */}
           <main
-            className="flex-1 flex flex-col overflow-hidden pt-[var(--ds-topbar-h)] md:pt-0"
-            style={{ background: 'var(--bg)' }}
+            className="flex-1 flex flex-col overflow-hidden pt-[var(--ds-header-h)] md:pt-0 min-w-0"
+            style={{ background: 'var(--ds-app)' }}
           >
             {!location.pathname.startsWith('/crm') &&
              !location.pathname.startsWith('/sales') &&
@@ -143,6 +160,7 @@ export default function AppShell() {
         </div>
 
         <CommandPalette isOpen={commandPaletteOpen} onClose={() => setCommandPaletteOpen(false)} />
+        <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
         <NotificationPanel isOpen={notificationPanelOpen} onClose={() => setNotificationPanelOpen(false)} />
       </ThemeProvider>
     </ToastProvider>

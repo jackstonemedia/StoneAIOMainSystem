@@ -33,7 +33,7 @@ export function SidePanel({
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-[var(--ds-overlay)] animate-fade-in" onClick={onClose} />
       <div
-        className="absolute right-0 top-0 bottom-0 max-w-[100vw] bg-[var(--surface)] border-l border-[var(--border)] shadow-[var(--shadow-luxury)] flex flex-col animate-slide-right"
+        className="absolute right-0 top-0 bottom-0 max-w-[100vw] bg-[var(--ds-panel)] border-l border-[var(--ds-border)] shadow-[var(--shadow-luxury)] flex flex-col animate-slide-right"
         style={{ width }}
       >
         <div className="h-[var(--ds-topbar-h)] px-4 flex items-center justify-between gap-3 border-b border-[var(--border)] shrink-0">
@@ -86,7 +86,7 @@ export function ConfirmDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="alertdialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-[var(--ds-overlay)] animate-fade-in" onClick={onCancel} />
-      <div className="relative w-full max-w-[420px] bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] p-5 animate-scale-in">
+      <div className="relative w-full max-w-[420px] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-modal)] shadow-[var(--shadow-luxury)] p-5 animate-modal-in">
         <h2 className="text-title font-semibold text-[var(--text-main)]">{title}</h2>
         <div className="mt-2 text-body text-[var(--text-muted)]">{body}</div>
         <div className="mt-5 flex justify-end gap-2">
@@ -284,7 +284,7 @@ export function Modal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-[var(--ds-overlay)] animate-fade-in" onClick={onClose} />
       <div
-        className="relative w-full max-h-[90vh] flex flex-col bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] animate-scale-in overflow-hidden"
+        className="relative w-full max-h-[90vh] flex flex-col bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-modal)] shadow-[var(--shadow-luxury)] animate-modal-in overflow-hidden"
         style={{ maxWidth }}
       >
         <div className="px-4 py-3.5 flex items-start justify-between gap-3 border-b border-[var(--border)] shrink-0">

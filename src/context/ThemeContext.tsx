@@ -11,9 +11,9 @@ interface ThemeContextType {
 }
 
 export const THEMES: ThemeContextType['themes'] = [
-  { id: 'graphite-dark',  name: 'Graphite Silver Dark',  preview: { bg: '#191B1F', surface: '#22252A', primary: '#E8EAED', accent: '#383D45' } },
-  { id: 'graphite-light', name: 'Graphite Silver Light', preview: { bg: '#F1F2F4', surface: '#FFFFFF', primary: '#2B2F36', accent: '#D8DCE1' } },
-  { id: 'inbox-dark',     name: 'Inbox Dark',            preview: { bg: '#1B1D22', surface: '#16191D', primary: '#28364D', accent: '#2C3036' } },
+  { id: 'graphite-dark',  name: 'Graphite Silver Dark',  preview: { bg: '#121212', surface: '#171717', primary: '#FFFFFF', accent: '#262626' } },
+  { id: 'graphite-light', name: 'Graphite Silver Light', preview: { bg: '#FCFCFC', surface: '#FFFFFF', primary: '#0D0D0D', accent: '#E5E5E5' } },
+  { id: 'inbox-dark',     name: 'Inbox Dark',            preview: { bg: '#121212', surface: '#171717', primary: '#FFFFFF', accent: '#262626' } },
 ];
 
 const THEME_KEY = 'stone-aio-theme';

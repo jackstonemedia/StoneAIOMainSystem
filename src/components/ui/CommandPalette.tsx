@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Search, Command, X, Users, Briefcase, Plus, Building2, CheckSquare,
   MessageSquare, Calendar, FileText, Loader2,
@@ -12,6 +12,8 @@ interface PaletteItem {
   subtitle?: string;
   url?: string;
   icon: any;
+  hint?: string;
+  group?: string;
 }
 
 const TYPE_META: Record<string, { label: string; icon: any }> = {
@@ -25,23 +27,78 @@ const TYPE_META: Record<string, { label: string; icon: any }> = {
 };
 
 const QUICK_ACTIONS: PaletteItem[] = [
+  { type: 'Navigation', label: 'Go to Dashboard', url: '/dashboard', icon: FileText, hint: 'G D' },
+  { type: 'Navigation', label: 'Go to Inbox', url: '/conversations', icon: MessageSquare, hint: 'G I' },
+  { type: 'Navigation', label: 'Go to Email Marketing', url: '/email-marketing', icon: FileText, hint: 'G E' },
+  { type: 'Navigation', label: 'Go to Workflows', url: '/automations', icon: FileText, hint: 'G W' },
+  { type: 'Navigation', label: 'Go to Settings', url: '/settings', icon: FileText, hint: 'G S' },
   { type: 'Action', label: 'Create new Contact', url: '/crm/contacts?new=true', icon: Plus },
   { type: 'Action', label: 'Create new Opportunity', url: '/crm/opportunities?new=true', icon: Plus },
   { type: 'Action', label: 'Create new Estimate', url: '/sales/estimates?new=1', icon: Plus },
   { type: 'Action', label: 'Create new Job', url: '/sales/jobs?new=1', icon: Plus },
   { type: 'Action', label: 'Create new Invoice', url: '/sales/invoices?new=1', icon: Plus },
   { type: 'Navigation', label: 'Go to Estimates', url: '/sales/estimates', icon: FileText },
-  { type: 'Navigation', label: 'Go to Jobs', url: '/sales/jobs', icon: Briefcase },
+  { type: 'Navigation', label: 'Go to Jobs', url: '/sales/jobs', icon: Briefcase, hint: 'G J' },
   { type: 'Navigation', label: 'Go to Invoices', url: '/sales/invoices', icon: FileText },
-  { type: 'Navigation', label: 'Go to Contacts', url: '/crm/contacts', icon: Users },
-  { type: 'Navigation', label: 'Go to Opportunities', url: '/crm/opportunities', icon: Briefcase },
+  { type: 'Navigation', label: 'Go to Contacts', url: '/crm/contacts', icon: Users, hint: 'G C' },
+  { type: 'Navigation', label: 'Go to Opportunities', url: '/crm/opportunities', icon: Briefcase, hint: 'G O' },
   { type: 'Navigation', label: 'Go to Conversations', url: '/conversations', icon: MessageSquare },
-  { type: 'Navigation', label: 'Go to Calendar', url: '/business/calendar', icon: Calendar },
+  { type: 'Navigation', label: 'Go to Calendar', url: '/business/calendar', icon: Calendar, hint: 'G L' },
+  { type: 'Navigation', label: 'Go to AI Agent', url: '/assistant', icon: MessageSquare, hint: 'G A' },
+  { type: 'Navigation', label: 'Go to Campaigns', url: '/email-marketing/campaigns', icon: FileText },
+  { type: 'Navigation', label: 'Go to Audience', url: '/email-marketing/audience', icon: Users },
+  { type: 'Navigation', label: 'Go to Templates', url: '/email-marketing/templates', icon: FileText },
+  { type: 'Navigation', label: 'Go to Tables', url: '/automations/tables', icon: FileText },
+  { type: 'Navigation', label: 'Go to Billing & Plans', url: '/settings?tab=billing', icon: FileText },
 ];
+
+/**
+ * Context-first palette (Phase 1): with no query, actions for the
+ * page you are on come first ("For this page"), then remaining
+ * create actions, then navigation (current page excluded).
+ */
+const CONTEXT_LABELS: Array<[RegExp, string[]]> = [
+  [/^\/crm\/opportunities/, ['Create new Opportunity', 'Create new Contact', 'Go to Contacts']],
+  [/^\/crm/, ['Create new Contact', 'Create new Opportunity', 'Go to Opportunities']],
+  [/^\/sales\/jobs/, ['Create new Job', 'Create new Invoice', 'Create new Estimate']],
+  [/^\/sales\/invoices/, ['Create new Invoice', 'Create new Job', 'Create new Estimate']],
+  [/^\/sales/, ['Create new Estimate', 'Create new Job', 'Create new Invoice']],
+  [/^\/(conversations|inbox)/, ['Go to Contacts', 'Create new Contact', 'Go to Dashboard']],
+  [/^\/email-marketing/, ['Go to Campaigns', 'Go to Audience', 'Go to Templates']],
+  [/^\/automations/, ['Go to Workflows', 'Go to Tables', 'Create new Contact']],
+  [/^\/business\/calendar/, ['Go to Contacts', 'Create new Contact', 'Go to Dashboard']],
+  [/^\/assistant/, ['Go to Dashboard', 'Go to Inbox', 'Create new Contact']],
+  [/^\/settings/, ['Go to Billing & Plans', 'Go to Dashboard']],
+  [/^\/dashboard/, ['Create new Contact', 'Create new Estimate', 'Go to Inbox']],
+];
+
+export function paletteItemsForPath(pathname: string): PaletteItem[] {
+  const byLabel = new Map(QUICK_ACTIONS.map((i) => [i.label, i]));
+  const contextLabels =
+    CONTEXT_LABELS.find(([re]) => re.test(pathname))?.[1] ??
+    ['Create new Contact', 'Create new Estimate', 'Go to Dashboard'];
+  const used = new Set<string>();
+  const take = (labels: string[], group: string) =>
+    labels
+      .map((l) => byLabel.get(l))
+      .filter((i): i is PaletteItem => !!i && !used.has(i.label))
+      .map((i) => { used.add(i.label); return { ...i, group }; });
+  const context = take(contextLabels, 'For this page');
+  const actions = take(
+    QUICK_ACTIONS.filter((i) => i.type === 'Action').map((i) => i.label),
+    'Actions',
+  );
+  const nav = QUICK_ACTIONS
+    .filter((i) => i.type === 'Navigation' && !used.has(i.label) && i.url?.split('?')[0] !== pathname)
+    .map((i) => ({ ...i, group: 'Go to' }));
+  return [...context, ...actions, ...nav];
+}
 
 export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<PaletteItem[]>(QUICK_ACTIONS);
+  const location = useLocation();
+  const defaultItems = useMemo(() => paletteItemsForPath(location.pathname), [location.pathname]);
+  const [results, setResults] = useState<PaletteItem[]>(defaultItems);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState(0);
@@ -65,7 +122,7 @@ export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; o
     setActive(0);
     const q = query.trim();
     if (q.length < 2) {
-      setResults(QUICK_ACTIONS);
+      setResults(defaultItems);
       setLoading(false);
       setError(null);
       return;
@@ -94,7 +151,7 @@ export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; o
       }
     }, 200);
     return () => clearTimeout(debounce);
-  }, [query, isOpen]);
+  }, [query, isOpen, defaultItems]);
 
   if (!isOpen) return null;
 
@@ -104,67 +161,83 @@ export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; o
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center pt-[10vh] px-4" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={onClose}>
+    <div className="fixed inset-0 z-[70] flex items-start justify-center pt-[10vh] px-4 bg-[var(--ds-overlay)]" onClick={onClose} role="dialog" aria-modal="true" aria-label="Command palette">
       <div
-        className="w-full max-w-2xl rounded-xl shadow-2xl overflow-hidden flex flex-col"
-        style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+        className="animate-modal-in w-full max-w-2xl rounded-[var(--radius-modal)] shadow-[var(--shadow-luxury)] overflow-hidden flex flex-col bg-[var(--ds-panel)] border border-[var(--ds-border)]"
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center px-4 border-b" style={{ borderColor: 'var(--border)' }}>
-          <Search className="w-5 h-5 shrink-0" style={{ color: 'var(--text-muted)' }} />
+        <div className="flex items-center px-4 h-[var(--ds-header-h)] border-b border-[var(--ds-border)] shrink-0">
+          <Search className="w-[18px] h-[18px] shrink-0 text-[var(--ds-text-muted)]" strokeWidth={1.75} />
           <input
             autoFocus
             type="text"
             value={query}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={e => {
-              if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => Math.min(a + 1, results.length - 1)); }
-              if (e.key === 'ArrowUp') { e.preventDefault(); setActive(a => Math.max(a - 1, 0)); }
+              if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => results.length ? (a + 1) % results.length : 0); }
+              if (e.key === 'ArrowUp') { e.preventDefault(); setActive(a => results.length ? (a - 1 + results.length) % results.length : 0); }
+              if (e.key === 'Home') { e.preventDefault(); setActive(0); }
+              if (e.key === 'End') { e.preventDefault(); setActive(Math.max(0, results.length - 1)); }
               if (e.key === 'Enter' && results[active]) choose(results[active]);
             }}
             placeholder="Search contacts, companies, opportunities, tasks, conversations…"
-            className="w-full h-14 bg-transparent border-none outline-none px-3 text-lg"
-            style={{ color: 'var(--text-main)' }}
+            aria-label="Search"
+            className="w-full h-full bg-transparent border-none outline-none px-3 text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)]"
           />
-          {loading && <Loader2 className="w-5 h-5 animate-spin shrink-0" style={{ color: 'var(--text-muted)' }} />}
-          <button onClick={onClose} className="p-2 rounded-lg hover:bg-black/10 transition-colors">
-            <X className="w-5 h-5" style={{ color: 'var(--text-muted)' }} />
+          {loading && <Loader2 className="w-4 h-4 animate-spin shrink-0 text-[var(--ds-text-muted)]" />}
+          <button onClick={onClose} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-row)] text-[var(--ds-text-muted)] hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)] transition-colors duration-100">
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto p-2">
-          {error ? (
-            <div className="p-8 text-center" style={{ color: 'var(--text-muted)' }}>
+        <div className="max-h-[60vh] overflow-y-auto p-1.5" role="listbox" aria-label="Results">
+          {loading && results.length === 0 ? (
+            <div aria-hidden>
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="flex h-[var(--ds-row-h-lg)] items-center gap-3 px-2.5">
+                  <div className="skeleton h-4 w-4 shrink-0" />
+                  <div className="skeleton h-3.5 w-48 max-w-[60%]" />
+                </div>
+              ))}
+            </div>
+          ) : error ? (
+            <div className="p-8 text-center text-body text-[var(--ds-text-muted)]">
               Search failed: {error}
             </div>
           ) : results.length === 0 && !loading ? (
-            <div className="p-8 text-center" style={{ color: 'var(--text-muted)' }}>
+            <div className="p-8 text-center text-body text-[var(--ds-text-muted)]">
               No results found for "{query}"
             </div>
           ) : (
             results.map((item, i) => (
+              <div key={`${item.type}-${item.url}-${i}`}>
+              {item.group && item.group !== results[i - 1]?.group && (
+                <p className="px-2.5 pt-3 pb-1 text-caption font-medium text-[var(--ds-text-muted)] first:pt-1">{item.group}</p>
+              )}
               <button
-                key={`${item.type}-${item.url}-${i}`}
                 onClick={() => choose(item)}
                 onMouseEnter={() => setActive(i)}
-                className="w-full flex items-center gap-3 px-3 py-3 rounded-lg text-left transition-colors"
-                style={{ background: i === active ? 'var(--surface-hover, rgba(127,127,127,0.12))' : 'transparent' }}
+                role="option"
+                aria-selected={i === active}
+                className={`w-full flex items-center gap-3 px-2.5 min-h-[var(--ds-row-h-lg)] py-1 rounded-[var(--radius-row)] text-left transition-colors duration-100 ${i === active ? 'bg-[var(--ds-selected)]' : 'hover:bg-[var(--ds-hover)]'}`}
               >
-                <div className="w-8 h-8 rounded bg-primary/10 flex items-center justify-center shrink-0" style={{ color: 'var(--primary)' }}>
-                  <item.icon className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="font-medium text-sm truncate" style={{ color: 'var(--text-main)' }}>{item.label}</div>
-                  <div className="text-xs truncate" style={{ color: 'var(--text-muted)' }}>
+                <span className="flex w-4 shrink-0 items-center justify-center text-[var(--ds-text-muted)]">
+                  <item.icon className="w-4 h-4" strokeWidth={1.75} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className={`block truncate text-body-lg leading-5 ${i === active ? 'font-semibold text-[var(--ds-text)]' : 'font-medium text-[var(--ds-text-secondary)]'}`}>{item.label}</span>
+                  <span className="block truncate text-caption text-[var(--ds-text-muted)]">
                     {item.type}{item.subtitle ? ` · ${item.subtitle}` : ''}
-                  </div>
-                </div>
+                  </span>
+                </span>
+                {item.hint && <span aria-hidden className="shrink-0 pl-4 text-caption text-[var(--ds-text-muted)]">{item.hint}</span>}
               </button>
+              </div>
             ))
           )}
         </div>
 
-        <div className="px-4 py-2 text-xs flex items-center gap-4 border-t" style={{ borderColor: 'var(--border)', color: 'var(--text-muted)', background: 'var(--bg)' }}>
+        <div className="px-4 h-9 flex items-center gap-4 border-t border-[var(--ds-border)] text-caption text-[var(--ds-text-muted)] shrink-0">
           <span className="flex items-center gap-1"><Command className="w-3 h-3" /> K to open</span>
           <span>↑↓ to navigate</span>
           <span>Enter to open</span>

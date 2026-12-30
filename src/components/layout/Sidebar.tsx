@@ -8,7 +8,7 @@ import {
   LogOut, ChevronsUpDown, List, PanelLeftClose, PanelLeftOpen,
   Building2, Briefcase, AlignEndVertical, ListFilter, Mail, MessageSquareText,
   AppWindow, Share2, CheckSquare, LayoutList, Sparkles, Megaphone,
-  Shield, History, Package, Bot, Receipt, Network, Lock, PaintBucket, Key, Link2, Table2, GitMerge, Play, Target, MailOpen, CreditCard, Check, Plus, Copy, LifeBuoy
+  Shield, History, Package, Bot, Receipt, Network, Lock, PaintBucket, Key, Link2, Table2, GitMerge, Play, Target, MailOpen, CreditCard, Check, Plus, Copy, LifeBuoy , Search
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../../lib/apiClient';
@@ -40,6 +40,30 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
     prevIsAssistantRef.current = isAssistant;
   }, [isAssistant]);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  // Phase 1 shell: 220px sidebar, drag-resizable 180-320, persisted.
+  const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
+    try {
+      const v = Number(localStorage.getItem('stone-sidebar-w'));
+      return v >= 180 && v <= 320 ? v : 220;
+    } catch { return 220; }
+  });
+  const setWidth = (w: number) => {
+    const clamped = Math.min(320, Math.max(180, Math.round(w)));
+    setSidebarWidth(clamped);
+    try { localStorage.setItem('stone-sidebar-w', String(clamped)); } catch { /* best-effort */ }
+  };
+  const startResize = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = sidebarWidth;
+    const onMove = (ev: PointerEvent) => setWidth(startW + ev.clientX - startX);
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
   const [upgradeExpanded, setUpgradeExpanded] = useState(false);
   const [searchParams] = useSearchParams();
   
@@ -119,11 +143,13 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
       items: [
         {
           name: 'Dashboard',
+          hint: 'G D',
           path: '/dashboard',
           icon: LayoutDashboard,
         },
         { 
-          name: 'CRM',          
+          name: 'CRM',
+          hint: 'G C',          
           path: '/crm/contacts',       
           icon: Users,
           subItems: [
@@ -147,11 +173,13 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
         },
         { 
           name: 'Inbox',
+          hint: 'G I',
           path: '/conversations',      
           icon: MessageSquare,
         },
         ...(FEATURES.assistant ? [{
           name: 'AI Agent',
+          hint: 'G A',
           path: '/assistant',
           icon: Bot,
         }] : []),
@@ -166,7 +194,8 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
           ]
         }] : []),
         { 
-          name: 'Calendar',     
+          name: 'Calendar',
+          hint: 'G L',     
           path: '/business/calendar',    
           icon: Calendar,
           subItems: [
@@ -177,6 +206,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
         },
         { 
           name: 'Email Marketing',
+          hint: 'G E',
           path: '/email-marketing',
           icon: MailOpen,
           subItems: [
@@ -192,6 +222,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
         },
         {
           name: 'Workflows',
+          hint: 'G W',
           path: '/automations',
           icon: Zap,
           subItems: [
@@ -207,7 +238,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
   // Page frame (Outline Step 2.4): the side menu opens the current
   // section's pages underneath it and highlights the one you are on.
   // No flyout, no extra click to reach a sub-page.
-  const NavItem = ({ item }: { item: { name: string; path: string; icon: any; subItems?: any[] } }) => {
+  const NavItem = ({ item }: { item: { name: string; path: string; icon: any; hint?: string; subItems?: any[] } }) => {
     const isActive = (() => {
       const [itemPath, itemQuery] = item.path.split('?');
       if (itemQuery) {
@@ -239,23 +270,6 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
       return location.pathname === subPath || location.pathname.startsWith(`${subPath}/`);
     };
 
-    if (collapsed) {
-      return (
-        <NavLink
-          to={item.path}
-          onClick={() => setMobileOpen?.(false)}
-          title={item.name}
-          className={`flex items-center justify-center w-8 h-8 mx-auto mb-1 rounded-[var(--radius-control)] transition-colors duration-100 ${
-            isActive
-              ? 'bg-[var(--sidebar-active)] text-[var(--sidebar-active-text)]'
-              : 'text-[var(--sidebar-text-muted)] hover:text-[var(--sidebar-text-main)] hover:bg-[var(--sidebar-active)]'
-          }`}
-        >
-          <item.icon className="w-4 h-4" strokeWidth={isActive ? 2 : 1.75} />
-        </NavLink>
-      );
-    }
-
     const expanded = isActive && !!item.subItems?.length;
     return (
       <>
@@ -263,19 +277,22 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
           to={item.path}
           onClick={() => setMobileOpen?.(false)}
           aria-expanded={item.subItems ? expanded : undefined}
-          className={`group relative flex items-center justify-between px-2.5 h-8 mx-2 mb-0.5 rounded-[var(--radius-control)] text-body transition-colors duration-100 ${
+          className={`group relative flex items-center justify-between px-2.5 h-[var(--ds-row-h)] mx-2 mb-0.5 rounded-[var(--radius-row)] text-body-lg transition-colors duration-100 ${
             isActive
-              ? 'text-[var(--sidebar-text-main)] font-semibold'
-              : 'text-[var(--sidebar-text-muted)] hover:text-[var(--sidebar-text-main)] hover:bg-[var(--sidebar-active)] font-medium'
-          } ${isActive && !item.subItems ? 'bg-[var(--sidebar-active)]' : ''}`}
+              ? 'text-[var(--ds-text)] font-semibold'
+              : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-hover)] font-medium'
+          } ${isActive && !item.subItems ? 'bg-[var(--ds-selected)]' : ''}`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <item.icon className="w-4 h-4 shrink-0" strokeWidth={isActive ? 2 : 1.75} />
             <span className="truncate">{item.name}</span>
           </div>
+          {item.hint && !item.subItems && (
+            <span aria-hidden className="text-caption text-[var(--ds-text-muted)] opacity-0 group-hover:opacity-100 transition-opacity duration-100 shrink-0">{item.hint}</span>
+          )}
           {item.subItems && (
             <ChevronDown
-              className={`w-3.5 h-3.5 opacity-50 shrink-0 transition-transform duration-150 ${expanded ? 'rotate-0' : '-rotate-90'}`}
+              className={`w-3.5 h-3.5 text-[var(--ds-text-muted)] shrink-0 transition-transform duration-150 ${expanded ? 'rotate-0' : '-rotate-90'}`}
             />
           )}
         </NavLink>
@@ -290,10 +307,10 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
                   to={sub.path}
                   onClick={() => setMobileOpen?.(false)}
                   aria-current={subActive ? 'page' : undefined}
-                  className={`flex items-center h-8 pl-[38px] pr-2.5 mx-2 mb-0.5 rounded-[var(--radius-control)] text-body transition-colors duration-100 ${
+                  className={`flex items-center h-[var(--ds-row-h)] pl-[38px] pr-2.5 mx-2 mb-0.5 rounded-[var(--radius-row)] text-body transition-colors duration-100 ${
                     subActive
-                      ? 'bg-[var(--sidebar-active)] text-[var(--sidebar-text-main)] font-semibold'
-                      : 'text-[var(--sidebar-text-muted)] hover:text-[var(--sidebar-text-main)] hover:bg-[var(--sidebar-active)] font-medium'
+                      ? 'bg-[var(--ds-selected)] text-[var(--ds-text)] font-semibold'
+                      : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-hover)] font-medium'
                   }`}
                 >
                   <span className="truncate">{sub.name}</span>
@@ -316,46 +333,119 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
         />
       )}
 
-      <aside
-        className={`flex flex-col h-full shrink-0 transition-all duration-300 z-50
-          fixed md:relative top-0 bottom-0 left-0
-          border-r
-          ${collapsed ? 'w-[60px]' : 'w-[200px]'}
-          ${mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
-        `}
-        style={{
-          background: 'var(--sidebar-bg)',
-          borderColor: 'var(--sidebar-border)',
-        }}
+      {/* ── Icon rail (50px, desktop): Stone mark, sections, utilities.
+          Active section = selected fill + accent indicator (the one
+          accent use in the shell besides focus/unread). ── */}
+      <div
+        className="hidden md:flex w-[var(--ds-rail-w)] shrink-0 flex-col items-center gap-1 py-2 border-r z-50"
+        style={{ background: 'var(--ds-rail)', borderColor: 'var(--ds-border)' }}
+        aria-label="Sections"
       >
-        {/* ── Header — same height + divider as PageFrame top bar, so
-            the horizontal line is seamless across sidebar and page
-            (Jack 2026-12-23 alignment fix). ── */}
-        <div
-          className={`h-[var(--ds-topbar-h)] border-b border-[var(--border)] shrink-0 flex items-center transition-all ${
-            collapsed ? 'justify-center px-0' : 'px-4 justify-between'
-          }`}
+        <button
+          onClick={() => navigate('/dashboard')}
+          className="stone-logo w-8 h-8 text-[14px] mb-2 shrink-0"
+          title="Stone AIO"
+          aria-label="Stone AIO — Dashboard"
         >
-          {!collapsed && (
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="min-w-0">
-                <p className="text-[14px] font-bold tracking-tight leading-tight truncate" style={{ color: 'var(--sidebar-text-main)' }}>Stone AIO</p>
-              </div>
-            </div>
-          )}
+          S
+        </button>
+        {navGroups[0].items.map((item: any) => {
+          const active = location.pathname.startsWith(item.path.split('?')[0].replace(/\/(contacts|estimates|overview)$/, ''));
+          return (
+            <NavLink
+              key={item.name}
+              to={item.path}
+              title={item.hint ? `${item.name} (${item.hint})` : item.name}
+              aria-label={item.name}
+              aria-current={active ? 'page' : undefined}
+              className={`relative flex items-center justify-center w-9 h-9 rounded-[var(--radius-row)] transition-colors duration-100 ${
+                active
+                  ? 'bg-[var(--ds-selected)] text-[var(--ds-text)]'
+                  : 'text-[var(--ds-text-muted)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-hover)]'
+              }`}
+            >
+              {active && <span aria-hidden className="absolute left-[-5px] top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-full bg-[var(--ds-accent)]" />}
+              <item.icon className="w-[18px] h-[18px]" strokeWidth={active ? 2 : 1.75} />
+            </NavLink>
+          );
+        })}
+        <div className="mt-auto flex flex-col items-center gap-1">
           <button
-            onClick={() => { const next = !collapsed; setCollapsed(next); if (!isAssistant) { userCollapsedOutsideAssistantRef.current = next; } }}
-            className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors hover:bg-[var(--sidebar-active)] shrink-0"
-            style={{ color: 'var(--sidebar-text-muted)' }}
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            onClick={() => document.dispatchEvent(new CustomEvent('open-command-palette'))}
+            className="flex items-center justify-center w-9 h-9 rounded-[var(--radius-row)] text-[var(--ds-text-muted)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-hover)] transition-colors duration-100"
+            title="Search (⌘K)"
+            aria-label="Search"
+          >
+            <Search className="w-[18px] h-[18px]" strokeWidth={1.75} />
+          </button>
+          <button
+            onClick={() => document.dispatchEvent(new CustomEvent('open-notifications'))}
+            className="flex items-center justify-center w-9 h-9 rounded-[var(--radius-row)] text-[var(--ds-text-muted)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-hover)] transition-colors duration-100"
+            title="Notifications"
+            aria-label="Notifications"
+          >
+            <Bell className="w-[18px] h-[18px]" strokeWidth={1.75} />
+          </button>
+          <button
+            onClick={() => navigate('/settings')}
+            className="flex items-center justify-center w-9 h-9 rounded-[var(--radius-row)] text-[var(--ds-text-muted)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-hover)] transition-colors duration-100"
+            title="Settings (G S)"
+            aria-label="Settings"
+          >
+            <Settings className="w-[18px] h-[18px]" strokeWidth={1.75} />
+          </button>
+          <button
+            onClick={() => { const next = !collapsed; setCollapsed(next); if (!isAssistant) userCollapsedOutsideAssistantRef.current = next; }}
+            className="flex items-center justify-center w-9 h-9 rounded-[var(--radius-row)] text-[var(--ds-text-muted)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-hover)] transition-colors duration-100"
+            title={collapsed ? 'Show sidebar' : 'Hide sidebar'}
+            aria-label={collapsed ? 'Show sidebar' : 'Hide sidebar'}
           >
             {collapsed
-              ? <PanelLeftOpen className="w-[15px] h-[15px]" strokeWidth={1.75} />
-              : <PanelLeftClose className="w-[15px] h-[15px]" strokeWidth={1.75} />}
+              ? <PanelLeftOpen className="w-[18px] h-[18px]" strokeWidth={1.75} />
+              : <PanelLeftClose className="w-[18px] h-[18px]" strokeWidth={1.75} />}
+          </button>
+        </div>
+      </div>
+
+      <aside
+        className={`relative flex flex-col h-full shrink-0 z-50
+          fixed md:relative top-0 bottom-0 left-0
+          border-r w-[280px] max-w-[85vw] md:max-w-none md:w-[var(--sbw)]
+          ${collapsed ? 'md:hidden' : ''}
+          ${mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
+          transition-transform duration-200 md:transition-none
+        `}
+        style={{
+          background: 'var(--ds-sidebar)',
+          borderColor: 'var(--ds-border)',
+          ['--sbw' as any]: `${sidebarWidth}px`,
+        }}
+      >
+        {/* ── Header: 50px, same height/divider as the page header. ── */}
+        <div className="h-[var(--ds-header-h)] border-b border-[var(--ds-border)] shrink-0 flex items-center px-3 justify-between">
+          <p className="text-body-lg font-semibold tracking-tight truncate text-[var(--ds-text)]">Stone AIO</p>
+          <button
+            onClick={() => { setCollapsed(true); if (!isAssistant) userCollapsedOutsideAssistantRef.current = true; setMobileOpen?.(false); }}
+            className="hidden md:flex w-8 h-8 rounded-[var(--radius-row)] items-center justify-center transition-colors duration-100 hover:bg-[var(--ds-hover)] shrink-0 text-[var(--ds-text-muted)] hover:text-[var(--ds-text)]"
+            title="Hide sidebar"
+            aria-label="Hide sidebar"
+          >
+            <PanelLeftClose className="w-4 h-4" strokeWidth={1.75} />
           </button>
         </div>
 
-
+        {/* Search opens the command palette (Cmd/Ctrl+K). */}
+        <div className="px-2 pt-2 pb-1 shrink-0">
+          <button
+            onClick={() => { setMobileOpen?.(false); document.dispatchEvent(new CustomEvent('open-command-palette')); }}
+            className="flex w-full items-center gap-2.5 h-[var(--ds-row-h)] px-2.5 rounded-[var(--radius-row)] bg-[var(--ds-panel)] border border-[var(--ds-border)] text-body-lg text-[var(--ds-text-muted)] hover:bg-[var(--ds-hover)] transition-colors duration-100"
+            aria-label="Search (Command K)"
+          >
+            <Search className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+            <span className="flex-1 text-left">Search</span>
+            <span aria-hidden className="text-caption text-[var(--ds-text-muted)]">⌘K</span>
+          </button>
+        </div>
 
         {/* ── Scrollable Nav Body ── */}
         <nav className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col">
@@ -363,16 +453,11 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
           <div className="flex-1 pb-2 pt-1">
             {navGroups.map((group, idx) => (
               <div key={group.label}>
-                {!collapsed && (
-                  <div className={`px-4 pb-1 shrink-0 ${idx === 0 ? 'pt-0' : 'pt-4'}`}>
-                    <span className="text-[10px] font-bold tracking-widest uppercase" style={{ color: 'var(--sidebar-text-muted)', opacity: 0.45 }}>
-                      {group.label}
-                    </span>
-                  </div>
-                )}
-                {collapsed && idx !== 0 && (
-                  <div className="my-2.5 mx-3" style={{ height: '1px', background: 'var(--sidebar-border)', opacity: 0.6 }} />
-                )}
+                <div className={`px-4 pb-1 shrink-0 ${idx === 0 ? 'pt-2' : 'pt-4'}`}>
+                  <span className="text-caption font-medium text-[var(--ds-text-muted)]">
+                    {group.label}
+                  </span>
+                </div>
                 {group.items.map((item) => <NavItem key={item.name} item={item} />)}
               </div>
             ))}
@@ -380,58 +465,43 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
         </nav>
 
         {/* ── Bottom Footer ── */}
-        <div className="shrink-0 flex flex-col" style={{ borderTop: '1px solid var(--sidebar-border)' }}>
-
-          {collapsed && (
-            <div className="pb-2 flex flex-col items-center gap-1">
-              <button
-                onClick={() => navigate('/settings')}
-                className="w-8 h-8 rounded-lg flex items-center justify-center transition-colors hover:bg-[var(--sidebar-active)]"
-                style={{ color: 'var(--sidebar-text-muted)' }}
-                title="Settings"
-              >
-                <Settings className="w-4 h-4" strokeWidth={1.75} />
-              </button>
-            </div>
-          )}
+        <div className="shrink-0 flex flex-col border-t border-[var(--ds-border)]">
 
           {/* ── Profile ── */}
-          <div className="relative" style={{ padding: collapsed ? '0 0 8px' : '0 8px 8px' }}>
-            {profileMenuOpen && !collapsed && (
+          <div className="relative p-2">
+            {profileMenuOpen && (
               <div
-                className="absolute bottom-[calc(100%+6px)] left-0 right-0 rounded-xl overflow-hidden py-1 z-50"
-                style={{
-                  background: 'var(--surface)',
-                  border: '1px solid var(--border)',
-                  boxShadow: '0 -8px 32px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.08)',
-                }}
+                className="absolute bottom-[calc(100%+2px)] left-0 right-0 rounded-[var(--radius-menu)] overflow-hidden p-1.5 z-50 animate-menu-in origin-bottom bg-[var(--ds-panel)] border border-[var(--ds-border)] shadow-[var(--shadow-luxury)]"
+                role="menu"
+                aria-label="Profile"
+                onKeyDown={(e) => { if (e.key === 'Escape') setProfileMenuOpen(false); }}
               >
-                <div className="px-3 py-2 mb-1" style={{ borderBottom: '1px solid var(--border)' }}>
-                  <p className="text-[12px] font-semibold" style={{ color: 'var(--sidebar-text-main)' }}>{fullName}</p>
-                  <p className="text-[11px]" style={{ color: 'var(--sidebar-text-muted)', opacity: 0.7 }}>{user?.emailAddresses?.[0]?.emailAddress ?? ''}</p>
-                  <p className="text-[11px] font-semibold mt-0.5" style={{ color: 'var(--sidebar-text-muted)' }}>{planLabel}</p>
+                <div className="px-3 py-2 mb-1" style={{ borderBottom: '1px solid var(--ds-border)' }}>
+                  <p className="text-[12px] font-semibold" style={{ color: 'var(--ds-text)' }}>{fullName}</p>
+                  <p className="text-[11px]" style={{ color: 'var(--ds-text-muted)' }}>{user?.emailAddresses?.[0]?.emailAddress ?? ''}</p>
+                  <p className="text-[11px] font-semibold mt-0.5" style={{ color: 'var(--ds-text-secondary)' }}>{planLabel}</p>
                   {user?.id && (
-                    <button onClick={copyUserId} className="flex items-center gap-1.5 mt-1 text-[11px] font-medium transition-colors hover:opacity-80" style={{ color: 'var(--sidebar-text-muted)', opacity: 0.7 }} title="Copy your user ID (for platform admin setup)">
+                    <button onClick={copyUserId} className="flex items-center gap-1.5 mt-1 text-[11px] font-medium transition-colors hover:opacity-80" style={{ color: 'var(--ds-text-muted)' }} title="Copy your user ID (for platform admin setup)">
                       {copiedUserId ? <Check className="w-3 h-3" strokeWidth={2.5} /> : <Copy className="w-3 h-3" strokeWidth={2} />}
                       {copiedUserId ? 'User ID copied' : 'Copy user ID'}
                     </button>
                   )}
                 </div>
                 {/* Workspaces (complete-platform item 4) */}
-                <div className="px-3 py-2" style={{ borderBottom: '1px solid var(--border)' }}>
-                  <p className="text-[10px] font-bold uppercase tracking-wide mb-1" style={{ color: 'var(--sidebar-text-muted)', opacity: 0.7 }}>Workspaces</p>
+                <div className="px-3 py-2" style={{ borderBottom: '1px solid var(--ds-border)' }}>
+                  <p className="text-[10px] font-bold uppercase tracking-wide mb-1" style={{ color: 'var(--ds-text-muted)' }}>Workspaces</p>
                   {workspaces?.map((w) => (
                     <button
                       key={w.id}
                       onClick={() => { if (!w.isCurrent) switchWorkspace(w.id); }}
-                      className="w-full flex items-center gap-2 px-1 py-1.5 text-[13px] font-medium text-left rounded-lg transition-colors hover:bg-[var(--sidebar-active)]"
-                      style={{ color: 'var(--sidebar-text-main)' }}
+                      className="w-full flex items-center gap-2 px-2 h-[var(--ds-row-h)] text-body font-medium text-left rounded-[var(--radius-row)] transition-colors hover:bg-[var(--ds-hover)]"
+                      style={{ color: 'var(--ds-text)' }}
                     >
                       <span className="w-4 shrink-0 flex justify-center">
                         {w.isCurrent && <Check className="w-3.5 h-3.5" strokeWidth={2.5} />}
                       </span>
                       <span className="truncate flex-1">{w.name}</span>
-                      <span className="text-[10px] shrink-0" style={{ color: 'var(--sidebar-text-muted)', opacity: 0.7 }}>{w.role}</span>
+                      <span className="text-[10px] shrink-0" style={{ color: 'var(--ds-text-muted)' }}>{w.role}</span>
                     </button>
                   ))}
                   {creatingWorkspace ? (
@@ -455,7 +525,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
                         <button
                           onClick={() => { setCreatingWorkspace(false); setNewWorkspaceName(''); setCreateWorkspaceError(''); }}
                           className="px-2.5 py-1 text-[12px] font-medium rounded-lg"
-                          style={{ color: 'var(--sidebar-text-muted)' }}
+                          style={{ color: 'var(--ds-text-secondary)' }}
                         >
                           Cancel
                         </button>
@@ -464,8 +534,8 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
                   ) : (
                     <button
                       onClick={() => setCreatingWorkspace(true)}
-                      className="w-full flex items-center gap-2 px-1 py-1.5 text-[13px] font-medium rounded-lg transition-colors hover:bg-[var(--sidebar-active)]"
-                      style={{ color: 'var(--sidebar-text-muted)' }}
+                      className="w-full flex items-center gap-2 px-2 h-[var(--ds-row-h)] text-body font-medium rounded-[var(--radius-row)] transition-colors hover:bg-[var(--ds-hover)]"
+                      style={{ color: 'var(--ds-text-secondary)' }}
                     >
                       <Plus className="w-3.5 h-3.5 shrink-0" strokeWidth={2} /> Create new workspace
                     </button>
@@ -473,15 +543,15 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
                 </div>
                 <button
                   onClick={() => { setProfileMenuOpen(false); navigate('/crm/smart-lists'); }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium transition-colors hover:bg-[var(--sidebar-active)]"
-                  style={{ color: 'var(--sidebar-text-muted)' }}
+                  className="w-full flex items-center gap-2.5 px-2.5 h-[var(--ds-row-h)] rounded-[var(--radius-row)] text-body-lg font-medium transition-colors hover:bg-[var(--ds-hover)]"
+                  style={{ color: 'var(--ds-text-secondary)' }}
                 >
                   <List className="w-[14px] h-[14px] shrink-0" strokeWidth={2} /> Smart Lists
                 </button>
                 <button
                   onClick={() => { setProfileMenuOpen(false); navigate('/settings?tab=billing'); }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium transition-colors hover:bg-[var(--sidebar-active)]"
-                  style={{ color: 'var(--sidebar-text-muted)' }}
+                  className="w-full flex items-center gap-2.5 px-2.5 h-[var(--ds-row-h)] rounded-[var(--radius-row)] text-body-lg font-medium transition-colors hover:bg-[var(--ds-hover)]"
+                  style={{ color: 'var(--ds-text-secondary)' }}
                 >
                   <CreditCard className="w-[14px] h-[14px] shrink-0" strokeWidth={2} /> Billing & Plans
                 </button>
@@ -490,59 +560,62 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
                   target="_blank"
                   rel="noreferrer"
                   onClick={() => setProfileMenuOpen(false)}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium transition-colors hover:bg-[var(--sidebar-active)]"
-                  style={{ color: 'var(--sidebar-text-muted)' }}
+                  className="w-full flex items-center gap-2.5 px-2.5 h-[var(--ds-row-h)] rounded-[var(--radius-row)] text-body-lg font-medium transition-colors hover:bg-[var(--ds-hover)]"
+                  style={{ color: 'var(--ds-text-secondary)' }}
                 >
                   <LifeBuoy className="w-[14px] h-[14px] shrink-0" strokeWidth={2} /> Support
                 </a>
                 <button
                   onClick={() => { setProfileMenuOpen(false); navigate('/settings'); }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium transition-colors hover:bg-[var(--sidebar-active)]"
-                  style={{ color: 'var(--sidebar-text-muted)' }}
+                  className="w-full flex items-center gap-2.5 px-2.5 h-[var(--ds-row-h)] rounded-[var(--radius-row)] text-body-lg font-medium transition-colors hover:bg-[var(--ds-hover)]"
+                  style={{ color: 'var(--ds-text-secondary)' }}
                 >
-                  <Settings className="w-[14px] h-[14px] shrink-0" strokeWidth={2} /> Settings
+                  <Settings className="w-4 h-4 shrink-0" strokeWidth={1.75} /> Settings
+                  <span aria-hidden className="ml-auto text-caption text-[var(--ds-text-muted)]">G S</span>
                 </button>
-                <div className="my-1" style={{ height: '1px', background: 'var(--border)' }} />
+                <div className="my-1" style={{ height: '1px', background: 'var(--ds-border)' }} />
                 <button
                   onClick={async () => {
                     setProfileMenuOpen(false);
                     queryClient.clear();
                     await signOut({ redirectUrl: window.location.origin.replace(':4000', ':5173') + '/login' });
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-red-400 hover:text-red-300 transition-colors hover:bg-[var(--sidebar-active)]"
+                  className="w-full flex items-center gap-2.5 px-2.5 h-[var(--ds-row-h)] rounded-[var(--radius-row)] text-body-lg font-medium text-red-400 hover:text-red-300 transition-colors hover:bg-[var(--ds-hover)]"
                 >
                   <LogOut className="w-[14px] h-[14px] shrink-0" strokeWidth={2} /> Sign out
                 </button>
               </div>
             )}
 
-            {collapsed ? (
-              <button
-                type="button"
-                onClick={() => { setCollapsed(false); if (!isAssistant) userCollapsedOutsideAssistantRef.current = false; setProfileMenuOpen(true); }}
-                className="flex items-center justify-center w-10 h-9 mx-auto rounded-[var(--radius-control)] transition-colors hover:bg-[var(--sidebar-active)]"
-                style={{ color: 'var(--sidebar-text-muted)' }}
-                title="Profile"
-                aria-label="Open profile menu"
-              >
-                <ChevronsUpDown className="w-4 h-4 shrink-0" />
-              </button>
-            ) : (
-              <button
+            <button
                 type="button"
                 onClick={() => setProfileMenuOpen(!profileMenuOpen)}
                 aria-expanded={profileMenuOpen}
-                className="flex items-center gap-2 w-full text-left px-3 py-2.5 rounded-[var(--radius-control)] transition-colors hover:bg-[var(--sidebar-active)]"
+                className="flex items-center gap-2 w-full text-left px-2.5 min-h-[var(--ds-row-h-lg)] py-1 rounded-[var(--radius-row)] transition-colors duration-100 hover:bg-[var(--ds-hover)]"
               >
                 <span className="flex flex-col justify-center min-w-0 flex-1">
-                  <span className="text-[13px] font-semibold leading-[18px] truncate" style={{ color: 'var(--sidebar-text-main)' }}>{fullName}</span>
-                  <span className="text-[12px] leading-[16px] truncate" style={{ color: 'var(--sidebar-text-muted)' }}>{planLabel}</span>
+                  <span className="text-body-lg font-semibold leading-5 truncate" style={{ color: 'var(--ds-text)' }}>{fullName}</span>
+                  <span className="text-body leading-[18px] truncate" style={{ color: 'var(--ds-text-muted)' }}>{planLabel}</span>
                 </span>
-                <ChevronsUpDown className="w-4 h-4 shrink-0" style={{ color: 'var(--sidebar-text-muted)' }} />
+                <ChevronsUpDown className="w-4 h-4 shrink-0" style={{ color: 'var(--ds-text-muted)' }} />
               </button>
-            )}
           </div>
         </div>
+        {/* Drag to resize (180-320px, persisted); double-click resets. */}
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize sidebar"
+          aria-valuenow={sidebarWidth}
+          tabIndex={0}
+          onPointerDown={startResize}
+          onDoubleClick={() => setWidth(220)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowLeft') { e.preventDefault(); setWidth(sidebarWidth - 8); }
+            if (e.key === 'ArrowRight') { e.preventDefault(); setWidth(sidebarWidth + 8); }
+          }}
+          className="hidden md:block absolute right-0 top-0 bottom-0 w-1.5 -mr-[3px] cursor-col-resize z-50 hover:bg-[var(--ds-accent-soft)] focus-visible:bg-[var(--ds-accent-soft)]"
+        />
       </aside>
     </>
   );

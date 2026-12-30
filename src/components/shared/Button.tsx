@@ -3,13 +3,10 @@ import { Loader2 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 /**
- * The one Button (Outline Step 2.3). Jack rule 2026-12-23: no
- * one-button-different-color. Every variant renders the same neutral
- * solid fill/text in every theme with NO outline/border (Jack
- * 2026-12-23); hierarchy comes from placement, label, and font weight
- * only (primary/danger semibold), never a different-colored button.
- * Hover is the same subtle solid shift for all. Height/
- * radius/type come from the design values in index.css (Step 2.2).
+ * The one Button. Phase 1 shell spec: primary actions are white with
+ * black text on dark (inverted near-black/white on light) via
+ * --ds-primary-*; every other variant is the neutral raised fill.
+ * No borders, hover is background-only 100ms, radius 8, 14px UI type.
  */
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger' | 'link';
 
@@ -24,7 +21,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 const NEUTRAL =
   'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent hover:bg-[var(--ds-button-hover)]';
 const variantClass: Record<ButtonVariant, string> = {
-  primary: `${NEUTRAL} font-semibold`,
+  primary:
+    'bg-[var(--ds-primary-bg)] text-[var(--ds-primary-text)] border-transparent hover:bg-[var(--ds-primary-hover)] font-semibold',
   secondary: `${NEUTRAL} font-medium`,
   quiet: `${NEUTRAL} font-medium`,
   danger: `${NEUTRAL} font-semibold`,
@@ -44,7 +42,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading}
       className={cn(
         'inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap select-none',
-        'h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent text-[length:var(--text-body)] leading-[18px]',
+        'h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent text-[length:var(--text-body-lg)] leading-5',
         iconOnly ? 'w-[var(--ds-control-h)] px-0' : 'px-3',
         'transition-colors duration-100 cursor-pointer',
         'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)]',

@@ -12,3 +12,4 @@ export { DataTable, type TableColumn } from './DataTable';
 export { Field, TextField, TextAreaField, SelectField, SearchInput, Checkbox, Radio, HiddenFileInput } from './fields';
 export { SidePanel, Modal, ConfirmDialog, EmptyState, StatCard, Tag, BoardCard } from './panels';
 export { Spinner, LoadingState, SkeletonRows, ToastProvider, useToast } from './feedback';
+export { ShellRow, ShellSectionLabel, ShortcutHint, ComposerShell, Pill, PageSkeleton, ShortcutsDialog, type ShellRowProps } from './shell';
