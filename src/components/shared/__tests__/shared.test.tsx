@@ -147,7 +147,7 @@ describe('PageFrame', () => {
     const menu = screen.getByRole('menu');
     expect(menu.textContent).toContain('View');
     expect(menu.textContent!.indexOf('View')).toBeLessThan(menu.textContent!.indexOf('Data'));
-    expect(screen.getByRole('menuitem', { name: /Activity/ })).toBeTruthy();
+    expect(screen.getByRole('menuitemradio', { name: /Activity/ })).toBeTruthy();
     vi.unstubAllGlobals();
   });
 

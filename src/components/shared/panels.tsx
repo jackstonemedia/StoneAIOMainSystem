@@ -1,7 +1,50 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Button } from './Button';
 import { cn } from '../../lib/utils';
+
+
+/**
+ * Dialog behaviour shared by SidePanel / Modal / ConfirmDialog
+ * (2026-12-30): initial focus lands inside, Tab is trapped, Escape
+ * closes, body scroll locks, and focus returns to the opener on close.
+ * Returns a ref to attach to the dialog surface.
+ */
+function useDialog(open: boolean, onClose: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const focusables = () => Array.from(
+      ref.current?.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      ) ?? [],
+    ).filter((el) => el.offsetParent !== null);
+    // Prefer the first field, else the first control (usually Close).
+    const firstField = ref.current?.querySelector<HTMLElement>('input:not(:disabled), textarea:not(:disabled), select:not(:disabled)');
+    (firstField ?? focusables()[0] ?? ref.current)?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.stopPropagation(); closeRef.current(); return; }
+      if (e.key !== 'Tab') return;
+      const list = focusables();
+      if (list.length === 0) { e.preventDefault(); return; }
+      const idx = list.indexOf(document.activeElement as HTMLElement);
+      if (e.shiftKey && idx <= 0) { e.preventDefault(); list[list.length - 1]?.focus(); }
+      else if (!e.shiftKey && idx === list.length - 1) { e.preventDefault(); list[0]?.focus(); }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      document.body.style.overflow = prevOverflow;
+      opener?.focus({ preventScroll: true });
+    };
+  }, [open]);
+  return ref;
+}
 
 /** Side panel — create/edit surface for list & board pages (Outline Step 2.3). */
 export function SidePanel({
@@ -19,25 +62,20 @@ export function SidePanel({
   children: ReactNode;
   width?: number;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
+  const dialogRef = useDialog(open, onClose);
+  const titleId = useId();
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <div className="absolute inset-0 bg-[var(--ds-overlay)] animate-fade-in" onClick={onClose} />
       <div
-        className="absolute right-0 top-0 bottom-0 max-w-[100vw] bg-[var(--surface)] border-l border-[var(--border)] shadow-[var(--shadow-luxury)] flex flex-col animate-slide-right"
+        ref={dialogRef}
+        tabIndex={-1}
+        className="absolute right-0 top-0 bottom-0 max-w-[100vw] bg-[var(--surface)] border-l border-[var(--border)] shadow-[var(--shadow-luxury)] flex flex-col animate-slide-right outline-none"
         style={{ width }}
       >
         <div className="h-[var(--ds-topbar-h)] px-4 flex items-center justify-between gap-3 border-b border-[var(--border)] shrink-0">
-          <h2 className="text-body-lg font-semibold text-[var(--text-main)] truncate">{title}</h2>
+          <h2 id={titleId} className="text-body-lg font-semibold text-[var(--text-main)] truncate">{title}</h2>
           <Button variant="quiet" iconOnly aria-label="Close panel" onClick={onClose} icon={<X className="w-4 h-4" aria-hidden />} />
         </div>
         <div className="flex-1 overflow-y-auto px-4 py-4 min-h-0">{children}</div>
@@ -73,21 +111,14 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onCancel]);
-
+  const dialogRef = useDialog(open, onCancel);
+  const titleId = useId();
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="alertdialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="alertdialog" aria-modal="true" aria-labelledby={titleId}>
       <div className="absolute inset-0 bg-[var(--ds-overlay)] animate-fade-in" onClick={onCancel} />
-      <div className="relative w-full max-w-[420px] bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] p-5 animate-scale-in">
-        <h2 className="text-title font-semibold text-[var(--text-main)]">{title}</h2>
+      <div ref={dialogRef} tabIndex={-1} className="relative w-full max-w-[420px] bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] p-5 animate-scale-in outline-none">
+        <h2 id={titleId} className="text-title font-semibold text-[var(--text-main)]">{title}</h2>
         <div className="mt-2 text-body text-[var(--text-muted)]">{body}</div>
         <div className="mt-5 flex justify-end gap-2">
           <Button variant="quiet" onClick={onCancel}>
@@ -270,26 +301,21 @@ export function Modal({
   children: ReactNode;
   maxWidth?: number;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
+  const dialogRef = useDialog(open, onClose);
+  const titleId = useId();
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <div className="absolute inset-0 bg-[var(--ds-overlay)] animate-fade-in" onClick={onClose} />
       <div
-        className="relative w-full max-h-[90vh] flex flex-col bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] animate-scale-in overflow-hidden"
+        ref={dialogRef}
+        tabIndex={-1}
+        className="relative w-full max-h-[90vh] flex flex-col bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] animate-scale-in overflow-hidden outline-none"
         style={{ maxWidth }}
       >
         <div className="px-4 py-3.5 flex items-start justify-between gap-3 border-b border-[var(--border)] shrink-0">
           <div className="min-w-0">
-            <h2 className="text-body-lg font-semibold text-[var(--text-main)]">{title}</h2>
+            <h2 id={titleId} className="text-body-lg font-semibold text-[var(--text-main)]">{title}</h2>
             {subtitle && <p className="mt-0.5 text-caption text-[var(--text-muted)]">{subtitle}</p>}
           </div>
           <Button variant="quiet" iconOnly aria-label="Close" onClick={onClose} icon={<X className="w-4 h-4" aria-hidden />} />

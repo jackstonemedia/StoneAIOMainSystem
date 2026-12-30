@@ -233,11 +233,17 @@
     height: 100%;
   }
 
-  /* Scrollbar */
-  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  /* Scrollbar — thin, token-colored, quiet until hovered */
+  * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
   ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
-  ::-webkit-scrollbar-thumb:hover { background: var(--primary); }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border); border-radius: 8px;
+    border: 2px solid transparent; background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); background-clip: padding-box; }
+  ::-webkit-scrollbar-corner { background: transparent; }
+  .ds-scroll { scrollbar-gutter: stable; overscroll-behavior: contain; }
 
   /* Selection */
   ::selection { background: var(--primary-light); color: var(--text-main); }
@@ -638,6 +644,24 @@
   .animate-pulse-slow    { animation: pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
   .animate-ambient       { animation: ambient-pulse 3s ease-in-out infinite; }
   .animate-toast-in      { animation: toast-in 0.3s ease-out forwards; }
+  .animate-menu-in       { animation: menu-in 0.12s ease-out forwards; }
+  @keyframes menu-in {
+    from { opacity: 0; transform: translateY(-2px) scale(0.99); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .ds-kbd {
+    font-family: inherit; font-size: 11px; line-height: 16px;
+    padding: 0 5px; border-radius: 4px; color: var(--text-muted);
+    background: var(--surface-hover); border: 1px solid var(--border);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
   .animate-spin-slow     { animation: spin-slow 8s linear infinite; }
 
   /* Staggered children */

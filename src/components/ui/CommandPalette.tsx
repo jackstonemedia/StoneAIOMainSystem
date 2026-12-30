@@ -35,7 +35,7 @@ const QUICK_ACTIONS: PaletteItem[] = [
   { type: 'Navigation', label: 'Go to Invoices', url: '/sales/invoices', icon: FileText },
   { type: 'Navigation', label: 'Go to Contacts', url: '/crm/contacts', icon: Users },
   { type: 'Navigation', label: 'Go to Opportunities', url: '/crm/opportunities', icon: Briefcase },
-  { type: 'Navigation', label: 'Go to Conversations', url: '/conversations', icon: MessageSquare },
+  { type: 'Navigation', label: 'Go to Inbox', url: '/conversations', icon: MessageSquare },
   { type: 'Navigation', label: 'Go to Calendar', url: '/business/calendar', icon: Calendar },
 ];
 
@@ -59,6 +59,25 @@ export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; o
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
+
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isOpen) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    setQuery('');
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      opener?.focus({ preventScroll: true });
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    listRef.current
+      ?.querySelector('[aria-selected="true"]')
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [active, results]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -104,10 +123,12 @@ export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; o
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center pt-[10vh] px-4" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={onClose}>
+    <div className="fixed inset-0 z-[70] flex items-start justify-center pt-[10vh] px-4 bg-[var(--ds-overlay)] animate-fade-in" onClick={onClose}>
       <div
-        className="w-full max-w-2xl rounded-xl shadow-2xl overflow-hidden flex flex-col"
-        style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
+        className="w-full max-w-2xl rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] overflow-hidden flex flex-col bg-[var(--surface)] border border-[var(--border)] animate-scale-in"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center px-4 border-b" style={{ borderColor: 'var(--border)' }}>
@@ -115,11 +136,20 @@ export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; o
           <input
             autoFocus
             type="text"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="command-palette-list"
+            aria-activedescendant={results[active] ? `command-palette-item-${active}` : undefined}
+            aria-label="Search or jump to"
             value={query}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={e => {
-              if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => Math.min(a + 1, results.length - 1)); }
-              if (e.key === 'ArrowUp') { e.preventDefault(); setActive(a => Math.max(a - 1, 0)); }
+              if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => (a + 1) % Math.max(results.length, 1)); }
+              if (e.key === 'ArrowUp') { e.preventDefault(); setActive(a => (a - 1 + results.length) % Math.max(results.length, 1)); }
+              if (e.key === 'Home') { e.preventDefault(); setActive(0); }
+              if (e.key === 'End') { e.preventDefault(); setActive(Math.max(results.length - 1, 0)); }
+              if (e.key === 'PageDown') { e.preventDefault(); setActive(a => Math.min(a + 8, results.length - 1)); }
+              if (e.key === 'PageUp') { e.preventDefault(); setActive(a => Math.max(a - 8, 0)); }
               if (e.key === 'Enter' && results[active]) choose(results[active]);
             }}
             placeholder="Search contacts, companies, opportunities, tasks, conversations…"
@@ -127,12 +157,12 @@ export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; o
             style={{ color: 'var(--text-main)' }}
           />
           {loading && <Loader2 className="w-5 h-5 animate-spin shrink-0" style={{ color: 'var(--text-muted)' }} />}
-          <button onClick={onClose} className="p-2 rounded-lg hover:bg-black/10 transition-colors">
+          <button onClick={onClose} aria-label="Close command palette" className="p-2 rounded-[var(--radius-control)] hover:bg-[var(--surface-hover)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]">
             <X className="w-5 h-5" style={{ color: 'var(--text-muted)' }} />
           </button>
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto p-2">
+        <div ref={listRef} id="command-palette-list" role="listbox" aria-label="Results" className="ds-scroll max-h-[60vh] overflow-y-auto p-2">
           {error ? (
             <div className="p-8 text-center" style={{ color: 'var(--text-muted)' }}>
               Search failed: {error}
@@ -145,12 +175,16 @@ export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; o
             results.map((item, i) => (
               <button
                 key={`${item.type}-${item.url}-${i}`}
+                id={`command-palette-item-${i}`}
+                role="option"
+                aria-selected={i === active}
+                tabIndex={-1}
                 onClick={() => choose(item)}
                 onMouseEnter={() => setActive(i)}
-                className="w-full flex items-center gap-3 px-3 py-3 rounded-lg text-left transition-colors"
-                style={{ background: i === active ? 'var(--surface-hover, rgba(127,127,127,0.12))' : 'transparent' }}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-[var(--radius-control)] text-left transition-colors cursor-pointer"
+                style={{ background: i === active ? 'var(--surface-hover)' : 'transparent' }}
               >
-                <div className="w-8 h-8 rounded bg-primary/10 flex items-center justify-center shrink-0" style={{ color: 'var(--primary)' }}>
+                <div className="w-8 h-8 rounded-[var(--radius-control)] bg-[var(--ds-selected)] flex items-center justify-center shrink-0" style={{ color: 'var(--text-main)' }}>
                   <item.icon className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -165,10 +199,10 @@ export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; o
         </div>
 
         <div className="px-4 py-2 text-xs flex items-center gap-4 border-t" style={{ borderColor: 'var(--border)', color: 'var(--text-muted)', background: 'var(--bg)' }}>
-          <span className="flex items-center gap-1"><Command className="w-3 h-3" /> K to open</span>
-          <span>↑↓ to navigate</span>
-          <span>Enter to open</span>
-          <span>Esc to close</span>
+          <span className="flex items-center gap-1"><kbd className="ds-kbd">⌘K</kbd> to open</span>
+          <span><kbd className="ds-kbd">↑</kbd><kbd className="ds-kbd">↓</kbd> navigate</span>
+          <span><kbd className="ds-kbd">Enter</kbd> open</span>
+          <span><kbd className="ds-kbd">Esc</kbd> close</span>
         </div>
       </div>
     </div>

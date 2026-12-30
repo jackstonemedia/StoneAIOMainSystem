@@ -5,7 +5,8 @@
  * hard-coded colors outside this folder (scoped; see eslint.config.js).
  */
 export { Button, type ButtonProps, type ButtonVariant } from './Button';
-export { Menu, type MenuGroup, type MenuItem } from './Menu';
+export { Menu, ContextMenu, type MenuGroup, type MenuItem } from './Menu';
+export { Tooltip } from './Tooltip';
 export { Tabs, type FrameTab } from './Tabs';
 export { PageFrame } from './PageFrame';
 export { DataTable, type TableColumn } from './DataTable';

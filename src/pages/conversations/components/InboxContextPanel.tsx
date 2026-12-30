@@ -69,6 +69,31 @@ function Row({ to, title, meta, right }: { to?: string; title: string; meta?: st
 
 const quiet = 'text-body text-[var(--text-muted)]';
 
+/** Honest section states: skeleton while loading, error + retry on
+ * failure — never a false "nothing here" while data is in flight. */
+function SectionState({ loading, error, onRetry, label }: {
+  loading: boolean; error: boolean; onRetry: () => void; label: string;
+}) {
+  if (loading) {
+    return (
+      <div aria-hidden className="space-y-1.5 py-1">
+        <div className="skeleton h-3.5 w-3/4 rounded" />
+        <div className="skeleton h-3.5 w-1/2 rounded" />
+        <p className="sr-only">Loading {label}</p>
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <div className="flex items-center gap-2 py-1">
+        <p className={quiet}>{label} could not load.</p>
+        <Button onClick={onRetry}>Retry</Button>
+      </div>
+    );
+  }
+  return null;
+}
+
 export type ContextAction = 'task' | 'estimate' | 'invoice' | 'book' | null;
 
 export default function InboxContextPanel({
@@ -185,7 +210,7 @@ export default function InboxContextPanel({
     : thread.contactLabel;
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-[var(--bg)]" aria-label="Customer context">
+    <div className="ds-scroll flex h-full min-h-0 flex-col overflow-y-auto bg-[var(--bg)]" aria-label="Customer context">
       {/* Customer */}
       <section className="border-b border-[var(--border)] px-4 py-3">
         <div className="flex items-start gap-3">
@@ -201,6 +226,18 @@ export default function InboxContextPanel({
           )}
         </div>
 
+        {contactId && contactQ.isLoading && !contact && (
+          <div aria-hidden className="mt-2 space-y-1.5">
+            <div className="skeleton h-3.5 w-2/3 rounded" />
+            <div className="skeleton h-3.5 w-1/3 rounded" />
+          </div>
+        )}
+        {contactId && contactQ.isError && !contact && (
+          <div className="mt-2 flex items-center gap-2">
+            <p className={quiet}>Customer details could not load.</p>
+            <Button onClick={() => contactQ.refetch()}>Retry</Button>
+          </div>
+        )}
         {contactId ? (
           <>
             <div className="mt-2 space-y-0.5 text-body">
@@ -296,6 +333,12 @@ export default function InboxContextPanel({
 
           {/* Open work */}
           <Section title="Open work">
+            <SectionState
+              loading={dealsQ.isLoading || tasksQ.isLoading || apptsQ.isLoading || jobsQ.isLoading}
+              error={dealsQ.isError && tasksQ.isError && apptsQ.isError && jobsQ.isError}
+              onRetry={() => { dealsQ.refetch(); tasksQ.refetch(); apptsQ.refetch(); jobsQ.refetch(); }}
+              label="Open work"
+            />
             {openDeals.slice(0, 3).map((d) => (
               <Row
                 key={d.id}
@@ -326,13 +369,20 @@ export default function InboxContextPanel({
                 meta={`Task${t.dueDate ? ` · due ${new Date(t.dueDate).toLocaleDateString()}${new Date(t.dueDate).getTime() < Date.now() ? ' · overdue' : ''}` : ''}`}
               />
             ))}
-            {openDeals.length + openJobs.length + upcoming.length + openTasks.length === 0 && (
+            {openDeals.length + openJobs.length + upcoming.length + openTasks.length === 0
+              && !dealsQ.isLoading && !tasksQ.isLoading && !apptsQ.isLoading && !jobsQ.isLoading && (
               <p className={quiet}>No open deals, jobs, appointments, or tasks.</p>
             )}
           </Section>
 
           {/* Money */}
           <Section title="Money">
+            <SectionState
+              loading={estimatesQ.isLoading || invoicesQ.isLoading}
+              error={estimatesQ.isError && invoicesQ.isError}
+              onRetry={() => { estimatesQ.refetch(); invoicesQ.refetch(); }}
+              label="Money records"
+            />
             {awaitingEstimates.slice(0, 3).map((e) => (
               <Row key={e.id} title={e.title || 'Estimate'} meta="Estimate awaiting decision" right={money(e.totalCents ?? 0, e.currency || 'USD')} />
             ))}
@@ -351,11 +401,10 @@ export default function InboxContextPanel({
                 right={money(lastPaid.totalCents ?? 0, lastPaid.currency || 'USD')}
               />
             )}
-            {awaitingEstimates.length + unpaidInvoices.length === 0 && !lastPaid && (
+            {awaitingEstimates.length + unpaidInvoices.length === 0 && !lastPaid
+              && !estimatesQ.isLoading && !invoicesQ.isLoading
+              && !(estimatesQ.isError && invoicesQ.isError) && (
               <p className={quiet}>No estimates or invoices yet.</p>
-            )}
-            {(estimatesQ.isError || invoicesQ.isError) && (
-              <p className={quiet}>Money records could not load.</p>
             )}
           </Section>
 
@@ -375,6 +424,7 @@ export default function InboxContextPanel({
               </Button>
             </div>
             <div className="mt-2 space-y-2">
+              <SectionState loading={eventsQ.isLoading} error={eventsQ.isError} onRetry={() => eventsQ.refetch()} label="Notes" />
               {events.slice(0, 5).map((ev) => (
                 <div key={ev.id}>
                   <p className="text-body font-medium text-[var(--text-main)]">{ev.title || 'Note'}</p>
@@ -384,7 +434,7 @@ export default function InboxContextPanel({
                   </p>
                 </div>
               ))}
-              {events.length === 0 && <p className={quiet}>No notes yet.</p>}
+              {events.length === 0 && !eventsQ.isLoading && !eventsQ.isError && <p className={quiet}>No notes yet.</p>}
             </div>
           </Section>
         </>
@@ -487,7 +537,9 @@ function LinkContact({ thread, onLinkContact }: { thread: UnifiedThread; onLinkC
           {c.dndEnabled ? ' · Do Not Contact' : ''}
         </Button>
       ))}
-      {search.trim().length >= 2 && results.length === 0 && !resultsQ.isLoading && (
+      {search.trim().length >= 2 && resultsQ.isLoading && <p className={quiet}>Searching…</p>}
+      {search.trim().length >= 2 && resultsQ.isError && <p className={quiet}>Search failed. Try again.</p>}
+      {search.trim().length >= 2 && results.length === 0 && !resultsQ.isLoading && !resultsQ.isError && (
         <p className={quiet}>No contacts match that search.</p>
       )}
       <div className="space-y-2 border-t border-[var(--border)] pt-3">
