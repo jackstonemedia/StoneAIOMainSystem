@@ -1781,3 +1781,9 @@ Jack pushed 11 commits (`30935e8..08fe8fc`), incl. merge `0946e7d` and implement
 - Honesty/dead controls: booking fake claims removed ("Available to book" pulse, "Strategy Call", "Video Conference details", "Discovery Session" fallback), slots-load failure now distinct from no-slots, previous-month button disabled at current month, estimate/invoice partial-payment + subtotal + empty-line-items states, labels/autocomplete/aria on public forms, 390px layouts (44px targets, stacked cards).
 - Lock-in: 15 auth/public files added to `DS_ENFORCED_PAGES` (eslint) + design ratchet enforced set; ratchet baseline 4300 → 3939. Guard test `src/pages/__tests__/auth-public-consistency.test.ts`.
 - Evidence: `workspace/launch/completion-outline/tonight-screenshots/auth-{before,after}-{page}-{dark,light}-1440.png`, `auth-{before,after}-{page}-dark-390.png`, inbox 1440 for login/onboarding/booking/access (mocked API fixtures, dummy Clerk key, no fake prod data).
+
+### 12.114 Inbox Teams look + right-panel tabs (2026-12-30, branch `agent/inbox-teams-look`, NOT merged)
+- Jack reference: Microsoft Teams screenshot layout measured (list ~23%, thread ~51%, right ~21%); Stone tokens/themes only, no Microsoft assets/text/logos, original Stone data.
+- UnifiedInbox: Needs reply/Recent grouped dense list, selected card, bubble stream (outbound right selected-tint, inbound left surface), composer card, Conversation/Shared header labels.
+- Right panel tabs AI Assistant | Contact Profile desktop + mobile sheet. AI: draft/summarize/action-items existing copilot endpoints, output in panel, draft to composer exact review. Profile: existing InboxContextPanel details/tags/notes/money/open work/task/estimate/invoice/book preserved.
+- Evidence workspace/launch/inbox-teams-look/. Notion sync owed on merge. No merge/deploy without Jack verdict.

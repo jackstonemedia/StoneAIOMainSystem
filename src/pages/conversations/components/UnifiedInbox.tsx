@@ -4,7 +4,7 @@
  * a thread's `source` decides where reply/mark-read/assign goes, so
  * delivery never changes. PageFrame (no AI header button), one
  * sidebar-colored header strip with a subtle divider, dense rich
- * thread rows, Teams-like message stream (no bubbles), AI draft into
+ * thread rows, Teams-like bubble stream, AI draft into
  * the composer (draft only — Send is the exact approval), assign /
  * snooze / archive / mark-unread, templates + canned responses,
  * private notes on live threads, customer context pane with
@@ -88,6 +88,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     try { return localStorage.getItem('inbox-context-open') !== '0'; } catch { return true; }
   });
   const [contextSheet, setContextSheet] = useState(false);
+  const [rightTab, setRightTab] = useState<'ai'|'profile'>('ai');
   const [actionRequest, setActionRequest] = useState<{ action: Exclude<ContextAction, null>; nonce: number } | null>(null);
   const [newBelow, setNewBelow] = useState(0);
   const streamRef = useRef<HTMLDivElement>(null);
@@ -156,6 +157,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     }
     return out;
   }, [listQ.data]);
+  const groupedThreads = useMemo(()=>[...threads].sort((a,b)=>Number(b.unreadCount>0||!!b.waitingSince)-Number(a.unreadCount>0||!!a.waitingSince)),[threads]);
   const total = listQ.data?.pages[0]?.total ?? 0;
   const unreadTotal = listQ.data?.pages[0]?.unreadTotal ?? 0;
 
@@ -481,8 +483,8 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
       {/* Header strip: sidebar color, one subtle divider above (frame),
           no divider under pane headers. */}
       <div className="flex h-[var(--ds-topbar-h)] shrink-0 items-center bg-[var(--sidebar-bg)] text-[var(--sidebar-text-main)]">
-        <div className={`${mobileThread ? 'hidden md:flex' : 'flex'} w-full shrink-0 items-center gap-2 px-4 md:w-[340px]`}>
-          <span className="text-body font-semibold">{VIEW_LABELS[view]}</span>
+        <div className={`${mobileThread ? 'hidden md:flex' : 'flex'} w-full shrink-0 items-center gap-2 px-4 md:w-[360px]`}>
+          <span className="text-body-lg font-semibold">{VIEW_LABELS[view]}</span>
           <span className="text-caption text-[var(--sidebar-text-muted)] tabular-nums">
             {channel !== 'all' ? `${channel === 'email' ? 'Email' : 'Live chat'} · ` : ''}{total}
           </span>
@@ -508,6 +510,11 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                   {thread.assignedUserId ? ` · ${memberName(thread.assignedUserId)}` : ' · Unassigned'}
                 </p>
               </div>
+              <span className="hidden max-w-44 truncate text-body-lg font-semibold lg:block">{thread.contactLabel}</span>
+              <span className="hidden items-center gap-3 text-body lg:flex" aria-hidden>
+                <span className="border-b-2 border-[var(--text-main)] pb-1 font-semibold">Conversation</span>
+                <span className="pb-1 text-[var(--sidebar-text-muted)]">Shared</span>
+              </span>
               <span className="hidden sm:contents">
                 <Menu groups={assignGroups} label="Assign" />
                 <Menu groups={snoozeGroups} label="Snooze" />
@@ -538,8 +545,12 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
           )}
         </div>
         {showContext && (
-          <div className="hidden w-[340px] shrink-0 items-center px-4 xl:flex">
-            <span className="text-body font-semibold">Customer</span>
+          <div className="hidden w-[340px] shrink-0 items-center gap-2 px-4 xl:flex">
+            <div role="tablist" aria-label="Right panel" className="flex items-center gap-1">
+              {([['ai','AI Assistant'],['profile','Contact Profile']] as const).map(([id,label])=>(
+                <button key={id} role="tab" aria-selected={rightTab===id} onClick={()=>setRightTab(id)} className={`rounded-[var(--radius-control)] px-2.5 py-1.5 text-body ${rightTab===id?'bg-[var(--ds-selected)] font-semibold':'text-[var(--sidebar-text-muted)] hover:bg-[var(--surface-hover)]'}`}>{label}</button>
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -549,7 +560,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
         {/* Thread list */}
         <nav
           aria-label="Conversations"
-          className={`${mobileThread ? 'hidden md:flex' : 'flex'} w-full shrink-0 flex-col border-r border-[var(--border)] md:w-[340px]`}
+          className={`${mobileThread ? 'hidden md:flex' : 'flex'} w-full shrink-0 flex-col border-r border-[var(--border)] md:w-[360px] bg-[var(--surface)]`}
           onKeyDown={(e) => {
             if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
             const idx = threads.findIndex((t) => t.id === selected?.id);
@@ -606,13 +617,14 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                 }
               />
             )}
-            {threads.map((t) => {
+            {groupedThreads.map((t, ti) => { const needsReply = t.unreadCount>0 || !!t.waitingSince; const prevT = groupedThreads[ti-1]; const prevNeeds = prevT ? (prevT.unreadCount>0 || !!prevT.waitingSince) : null; const showSection = ti===0 || needsReply!==prevNeeds;
               const isSelected = selected?.id === t.id && selected?.source === t.source;
               const unread = t.unreadCount > 0;
               const waiting = waitingLabel(t.waitingSince);
               return (
+                <div key={`${t.source}:${t.id}`} className="px-2">
+                {showSection && <p className="px-2 pb-1 pt-3 text-caption font-semibold text-[var(--text-muted)]">{needsReply ? 'Needs reply' : 'Recent'}</p>}
                 <div
-                  key={`${t.source}:${t.id}`}
                   role="button"
                   tabIndex={0}
                   aria-current={isSelected || undefined}
@@ -621,13 +633,13 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectThread(t); }
                   }}
-                  className={`cursor-pointer border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)] px-3 py-2.5 transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)] ${
-                    isSelected ? 'bg-[var(--surface-hover)]' : 'hover:bg-[var(--surface-hover)]'
+                  className={`cursor-pointer rounded-[var(--radius-control)] px-2.5 py-2.5 transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)] ${
+                    isSelected ? 'bg-[var(--bg)] shadow-[var(--shadow-card)] ring-1 ring-[var(--ds-card-border)]' : 'hover:bg-[var(--surface-hover)]'
                   }`}
                 >
                   <div className="flex items-start gap-2.5">
                     <span className="relative shrink-0">
-                      <InitialsDisc label={t.contactLabel} avatarUrl={t.contactAvatarUrl} size={32} />
+                      <InitialsDisc label={t.contactLabel} avatarUrl={t.contactAvatarUrl} size={36} />
                       {unread && (
                         <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[var(--text-main)] ring-2 ring-[var(--bg)]" />
                       )}
@@ -670,6 +682,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                       </span>
                     </span>
                   </div>
+                </div>
                 </div>
               );
             })}
@@ -747,7 +760,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
               )}
 
               {/* Composer */}
-              <div className="shrink-0 border-t border-[var(--border)] px-4 py-3 md:px-6">
+              <div className="shrink-0 px-4 pb-4 pt-2 md:px-6"><div className="rounded-[var(--radius-panel)] border border-[var(--ds-card-border)] bg-[var(--surface)] p-3 shadow-[var(--shadow-card)]">
                 {dndBlocked && (
                   <p role="alert" className="mb-2 flex items-center gap-1.5 rounded-[var(--radius-control)] bg-[var(--ds-danger-bg)] px-3 py-2 text-body text-[var(--text-main)]">
                     <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden />
@@ -851,14 +864,17 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                     {privateNote ? 'Save note' : 'Send'}
                   </Button>
                 </div>
-              </div>
+              </div></div>
             </>
           )}
         </main>
 
         {/* Customer context — inline on wide, sheet below */}
         {selected && thread && showContext && (
-          <aside aria-label="Customer" className="hidden w-[340px] shrink-0 border-l border-[var(--border)] xl:block">
+          <aside aria-label="Right panel" className="hidden w-[340px] shrink-0 border-l border-[var(--border)] bg-[var(--surface)] xl:block">
+            {rightTab==='ai' ? (
+              <AiAssistantPanel thread={thread} output={copilotOutput} loading={copilotLoading} onRun={runCopilot} onCreateTask={()=>openContextAction('task')} />
+            ) : (
             <InboxContextPanel
               key={`${selected.source}:${selected.id}`}
               thread={thread}
@@ -866,18 +882,28 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
               onLinkContact={async (contactId) => { await patchMutation.mutateAsync({ contactId }); }}
               onClose={toggleContext}
             />
+            )}
           </aside>
         )}
       </div>
 
       {selected && thread && (
-        <SidePanel open={contextSheet} title="Customer" onClose={() => setContextSheet(false)} width={400}>
+        <SidePanel open={contextSheet} title={rightTab==='ai'?'AI Assistant':'Contact Profile'} onClose={() => setContextSheet(false)} width={400}>
+          <div role="tablist" aria-label="Right panel" className="flex gap-1 p-3 pb-0">
+            {([['ai','AI Assistant'],['profile','Contact Profile']] as const).map(([id,label])=>(
+              <button key={id} role="tab" aria-selected={rightTab===id} onClick={()=>setRightTab(id)} className={`rounded-[var(--radius-control)] px-2.5 py-1.5 text-body ${rightTab===id?'bg-[var(--ds-selected)] font-semibold text-[var(--text-main)]':'text-[var(--text-muted)]'}`}>{label}</button>
+            ))}
+          </div>
+          {rightTab==='ai' ? (
+            <AiAssistantPanel thread={thread} output={copilotOutput} loading={copilotLoading} onRun={runCopilot} onCreateTask={()=>openContextAction('task')} />
+          ) : (
           <InboxContextPanel
             key={`sheet-${selected.source}:${selected.id}`}
             thread={thread}
             actionRequest={actionRequest}
             onLinkContact={async (contactId) => { await patchMutation.mutateAsync({ contactId }); }}
           />
+          )}
         </SidePanel>
       )}
 
@@ -891,6 +917,46 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
         />
       )}
     </PageFrame>
+  );
+}
+
+function AiAssistantPanel({ thread, output, loading, onRun, onCreateTask }: {
+  thread: UnifiedThread; output: {title:string;content:string}|null; loading: string|null;
+  onRun: (a:'draft'|'summarize'|'action-items')=>void; onCreateTask: ()=>void;
+}) {
+  return (
+    <div className="flex h-full flex-col overflow-y-auto p-4">
+      <div className="flex items-center gap-2">
+        <Sparkles className="h-4 w-4 text-[var(--text-muted)]" aria-hidden />
+        <h3 className="text-body-lg font-semibold text-[var(--text-main)]">AI Assistant</h3>
+      </div>
+      <p className="mt-2 text-body text-[var(--text-muted)]">
+        Working on {thread.contactLabel} via {thread.channelLabel}. Drafts land in the composer for your exact review — nothing sends on its own.
+      </p>
+      <div className="mt-4 flex flex-col gap-2">
+        <Button icon={<Sparkles className="h-4 w-4" aria-hidden />} loading={loading==='draft'} disabled={!!loading} onClick={()=>onRun('draft')}>Draft reply</Button>
+        <Button icon={<FileText className="h-4 w-4" aria-hidden />} loading={loading==='summarize'} disabled={!!loading} onClick={()=>onRun('summarize')}>Summarize conversation</Button>
+        <Button icon={<CheckSquare className="h-4 w-4" aria-hidden />} loading={loading==='action-items'} disabled={!!loading} onClick={()=>onRun('action-items')}>Find action items</Button>
+      </div>
+      {output ? (
+        <div className="mt-4 rounded-[var(--radius-panel)] bg-[var(--bg)] p-3 shadow-[var(--shadow-card)]">
+          <p className="text-body font-semibold text-[var(--text-main)]">{output.title}</p>
+          <p className="mt-1 whitespace-pre-wrap text-body-lg leading-5 text-[var(--text-main)]">{output.content}</p>
+          {output.title==='Action items' && <Button className="mt-2" onClick={onCreateTask}>Create task</Button>}
+        </div>
+      ) : (
+        <p className="mt-4 rounded-[var(--radius-panel)] bg-[var(--bg)] p-3 text-body text-[var(--text-muted)]">
+          Ask for a summary or action items and the result shows here, beside the conversation.
+        </p>
+      )}
+      <div className="mt-auto pt-4">
+        <div className="rounded-[var(--radius-panel)] border border-[var(--ds-card-border)] bg-[var(--bg)] p-3 shadow-[var(--shadow-card)]">
+          <p className="text-body text-[var(--text-muted)]">Message AI Assistant</p>
+          <p className="mt-1 text-caption text-[var(--text-muted)]">Use Draft, Summarize, or Action items above. Free-form chat stays in the AI Agent page.</p>
+        </div>
+        <p className="mt-2 text-center text-caption text-[var(--text-muted)]">AI-generated content may be incorrect</p>
+      </div>
+    </div>
   );
 }
 
@@ -931,11 +997,11 @@ function MessageStream({
                 <span className="h-px flex-1 bg-[var(--border)]" />
               </div>
             )}
-            <div className={`flex gap-2.5 ${grouped ? 'mt-1' : 'mt-4'}`}>
-              <span className="w-7 shrink-0">
-                {!grouped && <InitialsDisc label={outbound ? 'You' : customerLabel} size={28} />}
+            <div className={`flex gap-2.5 ${outbound && !m.private ? 'flex-row-reverse' : ''} ${grouped ? 'mt-1' : 'mt-4'}`}>
+              <span className="w-8 shrink-0">
+                {!grouped && !outbound && <InitialsDisc label={customerLabel} size={32} />}
               </span>
-              <div className={`min-w-0 flex-1 ${m.private ? 'rounded-[var(--radius-panel)] bg-[var(--surface)] px-3 py-2' : ''}`}>
+              <div className={`min-w-0 max-w-[72%] rounded-[var(--radius-panel)] px-3.5 py-2.5 shadow-[var(--shadow-card)] ${m.private ? 'bg-[var(--ds-warning-bg)]' : outbound ? 'bg-[var(--ds-selected)]' : 'bg-[var(--surface)]'}`}>
                 {!grouped && (
                   <p className="flex flex-wrap items-baseline gap-x-2">
                     <span className="text-body font-semibold text-[var(--text-main)]">{senderName}</span>
