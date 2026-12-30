@@ -221,19 +221,19 @@ is **unverified** — counsel/docs check owed before launch.
 
 ## Blockers / unverified (honest list)
 
-- **Full-US load not yet run.** Download/extract/clean at 21.2M rows
-  is designed + sample-proven, not executed. Load time and full-US
-  query latency are unverified.
-- **Parquet-shard → clean/dedupe at scale**: current CLI cleans CSV;
-  the 21M path needs the same code fed shard-by-shard partitioned by
-  state (dedupe partition key exists; the partitioned runner is the
-  next build step, ~half a day). Do not load 21M rows into one
-  in-memory dedupe on this 8 GB VM.
-- **`addresses[].country` field** assumed from documented schema;
-  step 3 of the runbook verifies before extraction. Region fallback
-  (`US-%`) is in the SQL either way.
-- **Candidate taxonomy names** (electrical/roofing/landscaping/
-  cleaning variants) unverified until the probe query runs.
+- **Full-US load DONE 2026-12-29** via `lead_db/full_load.py`
+  (clean/build/sqlite/bench stages, resumable): 21,194,888 US rows
+  extracted remotely with bbox row-group pruning → 20,093,995 saved,
+  17,207,456 showable, quality verdict warn (merged 5.19% only).
+  Evidence: `workspace/launch/lead-database-full/evidence-full-load-2026-12-29.md`.
+  Dedupe must stay state-partitioned (full involved set OOM-killed
+  this VM once); DuckDB executemany must stay CSV-staged.
+- **`addresses[].country` field** verified in release 2026-12-16.0
+  schema 2026-12-29. Region fallback (`US-%`) remains in the SQL.
+- **Candidate taxonomy names**: electrician, roofing, landscaping,
+  cleaning_service verified in US rows 2026-12-29; electrical_contractor,
+  roofing_contractor, landscape_contractor, house_cleaning not observed,
+  remain flagged candidate (0 rows mapped via them in full load).
 - **Attribution text** for CDLA/Apache sources unverified (above).
 - **Release retention window** on the public bucket unverified —
   hence the local snapshot.

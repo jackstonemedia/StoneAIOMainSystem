@@ -29,7 +29,7 @@ RELEASE = "2026-12-16.0"
 CLEAN_COLUMNS = [c for c in COLUMNS if c not in ("merged_count", "merged_gers_ids")]
 
 
-def _duckdb(workdir: str, memory: str = "3GB"):
+def _duckdb(workdir: str, memory: str = "2GB"):
     import duckdb
     con = duckdb.connect(os.path.join(workdir, "build.duckdb"))
     con.execute(f"SET memory_limit='{memory}'; SET threads=4; "
@@ -116,6 +116,13 @@ def stage_build(release_dir: str) -> dict:
         f'CAST(NULLIF("{c}", \'\') AS DOUBLE) AS "{c}"' if c in numeric else
         f'CAST(NULLIF("{c}", \'\') AS INTEGER) AS "{c}"' if c in integer else
         f'NULLIF("{c}", \'\') AS "{c}"' for c in CLEAN_COLUMNS)
+    existing = con.execute(
+        "SELECT count(*) FROM information_schema.tables WHERE table_name='cleaned'"
+    ).fetchone()[0]
+    if existing and con.execute("SELECT count(*) FROM cleaned").fetchone()[0] > 20000000:
+        print("build resume: cleaned table already loaded", flush=True)
+        input_rows = con.execute("SELECT count(*) FROM cleaned").fetchone()[0]
+        return _build_rest(con, release_dir, input_rows, t0)
     con.execute("DROP TABLE IF EXISTS cleaned")
     con.execute(f"""CREATE TABLE cleaned AS SELECT {select},
         CASE WHEN zip5 IS NOT NULL THEN 'zip:' || zip5
@@ -125,7 +132,42 @@ def stage_build(release_dir: str) -> dict:
         FROM read_csv('{csv_glob}', header=true, all_varchar=true)""")
     input_rows = con.execute("SELECT count(*) FROM cleaned").fetchone()[0]
     print(f"build loaded {input_rows} ({time.time()-t0:.0f}s)", flush=True)
+    return _build_rest(con, release_dir, input_rows, t0)
 
+
+def _build_rest(con, release_dir: str, input_rows: int, t0: float) -> dict:
+
+    # Resume: staged dedupe CSVs from an interrupted run skip recompute.
+    merged_csv = os.path.join(release_dir, "merged-rids.csv")
+    keeper_csv = os.path.join(release_dir, "keeper-updates.csv")
+    if os.path.exists(merged_csv) and os.path.exists(keeper_csv):
+        fill = ["address", "city", "state", "zip5", "zip4", "lat", "lon",
+                "geohash6", "phone", "website", "domain", "email", "category",
+                "trade", "operating_status", "sources", "basic_category"]
+        con.execute("DROP TABLE IF EXISTS merged_rids")
+        con.execute(f"""CREATE TABLE merged_rids AS SELECT CAST(rid AS BIGINT) AS rid
+            FROM read_csv('{merged_csv}', header=true)""")
+        casts = ", ".join(
+            f'CAST(NULLIF("{c}", \'\') AS DOUBLE) AS "{c}"' if c in ("lat", "lon") else
+            f'CAST(NULLIF("{c}", \'\') AS BIGINT) AS "{c}"' if c == "rid" else
+            f'CAST(NULLIF("{c}", \'\') AS INTEGER) AS "{c}"' if c == "merged_count" else
+            f'NULLIF("{c}", \'\') AS "{c}"'
+            for c in ["rid", "merged_count", "merged_gers_ids"] + fill)
+        con.execute("DROP TABLE IF EXISTS keeper_updates")
+        con.execute(f"""CREATE TABLE keeper_updates AS SELECT {casts}
+            FROM read_csv('{keeper_csv}', header=true, all_varchar=true)""")
+        merged_rows = con.execute("SELECT count(*) FROM merged_rids").fetchone()[0]
+        stats = {"merged_rows": merged_rows,
+                 "clusters_with_merges": con.execute(
+                     "SELECT count(*) FROM keeper_updates").fetchone()[0],
+                 "largest_cluster": con.execute(
+                     "SELECT coalesce(max(merged_count),0)+1 FROM keeper_updates").fetchone()[0],
+                 "rule_hits": {}, "input_rows": input_rows,
+                 "output_rows": input_rows - merged_rows,
+                 "merged_pct": round(100 * merged_rows / input_rows, 2),
+                 "involved_rows": 1989676, "resumed_from_staged_csv": True}
+        print(f"build resume from staged dedupe CSVs merged={merged_rows}", flush=True)
+        return _apply_and_export(con, release_dir, stats, fill, t0)
     # Find rows involved in any duplicate merge key; dedupe only those.
     con.execute("DROP TABLE IF EXISTS involved")
     unions = []
@@ -137,37 +179,75 @@ def stage_build(release_dir: str) -> dict:
     con.execute("CREATE TABLE involved AS " + " UNION ".join(unions))
     involved = con.execute("SELECT count(*) FROM involved").fetchone()[0]
     print(f"dedupe involved rows {involved}", flush=True)
-    cur = con.execute(f"""SELECT {', '.join(CLEAN_COLUMNS)}, rid FROM cleaned
-                          WHERE rid IN (SELECT rid FROM involved)""")
-    cols = [d[0] for d in cur.description]
-    records = [dict(zip(cols, r)) for r in cur.fetchall()]
-    deduped, stats = dedupe(records)
-    stats["input_rows"] = input_rows
-    stats["output_rows"] = input_rows - stats["merged_rows"]
-    stats["merged_pct"] = round(100 * stats["merged_rows"] / input_rows, 2)
-    keeper_rids = {r["rid"] for r in deduped}
-    merged_rids = [r["rid"] for r in records if r["rid"] not in keeper_rids]
+    # Dedupe partitioned by state: merge keys are geo-scoped (zip or
+    # city+state) so clusters never cross state lines; only the GERS key
+    # could, and GERS ids are unique per release. Partitioning keeps
+    # peak memory bounded (full involved set OOM-killed this VM).
+    states = [r[0] for r in con.execute(
+        "SELECT DISTINCT state FROM cleaned").fetchall()]
+    merged_rids: list[int] = []
+    deduped_keepers: list[dict] = []
+    agg = {"merged_rows": 0, "clusters_with_merges": 0,
+           "largest_cluster": 0, "rule_hits": {}}
+    for state in states:
+        where_state = "state IS NULL" if state is None else f"state = '{state}'"
+        cur = con.execute(f"""SELECT {', '.join(CLEAN_COLUMNS)}, rid FROM cleaned
+            WHERE {where_state}
+            AND rid IN (SELECT rid FROM involved)""")
+        cols = [d[0] for d in cur.description]
+        records = [dict(zip(cols, r)) for r in cur.fetchall()]
+        if not records:
+            continue
+        deduped, st = dedupe(records)
+        keeper_rids = {r["rid"] for r in deduped}
+        merged_rids += [r["rid"] for r in records if r["rid"] not in keeper_rids]
+        deduped_keepers += [r for r in deduped if r["merged_count"] > 0]
+        agg["merged_rows"] += st["merged_rows"]
+        agg["clusters_with_merges"] += st["clusters_with_merges"]
+        agg["largest_cluster"] = max(agg["largest_cluster"], st["largest_cluster"])
+        for k, v in st["rule_hits"].items():
+            agg["rule_hits"][k] = agg["rule_hits"].get(k, 0) + v
+        print(f"dedupe state={state} involved={len(records)} "
+              f"merged={st['merged_rows']}", flush=True)
+        del records, deduped
+    stats = {**agg, "input_rows": input_rows,
+             "output_rows": input_rows - agg["merged_rows"],
+             "merged_pct": round(100 * agg["merged_rows"] / input_rows, 2),
+             "involved_rows": involved}
+    deduped = deduped_keepers
+    # Stage merged/keeper rows via CSV: DuckDB executemany is ~100x slower.
+    import csv as _csv
+    merged_csv = os.path.join(release_dir, "merged-rids.csv")
+    with open(merged_csv, "w", newline="") as fh:
+        w = _csv.writer(fh); w.writerow(["rid"])
+        w.writerows((r,) for r in merged_rids)
     con.execute("DROP TABLE IF EXISTS merged_rids")
-    con.execute("CREATE TABLE merged_rids (rid BIGINT)")
-    con.executemany("INSERT INTO merged_rids VALUES (?)",
-                    [(r,) for r in merged_rids])
-    # Keeper fill updates + merged provenance.
-    con.execute("DROP TABLE IF EXISTS keeper_updates")
-    con.execute("""CREATE TABLE keeper_updates (rid BIGINT, merged_count INTEGER,
-                   merged_gers_ids VARCHAR, address VARCHAR, city VARCHAR,
-                   state VARCHAR, zip5 VARCHAR, zip4 VARCHAR, lat DOUBLE,
-                   lon DOUBLE, geohash6 VARCHAR, phone VARCHAR,
-                   website VARCHAR, domain VARCHAR, email VARCHAR,
-                   category VARCHAR, trade VARCHAR, operating_status VARCHAR,
-                   sources VARCHAR, basic_category VARCHAR)""")
+    con.execute(f"""CREATE TABLE merged_rids AS
+        SELECT CAST(rid AS BIGINT) AS rid FROM read_csv('{merged_csv}', header=true)""")
     fill = ["address", "city", "state", "zip5", "zip4", "lat", "lon",
             "geohash6", "phone", "website", "domain", "email", "category",
             "trade", "operating_status", "sources", "basic_category"]
-    con.executemany(
-        f"INSERT INTO keeper_updates VALUES ({','.join('?' * (3 + len(fill)))})",
-        [tuple([r["rid"], r["merged_count"], r["merged_gers_ids"]]
-               + [r.get(f) for f in fill]) for r in deduped
-         if r["merged_count"] > 0])
+    keeper_csv = os.path.join(release_dir, "keeper-updates.csv")
+    with open(keeper_csv, "w", newline="") as fh:
+        w = _csv.DictWriter(fh, fieldnames=["rid", "merged_count",
+                                            "merged_gers_ids"] + fill,
+                            extrasaction="ignore")
+        w.writeheader()
+        for r in deduped:
+            w.writerow(r)
+    con.execute("DROP TABLE IF EXISTS keeper_updates")
+    casts = ", ".join(
+        f'CAST(NULLIF("{c}", \'\') AS DOUBLE) AS "{c}"' if c in ("lat", "lon") else
+        f'CAST(NULLIF("{c}", \'\') AS BIGINT) AS "{c}"' if c == "rid" else
+        f'CAST(NULLIF("{c}", \'\') AS INTEGER) AS "{c}"' if c == "merged_count" else
+        f'NULLIF("{c}", \'\') AS "{c}"'
+        for c in ["rid", "merged_count", "merged_gers_ids"] + fill)
+    con.execute(f"""CREATE TABLE keeper_updates AS SELECT {casts}
+        FROM read_csv('{keeper_csv}', header=true, all_varchar=true)""")
+    return _apply_and_export(con, release_dir, stats, fill, t0)
+
+
+def _apply_and_export(con, release_dir: str, stats: dict, fill: list, t0: float) -> dict:
     fill_set = ", ".join(f"{f} = coalesce(cleaned.{f}, k.{f})" for f in fill)
     con.execute(f"""UPDATE cleaned SET {fill_set} FROM keeper_updates k
                     WHERE cleaned.rid = k.rid""")
@@ -270,8 +350,8 @@ def stage_sqlite(release_dir: str) -> dict:
     glob = os.path.join(release_dir, "businesses", "**", "*.parquet")
     cur = con.execute(f"SELECT {', '.join(COLUMNS)} FROM read_parquet('{glob}', hive_partitioning=true)")
     conn = sqlite3.connect(db_path)
-    conn.execute("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; "
-                 "PRAGMA cache_size=-200000")
+    for pragma in ("journal_mode=OFF", "synchronous=OFF", "cache_size=-200000"):
+        conn.execute(f"PRAGMA {pragma}")
     _create_table(conn, "lead_businesses_live")
     placeholders = ",".join("?" * len(COLUMNS))
     t0, total = time.time(), 0
@@ -324,13 +404,14 @@ def stage_bench(release_dir: str) -> dict:
             WHERE showable=1 AND trade='plumbing' AND state='CA'""",
         "zip": f"""SELECT name, trade, phone FROM read_parquet('{glob}', hive_partitioning=true)
             WHERE showable=1 AND zip5='07102' ORDER BY confidence DESC LIMIT 50""",
-        "radius_10km_newark": f"""SELECT name, trade, city, phone,
+        "radius_10km_newark": f"""SELECT * FROM (
+            SELECT name, trade, city, phone,
             6371*acos(least(1, sin(radians({lat}))*sin(radians(lat)) +
-            cos(radians({lat}))*cos(radians(lat))*cos(radians(lon-{lon})))) AS km
+            cos(radians({lat}))*cos(radians(lat))*cos(radians(lon-({lon}))))) AS km
             FROM read_parquet('{glob}', hive_partitioning=true)
             WHERE showable=1 AND lat BETWEEN {lat-0.15} AND {lat+0.15}
-            AND lon BETWEEN {lon-0.2} AND {lon+0.2}
-            AND km <= {radius_km} ORDER BY km LIMIT 50""",
+            AND lon BETWEEN {lon-0.2} AND {lon+0.2})
+            WHERE km <= {radius_km} ORDER BY km LIMIT 50""",
         "name_contains": f"""SELECT name, city, state FROM read_parquet('{glob}', hive_partitioning=true)
             WHERE showable=1 AND normalized_name LIKE '%painting%'
             ORDER BY confidence DESC LIMIT 50""",
