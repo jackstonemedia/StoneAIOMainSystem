@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import type { AdCampaign, AdCampaignStatus } from '../../types/ads';
 import { formatCurrency } from '../../lib/utils';
-import Pagination from '../ui/Pagination';
+import { Pagination } from '../shared';
 import { paginate } from '../../lib/pagination';
 
 // ─── Types ────────────────────────────────────────────────────────────────────

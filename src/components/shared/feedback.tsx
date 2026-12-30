@@ -27,7 +27,7 @@ export function SkeletonRows({ rows = 8 }: { rows?: number }) {
           key={i}
           className="flex items-center gap-4 px-4 py-[13px] border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)]"
         >
-          <div className="skeleton w-4 h-4 rounded-[4px] shrink-0" />
+          <div className="skeleton w-4 h-4 rounded-[var(--radius-checkbox)] shrink-0" />
           <div className="skeleton h-3.5 w-36 rounded" />
           <div className="skeleton h-3.5 w-28 rounded hidden sm:block" />
           <div className="skeleton h-3.5 w-44 rounded hidden md:block" />
@@ -67,7 +67,7 @@ function ToastItem({ toast, onRemove }: { toast: ToastItemData; onRemove: (id: s
   const { Icon, cls } = toastIcons[toast.type];
   return (
     <div
-      className="flex items-start gap-3 p-3.5 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] w-80 max-w-[calc(100vw-32px)] animate-toast-in"
+      className="flex items-start gap-3 p-3.5 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--ds-elevation-3)] w-80 max-w-[calc(100vw-32px)] animate-toast-in"
       role="alert"
     >
       <div className={cn('p-1.5 rounded-[var(--radius-control)] border shrink-0', cls)}>

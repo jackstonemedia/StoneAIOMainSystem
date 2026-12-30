@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useUser } from '@clerk/react';
 import {
-  TrendingUp, Users, Mail, DollarSign, Calendar,
+  Users, Mail, DollarSign, Calendar,
   BarChart3, Plus, MessageSquare, ChevronRight, Star, AlertTriangle
 } from 'lucide-react';
-import { MetricCard } from '../../components/ui/MetricCard';
+import { StatCard } from '../../components/shared';
 import { FEATURES } from '../../config/features';
 import { useDashboardMetrics } from '../../hooks/useDashboardMetrics';
 import type { DateRange } from '../../types/dashboard';
@@ -186,10 +186,10 @@ export default function BusinessDashboard() {
         </div>
 
         {/* Metric Cards — real values; a real 0 shows as 0, never an invented number */}
-        <div className="grid grid-cols-3 gap-4 stagger-children">
-          <MetricCard label={REVENUE_LABEL[period as '7d' | '30d' | '90d' | '1y']} value={`$${revenueCurrent.toLocaleString()}`} {...changeProps(revenueChange)} icon={DollarSign} iconColor="text-emerald-400" iconBg="bg-emerald-500/10" sparkline={metrics?.revenue?.trend} delay={0} />
-          <MetricCard label="Pipeline Value" value={`$${pipelineValue.toLocaleString()}`} icon={TrendingUp} iconColor="text-text-muted" iconBg="bg-primary/100/10" delay={60} />
-          <MetricCard label="Active Contacts" value={contactsTotal.toLocaleString()} {...changeProps(contactsChange)} icon={Users} iconColor="text-text-muted" iconBg="bg-primary/100/10" sparkline={metrics?.contacts?.trend} delay={120} />
+        <div className="grid grid-cols-3 gap-4">
+          <StatCard label={REVENUE_LABEL[period as '7d' | '30d' | '90d' | '1y']} value={`$${revenueCurrent.toLocaleString()}`} {...changeProps(revenueChange)} />
+          <StatCard label="Pipeline Value" value={`$${pipelineValue.toLocaleString()}`} />
+          <StatCard label="Active Contacts" value={contactsTotal.toLocaleString()} {...changeProps(contactsChange)} />
         </div>
 
         {/* Main grid */}

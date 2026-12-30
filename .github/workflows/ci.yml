@@ -44,6 +44,9 @@ jobs:
       - name: Lint (server)
         run: npm run lint:server
 
+      - name: Design-system ratchet (raw/colors/geometry/legacy may only go down)
+        run: npm run lint:design
+
       - name: TypeScript Typecheck
         run: npm run typecheck
 

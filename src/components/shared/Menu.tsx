@@ -72,7 +72,7 @@ export function Menu({
           className={cn(
             'absolute top-full mt-1.5 z-50 min-w-[236px] max-w-[calc(100vw-24px)] py-1.5',
             'bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)]',
-            'shadow-[var(--shadow-luxury)] animate-fade-in',
+            'shadow-[var(--ds-elevation-3)] animate-fade-in',
             align === 'right' ? 'right-0' : 'left-0',
           )}
         >

@@ -3,6 +3,7 @@ import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
+import { DS_ENFORCED_PAGES, DS_LEGACY_CLASSES, DS_SHARED_GLOB } from './scripts/design-enforced.mjs';
 
 // ── Design-system lock-in (Outline Step 2.5) ─────────────────────────────────
 // Pages drift because each one hand-builds buttons/inputs/tables/colors.
@@ -89,53 +90,87 @@ const stoneDsPlugin = {
         };
       },
     },
+    'no-legacy-classes': {
+      meta: {
+        type: 'problem',
+        docs: { description: 'Glass/glow/float legacy classes are deleted; use flat token surfaces' },
+        schema: [],
+        messages: {
+          legacy: 'Legacy class "{{value}}" was deleted from the design system. Use a flat token surface (var(--surface), var(--ds-elevation-*)) — see docs/design-system.md.',
+        },
+      },
+      create(context) {
+        const legacy = new RegExp(`\\b(?:${DS_LEGACY_CLASSES.join('|')})\\b|\\bbackdrop-blur(?:-\\w+|-\\[[^\\]]+\\])?`);
+        return {
+          JSXAttribute(node) {
+            if (node.name?.name !== 'className') return;
+            for (const value of stringValues(node.value)) {
+              const hit = value.match(legacy);
+              if (hit) context.report({ node, messageId: 'legacy', data: { value: hit[0] } });
+            }
+          },
+        };
+      },
+    },
+    'no-geometry-drift': {
+      meta: {
+        type: 'problem',
+        docs: { description: 'Radius/type/motion come from design tokens only' },
+        schema: [],
+        messages: {
+          geo: 'Geometry drift "{{value}}" — use tokens: rounded-[var(--radius-control|--radius-panel)], text-caption/body/body-lg/title/page, duration-100/150/200, transition-colors (never transition-all). See docs/design-system.md.',
+        },
+      },
+      create(context) {
+        const geo =
+          /rounded-\[(?!var\()[\d.]+(?:px|rem)\]|text-\[\d+(?:\.\d+)?px\]|\bduration-(?:300|500|700|1000)\b|\btransition-all\b/;
+        return {
+          JSXAttribute(node) {
+            if (node.name?.name !== 'className') return;
+            for (const value of stringValues(node.value)) {
+              const hit = value.match(geo);
+              if (hit) context.report({ node, messageId: 'geo', data: { value: hit[0] } });
+            }
+          },
+        };
+      },
+    },
+    'icon-size': {
+      meta: {
+        type: 'problem',
+        docs: { description: 'Lucide icons use the 14/16/20/24 size scale only' },
+        schema: [],
+        messages: {
+          icon: 'Icon <{{name}}> size "{{value}}" is off-scale — 14px inline (w-3.5), 16px default (w-4), 20px emphasis (w-5), 24px empty-state only (w-6). See docs/design-system.md.',
+        },
+      },
+      create(context) {
+        const lucide = new Set();
+        return {
+          ImportDeclaration(node) {
+            if (node.source.value !== 'lucide-react') return;
+            for (const spec of node.specifiers) lucide.add(spec.local.name);
+          },
+          JSXOpeningElement(node) {
+            if (node.name.type !== 'JSXIdentifier' || !lucide.has(node.name.name)) return;
+            const cls = node.attributes.find(
+              (a) => a.type === 'JSXAttribute' && a.name?.name === 'className',
+            );
+            if (!cls) return;
+            for (const value of stringValues(cls.value)) {
+              const hit = value.match(/\b[wh]-(?:7|8|9|10|11|12)\b|\b[wh]-\[\d+px\]/);
+              if (hit) {
+                context.report({ node, messageId: 'icon', data: { name: node.name.name, value: hit[0] } });
+              }
+            }
+          },
+        };
+      },
+    },
   },
 };
 
-// Pages migrated onto the design system. Add each Step 3 area here as it lands.
-const DS_ENFORCED_PAGES = [
-  'src/pages/crm/Contacts.tsx',
-  'src/pages/crm/components/NewContactSlideOver.tsx',
-  'src/pages/crm/components/ImportContactsModal.tsx',
-  'src/pages/crm/Companies.tsx',
-  'src/pages/crm/CrmTasks.tsx',
-  'src/pages/crm/Documents.tsx',
-  'src/pages/crm/SmartLists.tsx',
-  'src/pages/Dashboard.tsx',
-  'src/pages/sales/SalesListPage.tsx',
-  'src/pages/sales/SalesCreatePanel.tsx',
-  'src/pages/sales/salesShared.ts',
-  'src/pages/sales/SalesQuickActions.tsx',
-  'src/pages/conversations/ConversationsLayout.tsx',
-  'src/pages/conversations/components/UnifiedInbox.tsx',
-  'src/pages/conversations/components/InboxContextPanel.tsx',
-  'src/pages/conversations/components/NewEmailConversationModal.tsx',
-  'src/pages/conversations/components/inboxShared.tsx',
-  'src/pages/business/calendar/CalendarSchedulePage.tsx',
-  'src/pages/Workflows.tsx',
-  'src/pages/automations/AutomationsTables.tsx',
-  'src/pages/automations/AutomationsTableDetail.tsx',
-  'src/pages/automations/AutomationsReleases.tsx',
-  'src/pages/automations/WorkflowBuilder.tsx',
-  // Auth / onboarding / customer-public (Builder 7, 2026-12-23)
-  'src/pages/Login.tsx',
-  'src/pages/Signup.tsx',
-  'src/pages/SSOCallback.tsx',
-  'src/pages/Onboarding.tsx',
-  'src/pages/Access.tsx',
-  'src/pages/InviteAccept.tsx',
-  'src/components/layout/EnterpriseAuthLayout.tsx',
-  'src/pages/public/PublicBookingPage.tsx',
-  'src/pages/public/CustomerWorkflowPage.tsx',
-  'src/pages/public/PublicLandingPage.tsx',
-  'src/pages/public/PublicFunnelStep.tsx',
-  'src/pages/public/publicUi.tsx',
-  'src/pages/legal/TermsOfService.tsx',
-  'src/pages/legal/PrivacyPolicy.tsx',
-  'src/components/landing-pages/SectionRenderer.tsx',
-  // OpportunitiesPage not enforced yet: grouped drag-and-drop list table
-  // is a raw <table> by necessity; stage colors are user data.
-];
+// Enforced pages: single source in scripts/design-enforced.mjs (shared with the ratchet).
 
 export default tseslint.config(
   { ignores: ['dist', 'node_modules', 'tmp', 'api/**/*.js'] },
@@ -163,10 +198,13 @@ export default tseslint.config(
   },
   {
     // Design system itself: raw elements live here, colors still theme-only.
-    files: ['src/components/shared/**/*.{ts,tsx}'],
+    files: [DS_SHARED_GLOB],
     plugins: { 'stone-ds': stoneDsPlugin },
     rules: {
       'stone-ds/no-hardcoded-colors': 'error',
+      'stone-ds/no-legacy-classes': 'error',
+      'stone-ds/no-geometry-drift': 'error',
+      'stone-ds/icon-size': 'error',
       // Barrel + component files export components alongside types/helpers.
       'react-refresh/only-export-components': 'off',
     },
@@ -178,6 +216,9 @@ export default tseslint.config(
     rules: {
       'stone-ds/no-raw-elements': 'error',
       'stone-ds/no-hardcoded-colors': 'error',
+      'stone-ds/no-legacy-classes': 'error',
+      'stone-ds/no-geometry-drift': 'error',
+      'stone-ds/icon-size': 'error',
     },
   },
   {

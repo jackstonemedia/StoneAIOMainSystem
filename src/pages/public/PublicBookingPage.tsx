@@ -262,7 +262,7 @@ export default function PublicBookingPage() {
     return (
       <div className="min-h-screen bg-[var(--bg)] text-[var(--text-main)] flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] p-8 text-center">
-          <AlertCircle className="w-8 h-8 text-[var(--text-muted)] mx-auto mb-4" />
+          <AlertCircle className="w-6 h-6 text-[var(--text-muted)] mx-auto mb-4" />
           <h1 className="text-title font-semibold mb-2">This booking link is not available</h1>
           <p className="text-body-lg text-[var(--text-muted)] leading-relaxed">
             The link may be incomplete, expired, or turned off. Please check
@@ -292,7 +292,7 @@ export default function PublicBookingPage() {
         <div className="max-w-xl w-full bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] p-6 sm:p-8 shadow-[var(--shadow-card)]">
           <div className="flex flex-col items-center text-center">
             <div className="w-12 h-12 rounded-[var(--radius-panel)] bg-[var(--ds-success-bg)] text-[var(--ds-success)] flex items-center justify-center mb-5">
-              <CheckCircle2 className="w-7 h-7" />
+              <CheckCircle2 className="w-6 h-6" />
             </div>
 
             <span className="text-caption uppercase tracking-widest font-semibold text-[var(--text-muted)] mb-2">Booking confirmed</span>
@@ -532,7 +532,7 @@ export default function PublicBookingPage() {
                     </div>
                   ) : slots.length === 0 ? (
                     <div className="text-center py-8 bg-[var(--bg)] rounded-[var(--radius-panel)] border border-[var(--border)] p-4">
-                      <CalendarIcon className="w-7 h-7 text-[var(--text-muted)] mx-auto mb-2" />
+                      <CalendarIcon className="w-6 h-6 text-[var(--text-muted)] mx-auto mb-2" />
                       <p className="text-body-lg font-medium">No open slots on this date.</p>
                       <p className="text-body text-[var(--text-muted)] mt-1">Please select another day on the calendar.</p>
                     </div>

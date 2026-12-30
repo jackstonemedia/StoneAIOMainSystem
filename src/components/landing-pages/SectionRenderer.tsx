@@ -110,7 +110,7 @@ export default function SectionRenderer({ sections, preview = false, onSubmit }:
           case 'hero':
             return (
               <section key={section.id} className="py-14 px-4 sm:px-6 text-center">
-                <h1 className="text-[28px] leading-tight font-semibold tracking-tight mb-3">{str(section.config, 'heading')}</h1>
+                <h1 className="text-display leading-tight font-semibold tracking-tight mb-3">{str(section.config, 'heading')}</h1>
                 {str(section.config, 'subheading') && (
                   <p className="text-body-lg text-[var(--text-muted)] leading-relaxed max-w-xl mx-auto mb-7">{str(section.config, 'subheading')}</p>
                 )}

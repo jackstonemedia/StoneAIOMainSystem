@@ -181,7 +181,6 @@ export default function ReputationPage() {
 
   return (
     <div className="flex flex-col h-full w-full bg-bg text-text-main relative overflow-hidden">
-      <div className="absolute inset-0 bg-glass-bg backdrop-blur-[24px] pointer-events-none -z-10" />
 
       {/* ── Header ── */}
       <div className="h-[60px] px-6 border-b border-border/60 flex items-center justify-between shrink-0 bg-surface/60 backdrop-blur-md z-10">

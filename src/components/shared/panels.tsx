@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, X } from 'lucide-react';
 import { Button } from './Button';
 import { cn } from '../../lib/utils';
 
@@ -33,7 +33,7 @@ export function SidePanel({
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-[var(--ds-overlay)] animate-fade-in" onClick={onClose} />
       <div
-        className="absolute right-0 top-0 bottom-0 max-w-[100vw] bg-[var(--surface)] border-l border-[var(--border)] shadow-[var(--shadow-luxury)] flex flex-col animate-slide-right"
+        className="absolute right-0 top-0 bottom-0 max-w-[100vw] bg-[var(--surface)] border-l border-[var(--border)] shadow-[var(--ds-elevation-3)] flex flex-col animate-slide-right"
         style={{ width }}
       >
         <div className="h-[var(--ds-topbar-h)] px-4 flex items-center justify-between gap-3 border-b border-[var(--border)] shrink-0">
@@ -86,7 +86,7 @@ export function ConfirmDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="alertdialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-[var(--ds-overlay)] animate-fade-in" onClick={onCancel} />
-      <div className="relative w-full max-w-[420px] bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] p-5 animate-scale-in">
+      <div className="relative w-full max-w-[420px] bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--ds-elevation-3)] p-5 animate-scale-in">
         <h2 className="text-title font-semibold text-[var(--text-main)]">{title}</h2>
         <div className="mt-2 text-body text-[var(--text-muted)]">{body}</div>
         <div className="mt-5 flex justify-end gap-2">
@@ -128,17 +128,38 @@ export function StatCard({
   label,
   value,
   hint,
+  change,
+  trend = 'neutral',
   onClick,
 }: {
   label: string;
   value: ReactNode;
   hint?: string;
+  /** Period change, e.g. "+12%". Rendered only with a real trend. */
+  change?: string;
+  trend?: 'up' | 'down' | 'neutral';
   onClick?: () => void;
 }) {
   const inner = (
     <>
       <p className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">{label}</p>
       <p className="mt-1 text-page font-semibold text-[var(--text-main)] tabular-nums">{value}</p>
+      {change && trend !== 'neutral' && (
+        <p
+          className={
+            trend === 'up'
+              ? 'mt-0.5 text-caption font-semibold text-[var(--ds-success)]'
+              : 'mt-0.5 text-caption font-semibold text-[var(--ds-danger)]'
+          }
+        >
+          {trend === 'up' ? (
+            <ArrowUpRight className="w-3.5 h-3.5 inline" aria-hidden />
+          ) : (
+            <ArrowDownRight className="w-3.5 h-3.5 inline" aria-hidden />
+          )}{' '}
+          {change}
+        </p>
+      )}
       {hint && <p className="mt-0.5 text-caption text-[var(--text-muted)]">{hint}</p>}
     </>
   );
@@ -284,7 +305,7 @@ export function Modal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-[var(--ds-overlay)] animate-fade-in" onClick={onClose} />
       <div
-        className="relative w-full max-h-[90vh] flex flex-col bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] animate-scale-in overflow-hidden"
+        className="relative w-full max-h-[90vh] flex flex-col bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--ds-elevation-3)] animate-scale-in overflow-hidden"
         style={{ maxWidth }}
       >
         <div className="px-4 py-3.5 flex items-start justify-between gap-3 border-b border-[var(--border)] shrink-0">

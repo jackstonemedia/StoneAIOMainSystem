@@ -16,7 +16,7 @@ import { Button } from '../../components/shared/Button';
 import { DataTable } from '../../components/shared/DataTable';
 import { SearchInput, TextField, HiddenFileInput } from '../../components/shared/fields';
 import { EmptyState, Tag } from '../../components/shared/panels';
-import Pagination from '../../components/ui/Pagination';
+import { Pagination } from '../../components/shared';
 import { paginate, totalPagesFor } from '../../lib/pagination';
 
 const PAGE_SIZE = 20;

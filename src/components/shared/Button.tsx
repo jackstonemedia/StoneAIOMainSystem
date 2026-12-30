@@ -12,9 +12,12 @@ import { cn } from '../../lib/utils';
  * radius/type come from the design values in index.css (Step 2.2).
  */
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger' | 'link';
+/** md = page actions, sm = dense toolbars/table rows, xs = inline row actions. */
+export type ButtonSize = 'md' | 'sm' | 'xs';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
+  size?: ButtonSize;
   icon?: ReactNode;
   loading?: boolean;
   /** Icon-only square button; requires aria-label. */
@@ -33,8 +36,19 @@ const variantClass: Record<ButtonVariant, string> = {
   link: 'bg-transparent text-[var(--text-main)] border-transparent font-medium underline-offset-4 hover:underline',
 };
 
+const sizeClass: Record<ButtonSize, string> = {
+  md: 'h-[var(--ds-control-h)] px-3 text-[length:var(--text-body)] leading-[18px]',
+  sm: 'h-[var(--ds-control-h-sm)] px-2.5 text-[length:var(--text-body)] leading-[18px]',
+  xs: 'h-[var(--ds-control-h-xs)] px-2 text-[length:var(--text-caption)] leading-[16px]',
+};
+const iconOnlyWidth: Record<ButtonSize, string> = {
+  md: 'w-[var(--ds-control-h)]',
+  sm: 'w-[var(--ds-control-h-sm)]',
+  xs: 'w-[var(--ds-control-h-xs)]',
+};
+
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'secondary', icon, loading, iconOnly, className, children, disabled, type = 'button', ...rest },
+  { variant = 'secondary', size = 'md', icon, loading, iconOnly, className, children, disabled, type = 'button', ...rest },
   ref,
 ) {
   return (
@@ -44,8 +58,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading}
       className={cn(
         'inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap select-none',
-        'h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent text-[length:var(--text-body)] leading-[18px]',
-        iconOnly ? 'w-[var(--ds-control-h)] px-0' : 'px-3',
+        'rounded-[var(--radius-control)] border border-transparent',
+        sizeClass[size],
+        iconOnly && `${iconOnlyWidth[size]} px-0`,
         'transition-colors duration-100 cursor-pointer',
         'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)]',
         'disabled:opacity-45 disabled:cursor-not-allowed disabled:pointer-events-none',
@@ -54,7 +69,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       )}
       {...rest}
     >
-      {loading ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : icon}
+      {loading ? <Loader2 className={size === 'xs' ? 'w-3.5 h-3.5 animate-spin' : 'w-4 h-4 animate-spin'} aria-hidden /> : icon}
       {!iconOnly && children}
     </button>
   );

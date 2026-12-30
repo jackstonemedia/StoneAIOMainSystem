@@ -15,7 +15,7 @@ import { PageFrame } from '../../components/shared/PageFrame';
 import { Button } from '../../components/shared/Button';
 import { SelectField } from '../../components/shared/fields';
 import { EmptyState, Tag } from '../../components/shared/panels';
-import Pagination from '../../components/ui/Pagination';
+import { Pagination } from '../../components/shared';
 import { paginate } from '../../lib/pagination';
 
 const SENT_PAGE_SIZE = 10;

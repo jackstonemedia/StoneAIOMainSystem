@@ -187,8 +187,6 @@ export default function AutonomousSdrDashboard() {
 
   return (
     <div className="flex flex-col h-full w-full relative overflow-hidden bg-bg text-text-main">
-      {/* Frosted Glass Backdrop */}
-      <div className="absolute inset-0 bg-glass-bg backdrop-blur-[24px] pointer-events-none -z-10" />
 
       {/* Main Content */}
       <div className="flex-1 overflow-auto p-6 space-y-5">

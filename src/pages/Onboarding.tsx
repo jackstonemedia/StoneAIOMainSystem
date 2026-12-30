@@ -265,7 +265,7 @@ export default function Onboarding() {
           </Button>
         </div>
         <div className="h-1 rounded-full bg-[var(--surface-hover)] overflow-hidden mb-8" role="progressbar" aria-valuenow={step} aria-valuemin={1} aria-valuemax={TOTAL_STEPS} aria-label={`Step ${step} of ${TOTAL_STEPS}`}>
-          <div className="h-full bg-[var(--text-main)] transition-all duration-300" style={{ width: `${(step / TOTAL_STEPS) * 100}%` }} />
+          <div className="h-full bg-[var(--text-main)] transition-[width] duration-200" style={{ width: `${(step / TOTAL_STEPS) * 100}%` }} />
         </div>
 
         {error && (
