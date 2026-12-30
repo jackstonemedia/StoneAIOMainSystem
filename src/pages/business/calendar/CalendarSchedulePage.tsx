@@ -5,6 +5,7 @@ import {
   ChevronLeft, ChevronRight, Plus, Video, Clock, Calendar as CalIcon,
   X, MapPin, Trash2, Edit2, User, Sparkles, CheckCircle2,
   Share2, Globe, Link as LinkIcon, Tag as TagIcon,
+  AlertTriangle, RefreshCw, Keyboard, Copy,
 } from 'lucide-react';
 import {
   PageFrame,
@@ -19,7 +20,7 @@ import {
   EmptyState,
   Tag,
 } from '../../../components/shared';
-import { tagColorFor } from '../../../components/shared/panels';
+import { eventSurfaceStyle, eventDotStyle as calDotStyle, parseCalendarPalette, type CalendarPalette } from './calendarStyle';
 import { useInfiniteWindow } from '../../../hooks/useInfiniteWindow';
 import { useToast } from '../../../components/ui/Toast';
 import { apiClient } from '../../../lib/apiClient';
@@ -39,10 +40,9 @@ const DAYS_FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satu
 
 export type CalendarViewType = 'month' | 'week' | 'day' | 'agenda' | 'year';
 
-// Appointment categories. Color comes from the shared translucent
-// vibrant tag palette (Jack 2026-12-23 corrections 8-9): saturated hue
-// at low alpha so the backdrop shows through, matching colored text,
-// deterministic per category label — same formula as shared Tag.
+// Appointment categories. Enterprise color discipline lives in
+// calendarStyle.ts: one accent by default, graphite / muted-category
+// palettes selectable for comparison. Category is always text too.
 const EVENT_CATEGORIES: Record<string, { label: string }> = {
   demo: { label: 'Product Demo' },
   meeting: { label: 'Strategy Session' },
@@ -54,18 +54,6 @@ const EVENT_CATEGORIES: Record<string, { label: string }> = {
 
 function getCategory(type?: string) {
   return EVENT_CATEGORIES[type || 'meeting'] || EVENT_CATEGORIES.meeting;
-}
-
-function eventTagStyle(type?: string): React.CSSProperties {
-  const hex = tagColorFor(getCategory(type).label);
-  return {
-    backgroundColor: `color-mix(in srgb, ${hex} var(--ds-tag-alpha), transparent)`,
-    color: `color-mix(in srgb, ${hex} var(--ds-tag-text-pct), var(--ds-tag-text-base))`,
-  };
-}
-
-function eventDotStyle(type?: string): React.CSSProperties {
-  return { backgroundColor: tagColorFor(getCategory(type).label) };
 }
 
 function formatDateKey(d: Date): string {
@@ -338,6 +326,13 @@ export default function CalendarSchedulePage() {
     setSearchParams(nextParams, { replace: true });
   };
 
+  const palette: CalendarPalette = parseCalendarPalette(searchParams.get('palette'));
+  const setPalette = (next: CalendarPalette) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (next === 'accent') nextParams.delete('palette'); else nextParams.set('palette', next);
+    setSearchParams(nextParams, { replace: true });
+  };
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   
   // Local modifications state: tracks in-place edits, creations, and deletions
@@ -359,17 +354,7 @@ export default function CalendarSchedulePage() {
   const contactRef = useRef<HTMLDivElement>(null);
   const searchWrapRef = useRef<HTMLSpanElement>(null);
 
-  // Keyboard shortcut: ⌘K to focus search
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault();
-        searchWrapRef.current?.querySelector('input')?.focus();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  // ⌘K opens the command palette (see menus/ins-outs section below).
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -383,15 +368,18 @@ export default function CalendarSchedulePage() {
   }, []);
 
   // ── Data Queries ──
-  const { data: serverAppointments = [] } = useQuery<Appointment[]>({
+  // Loading / error are real states, never swallowed into a fake
+  // "no events" void (enterprise pass 2026-12-30).
+  const {
+    data: serverAppointments = [],
+    isLoading: appointmentsLoading,
+    isError: appointmentsError,
+    refetch: refetchAppointments,
+  } = useQuery<Appointment[]>({
     queryKey: ['appointments'],
     queryFn: async () => {
-      try {
-        const { data } = await apiClient.get('/business/appointments');
-        return Array.isArray(data) ? data : [];
-      } catch {
-        return [];
-      }
+      const { data } = await apiClient.get('/business/appointments');
+      return Array.isArray(data) ? data : [];
     },
   });
 
@@ -553,6 +541,7 @@ export default function CalendarSchedulePage() {
       const key = formatDateKey(new Date(apt.startTime));
       const list = map.get(key) || [];
       list.push(apt);
+      list.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
       map.set(key, list);
     }
     return map;
@@ -564,12 +553,13 @@ export default function CalendarSchedulePage() {
     return appointmentsByDate.get(formatDateKey(dayDetailDate)) || [];
   }, [dayDetailDate, appointmentsByDate]);
 
+  // Agenda is upcoming: past days drop off (search still finds them).
   const agendaGroups = useMemo(
     () =>
-      Array.from(appointmentsByDate.entries()).sort(([a], [b]) =>
-        a.localeCompare(b),
-      ),
-    [appointmentsByDate],
+      Array.from(appointmentsByDate.entries())
+        .filter(([dateKey]) => searchQuery.trim() || dateKey >= todayStr)
+        .sort(([a], [b]) => a.localeCompare(b)),
+    [appointmentsByDate, searchQuery, todayStr],
   );
   const {
     visibleCount: agendaVisible,
@@ -602,6 +592,7 @@ export default function CalendarSchedulePage() {
   };
 
   const openEditAppointment = (apt: Appointment) => {
+    setSelectedEventId(apt.id);
     const s = new Date(apt.startTime);
     const e = new Date(apt.endTime || apt.startTime);
     const dur = Math.max(15, Math.round((e.getTime() - s.getTime()) / 60000));
@@ -697,12 +688,17 @@ export default function CalendarSchedulePage() {
 
   // Auto-scroll week view to 8:00 AM (or 1h before current time) on mount/switch
   useEffect(() => {
-    if (view === 'week' && weekScrollRef.current) {
+    if (view !== 'week') return;
+    // rAF: the 1440px grid must lay out before scrollTop sticks, and
+    // re-run when appointments arrive (skeleton -> grid swap).
+    const raf = requestAnimationFrame(() => {
+      if (!weekScrollRef.current) return;
       const curHour = new Date().getHours();
-      const targetHour = Math.max(0, curHour >= 7 ? curHour - 1 : 8);
+      const targetHour = Math.max(0, curHour >= 7 && curHour <= 19 ? curHour - 1 : 7);
       weekScrollRef.current.scrollTop = targetHour * 60;
-    }
-  }, [view]);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [view, appointmentsLoading]);
 
   // Click-to-create in vertical week column
   const handleColumnClick = (dateStr: string, e: React.MouseEvent<HTMLDivElement>) => {
@@ -720,6 +716,96 @@ export default function CalendarSchedulePage() {
   const handleDayClick = (cellDate: Date) => {
     setDayDetailDate(cellDate);
   };
+
+  // ── Menus / ins & outs (enterprise pass) ─────────────────────────────
+  // One restraint rule: every overlay is neutral surface + border +
+  // shadow-luxury, 120ms fade/scale, Esc closes, arrows move, Enter acts.
+  const [paletteMenuOpen, setPaletteMenuOpen] = useState(false);
+  const paletteMenuRef = useRef<HTMLDivElement>(null);
+  const [contextMenu, setContextMenu] = useState<{ apt: Appointment; x: number; y: number } | null>(null);
+  const [hoverEvent, setHoverEvent] = useState<{ apt: Appointment; x: number; y: number } | null>(null);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false); // command palette
+  const [paletteQuery, setPaletteQuery] = useState('');
+  const [paletteIndex, setPaletteIndex] = useState(0);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  const openContextMenu = (apt: Appointment, e: React.MouseEvent) => {
+    e.preventDefault(); e.stopPropagation();
+    setHoverEvent(null); setSelectedEventId(apt.id);
+    setContextMenu({ apt, x: Math.min(e.clientX, window.innerWidth - 232), y: Math.min(e.clientY, window.innerHeight - 260) });
+  };
+  const showHover = (apt: Appointment, e: React.MouseEvent) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(() => setHoverEvent({
+      apt, x: Math.min(r.left, window.innerWidth - 292), y: Math.min(r.bottom + 6, window.innerHeight - 190),
+    }), 350);
+  };
+  const hideHover = () => { if (hoverTimer.current) clearTimeout(hoverTimer.current); setHoverEvent(null); };
+  const eventKeyDown = (apt: Appointment) => (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); openEditAppointment(apt); }
+    if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+      e.preventDefault(); const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      setSelectedEventId(apt.id); setContextMenu({ apt, x: r.left, y: r.bottom + 4 });
+    }
+  };
+  const eventA11y = (apt: Appointment) => ({
+    role: 'button' as const, tabIndex: 0,
+    'aria-label': `${apt.title}, ${fmtTime(new Date(apt.startTime))}. Enter to edit, right-click for actions.`,
+    onKeyDown: eventKeyDown(apt),
+    onContextMenu: (e: React.MouseEvent) => openContextMenu(apt, e),
+    onMouseEnter: (e: React.MouseEvent) => showHover(apt, e),
+    onMouseLeave: hideHover,
+    onFocus: () => setSelectedEventId(apt.id),
+  });
+
+  const commands = [
+    { id: 'new', label: 'New event', hint: 'N', run: () => openCreateAppointment() },
+    { id: 'today', label: 'Go to today', hint: 'T', run: jumpToday },
+    { id: 'month', label: 'Month view', hint: 'M', run: () => handleSetView('month') },
+    { id: 'week', label: 'Week view', hint: 'W', run: () => handleSetView('week') },
+    { id: 'day', label: 'Day view', hint: 'D', run: () => handleSetView('day') },
+    { id: 'agenda', label: 'Agenda view', hint: 'A', run: () => handleSetView('agenda') },
+    { id: 'year', label: 'Year view', hint: 'Y', run: () => handleSetView('year') },
+    { id: 'booking', label: 'Copy booking link', hint: '', run: copyBookingLink },
+    { id: 'shortcuts', label: 'Keyboard shortcuts', hint: '?', run: () => setShortcutsOpen(true) },
+  ].filter(c => c.label.toLowerCase().includes(paletteQuery.toLowerCase()));
+
+  // Global shortcuts; never steal keys from inputs/panels.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      const typing = t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault(); setPaletteQuery(''); setPaletteIndex(0); setPaletteOpen(v => !v); return;
+      }
+      if (e.key === 'Escape') { setContextMenu(null); setPaletteOpen(false); setShortcutsOpen(false); setPaletteMenuOpen(false); hideHover(); return; }
+      if (typing || panelOpen || dayDetailDate || paletteOpen) return;
+      const k = e.key.toLowerCase();
+      if (k === 'n') openCreateAppointment();
+      else if (k === 't') jumpToday();
+      else if (k === 'm') handleSetView('month');
+      else if (k === 'w') handleSetView('week');
+      else if (k === 'd') handleSetView('day');
+      else if (k === 'a') handleSetView('agenda');
+      else if (k === 'y') handleSetView('year');
+      else if (e.key === '?') setShortcutsOpen(true);
+      else if (e.key === 'ArrowLeft') handlePrev();
+      else if (e.key === 'ArrowRight') handleNext();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (paletteMenuRef.current && !paletteMenuRef.current.contains(e.target as Node)) setPaletteMenuOpen(false);
+      setContextMenu(null);
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, []);
 
   return (
     <PageFrame
@@ -776,6 +862,31 @@ export default function CalendarSchedulePage() {
             </p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
+            <div ref={paletteMenuRef} className="relative hidden sm:block">
+              <Button aria-haspopup="menu" aria-expanded={paletteMenuOpen} onClick={() => setPaletteMenuOpen(v => !v)}>
+                {palette === 'accent' ? 'Accent' : palette === 'graphite' ? 'Graphite' : 'Muted'}
+              </Button>
+              {paletteMenuOpen && (
+                <div role="menu" aria-label="Event color palette" className="cal-pop absolute right-0 top-full mt-1.5 w-56 z-40 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] p-1">
+                  {([
+                    ['accent', 'Accent', 'One steel accent. Recommended.'],
+                    ['graphite', 'Graphite', 'No hue. Fill and weight only.'],
+                    ['muted', 'Muted categories', 'Slate-family hue per category.'],
+                  ] as [CalendarPalette, string, string][]).map(([id, label, desc]) => (
+                    <Button key={id} role="menuitemradio" aria-checked={palette === id} variant="quiet"
+                      className="w-full h-auto justify-start text-left px-2.5 py-2 bg-transparent hover:bg-[var(--surface-hover)] whitespace-normal"
+                      onClick={() => { setPalette(id); setPaletteMenuOpen(false); }}>
+                      <span className="block w-full">
+                        <span className="flex items-center justify-between text-body font-medium text-[var(--text-main)]">{label}{palette === id && <span aria-hidden>✓</span>}</span>
+                        <span className="block text-caption text-[var(--text-muted)]">{desc}</span>
+                      </span>
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <Button iconOnly aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)"
+              icon={<Keyboard className="w-4 h-4" aria-hidden />} onClick={() => setShortcutsOpen(true)} />
             <Button
               iconOnly
               aria-label="Previous period"
@@ -796,7 +907,35 @@ export default function CalendarSchedulePage() {
       }
     >
       {/* ── Main content: full-bleed flush to bars ────────── */}
-      <div className="flex-1 overflow-auto w-full relative flex flex-col min-h-0 select-none">
+      <div className="cal-scroll flex-1 overflow-auto w-full relative flex flex-col min-h-0 select-none">
+        {appointmentsError && (
+          <div role="alert" className="shrink-0 flex flex-wrap items-center gap-3 px-4 py-2.5 bg-[var(--ds-danger-bg)] text-body">
+            <AlertTriangle className="w-4 h-4 text-[var(--ds-danger)] shrink-0" aria-hidden />
+            <span className="text-[var(--text-main)]">Calendar could not be loaded. Events below may be missing — this is not an empty calendar.</span>
+            <Button icon={<RefreshCw className="w-4 h-4" aria-hidden />} onClick={() => refetchAppointments()}>Retry</Button>
+          </div>
+        )}
+        {!appointmentsLoading && !appointmentsError && filteredAppointments.length === 0 && view !== 'agenda' && (
+          <div className="shrink-0 flex flex-wrap items-center gap-3 px-4 py-2.5 border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)] text-body">
+            <CalIcon className="w-4 h-4 text-[var(--text-muted)] shrink-0" aria-hidden />
+            <span className="text-[var(--text-muted)]">{searchQuery ? `No events match “${searchQuery}”.` : 'No events scheduled yet. Add one, or share your booking link and let clients pick a time.'}</span>
+            {searchQuery
+              ? <Button onClick={() => setSearchQuery('')}>Clear search</Button>
+              : <><Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => openCreateAppointment()}>Add Event</Button>
+                  <Button icon={<LinkIcon className="w-4 h-4" aria-hidden />} onClick={copyBookingLink}>Copy booking link</Button></>}
+          </div>
+        )}
+        {appointmentsLoading ? (
+          <div aria-busy="true" aria-label="Loading calendar" className="flex-1 p-4 grid grid-cols-7 gap-px">
+            {Array.from({ length: 35 }).map((_, i) => (
+              <div key={i} className="min-h-[92px] p-2 space-y-2">
+                <div className="skeleton w-6 h-6 rounded-full" />
+                {i % 3 === 0 && <div className="skeleton h-5 w-full rounded" />}
+                {i % 5 === 0 && <div className="skeleton h-5 w-3/4 rounded" />}
+              </div>
+            ))}
+          </div>
+        ) : (<>
 
         {/* ── 1. MONTH VIEW ───────────────────────────────────────────── */}
         {view === 'month' && (
@@ -821,7 +960,7 @@ export default function CalendarSchedulePage() {
                   <div
                     key={idx}
                     onClick={() => handleDayClick(cell.dateObj)}
-                    className={`min-h-[110px] sm:min-h-[125px] p-2 flex flex-col justify-between hover:bg-[var(--surface-hover)] transition-colors cursor-pointer group ${
+                    className={`min-h-[92px] sm:min-h-[112px] p-2 flex flex-col hover:bg-[var(--surface-hover)] transition-colors cursor-pointer group ${
                       !cell.isCurrentMonth ? 'opacity-40' : ''
                     } ${isSelected ? 'shadow-[inset_0_0_0_2px_var(--text-main)]' : ''}`}
                   >
@@ -855,8 +994,7 @@ export default function CalendarSchedulePage() {
 
                     {/* Event Pills List inside Cell */}
                     <div className="space-y-1 flex-1 overflow-hidden">
-                      {dayEvents.slice(0, 3).map(apt => {
-                        const category = getCategory(apt.type);
+                      {dayEvents.slice(0, 4).map(apt => {
                         const s = new Date(apt.startTime);
 
                         return (
@@ -866,12 +1004,11 @@ export default function CalendarSchedulePage() {
                               e.stopPropagation();
                               openEditAppointment(apt);
                             }}
-                            style={eventTagStyle(apt.type)}
-                            className="px-2 py-1 rounded-[var(--radius-control)] text-caption font-medium flex items-center justify-between gap-1 truncate cursor-pointer"
-                            title={category.label}
+                            style={eventSurfaceStyle(apt.type, { palette, status: apt.status, selected: selectedEventId === apt.id })}
+                            className="cal-event px-2 py-1 rounded-[var(--radius-control)] text-caption font-medium flex items-center justify-between gap-1 truncate cursor-pointer" {...eventA11y(apt)}
                           >
                             <div className="flex items-center gap-1.5 min-w-0 truncate">
-                              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={eventDotStyle(apt.type)} />
+                              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={calDotStyle(apt.type, palette)} />
                               <span className="truncate">{apt.title}</span>
                             </div>
                             <span className="text-caption opacity-80 shrink-0 ml-1 tabular-nums">
@@ -881,7 +1018,7 @@ export default function CalendarSchedulePage() {
                         );
                       })}
 
-                      {dayEvents.length > 3 && (
+                      {dayEvents.length > 4 && (
                         <Button
                           className="h-6 px-2 text-caption self-start"
                           onClick={(e) => {
@@ -889,7 +1026,7 @@ export default function CalendarSchedulePage() {
                             handleDayClick(cell.dateObj);
                           }}
                         >
-                          +{dayEvents.length - 3} more
+                          +{dayEvents.length - 4} more
                         </Button>
                       )}
                     </div>
@@ -908,7 +1045,7 @@ export default function CalendarSchedulePage() {
               {/* Timezone Gutter */}
               <div className="w-16 shrink-0 py-3 px-2 flex flex-col items-center justify-center text-caption font-semibold text-[var(--sidebar-text-muted)] uppercase tracking-[0.06em]">
                 <Clock className="w-4 h-4 mb-0.5" aria-hidden />
-                <span>GMT</span>
+                <span>{configuredTimeZone ? new Intl.DateTimeFormat([], { timeZone: configuredTimeZone, timeZoneName: 'short' }).formatToParts(new Date()).find(part => part.type === 'timeZoneName')?.value : 'Local'}</span>
               </div>
 
               {/* 7 Day Columns Header */}
@@ -1004,6 +1141,9 @@ export default function CalendarSchedulePage() {
                         isToday ? '' : 'hover:bg-[var(--surface-hover)]'
                       }`}
                     >
+                      {/* Off-hours shading: 12–7am / 7pm–12am read as closed, workday stays bright */}
+                      <div aria-hidden className="absolute left-0 right-0 top-0 h-[420px] bg-[color-mix(in_srgb,var(--surface)_55%,transparent)] pointer-events-none" />
+                      <div aria-hidden className="absolute left-0 right-0 top-[1140px] h-[300px] bg-[color-mix(in_srgb,var(--surface)_55%,transparent)] pointer-events-none" />
                       {/* Red Current Time Line if Today */}
                       {isToday && (
                         <div
@@ -1030,14 +1170,13 @@ export default function CalendarSchedulePage() {
                               ev.stopPropagation();
                               openEditAppointment(apt);
                             }}
-                            className="absolute rounded-[var(--radius-control)] p-1.5 overflow-hidden cursor-pointer hover:z-30 flex flex-col justify-between"
-                            style={{ ...eventTagStyle(apt.type), top: `${lev.top}px`, height: `${lev.height}px`, left: `${lev.leftPercent}%`, width: `calc(${lev.widthPercent}% - 3px)`, zIndex: lev.zIndex }}
-                            title={`${apt.title} (${fmtTimeRange(s, e)})`}
+                            className="cal-event absolute rounded-[var(--radius-control)] p-1.5 overflow-hidden cursor-pointer hover:z-30 flex flex-col justify-between" {...eventA11y(apt)}
+                            style={{ ...eventSurfaceStyle(apt.type, { palette, status: apt.status, selected: selectedEventId === apt.id }), top: `${lev.top}px`, height: `${lev.height}px`, left: `${lev.leftPercent}%`, width: `calc(${lev.widthPercent}% - 3px)`, zIndex: lev.zIndex }}
                           >
                             <div className="min-w-0 flex-1">
                               {/* Event Header */}
                               <div className="flex items-center gap-1 min-w-0">
-                                <span className="w-1.5 h-1.5 rounded-full shrink-0" style={eventDotStyle(apt.type)} />
+                                <span className="w-1.5 h-1.5 rounded-full shrink-0" style={calDotStyle(apt.type, palette)} />
                                 <span className="text-caption font-semibold truncate leading-tight">
                                   {apt.title}
                                 </span>
@@ -1103,7 +1242,7 @@ export default function CalendarSchedulePage() {
                 });
 
                 return (
-                  <div key={hour} className="flex min-h-[68px] hover:bg-[var(--surface-hover)] transition-colors">
+                  <div key={hour} className={`flex ${dayEvents.length ? "min-h-[68px]" : "min-h-[44px]"} hover:bg-[var(--surface-hover)] transition-colors group/hour`}>
                     <div className="w-24 p-3 text-caption font-medium text-[var(--text-muted)] border-r border-[color-mix(in_srgb,var(--border)_55%,transparent)] shrink-0 tabular-nums">
                       {hourFormatted}
                     </div>
@@ -1124,14 +1263,14 @@ export default function CalendarSchedulePage() {
                               ev.stopPropagation();
                               openEditAppointment(apt);
                             }}
-                            style={eventTagStyle(apt.type)}
-                            className="p-3 rounded-[var(--radius-panel)] flex flex-wrap items-center justify-between gap-3 cursor-pointer"
+                            style={eventSurfaceStyle(apt.type, { palette, status: apt.status, selected: selectedEventId === apt.id })}
+                            className="cal-event p-3 rounded-[var(--radius-panel)] flex flex-wrap items-center justify-between gap-3 cursor-pointer" {...eventA11y(apt)}
                           >
                             <div className="space-y-1">
                               <div className="flex items-center gap-2">
-                                <span className="w-2 h-2 rounded-full shrink-0" style={eventDotStyle(apt.type)} />
+                                <span className="w-2 h-2 rounded-full shrink-0" style={calDotStyle(apt.type, palette)} />
                                 <span className="text-body font-semibold">{apt.title}</span>
-                                <Tag>{category.label}</Tag>
+                                <span className="text-caption font-medium text-[var(--text-muted)] border border-[var(--border)] rounded-full px-2 py-0.5">{category.label}</span>
                               </div>
                               <div className="flex flex-wrap items-center gap-3 text-caption opacity-90">
                                 <span className="flex items-center gap-1 font-semibold">
@@ -1247,13 +1386,13 @@ export default function CalendarSchedulePage() {
                               <div
                                 key={apt.id}
                                 onClick={() => openEditAppointment(apt)}
-                                style={eventTagStyle(apt.type)}
-                                className="p-3.5 rounded-[var(--radius-panel)] flex flex-wrap items-center justify-between gap-4 cursor-pointer"
+                                style={eventSurfaceStyle(apt.type, { palette, status: apt.status, selected: selectedEventId === apt.id })}
+                                className="cal-event px-3 py-2.5 rounded-[var(--radius-control)] flex flex-wrap items-center gap-x-4 gap-y-1 cursor-pointer" {...eventA11y(apt)}
                               >
                                 <div className="space-y-1 min-w-0">
                                   <div className="flex items-center gap-2">
-                                    <span className="text-body-lg font-semibold">{apt.title}</span>
-                                    <Tag>{category.label}</Tag>
+                                    <span className="text-body font-semibold">{apt.title}</span>
+                                    <span className="text-caption font-medium text-[var(--text-muted)] border border-[var(--border)] rounded-full px-2 py-0.5">{category.label}</span>
                                   </div>
                                   <div className="flex flex-wrap items-center gap-3 text-caption opacity-90">
                                     <span className="font-medium tabular-nums">{fmtTimeRange(s, e)}</span>
@@ -1281,6 +1420,7 @@ export default function CalendarSchedulePage() {
                                   iconOnly
                                   aria-label="Edit event"
                                   title="Edit Event"
+                                  className="ml-auto shrink-0"
                                   icon={<Edit2 className="w-4 h-4" aria-hidden />}
                                   onClick={(ev) => {
                                     ev.stopPropagation();
@@ -1375,6 +1515,7 @@ export default function CalendarSchedulePage() {
           </div>
         )}
 
+        </>)}
       </div>
 
       {/* ── 6. DAY SCHEDULE PANEL ──── */}
@@ -1443,13 +1584,13 @@ export default function CalendarSchedulePage() {
                     <div
                       key={apt.id}
                       onClick={() => openEditAppointment(apt)}
-                      style={eventTagStyle(apt.type)}
-                      className="p-3.5 rounded-[var(--radius-panel)] cursor-pointer space-y-2.5"
+                      style={eventSurfaceStyle(apt.type, { palette, status: apt.status, selected: selectedEventId === apt.id })}
+                      className="cal-event p-3.5 rounded-[var(--radius-panel)] cursor-pointer space-y-2.5" {...eventA11y(apt)}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full shrink-0" style={eventDotStyle(apt.type)} />
+                            <span className="w-2 h-2 rounded-full shrink-0" style={calDotStyle(apt.type, palette)} />
                             <span className="text-body font-semibold">{apt.title}</span>
                           </div>
                           <div className="text-caption font-medium mt-0.5 opacity-90 flex items-center gap-1 tabular-nums">
@@ -1458,7 +1599,7 @@ export default function CalendarSchedulePage() {
                           </div>
                         </div>
 
-                        <Tag>{category.label}</Tag>
+                        <span className="text-caption font-medium text-[var(--text-muted)] border border-[var(--border)] rounded-full px-2 py-0.5">{category.label}</span>
                       </div>
 
                       {/* Contact & Location info */}
@@ -1517,7 +1658,7 @@ export default function CalendarSchedulePage() {
       {/* ── 7. APPOINTMENT PANEL (1-to-1 matching NewContactSlideOver) ────── */}
       <SidePanel
         open={panelOpen === 'appointment'}
-        onClose={() => setPanelOpen(null)}
+        onClose={() => { setPanelOpen(null); setSelectedEventId(null); }}
         title={form.id ? 'Edit Appointment' : 'Add Appointment'}
         width={500}
         footer={
@@ -1795,6 +1936,100 @@ export default function CalendarSchedulePage() {
         onConfirm={() => deleteTarget?.id && deleteMutation.mutate(deleteTarget.id)}
         onCancel={() => setDeleteTarget(null)}
       />
+      {/* ── Hover popover (event preview) ── */}
+      {hoverEvent && !contextMenu && (
+        <div role="tooltip" className="cal-pop fixed z-50 w-[280px] bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] p-3 pointer-events-none"
+          style={{ left: hoverEvent.x, top: hoverEvent.y }}>
+          <p className="text-body font-semibold text-[var(--text-main)]">{hoverEvent.apt.title}</p>
+          <p className="text-caption text-[var(--text-muted)] mt-0.5 tabular-nums">
+            {fmtTimeRange(new Date(hoverEvent.apt.startTime), new Date(hoverEvent.apt.endTime || hoverEvent.apt.startTime))}
+            {' · '}{getCategory(hoverEvent.apt.type).label}
+            {hoverEvent.apt.status && hoverEvent.apt.status !== 'confirmed' ? ` · ${hoverEvent.apt.status}` : ''}
+          </p>
+          {hoverEvent.apt.contact && <p className="text-caption text-[var(--text-muted)] mt-1">{hoverEvent.apt.contact.firstName} {hoverEvent.apt.contact.lastName}</p>}
+          {hoverEvent.apt.location && <p className="text-caption text-[var(--text-muted)] truncate">{hoverEvent.apt.location}</p>}
+          <p className="text-caption text-[var(--text-muted)] mt-2">Click to edit · Right-click for actions</p>
+        </div>
+      )}
+
+      {/* ── Event context menu ── */}
+      {contextMenu && (
+        <div role="menu" aria-label={`Actions for ${contextMenu.apt.title}`}
+          className="cal-pop fixed z-50 w-[220px] bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] p-1"
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+          onMouseDown={e => e.stopPropagation()}>
+          <p className="px-2.5 py-1.5 text-caption font-semibold text-[var(--text-muted)] truncate">{contextMenu.apt.title}</p>
+          {[
+            { label: 'Edit event', icon: <Edit2 className="w-4 h-4" aria-hidden />, run: () => openEditAppointment(contextMenu.apt) },
+            { label: 'Copy details', icon: <Copy className="w-4 h-4" aria-hidden />, run: async () => {
+                const a = contextMenu.apt;
+                await navigator.clipboard.writeText(`${a.title} — ${fmtTimeRange(new Date(a.startTime), new Date(a.endTime || a.startTime))}${a.location ? ` · ${a.location}` : ''}`).catch(() => {});
+                toast('success', 'Details copied', a.title);
+              } },
+            { label: 'Delete event', icon: <Trash2 className="w-4 h-4" aria-hidden />, danger: true, run: () => setDeleteTarget(contextMenu.apt) },
+          ].map(item => (
+            <Button key={item.label} role="menuitem" autoFocus={item.label === 'Edit event'} variant="quiet" icon={item.icon}
+              className={`w-full justify-start px-2.5 bg-transparent hover:bg-[var(--surface-hover)] ${item.danger ? 'text-[var(--ds-danger)]' : 'text-[var(--text-main)]'}`}
+              onClick={() => { setContextMenu(null); item.run(); }}>
+              {item.label}
+            </Button>
+          ))}
+        </div>
+      )}
+
+      {/* ── Command palette (⌘K) ── */}
+      {paletteOpen && (
+        <div className="fixed inset-0 z-50 bg-[var(--ds-overlay)] flex items-start justify-center pt-[12vh] px-4" onMouseDown={() => setPaletteOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Calendar commands"
+            className="cal-pop w-full max-w-[520px] bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] overflow-hidden"
+            onMouseDown={e => e.stopPropagation()}>
+            <TextField autoFocus value={paletteQuery} placeholder="Type a command — new event, week view, booking link…"
+              aria-label="Search commands"
+              className="w-full h-auto px-4 py-3 bg-transparent border-0 border-b border-[var(--border)] rounded-none text-body-lg focus:shadow-none"
+              onChange={e => { setPaletteQuery(e.target.value); setPaletteIndex(0); }}
+              onKeyDown={e => {
+                if (e.key === 'ArrowDown') { e.preventDefault(); setPaletteIndex(i => Math.min(i + 1, commands.length - 1)); }
+                else if (e.key === 'ArrowUp') { e.preventDefault(); setPaletteIndex(i => Math.max(i - 1, 0)); }
+                else if (e.key === 'Enter' && commands[paletteIndex]) { setPaletteOpen(false); commands[paletteIndex].run(); }
+              }} />
+            <div role="listbox" aria-label="Commands" className="cal-scroll max-h-[320px] overflow-y-auto p-1">
+              {commands.length === 0 && <p className="px-3 py-4 text-body text-[var(--text-muted)]">No matching command.</p>}
+              {commands.map((c, i) => (
+                <Button key={c.id} role="option" aria-selected={i === paletteIndex} variant="quiet"
+                  className={`w-full justify-between px-3 ${i === paletteIndex ? 'bg-[var(--surface-hover)] text-[var(--text-main)]' : 'bg-transparent text-[var(--text-muted)]'}`}
+                  onMouseEnter={() => setPaletteIndex(i)}
+                  onClick={() => { setPaletteOpen(false); c.run(); }}>
+                  <span>{c.label}</span>
+                  {c.hint && <kbd className="text-caption border border-[var(--border)] rounded px-1.5 py-0.5">{c.hint}</kbd>}
+                </Button>
+              ))}
+            </div>
+            <p className="px-4 py-2 text-caption text-[var(--text-muted)] border-t border-[var(--border)]">↑↓ navigate · Enter run · Esc close</p>
+          </div>
+        </div>
+      )}
+
+      {/* ── Shortcuts modal ── */}
+      {shortcutsOpen && (
+        <div className="fixed inset-0 z-50 bg-[var(--ds-overlay)] flex items-center justify-center px-4" onMouseDown={() => setShortcutsOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Keyboard shortcuts"
+            className="cal-pop w-full max-w-[420px] bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] p-5"
+            onMouseDown={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-title font-semibold text-[var(--text-main)]">Keyboard shortcuts</h3>
+              <Button iconOnly aria-label="Close shortcuts" icon={<X className="w-4 h-4" aria-hidden />} onClick={() => setShortcutsOpen(false)} />
+            </div>
+            <dl className="space-y-2 text-body">
+              {[['⌘K / Ctrl+K','Command palette'],['N','New event'],['T','Go to today'],['M / W / D / A / Y','Month / Week / Day / Agenda / Year'],['← / →','Previous / next period'],['Enter on event','Edit event'],['Right-click event','Event actions'],['?','This list'],['Esc','Close menu or dialog']].map(([k,v]) => (
+                <div key={k} className="flex items-center justify-between gap-4">
+                  <dt><kbd className="text-caption border border-[var(--border)] rounded px-1.5 py-0.5 text-[var(--text-main)]">{k}</kbd></dt>
+                  <dd className="text-[var(--text-muted)] text-right">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      )}
     </PageFrame>
   );
 }

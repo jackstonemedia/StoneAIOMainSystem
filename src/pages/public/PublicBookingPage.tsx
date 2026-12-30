@@ -406,7 +406,7 @@ export default function PublicBookingPage() {
                       aria-pressed={selectedDuration === dur}
                       onClick={() => setSelectedDuration(dur)}
                       className={`h-11 px-1 text-body-lg ${
-                        selectedDuration === dur ? 'font-semibold outline-2 outline-[var(--text-muted)]' : ''
+                        selectedDuration === dur ? 'font-semibold bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] shadow-[inset_0_0_0_2px_var(--accent-blue)]' : ''
                       }`}
                     >
                       {dur}m
@@ -429,8 +429,11 @@ export default function PublicBookingPage() {
               </div>
             </div>
 
-            <div className="pt-8 text-body text-[var(--sidebar-text-muted)]">
-              <span>{bookingInfo?.workspaceName || ''}</span>
+            <div className="pt-8 text-body text-[var(--sidebar-text-muted)] space-y-1.5">
+              <p className="font-medium text-[var(--sidebar-text-main)]">What happens next</p>
+              <p>1. Pick a day and time.</p>
+              <p>2. Add your name and email.</p>
+              <p>3. Add the invite to your calendar.</p>
             </div>
           </div>
 
@@ -488,6 +491,7 @@ export default function PublicBookingPage() {
                       const isPast = isClosed || dayDate < new Date(new Date().setHours(0, 0, 0, 0));
                       const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNumber).padStart(2, '0')}`;
                       const isSelected = selectedDate === dateStr;
+                      const isToday = dateStr === new Date().toISOString().split('T')[0];
 
                       return (
                         <Button
@@ -497,13 +501,14 @@ export default function PublicBookingPage() {
                           aria-pressed={isSelected}
                           aria-label={dayDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
                           onClick={() => setSelectedDate(dateStr)}
-                          className={`h-10 px-0 text-body-lg ${
+                          className={`relative h-10 px-0 text-body-lg ${
                             isSelected
-                              ? 'font-semibold outline-2 outline-[var(--text-muted)]'
+                              ? 'font-semibold bg-[var(--accent-blue)] text-[var(--ds-on-primary)] hover:bg-[var(--accent-blue)]'
                               : 'bg-transparent text-[var(--text-main)] hover:bg-[var(--surface-hover)]'
                           }`}
                         >
                           {dayNumber}
+                          {isToday && !isSelected && <span aria-hidden className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[var(--accent-blue)]" />}
                         </Button>
                       );
                     })}
@@ -522,8 +527,8 @@ export default function PublicBookingPage() {
                   </div>
 
                   {isLoadingSlots ? (
-                    <div className="flex items-center justify-center py-10">
-                      <Loader2 className="w-5 h-5 animate-spin text-[var(--text-muted)]" />
+                    <div aria-busy="true" aria-label="Loading available times" className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {Array.from({ length: 9 }).map((_, i) => <div key={i} className="skeleton h-11 rounded-[var(--radius-control)]" />)}
                     </div>
                   ) : slotsFailed ? (
                     <div role="alert" className="text-center py-8 bg-[var(--bg)] rounded-[var(--radius-panel)] border border-[var(--border)] p-4">
@@ -543,7 +548,7 @@ export default function PublicBookingPage() {
                           key={slot}
                           variant="secondary"
                           onClick={() => setSelectedSlot(slot)}
-                          className="h-11 px-3 text-body-lg"
+                          className="cal-event h-11 px-3 text-body-lg hover:bg-[var(--surface-hover)]"
                         >
                           <Clock className="w-4 h-4" />
                           {formatSlotDisplay(slot)}
