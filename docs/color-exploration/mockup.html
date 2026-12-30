@@ -1,0 +1,112 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Stone AIO — Enterprise Color Exploration (mockup only)</title>
+<style>
+*{box-sizing:border-box;margin:0;font-family:Inter,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{background:#888}
+#frame{width:1600px;height:1000px;padding:22px 26px;background:var(--bg);color:var(--text)}
+header{display:flex;align-items:baseline;gap:16px;margin-bottom:14px}
+header h1{font-size:24px;letter-spacing:-.02em} header p{color:var(--muted);font-size:13px}
+.swatches{margin-left:auto;display:flex;gap:6px;align-items:center}
+.sw{width:34px;height:22px;border-radius:5px;border:1px solid var(--border)}
+.swlab{font-size:9px;color:var(--muted);text-align:center;margin-top:2px;font-family:ui-monospace,monospace}
+.cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px}
+.app{background:var(--bg);border:1px solid var(--border);border-radius:14px;overflow:hidden;height:880px;display:flex;flex-direction:column}
+.topbar{height:46px;background:var(--sidebar);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;padding:0 14px}
+.logo{width:22px;height:22px;border-radius:6px;background:var(--primary);color:var(--onp);display:grid;place-items:center;font-weight:800;font-size:12px}
+.topbar b{font-size:13px;color:var(--sbtext)} .topbar span{font-size:11px;color:var(--sbmuted)}
+.topbar .sp{flex:1}.btn{background:var(--btnbg);color:var(--btntext);border:0;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600}
+.btn.pri{background:var(--primary);color:var(--onp)}
+.body{flex:1;display:flex;min-height:0}
+.nav{width:104px;background:var(--sidebar);padding:12px 8px;display:flex;flex-direction:column;gap:2px}
+.nav a{color:var(--sbmuted);font-size:12px;padding:7px 10px;border-radius:8px;text-decoration:none}
+.nav a.on{background:var(--sbactive);color:var(--sbtext);font-weight:700;box-shadow:inset 2px 0 0 var(--accent)}
+.main{flex:1;padding:16px;overflow:hidden}
+.main h2{font-size:18px;letter-spacing:-.01em}.sub{color:var(--muted);font-size:12px;margin:3px 0 14px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px}
+.row.sel{background:var(--selected);box-shadow:inset 2px 0 0 var(--accent)}
+.av{width:32px;height:32px;border-radius:50%;background:var(--btnbg);color:var(--text);display:grid;place-items:center;font-size:11px;font-weight:700;flex:none}
+.nm{font-size:13px;font-weight:650}.mt{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.time{margin-left:auto;font-size:11px;color:var(--muted);flex:none}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+.tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:10.5px;font-weight:650;
+ background:color-mix(in srgb,var(--h) var(--tagalpha),transparent);
+ color:color-mix(in srgb,var(--h) var(--tagpct),var(--tagbase))}
+.search{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:8px 12px;font-size:12.5px;color:var(--muted);margin-bottom:12px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;padding:8px 10px;border-bottom:1px solid var(--border)}
+td{padding:11px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px}
+.kpi .lab{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.kpi .val{font-size:26px;font-weight:750;letter-spacing:-.02em;margin:4px 0 2px}
+.up{color:var(--success);font-size:12px;font-weight:650}.warn{color:var(--warning);font-size:12px;font-weight:650}
+.bars{display:flex;align-items:flex-end;gap:10px;height:110px;padding-top:10px}
+.bar{flex:1;background:var(--btnbg);border-radius:5px 5px 0 0}.bar.hot{background:var(--accent)}
+.pipe{display:flex;justify-content:space-between;font-size:12.5px;padding:9px 2px;border-bottom:1px solid var(--border)}
+.pipe b{font-variant-numeric:tabular-nums}.link{color:var(--accent);font-size:12.5px;font-weight:650;text-decoration:none}
+.reply{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;color:var(--muted);font-size:12.5px}
+.bubble{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px 13px;font-size:12.5px;margin:10px 0 6px 44px}
+.bubble.me{background:var(--selected);margin:6px 0 10px 90px}
+</style></head><body><div id="frame"></div>
+<script>
+const TAGS=['#D95D43','#D94F7A','#A8740E','#2E9163','#4A7CC9','#8574BA','#5B7A99','#64829E','#587A9B','#6E8199'];
+// deterministic djb2 hash, identical to tagColorFor() in src/components/shared/panels.tsx
+const tagFor=n=>{let h=5381;const k=n.trim().toLowerCase();for(let i=0;i<k.length;i++)h=((h<<5)+h+k.charCodeAt(i))>>>0;return TAGS[h%TAGS.length]};
+const tag=n=>`<span class="tag" style="--h:${tagFor(n)}">${n}</span>`;
+const P={
+ curGD:{name:'CURRENT — Graphite Silver Dark',note:'main f8d4efb tokens, as-is',bg:'#191B1F',surface:'#22252A',sidebar:'#131518',border:'#383D45',text:'#F4F5F7',muted:'#B4B9C2',primary:'#E8EAED',onp:'#191B1F',accent:'#7FA8C9',sbtext:'#ECEEF1',sbmuted:'#9AA1AB',sbactive:'#343943',btnbg:'#2C3037',btntext:'#F4F5F7',selected:'rgba(232,234,237,.10)',success:'#22C55E',warning:'#F59E0B',tagalpha:'34%',tagpct:'50%',tagbase:'#FFFFFF'},
+ curID:{name:'CURRENT — Inbox Dark',note:'main f8d4efb tokens, as-is · surface darker than bg, primary is a navy panel',bg:'#1B1D22',surface:'#16191D',sidebar:'#16191D',border:'#2C3036',text:'#FFFFFF',muted:'#CBD5E1',primary:'#28364D',onp:'#FFFFFF',accent:'#4F7FAA',sbtext:'#FFFFFF',sbmuted:'#CBD5E1',sbactive:'#28364D',btnbg:'#2C3036',btntext:'#FFFFFF',selected:'rgba(79,127,170,.22)',success:'#22C55E',warning:'#F59E0B',tagalpha:'34%',tagpct:'50%',tagbase:'#FFFFFF'},
+ curGL:{name:'CURRENT — Graphite Silver Light',note:'main f8d4efb tokens, as-is',bg:'#F1F2F4',surface:'#FFFFFF',sidebar:'#E4E7EB',border:'#D8DCE1',text:'#22252A',muted:'#5A616C',primary:'#2B2F36',onp:'#FFFFFF',accent:'#2F5E8C',sbtext:'#2B2F36',sbmuted:'#565D66',sbactive:'#D5D9DF',btnbg:'#D3D8DF',btntext:'#22252A',selected:'rgba(43,47,54,.08)',success:'#15803D',warning:'#B45309',tagalpha:'30%',tagpct:'58%',tagbase:'#000000'},
+ A_dark:{name:'A · Refined Graphite — Dark',note:'Evolution of today: silver primary, one restrained blue accent',bg:'#16181C',surface:'#1F2228',sidebar:'#111317',border:'#333943',text:'#F2F4F7',muted:'#A8B0BC',primary:'#E8EAED',onp:'#16181C',accent:'#8FB4D9',sbtext:'#ECEEF1',sbmuted:'#9AA1AB',sbactive:'#2A2F38',btnbg:'#282C34',btntext:'#F2F4F7',selected:'rgba(143,180,217,.14)',success:'#22C55E',warning:'#F59E0B',tagalpha:'34%',tagpct:'50%',tagbase:'#FFFFFF'},
+ A_light:{name:'A · Refined Graphite — Light',note:'Evolution of today: graphite primary, one restrained blue accent',bg:'#EEF0F3',surface:'#FFFFFF',sidebar:'#E2E6EB',border:'#D3D9E0',text:'#1D2127',muted:'#596270',primary:'#23272F',onp:'#FFFFFF',accent:'#2F5E8C',sbtext:'#23272F',sbmuted:'#596270',sbactive:'#D2D8E0',btnbg:'#DDE2E9',btntext:'#1D2127',selected:'rgba(47,94,140,.10)',success:'#15803D',warning:'#B45309',tagalpha:'30%',tagpct:'58%',tagbase:'#000000'},
+ B_dark:{name:'B · Deep Navy Enterprise — Dark',note:'Navy structure, blue primary; accent only for active/link/focus',bg:'#0F1622',surface:'#16202F',sidebar:'#0B111C',border:'#27364D',text:'#EDF2F8',muted:'#9FB0C4',primary:'#2F6DA3',onp:'#FFFFFF',accent:'#7FB0DC',sbtext:'#EAF0F7',sbmuted:'#9FB0C4',sbactive:'#1E3552',btnbg:'#1E2B3F',btntext:'#EDF2F8',selected:'rgba(127,176,220,.16)',success:'#22C55E',warning:'#F59E0B',tagalpha:'34%',tagpct:'50%',tagbase:'#FFFFFF'},
+ B_light:{name:'B · Deep Navy Enterprise — Light',note:'Dark navy sidebar in light mode (HubSpot-style anchor), white work area',bg:'#EEF2F7',surface:'#FFFFFF',sidebar:'#14243A',border:'#D2DCE8',text:'#16233A',muted:'#52637A',primary:'#1F5C99',onp:'#FFFFFF',accent:'#1F5C99',sbtext:'#EAF0F7',sbmuted:'#A9BCD2',sbactive:'#23405F',btnbg:'#E3EAF2',btntext:'#16233A',selected:'rgba(31,92,153,.10)',success:'#15803D',warning:'#B45309',tagalpha:'30%',tagpct:'58%',tagbase:'#000000'},
+ C_dark:{name:'C · Warm Stone — Dark',note:'Warm greige neutrals, bronze accent used sparingly — “Stone” brand feel',bg:'#191715',surface:'#22201D',sidebar:'#131110',border:'#3A362F',text:'#F5F1EA',muted:'#B3AA9C',primary:'#E9E2D6',onp:'#1C1915',accent:'#D2A24C',sbtext:'#F0EAE0',sbmuted:'#A79D8D',sbactive:'#322E28',btnbg:'#2C2925',btntext:'#F5F1EA',selected:'rgba(210,162,76,.15)',success:'#22C55E',warning:'#F59E0B',tagalpha:'34%',tagpct:'50%',tagbase:'#FFFFFF'},
+ C_light:{name:'C · Warm Stone — Light',note:'Warm paper neutrals, deep bronze accent — “Stone” brand feel',bg:'#F3F0EA',surface:'#FFFEFA',sidebar:'#E8E1D4',border:'#DCD3C2',text:'#26221C',muted:'#655D4F',primary:'#33302A',onp:'#FFFFFF',accent:'#8A5A12',sbtext:'#33302A',sbmuted:'#655D4F',sbactive:'#D9CFBB',btnbg:'#E7DFCF',btntext:'#26221C',selected:'rgba(138,90,18,.10)',success:'#15803D',warning:'#B45309',tagalpha:'30%',tagpct:'58%',tagbase:'#000000'},
+ D_dark:{name:'D · Nordic Slate-Teal — Dark',note:'Blue-grey slate, muted teal primary/accent, calm enterprise',bg:'#141A1D',surface:'#1C2428',sidebar:'#101518',border:'#303E45',text:'#EEF4F4',muted:'#A3B5B8',primary:'#1F6F66',onp:'#FFFFFF',accent:'#6FC2B4',sbtext:'#E6EFEF',sbmuted:'#97A9AB',sbactive:'#24373A',btnbg:'#253136',btntext:'#EEF4F4',selected:'rgba(111,194,180,.15)',success:'#22C55E',warning:'#F59E0B',tagalpha:'34%',tagpct:'50%',tagbase:'#FFFFFF'},
+ D_light:{name:'D · Nordic Slate-Teal — Light',note:'Pale slate-teal sidebar, deep teal primary/accent',bg:'#EDF2F2',surface:'#FFFFFF',sidebar:'#DCE7E7',border:'#CBD9D9',text:'#1B2A2C',muted:'#51676A',primary:'#17635A',onp:'#FFFFFF',accent:'#17635A',sbtext:'#1F3336',sbmuted:'#51676A',sbactive:'#C6D8D8',btnbg:'#DCE7E7',btntext:'#1B2A2C',selected:'rgba(23,99,90,.10)',success:'#15803D',warning:'#B45309',tagalpha:'30%',tagpct:'58%',tagbase:'#000000'},
+};
+const q=new URLSearchParams(location.search), p=P[q.get('p')||'A_dark'];
+const f=document.getElementById('frame');
+for(const [k,v] of Object.entries(p)) if(k!=='name'&&k!=='note') f.style.setProperty('--'+k,v);
+const nav=on=>['Today','Inbox','Contacts','Pipeline','Email','Automations','Reports','Settings'].map(n=>`<a class="${n===on?'on':''}">${n}</a>`).join('');
+const shell=(title,on,inner)=>`<section class="app"><div class="topbar"><div class="logo">S</div><b>Stone AIO</b><span>${title}</span><div class="sp"></div><button class="btn">Search</button><button class="btn pri">+ New</button></div><div class="body"><nav class="nav">${nav(on)}</nav><div class="main">${inner}</div></div></section>`;
+const convo=(n,co,msg,t,sel,unread,tg)=>`<div class="row ${sel?'sel':''}"><div class="av">${n.split(' ').map(x=>x[0]).join('')}</div><div style="min-width:0"><div class="nm">${n} <span class="mt">· ${co}</span></div><div class="mt">${msg}</div><div style="margin-top:5px">${tag(tg)}</div></div>${unread?'<div class="dot"></div>':''}<div class="time">${t}</div></div>`;
+const inbox=shell('Inbox','Inbox',`<h2>Inbox</h2><p class="sub">12 open · 3 waiting on you</p>
+ ${convo('Maria Lopez','Lopez Painting','Can we move Thursday’s estimate to Friday morning?','9:41a',1,1,'Estimate')}
+ ${convo('Dan Whitaker','Whitaker Homes','Invoice received, paying today. Thanks!','9:12a',0,1,'Customer')}
+ ${convo('Priya Nair','Nair Remodeling','Loved the deck photos — what’s the timeline?','8:57a',0,0,'Lead')}
+ ${convo('Tom Becker','Becker Fencing','Crew confirmed for Monday 7am.','Yesterday',0,0,'Scheduled')}
+ <div class="bubble">Friday morning works — 9am still good on your end?</div>
+ <div class="bubble me">9am Friday it is. I’ll bring the color samples.</div>
+ <div class="reply">Reply to Maria…&nbsp;&nbsp;<button class="btn pri" style="float:right">Send</button></div>`);
+const crow=(n,co,tg,st,act)=>`<tr><td><div class="nm">${n}</div><div class="mt">${co}</div></td><td>${tag(tg)}</td><td>${st}</td><td class="mt">${act}</td></tr>`;
+const contacts=shell('Contacts','Contacts',`<h2>Contacts</h2><p class="sub">1,284 contacts · 86 new this month</p>
+ <div class="search">Search name, company, phone…</div>
+ <div class="card" style="padding:4px 6px"><table><tr><th>Contact</th><th>Tag</th><th>Status</th><th>Last activity</th></tr>
+ ${crow('Maria Lopez','Lopez Painting','Estimate','<span class="warn">Waiting</span>','9:41a')}
+ ${crow('Dan Whitaker','Whitaker Homes','Customer','<span class="up">Paid</span>','9:12a')}
+ ${crow('Priya Nair','Nair Remodeling','Lead','New','8:57a')}
+ ${crow('Tom Becker','Becker Fencing','Scheduled','Booked','Yesterday')}
+ ${crow('Ana Ruiz','Ruiz Flooring','VIP','Active','Yesterday')}
+ ${crow('Sam Okafor','Okafor Decks','Follow-up','<span class="warn">Due today</span>','Mon')}
+ </table></div>
+ <button class="btn">Import</button> <button class="btn">Export</button> <a class="link" href="#">View smart lists →</a>`);
+const dash=shell('Dashboard','Today',`<h2>Today</h2><p class="sub">Wednesday · 3 jobs scheduled · 2 invoices due</p>
+ <div class="kpis">
+  <div class="kpi"><div class="lab">Revenue (Dec)</div><div class="val">$48,210</div><span class="up">▲ 12% vs Nov</span></div>
+  <div class="kpi"><div class="lab">Open pipeline</div><div class="val">$96,400</div><span class="mt">23 opportunities</span></div>
+  <div class="kpi"><div class="lab">New leads</div><div class="val">86</div><span class="up">▲ 9 this week</span></div>
+  <div class="kpi"><div class="lab">Overdue invoices</div><div class="val">2</div><span class="warn">$3,150 outstanding</span></div>
+ </div>
+ <div class="card"><b style="font-size:13px">Jobs booked per week</b><div class="bars">${[38,52,44,63,58,78,70,92].map((h,i)=>`<div class="bar ${i===7?'hot':''}" style="height:${h}%"></div>`).join('')}</div></div>
+ <div class="card" style="padding:8px 14px">
+  <div class="pipe"><span>Estimate sent — Lopez Painting</span><b>$6,800</b></div>
+  <div class="pipe"><span>Booked — Becker Fencing</span><b>$4,250</b></div>
+  <div class="pipe" style="border:0"><span>Won — Whitaker Homes</span><b>$11,900</b></div>
+ </div>`);
+const sw=[['bg',p.bg],['surface',p.surface],['sidebar',p.sidebar],['primary',p.primary],['accent',p.accent]]
+ .map(([k,v])=>`<div><div class="sw" style="background:${v}"></div><div class="swlab">${k}<br>${v}</div></div>`).join('');
+f.innerHTML=`<header><h1>${p.name}</h1><p>${p.note} · same Inbox / Contacts / Dashboard · tags unchanged</p><div class="swatches">${sw}</div></header>
+<div class="cols">${inbox}${contacts}${dash}</div>`;
+</script></body></html>
