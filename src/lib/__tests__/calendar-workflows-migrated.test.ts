@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const FRAME_PAGES = [
-  'src/pages/business/calendar/CalendarSchedulePage.tsx',
   'src/pages/Workflows.tsx',
   'src/pages/automations/AutomationsTables.tsx',
   'src/pages/automations/AutomationsTableDetail.tsx',
@@ -36,16 +35,15 @@ describe('Calendar + Workflows on the Contacts standard', () => {
     }
   });
 
-  it('calendar event color is the translucent tag palette, not hard-coded category colors', () => {
+  it('calendar is on the Macro standard (Jack 2026-12-30), superseding PageFrame', () => {
     const src = readFileSync(
       join(process.cwd(), 'src/pages/business/calendar/CalendarSchedulePage.tsx'),
       'utf8',
     );
-    expect(src).toContain('tagColorFor(getCategory(type).label)');
-    expect(src).toContain('var(--ds-tag-alpha)');
+    expect(src).not.toContain('<PageFrame');
+    expect(src).toContain('w-[220px]');
+    expect(src).toContain('const HOUR_H = 78');
     expect(src).not.toMatch(/bg-(emerald|blue|purple|amber|pink|zinc)-500/);
-    // True in-page sections only: the five calendar views are frame tabs.
-    expect(src).toContain("activeTab={view}");
   });
 
   it('workflow builder chrome is the shared bar; drag/connect/run history preserved', () => {
