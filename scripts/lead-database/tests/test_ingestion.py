@@ -19,6 +19,8 @@ from lead_db.download import download_file
 from lead_db.extract import category_probe_sql, us_extract_sql
 from lead_db.load_sqlite import (ensure_schema, load_staging, rollback,
                                  search, swap_staging_to_live)
+from lead_db.name_index import (build_name_index, candidate_rowids,
+                                index_meta, normalize_term)
 from lead_db.quality import quality_report
 from lead_db.query import parquet_search_sql
 
@@ -272,6 +274,75 @@ class TestSqliteSwap(unittest.TestCase):
             rollback(conn)
             self.assertEqual(len(search(conn, trade="painting")), 1)
             conn.close()
+
+
+class TestNameIndex(unittest.TestCase):
+    def _db_with_rows(self, td):
+        db = os.path.join(td, "lead.db")
+        conn = sqlite3.connect(db)
+        ensure_schema(conn)
+        load_staging(conn, [
+            rec(name="Acme Painting LLC", confidence=0.9),
+            rec(name="Beta Painting Pros", confidence=0.8),
+            rec(name="Painting by Zoe", confidence=0.95, city="Dallas"),
+            rec(name="O'Brien Plumbing", confidence=0.7),
+            rec(name="The Paint Store", confidence=0.6),
+            rec(name="Hidden Painting", confidence=0.99, phone="",
+                website="", email=""),
+        ])
+        # Force one non-showable row regardless of clean_row's tiering.
+        conn.execute("UPDATE lead_businesses_staging SET showable=0 "
+                     "WHERE name='Hidden Painting'")
+        conn.commit()
+        swap_staging_to_live(conn)
+        conn.close()
+        return db
+
+    def test_index_search_matches_like_scan(self):
+        with tempfile.TemporaryDirectory() as td:
+            db = self._db_with_rows(td)
+            before = open(db, "rb").read()
+            stats = build_name_index(db)
+            # Source DB untouched by the build (rollback = delete sidecar).
+            self.assertEqual(open(db, "rb").read(), before)
+            self.assertEqual(stats["source_rows"], 6)
+            self.assertEqual(stats["indexed_rows"], 6)
+            self.assertEqual(index_meta(stats["index_path"])["version"], "2")
+            conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+            for term in ("painting", "paint", "acme painting", "o'brien",
+                         "the paint", "zzqx", "pa", "%", "PAINTING"):
+                via_index = search(conn, name_contains=term, limit=50,
+                                   name_index_path=stats["index_path"])
+                via_like = search(conn, name_contains=term, limit=50)
+                self.assertEqual([r["name"] for r in via_index],
+                                 [r["name"] for r in via_like], term)
+            # Confidence order + showable filter through the index.
+            rows = search(conn, name_contains="painting", limit=50,
+                          name_index_path=stats["index_path"])
+            self.assertEqual([r["name"] for r in rows],
+                             ["Painting by Zoe", "Acme Painting LLC",
+                              "Beta Painting Pros"])
+            # Combined filters still exact (batch refill path).
+            rows = search(conn, name_contains="painting", city="Dallas",
+                          name_index_path=stats["index_path"])
+            self.assertEqual([r["name"] for r in rows], ["Painting by Zoe"])
+            # Missing sidecar falls back to LIKE, same answer.
+            rows = search(conn, name_contains="painting",
+                          name_index_path=os.path.join(td, "nope.db"))
+            self.assertEqual(len(rows), 3)
+            conn.close()
+
+    def test_normalize_and_short_terms(self):
+        self.assertEqual(normalize_term("  O'Brien  Painting! "),
+                         "o brien painting")
+        self.assertEqual(normalize_term("%_"), "")
+        self.assertIsNone(candidate_rowids("/nope.db", "painting", True, 5))
+        with tempfile.TemporaryDirectory() as td:
+            db = self._db_with_rows(td)
+            idx = build_name_index(db)["index_path"]
+            # <3 chars cannot use trigrams -> None (LIKE fallback).
+            self.assertIsNone(candidate_rowids(idx, "pa", True, 5))
+            self.assertTrue(candidate_rowids(idx, "painting", True, 5))
 
 
 if __name__ == "__main__":

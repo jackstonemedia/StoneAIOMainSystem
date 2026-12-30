@@ -141,10 +141,22 @@ def cmd_load_csv(args) -> int:
 
 
 def cmd_search(args) -> int:
-    conn = sqlite3.connect(args.db)
+    from .name_index import default_index_path
+    index_path = None
+    if not args.no_name_index:
+        index_path = args.name_index or default_index_path(args.db)
+    conn = sqlite3.connect(f"file:{args.db}?mode=ro", uri=True)
     rows = search(conn, trade=args.trade, state=args.state, city=args.city,
-                  name_contains=args.name, limit=args.limit)
+                  name_contains=args.name, limit=args.limit,
+                  name_index_path=index_path)
     print(json.dumps(rows, indent=1))
+    return 0
+
+
+def cmd_build_name_index(args) -> int:
+    from .name_index import build_name_index
+    stats = build_name_index(args.db, args.output)
+    print(json.dumps(stats, indent=1))
     return 0
 
 
@@ -199,7 +211,20 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--city")
     p.add_argument("--name")
     p.add_argument("--limit", type=int, default=20)
+    p.add_argument("--name-index", default=None,
+                   help="sidecar FTS index path (default: "
+                        "lead-name-index.db next to --db)")
+    p.add_argument("--no-name-index", action="store_true",
+                   help="force the plain LIKE scan")
     p.set_defaults(fn=cmd_search)
+
+    p = sub.add_parser("build-name-index")
+    p.add_argument("--db", required=True)
+    p.add_argument("--output", default=None,
+                   help="default: lead-name-index.db next to --db; "
+                        "lead.db itself is opened read-only, never "
+                        "modified (rollback = delete the sidecar)")
+    p.set_defaults(fn=cmd_build_name_index)
 
     args = parser.parse_args(argv)
     try:

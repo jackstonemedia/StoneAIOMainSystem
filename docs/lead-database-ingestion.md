@@ -159,6 +159,27 @@ ln -sfn release-2026-12-16.0 data/lead-db/current
   --trade painting --state CA --limit 5
 ```
 
+### Name search index (sidecar, 2026-12-29)
+
+`normalized_name LIKE '%term%'` is a full scan (SQLite median 78.0 s,
+Parquet 3.2 s on the 20,093,995-row file). Fix: FTS5 trigram sidecar
+`lead-name-index.db` next to `lead.db` (`lead_db/name_index.py`),
+built read-only from `lead.db`, atomic tmp+rename, rollback = delete
+the sidecar. Sidecar rowid = confidence rank; query = trigram-AND
+candidates + exact LIKE post-filter, so semantics match the scan.
+Measured: index 1,247,989,760 B, build 508.42 s, `painting` top-50
+78,037.75 ms -> 18.60 ms median, top-50 identical. Rebuild after
+every load/swap:
+
+```bash
+python3 -m lead_db build-name-index --db <release>/lead.db
+python3 -m lead_db search --db <release>/lead.db --name painting
+# search auto-uses the sidecar; --no-name-index forces the LIKE scan.
+# Terms <3 chars fall back to the scan (trigram floor).
+```
+
+Evidence: `workspace/launch/lead-database-full/evidence-name-index-2026-12-29.md`.
+
 Rollback: `lead_businesses_prev` holds the prior release inside the
 same SQLite file (`load_sqlite.rollback()`); parquet releases are
 immutable directories — repoint the `current` symlink back. Keep the

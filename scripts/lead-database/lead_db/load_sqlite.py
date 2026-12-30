@@ -116,10 +116,11 @@ def record_run(conn: sqlite3.Connection, release: str, input_rows: int,
     return cur.lastrowid
 
 
-def search(conn: sqlite3.Connection, trade: str | None = None,
-           state: str | None = None, city: str | None = None,
-           name_contains: str | None = None, showable_only: bool = True,
-           limit: int = 20) -> list[dict]:
+_SEARCH_COLS = ("name, trade, trade_source, city, state, zip5, phone, "
+                "website, email, confidence, quality_tier")
+
+
+def _filter_clauses(trade, state, city, showable_only):
     clauses, params = [], []
     if showable_only:
         clauses.append("showable = 1")
@@ -132,13 +133,75 @@ def search(conn: sqlite3.Connection, trade: str | None = None,
     if city:
         clauses.append("lower(city) = lower(?)")
         params.append(city)
-    if name_contains:
-        clauses.append("normalized_name LIKE ?")
-        params.append(f"%{name_contains.lower()}%")
-    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    return clauses, params
+
+
+def search(conn: sqlite3.Connection, trade: str | None = None,
+           state: str | None = None, city: str | None = None,
+           name_contains: str | None = None, showable_only: bool = True,
+           limit: int = 20,
+           name_index_path: str | None = None) -> list[dict]:
+    """Search live rows, best confidence first.
+
+    Name-contains uses the FTS5 trigram sidecar index (name_index.py)
+    when name_index_path points at a built sidecar and the normalized
+    term is >= 3 chars: candidates come back confidence-ordered in
+    batches, each batch is fetched by rowid and re-checked with the
+    exact LIKE substring test plus the other filters, so results are
+    identical to the plain LIKE scan (which remains the fallback for
+    short terms / missing index, and is a full scan on the 20M-row
+    file). The search term is normalized the same way stored names
+    are (lowercase, punctuation -> space), so "O'Brien" finds the
+    stored "o brien"; a term that normalizes to empty matches nothing.
+    """
+    from .name_index import candidate_rowids, normalize_term
+
+    clauses, params = _filter_clauses(trade, state, city, showable_only)
     conn.row_factory = sqlite3.Row
+    term = normalize_term(name_contains) if name_contains else ""
+    if name_contains and not term:
+        return []
+    if term and name_index_path:
+        results: list[dict] = []
+        batch = max(int(limit) * 8, 256)
+        offset = 0
+        while len(results) < limit:
+            rowids = candidate_rowids(name_index_path, term,
+                                      showable_only, batch, offset)
+            if rowids is None:
+                break  # index unusable -> LIKE fallback below
+            if not rowids:
+                return results
+            offset += len(rowids)
+            marks = ",".join("?" * len(rowids))
+            where = " AND ".join(
+                clauses + [f"rowid IN ({marks})",
+                           "normalized_name LIKE ?"])
+            # NOT INDEXED: without it the planner prefers the showable
+            # index over rowid-IN and scans ~17M rows (measured 3.8 s
+            # vs 6.5 ms for a 400-rowid batch on the full-US file).
+            fetched = {r["rowid"]: dict(r) for r in conn.execute(
+                f"SELECT rowid, {_SEARCH_COLS} "
+                f"FROM lead_businesses_live NOT INDEXED WHERE {where}",
+                (*params, *rowids, f"%{term}%"))}
+            for rid in rowids:  # preserve candidate confidence order
+                if rid in fetched:
+                    row = fetched[rid]
+                    row.pop("rowid")
+                    results.append(row)
+                    if len(results) >= limit:
+                        break
+            if len(rowids) < batch:
+                return results
+        else:
+            return results
+        # Index became unusable mid-search: discard partial results
+        # and answer with the exact LIKE scan below.
+    if term:
+        clauses.append("normalized_name LIKE ?")
+        params.append(f"%{term}%")
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
     rows = conn.execute(
-        f"SELECT name, trade, trade_source, city, state, zip5, phone, "
-        f"website, email, confidence, quality_tier FROM lead_businesses_live"
+        f"SELECT {_SEARCH_COLS} FROM lead_businesses_live"
         f"{where} ORDER BY confidence DESC LIMIT ?", (*params, int(limit)))
     return [dict(r) for r in rows]
