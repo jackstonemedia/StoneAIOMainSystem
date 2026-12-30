@@ -337,7 +337,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
             the horizontal line is seamless across sidebar and page
             (Jack 2026-12-23 alignment fix). ── */}
         <div
-          className={`h-[var(--ds-topbar-h)] border-b border-[var(--border)] shrink-0 flex items-center transition-all ${
+          className={`h-[var(--ds-topbar-h)] shrink-0 flex items-center transition-all ${
             collapsed ? 'justify-center px-0' : 'px-4 justify-between'
           }`}
         >

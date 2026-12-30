@@ -5,7 +5,6 @@ import { ThemeProvider } from '../../context/ThemeContext';
 import { Menu, X } from 'lucide-react';
 import { Show, RedirectToSignIn } from '@clerk/react';
 import { IS_DEV_AUTH_BYPASS } from '../../lib/clerkConfig';
-import TopBar from './TopBar';
 import BetaAccessBanner from './BetaAccessBanner';
 import CommandPalette from '../ui/CommandPalette';
 import NotificationPanel from '../ui/NotificationPanel';
@@ -134,25 +133,6 @@ export default function AppShell() {
             className="flex-1 flex flex-col overflow-hidden pt-[var(--ds-topbar-h)] md:pt-0"
             style={{ background: 'var(--bg)' }}
           >
-            {!location.pathname.startsWith('/crm') &&
-             !location.pathname.startsWith('/sales') &&
-             !location.pathname.startsWith('/conversations') &&
-             !location.pathname.startsWith('/team-conversations') &&
-             !location.pathname.startsWith('/inbox') &&
-             !location.pathname.startsWith('/marketing') &&
-             !location.pathname.startsWith('/email-marketing') &&
-             !location.pathname.startsWith('/business') &&
-             !location.pathname.startsWith('/automations') &&
-             !location.pathname.startsWith('/admin') &&
-             !location.pathname.startsWith('/ads') &&
-             !location.pathname.startsWith('/dashboard') &&
-             !location.pathname.startsWith('/assistant') &&
-             !location.pathname.startsWith('/settings') && (
-              <TopBar 
-                onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-                onOpenNotifications={() => setNotificationPanelOpen(true)}
-              />
-            )}
             <BetaAccessBanner />
             <Suspense fallback={<ContentFallback />}>
               <div key={location.pathname.split('/').slice(0, 2).join('/')} className="flex flex-col h-full w-full" style={{ animation: 'appShellFadeIn 0.18s cubic-bezier(0.16,1,0.3,1) both' }}>
