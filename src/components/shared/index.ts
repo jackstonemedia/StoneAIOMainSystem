@@ -11,4 +11,5 @@ export { PageFrame } from './PageFrame';
 export { DataTable, type TableColumn } from './DataTable';
 export { Field, TextField, TextAreaField, SelectField, SearchInput, Checkbox, Radio, HiddenFileInput } from './fields';
 export { SidePanel, Modal, ConfirmDialog, EmptyState, StatCard, Tag, BoardCard } from './panels';
-export { Spinner, LoadingState, SkeletonRows, ToastProvider, useToast } from './feedback';
+export { Spinner, LoadingState, SkeletonRows, ErrorState, ToastProvider, useToast } from './feedback';
+export { ContextMenu, Popover, Tooltip } from './overlay';

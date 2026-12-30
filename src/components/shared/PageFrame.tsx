@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Menu, type MenuGroup } from './Menu';
 import { Tabs, type FrameTab } from './Tabs';
+import { Popover, Tooltip } from './overlay';
+import { Button } from './Button';
+import { Keyboard } from 'lucide-react';
 import { AssistantLauncher, type AssistantLauncherProps } from '../assistant/AssistantLauncher';
 
 /**
@@ -84,6 +87,19 @@ export function PageFrame({
     return () => ro.disconnect();
   }, [narrowBelow]);
 
+  // '/' focuses this page's search (unless already typing somewhere).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement;
+      if (t.closest('input,textarea,select,[contenteditable="true"]')) return;
+      const input = rootRef.current?.querySelector<HTMLInputElement>('input[type="search"]');
+      if (input) { e.preventDefault(); input.focus(); input.select(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
   const hasTabs = !!tabs && tabs.length > 0;
   const showTabs = hasTabs && !narrow;
   const groups: MenuGroup[] =
@@ -131,6 +147,32 @@ export function PageFrame({
         <div className="flex items-center gap-2 min-w-0">
           {search}
           {mainAction}
+          <Popover
+            label="Keyboard shortcuts"
+            className="min-w-[320px]"
+            trigger={
+              <Tooltip label="Keyboard shortcuts">
+                <Button variant="quiet" iconOnly aria-label="Keyboard shortcuts" icon={<Keyboard className="w-4 h-4" aria-hidden />} />
+              </Tooltip>
+            }
+          >
+            <p className="text-caption font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)] mb-2">Keyboard shortcuts</p>
+            <dl className="space-y-1.5 text-body text-[var(--text-main)]">
+              {[
+                ['⌘K / Ctrl+K', 'Search everything'],
+                ['/', 'Search this page'],
+                ['↑ ↓', 'Move in menus, lists, palette'],
+                ['Enter', 'Open focused row or item'],
+                ['Shift+F10', 'Row actions menu'],
+                ['Esc', 'Close menu, panel, or dialog'],
+              ].map(([keys, what]) => (
+                <div key={keys} className="flex items-center justify-between gap-6">
+                  <dt><kbd className="px-1.5 py-0.5 rounded-[4px] bg-[var(--surface-hover)] text-caption font-sans">{keys}</kbd></dt>
+                  <dd className="text-[var(--text-muted)] whitespace-nowrap">{what}</dd>
+                </div>
+              ))}
+            </dl>
+          </Popover>
           <Menu groups={groups} />
         </div>
       </div>

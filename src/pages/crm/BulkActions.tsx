@@ -21,7 +21,7 @@ const OPERATION_LABELS: Record<string, string> = {
   bulk_sms: 'Send SMS',
 };
 
-const STATUS_TONES: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> = {
+const STATUS_TONES: Record<string, 'success' | 'warning' | 'danger' | 'muted'> = {
   completed: 'success',
   partial: 'warning',
   failed: 'danger',
@@ -71,7 +71,7 @@ export default function BulkActions() {
     {
       key: 'status',
       label: 'Status',
-      render: a => <Tag tone={STATUS_TONES[a.status] ?? 'neutral'}>{a.status}</Tag>,
+      render: a => <Tag tone={STATUS_TONES[a.status] ?? 'muted'}>{a.status}</Tag>,
     },
     {
       key: 'user',

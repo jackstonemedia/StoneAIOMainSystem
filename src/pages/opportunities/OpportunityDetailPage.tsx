@@ -236,8 +236,8 @@ export default function OpportunityDetailPage() {
 
   if (error || !opp) {
     return (
-      <div className="p-12 text-center space-y-3">
-        <h2 className="text-[18px] font-bold text-text-main">Opportunity Not Found</h2>
+      <div role="alert" className="p-12 text-center space-y-3">
+        <h2 className="text-title font-semibold text-[var(--text-main)]">Opportunity Not Found</h2>
         <p className="text-xs text-text-muted">The requested opportunity does not exist or was deleted.</p>
         <Link to="/crm/opportunities" className="inline-block px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-semibold rounded-xl mt-2">
           Back to Opportunities
@@ -337,7 +337,7 @@ export default function OpportunityDetailPage() {
                         updateMut.mutate({ title: e.target.value.trim() });
                       }
                     }}
-                    className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all"
+                    className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all"
                   />
                 </div>
 
@@ -353,7 +353,7 @@ export default function OpportunityDetailPage() {
                         updateMut.mutate({ amount: val });
                       }
                     }}
-                    className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all font-mono"
+                    className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all font-mono"
                   />
                 </div>
 
@@ -366,7 +366,7 @@ export default function OpportunityDetailPage() {
                       const target = stages.find(s => s.id === e.target.value);
                       if (target) handleStageSelect(target);
                     }}
-                    className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all"
+                    className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all"
                   >
                     {stages.map(s => (
                       <option key={s.id} value={s.id}>
@@ -384,7 +384,7 @@ export default function OpportunityDetailPage() {
                       type="date"
                       defaultValue={opp.closeDate ? new Date(opp.closeDate).toISOString().split('T')[0] : ''}
                       onChange={e => updateMut.mutate({ closeDate: e.target.value ? new Date(e.target.value).toISOString() : undefined })}
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all"
+                      className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all"
                     />
                   </div>
                 )}
@@ -402,7 +402,7 @@ export default function OpportunityDetailPage() {
                         const val = parseInt(e.target.value, 10);
                         if (!isNaN(val)) updateMut.mutate({ probability: val });
                       }}
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all font-mono"
+                      className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all font-mono"
                     />
                   </div>
                 )}
@@ -416,7 +416,7 @@ export default function OpportunityDetailPage() {
                       defaultValue={opp.source || ''}
                       onBlur={e => updateMut.mutate({ source: e.target.value })}
                       placeholder="e.g. Website, Referral"
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all"
+                      className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all"
                     />
                   </div>
                 )}
@@ -547,7 +547,7 @@ export default function OpportunityDetailPage() {
                         }
                       }}
                       placeholder="Type tag & press Enter..."
-                      className="flex-1 bg-surface border border-[var(--primary)] rounded-[6px] text-[12px] font-medium text-text-main py-1 px-2.5 focus:outline-none"
+                      className="flex-1 bg-surface border border-[var(--primary)] rounded-[var(--radius-control)] text-[12px] font-medium text-text-main py-1 px-2.5 focus:outline-none"
                     />
                     <button
                       type="button"

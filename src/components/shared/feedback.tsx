@@ -38,6 +38,27 @@ export function SkeletonRows({ rows = 8 }: { rows?: number }) {
   );
 }
 
+/** Error state — honest failure + retry; never masquerades as empty. */
+export function ErrorState({ title, description, onRetry, className }: {
+  title: string; description?: string; onRetry?: () => void; className?: string;
+}) {
+  return (
+    <div role="alert" className={cn('flex flex-col items-center justify-center text-center px-6 py-16', className)}>
+      <p className="text-body-lg font-medium text-[var(--text-main)]">{title}</p>
+      {description && <p className="mt-1 text-body text-[var(--text-muted)] max-w-[420px]">{description}</p>}
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="mt-4 h-[var(--ds-control-h)] px-3 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-[length:var(--text-body)] font-semibold cursor-pointer hover:bg-[var(--ds-button-hover)] transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)]"
+        >
+          Retry
+        </button>
+      )}
+    </div>
+  );
+}
+
 // ── Toast ────────────────────────────────────────────────────────────────────
 // Implementation lives in the shared design system; src/components/ui/Toast
 // re-exports this so existing pages keep working until they migrate (Step 3).

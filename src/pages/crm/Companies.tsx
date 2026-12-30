@@ -19,6 +19,7 @@ import {
   ConfirmDialog,
   DataTable,
   EmptyState,
+  ErrorState,
   Field,
   PageFrame,
   SearchInput,
@@ -104,9 +105,13 @@ export default function Companies() {
   // Form State
   const [newCompany, setNewCompany] = useState(emptyCompany);
 
-  const { data: companies = [], isLoading } = useQuery<Company[]>({
+  const { data: companies = [], isLoading, isError: companiesError, error: companiesErrorObj, refetch: refetchCompanies } = useQuery<Company[]>({
     queryKey: ['companies'],
-    queryFn: () => apiFetch('/api/crm/companies').then((r) => (r.ok ? r.json() : [])),
+    queryFn: async () => {
+      const r = await apiFetch('/api/crm/companies');
+      if (!r.ok) throw new Error('Request failed');
+      return r.json();
+    },
   });
 
   const createCompany = useMutation({
@@ -558,6 +563,12 @@ export default function Companies() {
     >
       {isLoading ? (
         <SkeletonRows />
+      ) : companiesError ? (
+        <ErrorState
+          title="Couldn't load companies"
+          description={companiesErrorObj instanceof Error ? companiesErrorObj.message : 'Request failed. Your companies are unchanged.'}
+          onRetry={() => refetchCompanies()}
+        />
       ) : processedCompanies.length === 0 ? (
         searchQuery ? (
           <EmptyState
@@ -602,6 +613,11 @@ export default function Companies() {
           onToggleAll={() => (selected.size > 0 ? setSelected(new Set()) : selectAllFiltered())}
           selectAllState={selectAllState}
           onRowClick={(c) => navigate(`/crm/companies/${c.id}`)}
+          rowContextMenu={(c) => [
+            { id: 'open', label: 'Open company', hint: 'Enter', onSelect: () => navigate(`/crm/companies/${c.id}`) },
+            { id: 'select', label: selected.has(c.id) ? 'Deselect' : 'Select', checked: selected.has(c.id), onSelect: () => toggleSelect(c.id) },
+            { id: 'delete', label: 'Delete company', danger: true, onSelect: () => setDeleteTarget({ id: c.id, name: c.name }) },
+          ]}
           footer={
             <div
               ref={sentinelRef}

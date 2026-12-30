@@ -1,12 +1,16 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, Menu as MenuIcon } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Menu as MenuIcon } from 'lucide-react';
 import { Button } from './Button';
 import { cn } from '../../lib/utils';
+import { MenuItemRow, menuSurfaceClass, useEscapeClose, useMenuKeyboard, useOverlayPresence } from './overlay';
 
 /**
  * The one Menu (Outline Steps 2.3/2.4): same drop-down everywhere, groups
- * in the order View / Filter and sort / Data / Setup. A group with nothing
- * in it is left out (callers simply don't pass it; empty groups are dropped).
+ * in the order View / Filter and sort / Data / Setup. Enterprise ins/outs:
+ * ArrowUp/Down/Home/End + typeahead, focus lands on first item (or the
+ * checked one), Escape/outside-click close and return focus to the
+ * trigger, Tab closes and moves on, 120ms origin-aware enter/exit.
+ * Empty groups are dropped.
  */
 export interface MenuItem {
   id: string;
@@ -35,22 +39,29 @@ export function Menu({
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const visible = groups.filter((g) => g.items.length > 0);
+  const { mounted, closing } = useOverlayPresence(open, 100);
+  const close = useCallback((refocus = true) => {
+    setOpen(false);
+    if (refocus) triggerRef.current?.focus();
+  }, []);
+  useEscapeClose(open, () => close(true));
+  const onMenuKey = useMenuKeyboard(menuRef, open);
 
   useEffect(() => {
     if (!open) return;
+    const t = setTimeout(() => {
+      const items = menuRef.current?.querySelectorAll<HTMLElement>('[data-menu-item]:not([disabled])');
+      const checked = menuRef.current?.querySelector<HTMLElement>('[aria-checked="true"]:not([disabled])');
+      (checked ?? items?.[0])?.focus();
+    }, 0);
     const onDown = (e: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
     document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
+    return () => { clearTimeout(t); document.removeEventListener('mousedown', onDown); };
   }, [open]);
 
   if (visible.length === 0) return null;
@@ -58,56 +69,40 @@ export function Menu({
   return (
     <div ref={rootRef} className="relative shrink-0">
       <Button
+        ref={triggerRef}
         icon={<MenuIcon className="w-4 h-4" aria-hidden />}
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => (open ? close(false) : setOpen(true))}
+        onKeyDown={(e) => {
+          if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); setOpen(true); }
+        }}
       >
         {label}
       </Button>
-      {open && (
+      {mounted && (
         <div
+          ref={menuRef}
           role="menu"
           aria-label={label}
+          onKeyDown={(e) => {
+            if (e.key === 'Tab') { setOpen(false); return; }
+            onMenuKey(e);
+          }}
           className={cn(
-            'absolute top-full mt-1.5 z-50 min-w-[236px] max-w-[calc(100vw-24px)] py-1.5',
-            'bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)]',
-            'shadow-[var(--shadow-luxury)] animate-fade-in',
-            align === 'right' ? 'right-0' : 'left-0',
+            'absolute top-full mt-1.5 z-[60] min-w-[236px] max-w-[calc(100vw-24px)] max-h-[min(70vh,560px)] overflow-y-auto py-1.5',
+            menuSurfaceClass,
+            align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left',
+            closing ? 'animate-menu-out' : 'animate-menu-in',
           )}
         >
           {visible.map((group, gi) => (
-            <div key={group.label} className={gi > 0 ? 'mt-1.5 pt-1.5 border-t border-[var(--border)]' : ''}>
-              <p className="px-3 pt-1 pb-1 text-caption font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+            <div key={group.label} role="group" aria-label={group.label} className={gi > 0 ? 'mt-1.5 pt-1.5 border-t border-[var(--border)]' : ''}>
+              <p aria-hidden className="px-3 pt-1 pb-1 text-caption font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
                 {group.label}
               </p>
               {group.items.map((item) => (
-                <button
-                  key={item.id}
-                  role="menuitem"
-                  disabled={item.disabled}
-                  onClick={() => {
-                    setOpen(false);
-                    item.onSelect();
-                  }}
-                  className={cn(
-                    'w-full flex items-center gap-2.5 px-3 min-h-[var(--ds-control-h)] text-[length:var(--text-body)] leading-[18px] text-left',
-                    'transition-colors duration-100 cursor-pointer',
-                    'focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]',
-                    'disabled:opacity-45 disabled:cursor-not-allowed',
-                    // No one-item-different-color (Jack 2026-12-23):
-                    // danger reads from its label + weight, same neutral
-                    // text/hover as every other item.
-                    'text-[var(--text-main)] hover:bg-[var(--surface-hover)]',
-                    item.danger && 'font-semibold',
-                  )}
-                >
-                  <span className="w-4 shrink-0 flex items-center justify-center text-[var(--text-muted)]">
-                    {item.checked ? <Check className="w-4 h-4 text-[var(--text-main)]" aria-hidden /> : item.icon}
-                  </span>
-                  <span className="flex-1 truncate">{item.label}</span>
-                  {item.hint && <span className="text-caption text-[var(--text-muted)] shrink-0">{item.hint}</span>}
-                </button>
+                <MenuItemRow key={item.id} item={item} onClose={() => close(true)} />
               ))}
             </div>
           ))}

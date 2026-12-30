@@ -23,6 +23,7 @@ import {
   ConfirmDialog,
   DataTable,
   EmptyState,
+  ErrorState,
   Field,
   PageFrame,
   SearchInput,
@@ -121,9 +122,13 @@ export default function SmartLists() {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  const { data: lists = [], isLoading } = useQuery<SmartListRow[]>({
+  const { data: lists = [], isLoading, isError: listsError, error: listsErrorObj, refetch: refetchLists } = useQuery<SmartListRow[]>({
     queryKey: ['smartlists'],
-    queryFn: () => apiFetch('/api/crm/smart-lists').then((r) => (r.ok ? r.json() : [])),
+    queryFn: async () => {
+      const r = await apiFetch('/api/crm/smart-lists');
+      if (!r.ok) throw new Error('Request failed');
+      return r.json();
+    },
   });
 
   const { data: workspaceTags = [] } = useQuery<any[]>({
@@ -641,6 +646,12 @@ export default function SmartLists() {
     >
       {isLoading ? (
         <SkeletonRows />
+      ) : listsError ? (
+        <ErrorState
+          title="Couldn't load smart lists"
+          description={listsErrorObj instanceof Error ? listsErrorObj.message : 'Request failed. Your smart lists are unchanged.'}
+          onRetry={() => refetchLists()}
+        />
       ) : lists.length === 0 ? (
         <EmptyState
           title="No smart lists"
@@ -671,6 +682,10 @@ export default function SmartLists() {
           onToggleAll={toggleAllFiltered}
           selectAllState={selectAllState}
           onRowClick={(l) => navigate(`/crm/contacts?smartList=${l.id}`)}
+          rowContextMenu={(l) => [
+            { id: 'open', label: 'Open in Contacts', hint: 'Enter', onSelect: () => navigate(`/crm/contacts?smartList=${l.id}`) },
+            { id: 'select', label: selected.has(l.id) ? 'Deselect' : 'Select', checked: selected.has(l.id), onSelect: () => toggleSelect(l.id) },
+          ]}
           footer={sentinel}
         />
       ) : (

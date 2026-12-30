@@ -6,6 +6,7 @@ import {
   Button,
   ConfirmDialog,
   EmptyState,
+  ErrorState,
   LoadingState,
   PageFrame,
   SearchInput,
@@ -201,14 +202,10 @@ export default function Documents() {
             {isLoading ? (
               <LoadingState label="Loading documents…" />
             ) : isError ? (
-              <EmptyState
+              <ErrorState
                 title="Couldn't load documents"
                 description={listError instanceof Error ? listError.message : 'Request failed'}
-                action={
-                  <Button variant="secondary" onClick={() => refetchDocuments()}>
-                    Retry
-                  </Button>
-                }
+                onRetry={() => refetchDocuments()}
                 className="px-4 py-10"
               />
             ) : filteredDocs.length === 0 ? (
@@ -294,14 +291,10 @@ export default function Documents() {
           )}
           <div className="flex-1 overflow-y-auto min-h-0">
             {selectedDocId && isDetailError ? (
-              <EmptyState
+              <ErrorState
                 title="Couldn't load this document"
                 description={detailError instanceof Error ? detailError.message : 'Request failed'}
-                action={
-                  <Button variant="secondary" onClick={() => refetchDetail()}>
-                    Retry
-                  </Button>
-                }
+                onRetry={() => refetchDetail()}
               />
             ) : selectedDocId && (isDetailLoading || !selectedDoc) ? (
               <LoadingState label="Loading document…" />

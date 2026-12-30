@@ -23,7 +23,7 @@ import { SavedViewsModal } from './components/SavedViewsModal';
 import { FilterSlideOver } from './components/FilterSlideOver';
 import {
   PageFrame, Button, SearchInput, Checkbox, SelectField, Tag, BoardCard,
-  LoadingState, type MenuGroup,
+  LoadingState, ErrorState, EmptyState, type MenuGroup,
 } from '../../components/shared';
 
 import type {
@@ -108,7 +108,7 @@ export default function OpportunitiesPage() {
   const [dealToDelete, setDealToDelete] = useState<Opportunity | null>(null);
 
   // ── Data Fetching ────────────────────────────────────────────────────────────
-  const { data: pipelines = [], isLoading: loadingPipelines } = useQuery<Pipeline[]>({
+  const { data: pipelines = [], isLoading: loadingPipelines, isError: pipelinesError, error: pipelinesErrorObj, refetch: refetchPipelines } = useQuery<Pipeline[]>({
     queryKey: ['opportunities-pipelines'],
     queryFn: () => opportunitiesApi.listPipelines(),
   });
@@ -163,7 +163,7 @@ export default function OpportunitiesPage() {
     sortOrder,
     limit: oppLimit,
   };
-  const { data: oppsResponse, isLoading: loadingOpps } = useQuery({
+  const { data: oppsResponse, isLoading: loadingOpps, isError: oppsError, error: oppsErrorObj, refetch: refetchOpps } = useQuery({
     queryKey: [
       'opportunities',
       {
@@ -730,6 +730,14 @@ export default function OpportunitiesPage() {
       <div className="flex-1 overflow-hidden flex flex-col relative">
         {loadingOpps || loadingPipelines ? (
           <LoadingState label="Loading opportunities…" />
+        ) : pipelinesError || oppsError ? (
+          <ErrorState
+            title="Couldn't load opportunities"
+            description={(oppsErrorObj ?? pipelinesErrorObj) instanceof Error ? (oppsErrorObj ?? pipelinesErrorObj)!.message : 'Request failed. Your pipeline is unchanged.'}
+            onRetry={() => { refetchPipelines(); refetchOpps(); }}
+          />
+        ) : !activePipeline ? (
+          <EmptyState title="No pipeline yet" description="Create a pipeline to start tracking opportunities." />
         ) : viewMode === 'board' ? (
           /* ── Board (Kanban) View with Add Stage on Right ─────────────────────── */
           <div className="flex-1 overflow-x-auto overflow-y-hidden p-4">

@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { ContextMenu } from './overlay';
+import type { MenuItem } from './Menu';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Checkbox } from './fields';
 import { cn } from '../../lib/utils';
@@ -39,6 +41,7 @@ export function DataTable<Row>({
   onToggleAll,
   selectAllState,
   onRowClick,
+  rowContextMenu,
   footer,
   ariaLabel,
 }: {
@@ -50,18 +53,22 @@ export function DataTable<Row>({
   onToggleAll?: () => void;
   selectAllState?: 'all' | 'some' | 'none';
   onRowClick?: (row: Row) => void;
+  /** Right-click / Shift+F10 menu items for a row (enterprise context menu). */
+  rowContextMenu?: (row: Row) => MenuItem[];
   /** Rendered inside the scroll area under the table (e.g. infinite-scroll sentinel). */
   footer?: ReactNode;
   ariaLabel?: string;
 }) {
   const selectable = !!selectedIds && !!onToggleRow;
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   return (
     <div className="flex-1 overflow-auto min-h-0">
+      <ContextMenu state={ctxMenu} onClose={() => setCtxMenu(null)} />
       <table aria-label={ariaLabel} className="w-full border-collapse text-left">
         <thead className="sticky top-0 z-10 bg-[var(--sidebar-bg)]">
           <tr>
             {selectable && (
-              <th scope="col" className="w-11 pl-4 pr-1 py-2.5">
+              <th scope="col" className="w-11 pl-4 pr-1 py-2">
                 <Checkbox
                   checked={selectAllState === 'all'}
                   indeterminate={selectAllState === 'some'}
@@ -76,7 +83,7 @@ export function DataTable<Row>({
                 scope="col"
                 aria-sort={col.sortDirection ? (col.sortDirection === 'asc' ? 'ascending' : 'descending') : undefined}
                 className={cn(
-                  'px-3 py-2.5 text-[length:var(--text-caption)] leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-[var(--sidebar-text-muted)]',
+                  'px-3 py-2 text-[length:var(--text-caption)] leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-[var(--sidebar-text-muted)]',
                   i === 0 && !selectable && 'pl-4',
                   i === columns.length - 1 && 'pr-4',
                   col.align === 'right' && 'text-right',
@@ -112,17 +119,43 @@ export function DataTable<Row>({
             return (
               <tr
                 key={id}
+                data-row-id={id}
+                aria-selected={selectable ? !!selected : undefined}
+                tabIndex={onRowClick ? 0 : undefined}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
+                onContextMenu={rowContextMenu ? (e) => {
+                  const items = rowContextMenu(row);
+                  if (items.length === 0) return;
+                  e.preventDefault();
+                  setCtxMenu({ x: e.clientX, y: e.clientY, items });
+                } : undefined}
+                onKeyDown={onRowClick ? (e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRowClick(row); }
+                  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    const rowsEls = [...e.currentTarget.parentElement!.querySelectorAll<HTMLElement>('tr[data-row-id]')];
+                    const i = rowsEls.indexOf(e.currentTarget);
+                    rowsEls[e.key === 'ArrowDown' ? Math.min(i + 1, rowsEls.length - 1) : Math.max(i - 1, 0)]?.focus();
+                  } else if ((e.shiftKey && e.key === 'F10') || e.key === 'ContextMenu') {
+                    if (!rowContextMenu) return;
+                    const items = rowContextMenu(row);
+                    if (items.length === 0) return;
+                    e.preventDefault();
+                    const r = e.currentTarget.getBoundingClientRect();
+                    setCtxMenu({ x: r.left + 24, y: r.bottom - 4, items });
+                  }
+                } : undefined}
                 className={cn(
-                  'border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)] transition-colors duration-100',
-                  onRowClick && 'cursor-pointer',
+                  'border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)] transition-colors duration-100 outline-none',
+                  onRowClick && 'cursor-pointer focus-visible:bg-[var(--surface-hover)] focus-visible:shadow-[inset_2px_0_0_var(--ds-focus-ring)]',
                   selected
                     ? 'bg-[var(--ds-selected)] shadow-[inset_2px_0_0_var(--text-main)]'
                     : 'hover:bg-[var(--surface-hover)]',
                 )}
               >
                 {selectable && (
-                  <td className="w-11 pl-4 pr-1 py-2.5 align-middle">
+                  <td className="w-11 pl-4 pr-1 py-2 align-middle">
                     <Checkbox checked={!!selected} onChange={() => onToggleRow(id)} ariaLabel="Select row" />
                   </td>
                 )}
@@ -130,7 +163,7 @@ export function DataTable<Row>({
                   <td
                     key={col.key}
                     className={cn(
-                      'px-3 py-2.5 text-[length:var(--text-body)] leading-[18px] text-[var(--text-main)] align-middle',
+                      'px-3 py-2 text-[length:var(--text-body)] leading-[18px] text-[var(--text-main)] align-middle',
                       i === 0 && !selectable && 'pl-4',
                       i === columns.length - 1 && 'pr-4',
                       col.align === 'right' && 'text-right',

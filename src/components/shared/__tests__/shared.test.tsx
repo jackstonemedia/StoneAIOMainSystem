@@ -100,7 +100,8 @@ describe('shared Menu', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
     fireEvent.click(screen.getByRole('menuitem', { name: /Advanced filters/ }));
     expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('menu')).toBeNull();
+    // Exit transition keeps it mounted ~100ms; trigger reports closed now.
+    expect(screen.getByRole('button', { name: /Menu/ }).getAttribute('aria-expanded')).toBe('false');
   });
 });
 
@@ -147,7 +148,7 @@ describe('PageFrame', () => {
     const menu = screen.getByRole('menu');
     expect(menu.textContent).toContain('View');
     expect(menu.textContent!.indexOf('View')).toBeLessThan(menu.textContent!.indexOf('Data'));
-    expect(screen.getByRole('menuitem', { name: /Activity/ })).toBeTruthy();
+    expect(screen.getByRole('menuitemcheckbox', { name: /Activity/ })).toBeTruthy();
     vi.unstubAllGlobals();
   });
 
@@ -276,5 +277,61 @@ describe('EmptyState + Tag', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Remove tag VIP' }));
     expect(onRemove).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('enterprise overlay ins/outs', () => {
+  it('Menu: arrow keys move, Escape closes and returns focus', async () => {
+    const { Menu: M } = await import('../Menu');
+    render(<M groups={[{ label: 'Data', items: [
+      { id: 'a', label: 'Alpha', onSelect: () => {} },
+      { id: 'b', label: 'Beta', checked: true, onSelect: () => {} },
+    ] }]} />);
+    const trigger = screen.getByRole('button', { name: /Menu/ });
+    fireEvent.click(trigger);
+    const beta = screen.getByRole('menuitemcheckbox', { name: /Beta/ });
+    expect(beta.getAttribute('aria-checked')).toBe('true');
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowDown' });
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    // Escape is handled on document (capture) by useEscapeClose
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('DataTable: rows are keyboard-openable and context menu opens', async () => {
+    const onRowClick = vi.fn();
+    render(
+      <DataTable
+        ariaLabel="Rows"
+        columns={[{ key: 'n', label: 'Name', render: (r: any) => r.name }]}
+        rows={[{ id: '1', name: 'One' }, { id: '2', name: 'Two' }]}
+        rowKey={(r: any) => r.id}
+        onRowClick={onRowClick}
+        rowContextMenu={(r: any) => [{ id: 'open', label: `Open ${r.name}`, onSelect: () => onRowClick(r) }]}
+      />,
+    );
+    const row = screen.getByText('One').closest('tr')!;
+    expect(row.getAttribute('tabindex')).toBe('0');
+    fireEvent.keyDown(row, { key: 'Enter' });
+    expect(onRowClick).toHaveBeenCalledTimes(1);
+    fireEvent.contextMenu(row, { clientX: 10, clientY: 10 });
+    expect(screen.getByRole('menuitem', { name: 'Open One' })).toBeTruthy();
+  });
+
+  it('Tag: muted status pill does not use hashed tag color', () => {
+    const { container } = render(<Tag tone="muted">Pending</Tag>);
+    const el = container.querySelector('span')!;
+    expect(el.getAttribute('data-tag-color')).toBeNull();
+    expect(el.className).toContain('bg-[var(--surface-hover)]');
+  });
+
+  it('Tabs: roving tabindex + arrow selection', async () => {
+    const { Tabs } = await import('../Tabs');
+    const onChange = vi.fn();
+    render(<Tabs tabs={[{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }]} activeId="a" onChange={onChange} />);
+    expect(screen.getByRole('tab', { name: 'A' }).getAttribute('tabindex')).toBe('0');
+    expect(screen.getByRole('tab', { name: 'B' }).getAttribute('tabindex')).toBe('-1');
+    fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenCalledWith('b');
   });
 });

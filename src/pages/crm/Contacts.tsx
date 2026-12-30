@@ -23,6 +23,7 @@ import {
   ConfirmDialog,
   DataTable,
   EmptyState,
+  ErrorState,
   Field,
   PageFrame,
   Radio,
@@ -166,6 +167,9 @@ export default function Contacts() {
   const {
     data: pagesData,
     isLoading,
+    isError: contactsError,
+    error: contactsErrorObj,
+    refetch: refetchContacts,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
@@ -803,6 +807,12 @@ export default function Contacts() {
     >
       {isLoading ? (
         <SkeletonRows />
+      ) : contactsError && contacts.length === 0 ? (
+        <ErrorState
+          title="Couldn't load contacts"
+          description={contactsErrorObj instanceof Error ? contactsErrorObj.message : 'Request failed. Your contacts are unchanged.'}
+          onRetry={() => refetchContacts()}
+        />
       ) : contacts.length === 0 ? (
         searchQuery ? (
           <EmptyState
@@ -857,6 +867,10 @@ export default function Contacts() {
           onToggleAll={() => (selected.size > 0 ? setSelected(new Set()) : selectAllMatching())}
           selectAllState={selectAllState}
           onRowClick={(c) => navigate(`/crm/contacts/${c.id}`)}
+          rowContextMenu={(c) => [
+            { id: 'open', label: 'Open contact', hint: 'Enter', onSelect: () => navigate(`/crm/contacts/${c.id}`) },
+            { id: 'select', label: selected.has(c.id) ? 'Deselect' : 'Select', checked: selected.has(c.id), onSelect: () => toggleSelect(c.id) },
+          ]}
           footer={
             <div ref={sentinelRef} className="py-3 flex items-center justify-center gap-2 text-caption text-[var(--text-muted)]">
               {isFetchingNextPage ? (

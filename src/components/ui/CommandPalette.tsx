@@ -5,6 +5,8 @@ import {
   MessageSquare, Calendar, FileText, Loader2,
 } from 'lucide-react';
 import { apiFetch } from '../../lib/apiClient';
+import { useEscapeClose, useFocusTrap, useOverlayPresence, useScrollLock } from '../shared/overlay';
+import { cn } from '../../lib/utils';
 
 interface PaletteItem {
   type: string;
@@ -47,6 +49,16 @@ export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; o
   const [active, setActive] = useState(0);
   const navigate = useNavigate();
   const requestSeq = useRef(0);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const { mounted, closing } = useOverlayPresence(isOpen, 120);
+  useEscapeClose(isOpen, onClose);
+  useFocusTrap(panelRef, isOpen);
+  useScrollLock(isOpen);
+  useEffect(() => { if (isOpen) { setQuery(''); setActive(0); } }, [isOpen]);
+  useEffect(() => {
+    listRef.current?.querySelector(`[data-palette-idx="${active}"]`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [active]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -54,7 +66,6 @@ export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; o
         e.preventDefault();
         if (isOpen) { onClose(); } else { document.dispatchEvent(new CustomEvent('open-command-palette')); }
       }
-      if (e.key === 'Escape' && isOpen) onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -96,7 +107,7 @@ export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; o
     return () => clearTimeout(debounce);
   }, [query, isOpen]);
 
-  if (!isOpen) return null;
+  if (!mounted) return null;
 
   const choose = (item: PaletteItem) => {
     if (item.url) navigate(item.url);
@@ -104,14 +115,19 @@ export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; o
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center pt-[10vh] px-4" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={onClose}>
+    <div className="fixed inset-0 z-[70] flex items-start justify-center pt-[10vh] px-4 bg-[var(--ds-overlay)]" onClick={onClose}>
       <div
-        className="w-full max-w-2xl rounded-xl shadow-2xl overflow-hidden flex flex-col"
-        style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Search everything"
+        tabIndex={-1}
+        className={cn('w-full max-w-2xl rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] overflow-hidden flex flex-col bg-[var(--surface)] border border-[var(--border)] outline-none',
+          closing ? 'animate-scale-out' : 'animate-scale-in')}
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center px-4 border-b" style={{ borderColor: 'var(--border)' }}>
-          <Search className="w-5 h-5 shrink-0" style={{ color: 'var(--text-muted)' }} />
+        <div className="flex items-center px-4 border-b border-[var(--border)]">
+          <Search className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden />
           <input
             autoFocus
             type="text"
@@ -120,42 +136,53 @@ export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; o
             onKeyDown={e => {
               if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => Math.min(a + 1, results.length - 1)); }
               if (e.key === 'ArrowUp') { e.preventDefault(); setActive(a => Math.max(a - 1, 0)); }
+              if (e.key === 'Home') { e.preventDefault(); setActive(0); }
+              if (e.key === 'End') { e.preventDefault(); setActive(Math.max(results.length - 1, 0)); }
               if (e.key === 'Enter' && results[active]) choose(results[active]);
             }}
             placeholder="Search contacts, companies, opportunities, tasks, conversations…"
-            className="w-full h-14 bg-transparent border-none outline-none px-3 text-lg"
-            style={{ color: 'var(--text-main)' }}
+            aria-label="Search everything"
+            role="combobox"
+            aria-expanded={results.length > 0}
+            aria-controls="command-palette-list"
+            aria-activedescendant={results[active] ? `command-palette-item-${active}` : undefined}
+            className="w-full h-12 bg-transparent border-none outline-none px-3 text-[length:var(--text-body-lg)] text-[var(--text-main)] placeholder:text-[var(--text-muted)]"
           />
-          {loading && <Loader2 className="w-5 h-5 animate-spin shrink-0" style={{ color: 'var(--text-muted)' }} />}
-          <button onClick={onClose} className="p-2 rounded-lg hover:bg-black/10 transition-colors">
-            <X className="w-5 h-5" style={{ color: 'var(--text-muted)' }} />
+          {loading && <Loader2 className="w-4 h-4 animate-spin shrink-0 text-[var(--text-muted)]" aria-hidden />}
+          <button type="button" aria-label="Close search" onClick={onClose} className="p-1.5 rounded-[var(--radius-control)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--surface-hover)] transition-colors duration-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]">
+            <X className="w-4 h-4" aria-hidden />
           </button>
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto p-2">
+        <div ref={listRef} id="command-palette-list" role="listbox" aria-label="Results" className="max-h-[60vh] overflow-y-auto p-1.5">
           {error ? (
-            <div className="p-8 text-center" style={{ color: 'var(--text-muted)' }}>
+            <div role="alert" className="p-8 text-center text-body text-[var(--text-muted)]">
               Search failed: {error}
             </div>
           ) : results.length === 0 && !loading ? (
-            <div className="p-8 text-center" style={{ color: 'var(--text-muted)' }}>
+            <div className="p-8 text-center text-body text-[var(--text-muted)]">
               No results found for "{query}"
             </div>
           ) : (
             results.map((item, i) => (
               <button
                 key={`${item.type}-${item.url}-${i}`}
+                id={`command-palette-item-${i}`}
+                data-palette-idx={i}
+                role="option"
+                aria-selected={i === active}
+                tabIndex={-1}
                 onClick={() => choose(item)}
                 onMouseEnter={() => setActive(i)}
-                className="w-full flex items-center gap-3 px-3 py-3 rounded-lg text-left transition-colors"
-                style={{ background: i === active ? 'var(--surface-hover, rgba(127,127,127,0.12))' : 'transparent' }}
+                className={cn('w-full flex items-center gap-3 px-3 py-2 rounded-[var(--radius-control)] text-left transition-colors duration-100 cursor-pointer',
+                  i === active ? 'bg-[var(--surface-hover)] shadow-[inset_2px_0_0_var(--text-main)]' : 'bg-transparent')}
               >
-                <div className="w-8 h-8 rounded bg-primary/10 flex items-center justify-center shrink-0" style={{ color: 'var(--primary)' }}>
-                  <item.icon className="w-4 h-4" />
+                <div className="w-7 h-7 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] flex items-center justify-center shrink-0">
+                  <item.icon className="w-4 h-4" aria-hidden />
                 </div>
                 <div className="min-w-0">
-                  <div className="font-medium text-sm truncate" style={{ color: 'var(--text-main)' }}>{item.label}</div>
-                  <div className="text-xs truncate" style={{ color: 'var(--text-muted)' }}>
+                  <div className="font-medium text-body truncate text-[var(--text-main)]">{item.label}</div>
+                  <div className="text-caption truncate text-[var(--text-muted)]">
                     {item.type}{item.subtitle ? ` · ${item.subtitle}` : ''}
                   </div>
                 </div>
@@ -164,8 +191,8 @@ export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; o
           )}
         </div>
 
-        <div className="px-4 py-2 text-xs flex items-center gap-4 border-t" style={{ borderColor: 'var(--border)', color: 'var(--text-muted)', background: 'var(--bg)' }}>
-          <span className="flex items-center gap-1"><Command className="w-3 h-3" /> K to open</span>
+        <div className="px-4 py-2 text-caption flex items-center gap-4 border-t border-[var(--border)] text-[var(--text-muted)] bg-[var(--bg)]">
+          <span className="flex items-center gap-1"><Command className="w-3 h-3" aria-hidden /> K to open</span>
           <span>↑↓ to navigate</span>
           <span>Enter to open</span>
           <span>Esc to close</span>

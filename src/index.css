@@ -198,8 +198,7 @@
 
   * {
     box-sizing: border-box;
-    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.15s ease;
-  }
+      }
 
   html, body {
     height: 100%;
@@ -233,11 +232,17 @@
     height: 100%;
   }
 
-  /* Scrollbar */
-  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  /* Scrollbars — thin, themed, restrained (enterprise). Thumb appears
+     on the border tone, deepens on hover; never an accent color. */
+  * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
   ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
-  ::-webkit-scrollbar-thumb:hover { background: var(--primary); }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border); border-radius: 8px;
+    border: 2px solid transparent; background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); background-clip: padding-box; }
+  ::-webkit-scrollbar-corner { background: transparent; }
 
   /* Selection */
   ::selection { background: var(--primary-light); color: var(--text-main); }
@@ -599,7 +604,7 @@
   }
 
   @keyframes scale-in {
-    from { opacity: 0; transform: scale(0.94); }
+    from { opacity: 0; transform: scale(0.98) translateY(4px); }
     to   { opacity: 1; transform: scale(1);    }
   }
 
@@ -631,13 +636,34 @@
   .animate-float         { animation: float 3s ease-in-out infinite; }
   .animate-shimmer       { animation: shimmer 1.6s ease-in-out infinite; }
   .animate-fade-up       { animation: fade-up 0.4s ease-out forwards; }
-  .animate-fade-in       { animation: fade-in 0.3s ease-out forwards; }
-  .animate-scale-in      { animation: scale-in 0.25s ease-out forwards; }
-  .animate-slide-right   { animation: slide-in-right 0.35s cubic-bezier(0.16,1,0.3,1) forwards; }
+  .animate-fade-in       { animation: fade-in 0.15s ease-out forwards; }
+  .animate-scale-in      { animation: scale-in 0.16s cubic-bezier(0.16,1,0.3,1) forwards; }
+  .animate-slide-right   { animation: slide-in-right 0.2s cubic-bezier(0.16,1,0.3,1) forwards; }
   .animate-slide-left    { animation: slide-in-left 0.3s ease-out forwards; }
   .animate-pulse-slow    { animation: pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
   .animate-ambient       { animation: ambient-pulse 3s ease-in-out infinite; }
   .animate-toast-in      { animation: toast-in 0.3s ease-out forwards; }
+  /* Overlay ins/outs — restrained: 100–180ms, opacity + <=4px / 0.98 scale */
+  @keyframes menu-in   { from { opacity: 0; transform: translateY(-3px) scale(0.99); } to { opacity: 1; transform: none; } }
+  @keyframes menu-out  { from { opacity: 1; } to { opacity: 0; transform: translateY(-2px) scale(0.99); } }
+  @keyframes fade-out  { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes scale-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.98); } }
+  @keyframes slide-out-right { from { transform: translateX(0); } to { transform: translateX(100%); } }
+  @keyframes tooltip-in { from { opacity: 0; } to { opacity: 1; } }
+  .animate-menu-in   { animation: menu-in 0.12s cubic-bezier(0.16,1,0.3,1) forwards; }
+  .animate-menu-out  { animation: menu-out 0.1s ease-in forwards; }
+  .animate-fade-out  { animation: fade-out 0.12s ease-in forwards; }
+  .animate-scale-out { animation: scale-out 0.12s ease-in forwards; }
+  .animate-slide-out-right { animation: slide-out-right 0.16s cubic-bezier(0.16,1,0.3,1) forwards; }
+  .animate-tooltip-in { animation: tooltip-in 0.1s ease-out forwards; }
+  @media (prefers-reduced-motion: reduce) {
+    .animate-menu-in, .animate-menu-out, .animate-fade-in, .animate-fade-out,
+    .animate-scale-in, .animate-scale-out, .animate-slide-right,
+    .animate-slide-out-right, .animate-slide-left, .animate-tooltip-in,
+    .animate-toast-in, .animate-fade-up {
+      animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+    }
+  }
   .animate-spin-slow     { animation: spin-slow 8s linear infinite; }
 
   /* Staggered children */

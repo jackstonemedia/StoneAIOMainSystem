@@ -303,14 +303,14 @@ export default function CompanyDetail() {
 
   if (companyError || !company) {
     return (
-      <div className="flex flex-col items-center justify-center h-full w-full bg-bg space-y-3 p-12 text-center">
-        <h2 className="text-[18px] font-bold text-text-main">
+      <div role="alert" className="flex flex-col items-center justify-center h-full w-full bg-[var(--bg)] space-y-3 p-12 text-center">
+        <h2 className="text-title font-semibold text-[var(--text-main)]">
           {companyError ? 'Company failed to load' : 'Company not found'}
         </h2>
         <p className="text-[13px] text-text-muted">
           {companyError ? (companyError as Error).message : 'This company does not exist in your workspace, or was deleted.'}
         </p>
-        <Link to="/crm/companies" className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-[12px] font-semibold rounded-[6px]">
+        <Link to="/crm/companies" className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-[12px] font-semibold rounded-[var(--radius-control)]">
           Back to Companies
         </Link>
       </div>
@@ -424,7 +424,7 @@ export default function CompanyDetail() {
                         handleSaveField('name', e.target.value.trim());
                       }
                     }}
-                    className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all"
+                    className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all"
                   />
                 </div>
 
@@ -437,7 +437,7 @@ export default function CompanyDetail() {
                       defaultValue={company.industry || ''}
                       onBlur={e => handleSaveField('industry', e.target.value)}
                       placeholder="e.g. Technology, Retail"
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50"
+                      className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50"
                     />
                   </div>
                 )}
@@ -451,7 +451,7 @@ export default function CompanyDetail() {
                       defaultValue={company.website || ''}
                       onBlur={e => handleSaveField('website', e.target.value)}
                       placeholder="e.g. acme.com"
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50"
+                      className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50"
                     />
                   </div>
                 )}
@@ -465,7 +465,7 @@ export default function CompanyDetail() {
                       defaultValue={company.location || ''}
                       onBlur={e => handleSaveField('location', e.target.value)}
                       placeholder="e.g. New York, NY"
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50"
+                      className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50"
                     />
                   </div>
                 )}
@@ -479,7 +479,7 @@ export default function CompanyDetail() {
                       defaultValue={company.employees || ''}
                       onBlur={e => handleSaveField('employees', e.target.value)}
                       placeholder="e.g. 50-100"
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50"
+                      className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50"
                     />
                   </div>
                 )}
@@ -493,7 +493,7 @@ export default function CompanyDetail() {
                       defaultValue={company.revenue || ''}
                       onBlur={e => handleSaveField('revenue', e.target.value)}
                       placeholder="e.g. $2.5M"
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--ds-success)] font-mono py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50"
+                      className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-[var(--ds-success)] font-mono py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50"
                     />
                   </div>
                 )}
@@ -507,7 +507,7 @@ export default function CompanyDetail() {
                       defaultValue={company.description || ''}
                       onBlur={e => handleSaveField('description', e.target.value)}
                       placeholder="Company notes and summary..."
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50 resize-none"
+                      className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50 resize-none"
                     />
                   </div>
                 )}
@@ -550,7 +550,7 @@ export default function CompanyDetail() {
                       onChange={e => setNewTagInput(e.target.value)}
                       onKeyDown={handleAddTag}
                       placeholder="Type tag & press Enter..."
-                      className="flex-1 bg-surface border border-[var(--primary)] rounded-[6px] text-[12px] font-medium text-[var(--text-main)] py-1 px-2.5 focus:outline-none"
+                      className="flex-1 bg-surface border border-[var(--primary)] rounded-[var(--radius-control)] text-[12px] font-medium text-[var(--text-main)] py-1 px-2.5 focus:outline-none"
                     />
                     <button
                       type="button"

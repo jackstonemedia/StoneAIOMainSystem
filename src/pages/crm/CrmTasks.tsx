@@ -9,7 +9,7 @@ import { SlideOverPanel } from '../../components/ui/SlideOverPanel';
 import { ConfirmDelete } from '../../components/ui/ConfirmDelete';
 import { useToast } from '../../components/ui/Toast';
 import {
-  PageFrame, Button, SearchInput, DataTable, Tag, EmptyState, SkeletonRows,
+  PageFrame, Button, SearchInput, DataTable, Tag, EmptyState, ErrorState, SkeletonRows,
   Field, TextField, TextAreaField, SelectField,
   type MenuGroup, type TableColumn,
 } from '../../components/shared';
@@ -169,9 +169,13 @@ export default function CrmTasks() {
   }, []);
 
   // ── Queries ───────────────────────────────────────────────────────────────
-  const { data: rawTasks = [], isLoading } = useQuery<Task[]>({
+  const { data: rawTasks = [], isLoading, isError: tasksError, error: tasksErrorObj, refetch: refetchTasks } = useQuery<Task[]>({
     queryKey: ['tasks'],
-    queryFn: () => apiFetch('/api/crm/tasks').then(r => (r.ok ? r.json() : [])),
+    queryFn: async () => {
+      const r = await apiFetch('/api/crm/tasks');
+      if (!r.ok) throw new Error('Request failed');
+      return r.json();
+    },
   });
 
   const { data: contacts = [] } = useQuery<any[]>({
@@ -192,8 +196,11 @@ export default function CrmTasks() {
     queryKey: ['settings', 'team'],
     queryFn: () => apiFetch('/api/settings/team').then(r => (r.ok ? r.json() : [])),
   });
+  // Never surface a raw user id in the UI/export (enterprise honesty:
+  // unknown member reads as a person, not a database key).
   const memberName = (userId?: string | null) =>
-    members.find((m: any) => m.userId === userId)?.displayName || userId || 'Unassigned';
+    members.find((m: any) => m.userId === userId)?.displayName ||
+    (userId && userId === currentUserId ? 'You' : userId ? 'Team member' : 'Unassigned');
 
   // Deals for the deal picker (Task.dealId existed; the form never offered it).
   const { data: deals = [] } = useQuery<any[]>({
@@ -763,7 +770,7 @@ export default function CrmTasks() {
                   : 'bg-transparent border-[var(--border)] text-transparent hover:bg-transparent hover:border-[var(--text-muted)]'
               }`}
             />
-            <Tag tone={isDone ? 'success' : 'neutral'}>{isDone ? 'Completed' : 'Pending'}</Tag>
+            <Tag tone={isDone ? 'success' : 'muted'}>{isDone ? 'Completed' : 'Pending'}</Tag>
           </span>
         );
       },
@@ -859,7 +866,7 @@ export default function CrmTasks() {
       key: 'priority',
       label: 'Priority',
       render: (t) => (
-        <Tag tone={t.priority === 'high' ? 'danger' : t.priority === 'low' ? 'neutral' : 'warning'}>
+        <Tag tone={t.priority === 'high' ? 'danger' : t.priority === 'low' ? 'muted' : 'warning'}>
           {(t.priority || 'medium').replace(/^./, c => c.toUpperCase())}
         </Tag>
       ),
@@ -974,6 +981,12 @@ export default function CrmTasks() {
     >
       {isLoading ? (
         <SkeletonRows />
+      ) : tasksError ? (
+        <ErrorState
+          title="Couldn't load tasks"
+          description={tasksErrorObj instanceof Error ? tasksErrorObj.message : 'Request failed. Your tasks are unchanged.'}
+          onRetry={() => refetchTasks()}
+        />
       ) : processedTasks.length === 0 ? (
         searchQuery ? (
           <EmptyState
@@ -1015,6 +1028,10 @@ export default function CrmTasks() {
           onToggleAll={toggleSelectAll}
           selectAllState={selectAllState}
           onRowClick={openEdit}
+          rowContextMenu={(t) => [
+            { id: 'edit', label: 'Edit task', hint: 'Enter', onSelect: () => openEdit(t) },
+            { id: 'delete', label: 'Delete task', danger: true, onSelect: () => setDeleteTarget({ id: t.id, title: t.title }) },
+          ]}
           footer={
             <div ref={sentinelRef} className="py-3 flex items-center justify-center text-caption text-[var(--text-muted)]">
               <span className="tabular-nums">
