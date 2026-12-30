@@ -307,6 +307,7 @@ export class AssistantOrchestrator {
             affectedRecordsCount: tool.affectedRecordsCount ? tool.affectedRecordsCount(fc.args) : 1,
             bulkThreshold: wsSettings.bulkThreshold || 25,
             requiresExplicitApproval: tool.requiresExplicitApproval,
+            isInternalCreate: tool.isInternalCreate,
             hasUntrustedContent: turnHasUntrustedContent,
             isPaused: !wsSettings.enabled,
           });
@@ -331,10 +332,12 @@ export class AssistantOrchestrator {
                 toolCallId: toolCallRecord.id,
                 toolName: fc.name,
                 args: fc.args,
+                risk: tool.risk,
               });
             }
 
-            // 2. Execute tool
+            // 2. Execute tool (timed for the work log)
+            const toolStartedAt = Date.now();
             const execResult = await toolRegistry.execute(fc.name, fc.args, {
               workspaceId,
               userId,
@@ -357,6 +360,8 @@ export class AssistantOrchestrator {
                 toolName: fc.name,
                 result: execResult.result,
                 error: execResult.error,
+                durationMs: Date.now() - toolStartedAt,
+                risk: tool.risk,
               });
             }
 

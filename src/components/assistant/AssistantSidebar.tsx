@@ -1,12 +1,11 @@
 import React, { useState, useRef, useEffect, KeyboardEvent } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
-  Search, Pin, Trash2, Edit3, MoreHorizontal,
-  Settings, Loader2, Folder,
-  Brain, CalendarClock, ShieldCheck, ChevronDown, Check,
-  Layers
+  Search, Pin, Trash2, Edit3, MoreHorizontal, Settings, Loader2, Folder,
+  Brain, CalendarClock, ShieldCheck, ChevronDown, Check, Layers,
+  Bot, Archive, SquarePen,
 } from 'lucide-react';
-import type { AssistantConversation } from '../../lib/api/assistant';
+import { assistantApi, type AssistantConversation, type AssistantProject } from '../../lib/api/assistant';
 
 export type AccessMode = 'read_only' | 'draft' | 'full';
 
@@ -24,13 +23,16 @@ interface AssistantSidebarProps {
   setSearchQuery: (q: string) => void;
   onLoadMore?: () => void;
   hasMore?: boolean;
+  /** Opens the agents library view in the page canvas. */
+  onOpenLibrary?: () => void;
+  libraryActive?: boolean;
 }
 
 export function AssistantSidebar({
   conversations,
   activeConversationId,
   streamingConversationId,
-
+  onNewChat,
   onRenameChat,
   onTogglePin,
   onDeleteChat,
@@ -40,6 +42,8 @@ export function AssistantSidebar({
   hasMore,
   mode,
   onModeChange,
+  onOpenLibrary,
+  libraryActive = false,
 }: AssistantSidebarProps) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -49,7 +53,11 @@ export function AssistantSidebar({
   const [deleteDialogId, setDeleteDialogId] = useState<string | null>(null);
   const [modeDropdownOpen, setModeDropdownOpen] = useState(false);
   const [showAllOlder, setShowAllOlder] = useState(false);
+  const [archivedOpen, setArchivedOpen] = useState(false);
+  const [archivedProjects, setArchivedProjects] = useState<AssistantProject[]>([]);
   const modeDropdownRef = useRef<HTMLDivElement>(null);
+  const editInputRef = useRef<HTMLInputElement>(null);
+  const deleteCancelBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -61,17 +69,10 @@ export function AssistantSidebar({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const editInputRef = useRef<HTMLInputElement>(null);
-  const deleteCancelBtnRef = useRef<HTMLButtonElement>(null);
-
-  // Focus delete dialog cancel button when modal opens
   useEffect(() => {
-    if (deleteDialogId && deleteCancelBtnRef.current) {
-      deleteCancelBtnRef.current.focus();
-    }
+    if (deleteDialogId && deleteCancelBtnRef.current) deleteCancelBtnRef.current.focus();
   }, [deleteDialogId]);
 
-  // Focus inline edit input
   useEffect(() => {
     if (editingId && editInputRef.current) {
       editInputRef.current.focus();
@@ -79,375 +80,279 @@ export function AssistantSidebar({
     }
   }, [editingId]);
 
-  // Start inline rename
+  // Archived = archived agents/projects (the real archivedAt entity;
+  // conversations have no archive state in the API).
+  const loadArchived = () => {
+    assistantApi.listProjects({ filter: 'archived' })
+      .then((p) => setArchivedProjects(p.filter((x) => !!x.archivedAt)))
+      .catch(() => setArchivedProjects([]));
+  };
+  useEffect(loadArchived, []);
+
+  const restoreProject = async (project: AssistantProject) => {
+    try {
+      await assistantApi.updateProject(project.id, { archived: false });
+      loadArchived();
+    } catch { /* row stays; user can retry */ }
+  };
+
   const handleStartRename = (convo: AssistantConversation) => {
     setEditingId(convo.id);
     setEditTitle(convo.title);
     setMenuOpenId(null);
   };
 
-  // Submit rename
   const handleSaveRename = async () => {
     if (!editingId) return;
     const finalTitle = editTitle.trim();
-    if (finalTitle && finalTitle.length <= 120) {
-      await onRenameChat(editingId, finalTitle);
-    }
+    if (finalTitle && finalTitle.length <= 120) await onRenameChat(editingId, finalTitle);
     setEditingId(null);
   };
 
   const handleEditKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      handleSaveRename();
-    } else if (e.key === 'Escape') {
-      setEditingId(null);
-    }
+    if (e.key === 'Enter') { e.preventDefault(); handleSaveRename(); }
+    else if (e.key === 'Escape') setEditingId(null);
   };
 
-  // Group conversations
   const pinnedList = conversations.filter((c) => !!c.pinnedAt);
   const unpinnedList = conversations.filter((c) => !c.pinnedAt);
-
   const now = new Date();
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const sevenDaysStart = todayStart - 7 * 86400000;
-
-  // Split unpinned into Today and Previous 7 days only (Older is revealed via View All)
-  const groups: Record<string, AssistantConversation[]> = {
-    Today: [],
-    'Previous 7 days': [],
-  };
+  const groups: Record<string, AssistantConversation[]> = { Today: [], 'Previous 7 days': [] };
   const olderList: AssistantConversation[] = [];
-
   for (const convo of unpinnedList) {
     const time = new Date(convo.updatedAt).getTime();
-    if (time >= todayStart) {
-      groups.Today.push(convo);
-    } else if (time >= sevenDaysStart) {
-      groups['Previous 7 days'].push(convo);
-    } else {
-      olderList.push(convo);
-    }
+    if (time >= todayStart) groups.Today.push(convo);
+    else if (time >= sevenDaysStart) groups['Previous 7 days'].push(convo);
+    else olderList.push(convo);
   }
 
+  const rowProps = (convo: AssistantConversation) => ({
+    convo,
+    isActive: convo.id === activeConversationId && !libraryActive,
+    isStreaming: convo.id === streamingConversationId,
+    isEditing: editingId === convo.id,
+    editTitle,
+    setEditTitle,
+    onEditSave: handleSaveRename,
+    onEditKeyDown: handleEditKeyDown,
+    editInputRef,
+    menuOpen: menuOpenId === convo.id,
+    setMenuOpen: (open: boolean) => setMenuOpenId(open ? convo.id : null),
+    onStartRename: () => handleStartRename(convo),
+    onTogglePin: () => onTogglePin(convo.id, !!convo.pinnedAt),
+    onOpenDelete: () => setDeleteDialogId(convo.id),
+    onClick: () => navigate(`/assistant/c/${convo.id}`),
+  });
+
+  const navItem = (
+    label: string,
+    icon: React.ReactNode,
+    onClick: () => void,
+    active = false,
+  ) => (
+    <button type="button" onClick={onClick} className="ma-nav-item" data-active={active}>
+      {icon}
+      <span className="truncate">{label}</span>
+    </button>
+  );
+
   return (
-    <aside className="w-[220px] md:w-[240px] h-full flex flex-col border-r border-[var(--sidebar-border)] bg-[var(--sidebar-bg)] shrink-0 select-none  overflow-hidden">
-      {/* Top Header: Search Chats at the very top */}
-      <div className="p-2.5 border-b border-border">
+    <aside className="ma-rail w-[240px] h-full flex flex-col shrink-0 select-none overflow-hidden">
+      {/* New chat + search */}
+      <div className="p-3 pb-2 space-y-2">
+        <button
+          type="button"
+          onClick={onNewChat}
+          className="ma-btn-primary w-full justify-center"
+          style={{ padding: '8px 16px' }}
+        >
+          <SquarePen className="w-4 h-4" /> New chat
+        </button>
         <div className="relative">
-          <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-text-main" />
+          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 ma-muted" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') setSearchQuery('');
-            }}
-            placeholder="Search chats..."
+            onKeyDown={(e) => { if (e.key === 'Escape') setSearchQuery(''); }}
+            placeholder="Search chats"
             aria-label="Search chats"
-            className="w-full pl-8 pr-2.5 py-1.5 rounded-[var(--radius-control)] text-caption bg-bg text-text-main placeholder:text-text-muted border border-border outline-none focus:border-border transition-colors"
+            className="ma-input w-full pl-8 pr-3 py-[7px]"
           />
         </div>
       </div>
 
-      {/* Nav List: Projects, Scheduled Tasks, Activity & Approvals (Exactly 3 items) */}
-      <div className="px-2 py-1.5 border-b border-border space-y-0.5 text-[11.5px]">
-        <button
-          type="button"
-          onClick={() => navigate('/assistant/projects')}
-          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[var(--radius-control)] transition-colors text-left ${
-            location.pathname.startsWith('/assistant/projects')
-              ? 'bg-surface text-text-main font-semibold'
-              : 'text-text-main hover:text-text-main hover:bg-surface'
-          }`}
-        >
-          <Folder className="w-3.5 h-3.5 opacity-80" />
-          <span>Projects</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate('/assistant/scheduled')}
-          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[var(--radius-control)] transition-colors text-left ${
-            location.pathname.startsWith('/assistant/scheduled')
-              ? 'bg-surface text-text-main font-semibold'
-              : 'text-text-main hover:text-text-main hover:bg-surface'
-          }`}
-        >
-          <CalendarClock className="w-3.5 h-3.5 opacity-80" />
-          <span>Scheduled Tasks</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate('/assistant/activity')}
-          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[var(--radius-control)] transition-colors text-left ${
-            location.pathname.startsWith('/assistant/activity')
-              ? 'bg-surface text-text-main font-semibold'
-              : 'text-text-main hover:text-text-main hover:bg-surface'
-          }`}
-        >
-          <ShieldCheck className="w-3.5 h-3.5 opacity-80" />
-          <span>Activity & Approvals</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate('/assistant/artifacts')}
-          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[var(--radius-control)] transition-colors text-left ${
-            location.pathname.startsWith('/assistant/artifacts')
-              ? 'bg-surface text-text-main font-semibold'
-              : 'text-text-main hover:text-text-main hover:bg-surface'
-          }`}
-        >
-          <Layers className="w-3.5 h-3.5 opacity-80" />
-          <span>Artifacts</span>
-        </button>
+      {/* Library + preserved destinations */}
+      <div className="px-2 pb-2 space-y-0.5">
+        {navItem('Agents library', <Bot className="w-4 h-4 shrink-0" />,
+          () => (onOpenLibrary ? onOpenLibrary() : navigate('/assistant')), libraryActive)}
+        {navItem('Projects', <Folder className="w-4 h-4 shrink-0" />,
+          () => navigate('/assistant/projects'), location.pathname.startsWith('/assistant/projects'))}
+        {navItem('Scheduled tasks', <CalendarClock className="w-4 h-4 shrink-0" />,
+          () => navigate('/assistant/scheduled'), location.pathname.startsWith('/assistant/scheduled'))}
+        {navItem('Activity & approvals', <ShieldCheck className="w-4 h-4 shrink-0" />,
+          () => navigate('/assistant/activity'), location.pathname.startsWith('/assistant/activity'))}
+        {navItem('Artifacts', <Layers className="w-4 h-4 shrink-0" />,
+          () => navigate('/assistant/artifacts'), location.pathname.startsWith('/assistant/artifacts'))}
       </div>
-      {/* Conversations Scroll Area */}
-      <div className="flex-1 overflow-y-auto px-2 py-2 space-y-2.5 custom-scrollbar text-xs">
-        {/* Pinned Section */}
+
+      {/* History */}
+      <div className="flex-1 overflow-y-auto ma-scroll px-2 py-1 space-y-3">
         {pinnedList.length > 0 && (
           <div>
-            <div className="px-2 pb-0.5 pt-1 font-medium text-caption uppercase tracking-wider text-text-muted/60 flex items-center gap-1.5">
-              <Pin className="w-2.5 h-2.5 text-text-main/70" />
-              <span>Pinned</span>
+            <div className="px-2.5 pb-1 text-[12px] ma-muted flex items-center gap-1.5">
+              <Pin className="w-3 h-3" /> Pinned
             </div>
             <div className="space-y-0.5">
-              {pinnedList.map((convo) => (
-                <ConversationRow
-                  key={convo.id}
-                  convo={convo}
-                  isActive={convo.id === activeConversationId}
-                  isStreaming={convo.id === streamingConversationId}
-                  isEditing={editingId === convo.id}
-                  editTitle={editTitle}
-                  setEditTitle={setEditTitle}
-                  onEditSave={handleSaveRename}
-                  onEditKeyDown={handleEditKeyDown}
-                  editInputRef={editInputRef}
-                  menuOpen={menuOpenId === convo.id}
-                  setMenuOpen={(open) => setMenuOpenId(open ? convo.id : null)}
-                  onStartRename={() => handleStartRename(convo)}
-                  onTogglePin={() => onTogglePin(convo.id, true)}
-                  onOpenDelete={() => setDeleteDialogId(convo.id)}
-                  onClick={() => navigate(`/assistant/c/${convo.id}`)}
-                />
-              ))}
+              {pinnedList.map((convo) => <ConversationRow key={convo.id} {...rowProps(convo)} />)}
             </div>
           </div>
         )}
-
-        {/* Recent Sections */}
-        {Object.entries(groups).map(([groupTitle, list]) => {
-          if (list.length === 0) return null;
-          return (
-            <div key={groupTitle}>
-              <div className="px-2 pb-0.5 pt-1 font-medium text-caption uppercase tracking-wider text-text-muted/60">
-                {groupTitle}
-              </div>
-              <div className="space-y-0.5">
-                {list.map((convo) => (
-                  <ConversationRow
-                    key={convo.id}
-                    convo={convo}
-                    isActive={convo.id === activeConversationId}
-                    isStreaming={convo.id === streamingConversationId}
-                    isEditing={editingId === convo.id}
-                    editTitle={editTitle}
-                    setEditTitle={setEditTitle}
-                    onEditSave={handleSaveRename}
-                    onEditKeyDown={handleEditKeyDown}
-                    editInputRef={editInputRef}
-                    menuOpen={menuOpenId === convo.id}
-                    setMenuOpen={(open) => setMenuOpenId(open ? convo.id : null)}
-                    onStartRename={() => handleStartRename(convo)}
-                    onTogglePin={() => onTogglePin(convo.id, false)}
-                    onOpenDelete={() => setDeleteDialogId(convo.id)}
-                    onClick={() => navigate(`/assistant/c/${convo.id}`)}
-                  />
-                ))}
-              </div>
+        {Object.entries(groups).map(([groupTitle, list]) => list.length === 0 ? null : (
+          <div key={groupTitle}>
+            <div className="px-2.5 pb-1 text-[12px] ma-muted">{groupTitle}</div>
+            <div className="space-y-0.5">
+              {list.map((convo) => <ConversationRow key={convo.id} {...rowProps(convo)} />)}
             </div>
-          );
-        })}
-
-        {/* Older Chats - View All Expander */}
+          </div>
+        ))}
         {olderList.length > 0 && (
-          <div className="pt-1.5 pb-2 px-1">
+          <div>
             {showAllOlder ? (
-              <div className="space-y-0.5">
-                <div className="px-2 pb-0.5 pt-1 font-medium text-caption uppercase tracking-wider text-text-muted/60">
-                  Older
+              <>
+                <div className="px-2.5 pb-1 text-[12px] ma-muted">Older</div>
+                <div className="space-y-0.5">
+                  {olderList.map((convo) => <ConversationRow key={convo.id} {...rowProps(convo)} />)}
                 </div>
-                {olderList.map((convo) => (
-                  <ConversationRow
-                    key={convo.id}
-                    convo={convo}
-                    isActive={convo.id === activeConversationId}
-                    isStreaming={convo.id === streamingConversationId}
-                    isEditing={editingId === convo.id}
-                    editTitle={editTitle}
-                    setEditTitle={setEditTitle}
-                    onEditSave={handleSaveRename}
-                    onEditKeyDown={handleEditKeyDown}
-                    editInputRef={editInputRef}
-                    menuOpen={menuOpenId === convo.id}
-                    setMenuOpen={(open) => setMenuOpenId(open ? convo.id : null)}
-                    onStartRename={() => handleStartRename(convo)}
-                    onTogglePin={() => onTogglePin(convo.id, false)}
-                    onOpenDelete={() => setDeleteDialogId(convo.id)}
-                    onClick={() => navigate(`/assistant/c/${convo.id}`)}
-                  />
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setShowAllOlder(false)}
-                  className="w-full text-center py-1 text-caption text-text-main hover:text-text-main transition-colors cursor-pointer"
-                >
+                <button type="button" onClick={() => setShowAllOlder(false)}
+                  className="w-full text-center py-1.5 text-[12px] ma-muted hover:ma-text cursor-pointer">
                   Show fewer
                 </button>
-              </div>
+              </>
             ) : (
-              <button
-                type="button"
-                onClick={() => setShowAllOlder(true)}
-                className="w-full flex items-center justify-between py-1.5 px-2.5 rounded-[var(--radius-control)] bg-surface hover:bg-surface text-caption text-text-main hover:text-text-main transition-colors cursor-pointer border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)]"
-              >
+              <button type="button" onClick={() => setShowAllOlder(true)}
+                className="ma-nav-item justify-between">
                 <span>View all ({olderList.length} older)</span>
-                <ChevronDown className="w-3 h-3 text-text-main" />
+                <ChevronDown className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
         )}
-
-        {hasMore && (
-          <div className="pt-2 text-center">
-            <button
-              type="button"
-              onClick={onLoadMore}
-              className="text-xs text-text-main hover:underline px-2 py-1 font-medium"
-            >
-              Load more
-            </button>
-          </div>
+        {conversations.length === 0 && (
+          <p className="px-2.5 py-2 text-[12px] ma-muted leading-relaxed">
+            {searchQuery ? 'No chats match that search.' : 'No chats yet. Start one above.'}
+          </p>
         )}
+        {hasMore && (
+          <button type="button" onClick={onLoadMore} className="ma-nav-item justify-center">
+            Load more
+          </button>
+        )}
+
+        {/* Archived agents/projects */}
+        <div>
+          <button
+            type="button"
+            className="ma-nav-item justify-between"
+            aria-expanded={archivedOpen}
+            onClick={() => { setArchivedOpen(!archivedOpen); if (!archivedOpen) loadArchived(); }}
+          >
+            <span className="flex items-center gap-2.5">
+              <Archive className="w-4 h-4" /> Archived
+              {archivedProjects.length > 0 && <span className="ma-muted text-[12px]">{archivedProjects.length}</span>}
+            </span>
+            <ChevronDown className="w-3.5 h-3.5" style={{ transform: archivedOpen ? 'rotate(180deg)' : undefined }} />
+          </button>
+          {archivedOpen && (
+            <div className="space-y-0.5 mt-0.5">
+              {archivedProjects.length === 0 ? (
+                <p className="px-2.5 py-1.5 text-[12px] ma-muted">Nothing archived.</p>
+              ) : archivedProjects.map((project) => (
+                <div key={project.id} className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg group">
+                  <span className="flex-1 truncate text-[13px] ma-secondary">{project.name}</span>
+                  <button
+                    type="button"
+                    className="text-[12px] ma-muted opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+                    onClick={() => restoreProject(project)}
+                  >
+                    Restore
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Bottom Hub Navigation: Mode Selector, Memory, Settings */}
-      <div className="p-1.5 border-t border-border space-y-0.5">
-        {/* Access Mode Selector Click-in */}
+      {/* Bottom: access mode, memory, settings */}
+      <div className="p-2 space-y-0.5" style={{ borderTop: '1px solid var(--ma-border)' }}>
         {mode && onModeChange && (
           <div ref={modeDropdownRef} className="relative">
             <button
               type="button"
               onClick={() => setModeDropdownOpen(!modeDropdownOpen)}
-              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[var(--radius-control)] text-caption font-medium text-text-main hover:text-text-main hover:bg-surface transition-colors"
+              className="ma-nav-item justify-between"
+              aria-haspopup="menu"
+              aria-expanded={modeDropdownOpen}
             >
-              <div className="flex items-center gap-2 min-w-0">
-                <span
-                  className={`w-2 h-2 rounded-full shrink-0 ${
-                    mode === 'full'
-                      ? 'bg-[var(--ds-button-bg)]'
-                      : mode === 'draft'
-                      ? 'bg-[var(--accent-blue)]'
-                      : 'bg-[var(--ds-button-bg)]'
-                  }`}
-                />
-                <span className="truncate capitalize">{mode === 'full' ? 'Full Autonomy' : mode === 'draft' ? 'Draft Mode' : 'Read-Only'}</span>
-              </div>
-              <ChevronDown className={`w-3 h-3 text-text-main transition-transform ${modeDropdownOpen ? 'rotate-180' : ''}`} />
+              <span className="flex items-center gap-2.5 min-w-0">
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                <span className="truncate">
+                  {mode === 'full' ? 'Full autonomy' : mode === 'draft' ? 'Draft mode' : 'Read-only'}
+                </span>
+              </span>
+              <ChevronDown className="w-3.5 h-3.5" style={{ transform: modeDropdownOpen ? 'rotate(180deg)' : undefined }} />
             </button>
-
             {modeDropdownOpen && (
-              <div className="absolute bottom-full left-0 right-0 mb-1 rounded-[var(--radius-panel)] bg-surface border border-border  p-1 z-50 text-caption animate-in fade-in zoom-in-95">
-                {(['read_only', 'draft', 'full'] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => {
-                      onModeChange(m);
-                      setModeDropdownOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-[var(--radius-control)] text-left transition-colors ${
-                      mode === m ? 'bg-surface text-text-main font-semibold' : 'text-text-main hover:text-text-main hover:bg-surface'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`w-2 h-2 rounded-full ${
-                          m === 'full' ? 'bg-[var(--ds-button-bg)]' : m === 'draft' ? 'bg-[var(--accent-blue)]' : 'bg-[var(--ds-button-bg)]'
-                        }`}
-                      />
-                      <span>{m === 'full' ? 'Full Autonomy' : m === 'draft' ? 'Draft' : 'Read-Only'}</span>
-                    </div>
-                    {mode === m && <Check className="w-3 h-3 text-text-main" />}
+              <div className="ma-menu absolute bottom-full left-0 right-0 mb-1.5" role="menu" aria-label="Access mode">
+                {([
+                  { id: 'read_only', label: 'Read-only', desc: 'Looks things up, never changes records' },
+                  { id: 'draft', label: 'Draft', desc: 'Asks before sending or changing' },
+                  { id: 'full', label: 'Full autonomy', desc: 'Acts directly — approval gates still apply' },
+                ] as const).map((m) => (
+                  <button key={m.id} type="button" className="ma-menu-item"
+                    onClick={() => { onModeChange(m.id); setModeDropdownOpen(false); }}>
+                    <span className="flex-1">
+                      <span className="ma-item-title block">{m.label}</span>
+                      <span className="ma-item-desc block">{m.desc}</span>
+                    </span>
+                    {mode === m.id && <Check className="w-4 h-4 mt-0.5" />}
                   </button>
                 ))}
               </div>
             )}
           </div>
         )}
-
-        {/* Memory Item */}
-        <button
-          type="button"
-          onClick={() => navigate('/assistant/memory')}
-          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[var(--radius-control)] text-caption font-medium transition-colors ${
-            location.pathname.startsWith('/assistant/memory')
-              ? 'bg-surface text-text-main font-semibold'
-              : 'text-text-main hover:text-text-main hover:bg-surface'
-          }`}
-        >
-          <Brain className="w-3.5 h-3.5 opacity-80" />
-          <span>Memory</span>
-        </button>
-
-        {/* Settings Item */}
-        <button
-          type="button"
-          onClick={() => navigate('/assistant/settings')}
-          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[var(--radius-control)] text-caption font-medium transition-colors ${
-            location.pathname.startsWith('/assistant/settings')
-              ? 'bg-surface text-text-main font-semibold'
-              : 'text-text-main hover:text-text-main hover:bg-surface'
-          }`}
-        >
-          <Settings className="w-3.5 h-3.5 opacity-80" />
-          <span>Settings</span>
-        </button>
+        {navItem('Memory', <Brain className="w-4 h-4 shrink-0" />,
+          () => navigate('/assistant/memory'), location.pathname.startsWith('/assistant/memory'))}
+        {navItem('Settings', <Settings className="w-4 h-4 shrink-0" />,
+          () => navigate('/assistant/settings'), location.pathname.startsWith('/assistant/settings'))}
       </div>
 
-      {/* Delete Confirmation Dialog (Spec Section 1.2) */}
+      {/* Delete confirmation — destructive actions always confirm */}
       {deleteDialogId && (
-        <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4 animate-in fade-in">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="delete-dialog-title"
-            className="w-full max-w-sm rounded-[var(--radius-panel)] bg-surface border border-border p-5  space-y-4"
-          >
-            <h3 id="delete-dialog-title" className="text-body-lg font-semibold text-text-main">
-              Delete this chat?
-            </h3>
-            <p className="text-xs text-text-main leading-relaxed">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,.6)' }}>
+          <div role="dialog" aria-modal="true" aria-labelledby="delete-dialog-title"
+            className="ma-panel ma-modal w-full max-w-sm p-5" style={{ borderRadius: 16, background: 'var(--ma-raised)' }}>
+            <h3 id="delete-dialog-title" className="text-[15px] font-semibold ma-text mb-2">Delete this chat?</h3>
+            <p className="text-[13px] ma-secondary leading-relaxed mb-5">
               This permanently deletes the conversation and all its messages. This can’t be undone.
             </p>
-            <div className="flex items-center justify-end gap-2.5 pt-2">
-              <button
-                ref={deleteCancelBtnRef}
-                type="button"
-                onClick={() => setDeleteDialogId(null)}
-                className="px-3.5 py-1.5 rounded-[var(--radius-control)] text-xs font-medium border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-text-main hover:text-text-main hover:bg-surface transition-colors"
-              >
+            <div className="flex items-center justify-end gap-2">
+              <button ref={deleteCancelBtnRef} type="button" className="ma-btn-ghost"
+                onClick={() => setDeleteDialogId(null)}>
                 Cancel
               </button>
               <button
                 type="button"
+                className="ma-btn-primary"
                 onClick={async () => {
                   const idToDelete = deleteDialogId;
                   setDeleteDialogId(null);
                   await onDeleteChat(idToDelete);
                 }}
-                className="px-3.5 py-1.5 rounded-[var(--radius-control)] text-xs font-medium bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-bg)] transition-colors "
               >
                 Delete
               </button>
@@ -478,29 +383,15 @@ interface ConversationRowProps {
 }
 
 function ConversationRow({
-  convo,
-  isActive,
-  isStreaming,
-  isEditing,
-  editTitle,
-  setEditTitle,
-  onEditSave,
-  onEditKeyDown,
-  editInputRef,
-  menuOpen,
-  setMenuOpen,
-  onStartRename,
-  onTogglePin,
-  onOpenDelete,
-  onClick,
+  convo, isActive, isStreaming, isEditing, editTitle, setEditTitle,
+  onEditSave, onEditKeyDown, editInputRef, menuOpen, setMenuOpen,
+  onStartRename, onTogglePin, onOpenDelete, onClick,
 }: ConversationRowProps) {
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
     }
     if (menuOpen) {
       document.addEventListener('mousedown', handleClickOutside);
@@ -510,7 +401,7 @@ function ConversationRow({
 
   if (isEditing) {
     return (
-      <div className="px-2 py-1">
+      <div className="px-1 py-0.5">
         <input
           ref={editInputRef}
           type="text"
@@ -519,7 +410,9 @@ function ConversationRow({
           onChange={(e) => setEditTitle(e.target.value)}
           onBlur={onEditSave}
           onKeyDown={onEditKeyDown}
-          className="w-full px-2 py-1 text-xs rounded bg-bg border border-transparent text-text-main outline-none"
+          aria-label="Rename chat"
+          className="ma-input w-full px-2.5 py-1.5"
+          style={{ borderRadius: 8 }}
         />
       </div>
     );
@@ -527,69 +420,45 @@ function ConversationRow({
 
   return (
     <div
-      className={`group relative flex items-center justify-between px-2 py-1.5 rounded-[var(--radius-control)] cursor-pointer transition-colors ${
-        isActive
-          ? 'bg-surface text-text-main font-medium border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] '
-          : 'text-text-main hover:text-text-main hover:bg-surface border border-transparent'
-      }`}
+      className="group relative flex items-center justify-between px-2.5 py-[7px] rounded-lg cursor-pointer"
+      data-active={isActive}
+      style={isActive ? { background: 'var(--ma-selected)' } : undefined}
       onClick={onClick}
+      onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.background = 'var(--ma-hover)'; }}
+      onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.background = ''; }}
     >
-      <div className="flex items-center gap-1.5 truncate pr-2">
-        {isStreaming ? (
-          <Loader2 className="w-3 h-3 animate-spin text-text-main shrink-0" />
-        ) : convo.pinnedAt ? (
-          <Pin className="w-2.5 h-2.5 text-text-muted/60 shrink-0 rotate-45" />
-        ) : null}
-        <span className="truncate text-[11.5px] leading-tight">{convo.title}</span>
+      <div className="flex items-center gap-1.5 truncate pr-2 min-w-0">
+        {isStreaming
+          ? <Loader2 className="w-3.5 h-3.5 animate-spin ma-muted shrink-0" />
+          : convo.pinnedAt
+            ? <Pin className="w-3 h-3 ma-muted shrink-0" style={{ transform: 'rotate(45deg)' }} />
+            : null}
+        <span className={`truncate text-[13px] leading-tight ${isActive ? 'ma-text' : 'ma-secondary'}`}>
+          {convo.title}
+        </span>
       </div>
-
-      <div
-        ref={menuRef}
-        className="relative shrink-0"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div ref={menuRef} className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
         <button
           type="button"
           aria-label="Conversation options"
           onClick={() => setMenuOpen(!menuOpen)}
-          className={`w-5 h-5 rounded flex items-center justify-center text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors ${
-            menuOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
-          }`}
+          className="ma-icon-btn"
+          style={{ width: 22, height: 22, opacity: menuOpen ? 1 : undefined }}
         >
-          <MoreHorizontal className="w-3 h-3" />
+          <MoreHorizontal className="w-3.5 h-3.5" />
         </button>
-
         {menuOpen && (
-          <div className="absolute right-0 top-full mt-1 w-36 rounded-[var(--radius-panel)] bg-surface border border-border  p-1 z-50 animate-in fade-in zoom-in-95 text-xs">
-            <button
-              type="button"
-              onClick={onStartRename}
-              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[var(--radius-control)] hover:bg-surface text-left text-text-main hover:text-text-main"
-            >
-              <Edit3 className="w-3.5 h-3.5 opacity-70" />
-              <span>Rename</span>
+          <div className="ma-menu absolute right-0 top-full mt-1 w-[168px]" role="menu">
+            <button type="button" className="ma-menu-item" style={{ alignItems: 'center' }} onClick={onStartRename}>
+              <Edit3 className="w-3.5 h-3.5" /> Rename
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMenuOpen(false);
-                onTogglePin();
-              }}
-              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[var(--radius-control)] hover:bg-surface text-left text-text-main hover:text-text-main"
-            >
-              <Pin className="w-3.5 h-3.5 opacity-70" />
-              <span>{convo.pinnedAt ? 'Unpin' : 'Pin'}</span>
+            <button type="button" className="ma-menu-item" style={{ alignItems: 'center' }}
+              onClick={() => { setMenuOpen(false); onTogglePin(); }}>
+              <Pin className="w-3.5 h-3.5" /> {convo.pinnedAt ? 'Unpin' : 'Pin'}
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMenuOpen(false);
-                onOpenDelete();
-              }}
-              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[var(--radius-control)] hover:bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] text-left"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Delete</span>
+            <button type="button" className="ma-menu-item" style={{ alignItems: 'center' }}
+              onClick={() => { setMenuOpen(false); onOpenDelete(); }}>
+              <Trash2 className="w-3.5 h-3.5" /> Delete
             </button>
           </div>
         )}

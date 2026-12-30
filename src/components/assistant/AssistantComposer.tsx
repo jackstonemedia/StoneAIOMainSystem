@@ -1,11 +1,12 @@
 import React, { useState, useRef, useEffect, KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Square, ChevronDown, Plus,
-  Mic, X, FileText, Image as ImageIcon,
-  CornerDownLeft, Check, Folder
+  Square, ChevronDown, Plus, Mic, X, FileText, Image as ImageIcon,
+  Check, Folder, ArrowUp, Paperclip, Sparkles, AtSign, Ghost, Bot,
+  Users, Briefcase, Building2, Inbox,
 } from 'lucide-react';
 import { assistantApi, type AssistantProject } from '../../lib/api/assistant';
+import { STONE_AGENT_PRESETS } from './AgentLibrary';
 
 export type AccessMode = 'read_only' | 'draft' | 'full';
 export type ThinkingMode = 'auto' | 'deep' | 'standard';
@@ -16,6 +17,28 @@ const ROTATING_CAPABILITIES = [
   'Audit active pipeline deals and revenue...',
   'Find new leads needing outreach...',
   'Review pending task approvals and automations...',
+];
+
+/** Stone skills — typing "/" opens these; picking one prefills the prompt. */
+export const COMPOSER_SKILLS = [
+  { id: 'follow-up', name: 'Draft follow-ups', desc: 'Personal drafts for quiet leads — you approve every send', prompt: 'Draft personalized follow-ups for my quietest open leads. Show me each draft before anything is sent.' },
+  { id: 'pipeline', name: 'Audit pipeline', desc: 'Stale deals, revenue at risk, next three moves', prompt: 'Audit my active pipeline: stale deals, revenue at risk, and the three moves that matter most this week.' },
+  { id: 'leads', name: 'Find leads', desc: 'New prospects that match your best customers', prompt: 'Find new leads that match my best current customers and summarize why each one fits.' },
+  { id: 'brief', name: 'Daily brief', desc: 'New leads, replies waiting, tasks due, overdue', prompt: 'Give me today’s brief: new leads, replies waiting, tasks due, and anything overdue.' },
+  { id: 'approvals', name: 'Review approvals', desc: 'Flag risky pending approvals before you decide', prompt: 'Review my pending approvals and flag anything I should look at closely before deciding.' },
+  { id: 'summarize', name: 'Summarize activity', desc: 'What changed across the business recently', prompt: 'Summarize recent activity across contacts, deals, and inbox — what changed and what needs me?' },
+];
+
+const MODEL_TIERS: Array<{ id: ThinkingMode; label: string; desc: string; think: 'auto' | 'extended' }> = [
+  { id: 'standard', label: 'Fast', desc: 'Quick, direct answers for everyday asks', think: 'auto' },
+  { id: 'auto', label: 'Auto', desc: 'Balanced speed and depth, chosen per request', think: 'auto' },
+  { id: 'deep', label: 'Deep', desc: 'Extended reasoning for audits and hard calls', think: 'extended' },
+];
+
+const MODE_OPTIONS: Array<{ id: AccessMode; label: string; desc: string }> = [
+  { id: 'read_only', label: 'Read-only', desc: 'Looks things up, never changes records' },
+  { id: 'draft', label: 'Draft', desc: 'Prepares work, asks before sending or changing' },
+  { id: 'full', label: 'Full autonomy', desc: 'Acts directly — approval gates still apply' },
 ];
 
 export interface ComposerAttachment {
@@ -42,7 +65,11 @@ interface AssistantComposerProps {
   selectedProjectId?: string | null;
   onSelectProject?: (projectId: string | null) => void;
   placeholder?: string;
+  isTemporary?: boolean;
+  onToggleTemporary?: () => void;
 }
+
+type MenuKind = 'add' | 'model' | 'mode' | null;
 
 export function AssistantComposer({
   input,
@@ -60,30 +87,65 @@ export function AssistantComposer({
   selectedProjectId = null,
   onSelectProject,
   placeholder,
+  isTemporary = false,
+  onToggleTemporary,
 }: AssistantComposerProps) {
   const navigate = useNavigate();
-
-  // Attachments and recording
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [isRecording, setIsRecording] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-
-  // Thinking Mode selection (Auto / Deep Thinking / Standard)
   const [thinkingMode, setThinkingMode] = useState<ThinkingMode>(() =>
     thinking === 'extended' ? 'deep' : 'auto'
   );
-  const [modeMenuOpen, setModeMenuOpen] = useState(false);
-  const modeMenuRef = useRef<HTMLDivElement>(null);
-
-  // Projects list and dropdown
+  const [menu, setMenu] = useState<MenuKind>(null);
+  const [addView, setAddView] = useState<'root' | 'projects'>('root');
   const [projects, setProjects] = useState<AssistantProject[]>([]);
   const [currentProjectId, setCurrentProjectId] = useState<string | null>(selectedProjectId);
-  const [projectMenuOpen, setProjectMenuOpen] = useState(false);
-  const projectMenuRef = useRef<HTMLDivElement>(null);
-
-  // Rotating placeholder capabilities
   const [capabilityIndex, setCapabilityIndex] = useState(0);
   const [fadeState, setFadeState] = useState<'visible' | 'fading'>('visible');
+  const [highlight, setHighlight] = useState(0);
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const recognitionRef = useRef<any>(null);
+
+  const charCount = input.length;
+  const isNearLimit = charCount >= maxChars - 1000;
+  const isOverLimit = charCount > maxChars;
+  const hasSendContent = (input.trim().length > 0 || attachments.length > 0) && !isOverLimit && !disabled;
+  const selectedProject = projects.find((p) => p.id === currentProjectId);
+
+  // "/" skills and "@" mention triggers at the end of the input.
+  const slashMatch = input.match(/(^|\s)\/([a-z-]*)$/i);
+  const mentionMatch = input.match(/(^|\s)@([\w-]*)$/);
+  const slashQuery = slashMatch ? slashMatch[2].toLowerCase() : null;
+  const mentionQuery = mentionMatch ? mentionMatch[2].toLowerCase() : null;
+  const skillResults = slashQuery !== null
+    ? COMPOSER_SKILLS.filter((s) => s.name.toLowerCase().includes(slashQuery) || s.id.includes(slashQuery))
+    : [];
+  const mentionAgents = mentionQuery !== null
+    ? STONE_AGENT_PRESETS.filter((a) => a.name.toLowerCase().includes(mentionQuery))
+    : [];
+  const mentionProjects = mentionQuery !== null
+    ? projects.filter((p) => !p.archivedAt && p.name.toLowerCase().includes(mentionQuery))
+    : [];
+  const mentionRecords = mentionQuery !== null
+    ? [
+        { id: 'contacts', name: 'Contacts', icon: <Users className="w-4 h-4" /> },
+        { id: 'deals', name: 'Deals', icon: <Briefcase className="w-4 h-4" /> },
+        { id: 'companies', name: 'Companies', icon: <Building2 className="w-4 h-4" /> },
+        { id: 'inbox', name: 'Inbox', icon: <Inbox className="w-4 h-4" /> },
+      ].filter((r) => r.name.toLowerCase().includes(mentionQuery))
+    : [];
+  const inlineMenuOpen = (slashQuery !== null && skillResults.length > 0)
+    || (mentionQuery !== null && (mentionAgents.length + mentionProjects.length + mentionRecords.length) > 0);
+  const inlineCount = slashQuery !== null
+    ? skillResults.length
+    : mentionAgents.length + mentionProjects.length + mentionRecords.length;
+
+  useEffect(() => { setHighlight(0); }, [slashQuery, mentionQuery]);
 
   useEffect(() => {
     if (input.length > 0) return;
@@ -97,51 +159,27 @@ export function AssistantComposer({
     return () => clearInterval(interval);
   }, [input]);
 
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const recognitionRef = useRef<any>(null);
-
-  const charCount = input.length;
-  const isNearLimit = charCount >= maxChars - 1000;
-  const isOverLimit = charCount > maxChars;
-
-  // Load projects list
   useEffect(() => {
     assistantApi.listProjects().then(setProjects).catch(() => {});
   }, []);
 
-  // Sync external selectedProjectId if provided
   useEffect(() => {
-    if (selectedProjectId !== undefined) {
-      setCurrentProjectId(selectedProjectId);
-    }
+    if (selectedProjectId !== undefined) setCurrentProjectId(selectedProjectId);
   }, [selectedProjectId]);
 
-  // Auto-resize textarea
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    const newHeight = Math.min(el.scrollHeight, 180);
-    el.style.height = `${newHeight}px`;
+    el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
   }, [input]);
 
-  // Close menus on outside click or Escape
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
-      const target = e.target as Node;
-      if (modeMenuRef.current && !modeMenuRef.current.contains(target)) {
-        setModeMenuOpen(false);
-      }
-      if (projectMenuRef.current && !projectMenuRef.current.contains(target)) {
-        setProjectMenuOpen(false);
-      }
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setMenu(null);
     }
     function handleKeyDown(e: globalThis.KeyboardEvent) {
-      if (e.key === 'Escape') {
-        setModeMenuOpen(false);
-        setProjectMenuOpen(false);
-      }
+      if (e.key === 'Escape') setMenu(null);
     }
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleKeyDown);
@@ -151,7 +189,6 @@ export function AssistantComposer({
     };
   }, []);
 
-  // Initialize SpeechRecognition if available
   useEffect(() => {
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -159,7 +196,6 @@ export function AssistantComposer({
       const recognition = new SpeechRecognition();
       recognition.continuous = true;
       recognition.interimResults = true;
-
       recognition.onresult = (event: any) => {
         let transcript = '';
         for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -167,11 +203,11 @@ export function AssistantComposer({
         }
         setInput(input ? `${input} ${transcript}` : transcript);
       };
-
       recognition.onerror = () => setIsRecording(false);
       recognition.onend = () => setIsRecording(false);
       recognitionRef.current = recognition;
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setInput]);
 
   const toggleRecording = () => {
@@ -186,54 +222,75 @@ export function AssistantComposer({
       try {
         recognitionRef.current.start();
         setIsRecording(true);
-      } catch (err) {
+      } catch {
         setIsRecording(false);
       }
     }
   };
 
   const processFiles = (files: FileList) => {
-    const validFiles = Array.from(files).filter(f => f.size <= 25 * 1024 * 1024);
-    validFiles.forEach(file => {
+    Array.from(files).filter((f) => f.size <= 25 * 1024 * 1024).forEach((file) => {
       const reader = new FileReader();
       reader.onload = (e) => {
         const data = e.target?.result as string;
-        const isImage = file.type.startsWith('image/');
-        setAttachments(prev => [
-          ...prev,
-          {
-            type: isImage ? 'image' : 'file',
-            name: file.name,
-            mimeType: file.type || 'application/octet-stream',
-            data,
-            size: file.size,
-          },
-        ]);
+        setAttachments((prev) => [...prev, {
+          type: file.type.startsWith('image/') ? 'image' : 'file',
+          name: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          data,
+          size: file.size,
+        }]);
       };
-      if (file.type.startsWith('image/')) {
-        reader.readAsDataURL(file);
-      } else {
-        reader.readAsText(file);
-      }
+      if (file.type.startsWith('image/')) reader.readAsDataURL(file);
+      else reader.readAsText(file);
     });
   };
 
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-    if (e.dataTransfer.files) {
-      processFiles(e.dataTransfer.files);
+  const handleSendClick = () => {
+    if (isStreaming) {
+      onStop?.();
+    } else if (hasSendContent) {
+      onSend(input.trim(), attachments.length > 0 ? attachments : undefined);
+      setAttachments([]);
     }
   };
 
-  const removeAttachment = (index: number) => {
-    setAttachments((prev) => prev.filter((_, i) => i !== index));
+  const pickSkill = (skill: (typeof COMPOSER_SKILLS)[number]) => {
+    setInput(skill.prompt);
+    textareaRef.current?.focus();
+  };
+
+  const pickMention = (label: string) => {
+    setInput(input.replace(/@([\w-]*)$/, `@${label} `));
+    textareaRef.current?.focus();
+  };
+
+  const pickInlineHighlighted = () => {
+    if (slashQuery !== null) {
+      const skill = skillResults[highlight];
+      if (skill) pickSkill(skill);
+      return;
+    }
+    const flat: string[] = [
+      ...mentionAgents.map((a) => a.name),
+      ...mentionProjects.map((p) => p.name),
+      ...mentionRecords.map((r) => r.name),
+    ];
+    if (flat[highlight]) pickMention(flat[highlight]);
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (inlineMenuOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      setHighlight((h) => (e.key === 'ArrowDown'
+        ? Math.min(h + 1, inlineCount - 1)
+        : Math.max(h - 1, 0)));
+      return;
+    }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSendClick();
+      if (inlineMenuOpen) pickInlineHighlighted();
+      else handleSendClick();
     }
   };
 
@@ -249,391 +306,371 @@ export function AssistantComposer({
     }
     if (imageFiles.length > 0) {
       const dt = new DataTransfer();
-      imageFiles.forEach(f => dt.items.add(f));
+      imageFiles.forEach((f) => dt.items.add(f));
       processFiles(dt.files);
     }
   };
 
-  const handleSendClick = () => {
-    if (isStreaming) {
-      onStop?.();
-    } else if ((input.trim() || attachments.length > 0) && !isOverLimit && !disabled) {
-      onSend(input.trim(), attachments.length > 0 ? attachments : undefined);
-      setAttachments([]);
-    }
-  };
+  const placeholderText = placeholder
+    || (isCenteredEmptyState ? ROTATING_CAPABILITIES[capabilityIndex] : 'Reply');
 
-  const hasSendContent = (input.trim().length > 0 || attachments.length > 0) && !isOverLimit && !disabled;
-  const selectedProject = projects.find(p => p.id === currentProjectId);
+  let mentionIndex = -1;
 
   return (
-    <div className={`w-full ${isCenteredEmptyState ? 'max-w-2xl md:max-w-3xl' : 'max-w-3xl'} mx-auto px-4 pb-3`}>
-      {/* Hidden File Picker */}
+    <div
+      ref={rootRef}
+      className="w-full mx-auto px-4 pb-3 relative"
+      style={{ maxWidth: isCenteredEmptyState ? 720 : 760 }}
+    >
       <input
-        type="file"
-        ref={fileInputRef}
-        multiple
+        type="file" ref={fileInputRef} multiple
         accept="image/*,application/pdf,text/csv,text/plain"
-        onChange={(e) => {
-          if (e.target.files) processFiles(e.target.files);
-          e.target.value = '';
-        }}
+        onChange={(e) => { if (e.target.files) processFiles(e.target.files); e.target.value = ''; }}
+        className="hidden"
+      />
+      <input
+        type="file" ref={imageInputRef} multiple accept="image/*"
+        onChange={(e) => { if (e.target.files) processFiles(e.target.files); e.target.value = ''; }}
         className="hidden"
       />
 
-      {isCenteredEmptyState ? (
-        /* Empty State Card Container (Less tall, same width) */
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDragging(true);
-          }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={handleDrop}
-          className={`relative rounded-[var(--radius-panel)] md:rounded-[20px] bg-surface-hover border border-transparent focus-within:border-border transition-all p-3.5 md:p-4  flex flex-col justify-between min-h-[105px] md:min-h-[115px] ${
-            isDragging ? 'border-transparent ring-2 ' : ''
-          }`}
-        >
-          {/* Attachment Chips Header */}
-          {attachments.length > 0 && (
-            <div className="flex flex-wrap gap-2 pb-2 mb-2 border-b border-border/60">
-              {attachments.map((att, idx) => (
-                <div
-                  key={idx}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-control)] bg-surface-hover border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-xs text-text-main group"
-                >
-                  {att.type === 'image' ? (
-                    <ImageIcon className="w-3.5 h-3.5 text-[var(--accent-blue)]" />
-                  ) : (
-                    <FileText className="w-3.5 h-3.5 text-[var(--ds-warning)]" />
-                  )}
-                  <span className="truncate max-w-[140px] font-medium">{att.name}</span>
-                  <span className="text-caption text-text-main">
-                    ({Math.round(att.size / 1024)} KB)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => removeAttachment(idx)}
-                    aria-label="Remove attachment"
-                    className="p-0.5 rounded-full hover:bg-[var(--ds-button-bg)]/10 text-text-main hover:text-text-main transition"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Textarea Area */}
-          <div className="relative flex-1 w-full min-h-[40px]">
-            {!input && (
-              <div
-                className={`absolute top-0 left-0 pointer-events-none text-text-muted text-body-lg leading-relaxed select-none transition-opacity duration-300 ${
-                  fadeState === 'fading' ? 'opacity-0' : 'opacity-100'
-                }`}
-              >
-                {placeholder || ROTATING_CAPABILITIES[capabilityIndex]}
-              </div>
-            )}
-            <textarea
-              ref={textareaRef}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              onPaste={handlePaste}
-              placeholder={placeholder || ROTATING_CAPABILITIES[capabilityIndex]}
-              aria-label={placeholder || ROTATING_CAPABILITIES[capabilityIndex]}
-              disabled={disabled}
-              className="w-full h-full bg-transparent text-text-main text-body-lg leading-relaxed resize-none outline-none p-0 border-0 focus:ring-0 overflow-y-auto"
-            />
-          </div>
-
-          {/* Bottom Row INSIDE the Box: Plus on bottom left, Voice Mic on bottom right */}
-          <div className="flex items-center justify-between pt-2 mt-auto select-none">
-            {/* Plus sign at bottom left */}
+      {/* "/" skills menu */}
+      {slashQuery !== null && skillResults.length > 0 && (
+        <div className="ma-menu absolute left-4 right-4 sm:right-auto sm:w-[420px] bottom-full mb-1" role="listbox" aria-label="Skills">
+          <div className="ma-menu-label">Skills</div>
+          {skillResults.map((skill, i) => (
             <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              aria-label="Add files"
-              title="Attach images, documents or files"
-              className="p-1 text-text-muted hover:text-text-main transition-colors cursor-pointer"
+              key={skill.id} type="button" role="option" aria-selected={i === highlight}
+              data-active={i === highlight}
+              className="ma-menu-item"
+              onMouseEnter={() => setHighlight(i)}
+              onClick={() => pickSkill(skill)}
             >
-              <Plus className="w-4 h-4" />
+              <Sparkles className="w-4 h-4 mt-0.5 shrink-0" />
+              <span>
+                <span className="ma-item-title block">{skill.name}</span>
+                <span className="ma-item-desc block">{skill.desc}</span>
+              </span>
             </button>
-
-            {/* Voice Microphone and Audio on bottom right */}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={toggleRecording}
-                aria-label={isRecording ? 'Stop voice recording' : 'Voice input'}
-                title={isRecording ? 'Listening... click to stop' : 'Voice input'}
-                className={`p-1 text-text-muted hover:text-text-main transition-colors cursor-pointer ${
-                  isRecording ? 'text-[var(--ds-danger)] animate-pulse' : ''
-                }`}
-              >
-                <Mic className="w-4 h-4" />
-              </button>
-
-              {/* When text is entered or streaming, show enter/send button */}
-              {isStreaming ? (
-                <button
-                  type="button"
-                  onClick={onStop}
-                  aria-label="Stop generating"
-                  className="w-5 h-5 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] flex items-center justify-center transition-opacity hover:opacity-90 ml-1 cursor-pointer"
-                >
-                  <Square className="w-2.5 h-2.5 fill-current" />
-                </button>
-              ) : hasSendContent ? (
-                <button
-                  type="button"
-                  onClick={handleSendClick}
-                  aria-label="Send message"
-                  className="w-6 h-6 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-surface-hover flex items-center justify-center transition-all ml-1 cursor-pointer "
-                >
-                  <CornerDownLeft className="w-3.5 h-3.5 stroke-[2.5]" />
-                </button>
-              ) : null}
-            </div>
-          </div>
+          ))}
         </div>
-      ) : (
-        /* Active Thread Compact Pill Container (Slim height, smaller reply button) */
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDragging(true);
-          }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={handleDrop}
-          className={`relative rounded-[var(--radius-panel)] bg-surface-hover border border-transparent focus-within:border-border transition-all px-4 py-2  flex items-center gap-2 min-h-[44px] ${
-            isDragging ? 'border-transparent ring-2 ' : ''
-          }`}
-        >
-          {/* Attachment Chips Header if present */}
-          {attachments.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 shrink-0 pr-1 border-r border-border/60">
-              {attachments.map((att, idx) => (
-                <span
-                  key={idx}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface-hover text-caption text-text-main"
-                >
-                  <span className="truncate max-w-[80px]">{att.name}</span>
-                  <button
-                    type="button"
-                    onClick={() => removeAttachment(idx)}
-                    aria-label="Remove attachment"
-                    className="hover:text-text-main"
-                  >
-                    <X className="w-2.5 h-2.5" />
+      )}
+
+      {/* "@" mention menu */}
+      {mentionQuery !== null && inlineMenuOpen && slashQuery === null && (
+        <div className="ma-menu absolute left-4 right-4 sm:right-auto sm:w-[420px] bottom-full mb-1 max-h-[340px] overflow-y-auto ma-scroll" role="listbox" aria-label="Mention">
+          {mentionAgents.length > 0 && (
+            <>
+              <div className="ma-menu-label">Agents</div>
+              {mentionAgents.map((agent) => {
+                mentionIndex += 1;
+                const i = mentionIndex;
+                return (
+                  <button key={agent.id} type="button" role="option" aria-selected={i === highlight}
+                    data-active={i === highlight} className="ma-menu-item"
+                    onMouseEnter={() => setHighlight(i)} onClick={() => pickMention(agent.name)}>
+                    <Bot className="w-4 h-4 mt-0.5 shrink-0" />
+                    <span>
+                      <span className="ma-item-title block">{agent.name}</span>
+                      <span className="ma-item-desc block">{agent.description}</span>
+                    </span>
                   </button>
-                </span>
-              ))}
+                );
+              })}
+            </>
+          )}
+          {mentionProjects.length > 0 && (
+            <>
+              <div className="ma-menu-label">Your agents &amp; projects</div>
+              {mentionProjects.map((project) => {
+                mentionIndex += 1;
+                const i = mentionIndex;
+                return (
+                  <button key={project.id} type="button" role="option" aria-selected={i === highlight}
+                    data-active={i === highlight} className="ma-menu-item"
+                    onMouseEnter={() => setHighlight(i)} onClick={() => pickMention(project.name)}>
+                    <Folder className="w-4 h-4 mt-0.5 shrink-0" />
+                    <span>
+                      <span className="ma-item-title block">{project.name}</span>
+                      <span className="ma-item-desc block">{project.description || 'Saved instructions and context'}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </>
+          )}
+          {mentionRecords.length > 0 && (
+            <>
+              <div className="ma-menu-label">Records</div>
+              {mentionRecords.map((record) => {
+                mentionIndex += 1;
+                const i = mentionIndex;
+                return (
+                  <button key={record.id} type="button" role="option" aria-selected={i === highlight}
+                    data-active={i === highlight} className="ma-menu-item"
+                    onMouseEnter={() => setHighlight(i)} onClick={() => pickMention(record.name)}>
+                    <span className="mt-0.5 shrink-0">{record.icon}</span>
+                    <span>
+                      <span className="ma-item-title block">{record.name}</span>
+                      <span className="ma-item-desc block">Ask about your {record.name.toLowerCase()}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </>
+          )}
+        </div>
+      )}
+
+      <div
+        onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={(e) => { e.preventDefault(); setIsDragging(false); if (e.dataTransfer.files) processFiles(e.dataTransfer.files); }}
+        className={`ma-composer relative flex flex-col px-4 pt-3.5 pb-2.5 ${isCenteredEmptyState ? '' : 'ma-composer-compact'}`}
+        style={isDragging ? { borderColor: '#4a4a4a' } : undefined}
+      >
+        {attachments.length > 0 && (
+          <div className="flex flex-wrap gap-2 pb-2.5">
+            {attachments.map((att, idx) => (
+              <span key={idx} className="ma-chip" style={{ padding: '4px 6px 4px 10px', color: 'var(--ma-secondary)' }}>
+                {att.type === 'image' ? <ImageIcon className="w-3.5 h-3.5" /> : <FileText className="w-3.5 h-3.5" />}
+                <span className="truncate max-w-[140px]">{att.name}</span>
+                <span className="ma-muted">({Math.round(att.size / 1024)} KB)</span>
+                <button type="button" aria-label="Remove attachment" className="ma-icon-btn" style={{ width: 18, height: 18 }}
+                  onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== idx))}>
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="relative flex-1 w-full">
+          {!input && (
+            <div
+              aria-hidden="true"
+              className="absolute top-0 left-0 pointer-events-none ma-muted text-[14px] leading-relaxed select-none transition-opacity duration-300"
+              style={{ opacity: fadeState === 'fading' && isCenteredEmptyState ? 0 : 1 }}
+            >
+              {placeholderText}
             </div>
           )}
+          <textarea
+            ref={textareaRef}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
+            rows={isCenteredEmptyState ? 3 : 2}
+            placeholder={placeholderText}
+            aria-label={placeholderText}
+            disabled={disabled}
+            className="ma-textarea w-full bg-transparent resize-none outline-none p-0 border-0 focus:ring-0 overflow-y-auto"
+            style={{ caretColor: '#fff' }}
+          />
+        </div>
 
-          {/* Textarea inside slim pill */}
-          <div className="relative flex-1 w-full min-h-[24px] flex items-center">
-            {!input && (
-              <div className="absolute left-0 pointer-events-none text-text-muted text-[14.5px] select-none">
-                {placeholder || 'Reply'}
-              </div>
-            )}
-            <textarea
-              ref={textareaRef}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              onPaste={handlePaste}
-              rows={1}
-              placeholder={placeholder || 'Reply'}
-              aria-label={placeholder || 'Reply'}
-              disabled={disabled}
-              className="w-full bg-transparent text-text-main text-[14.5px] leading-snug resize-none outline-none p-0 border-0 focus:ring-0 max-h-[120px] overflow-y-auto"
-            />
-          </div>
-
-          {/* Small Reply Button on right of the pill */}
-          {isStreaming ? (
+        {/* Bottom row: +Add · mode | model pill · mic · send */}
+        <div className="flex items-center gap-1.5 pt-1.5 select-none">
+          <div className="relative">
             <button
               type="button"
-              onClick={onStop}
-              aria-label="Stop generating"
-              className="w-5 h-5 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] flex items-center justify-center shrink-0 cursor-pointer"
+              aria-label="Add"
+              aria-haspopup="menu"
+              aria-expanded={menu === 'add'}
+              className="ma-pill"
+              style={{ padding: '5px 12px 5px 8px' }}
+              onClick={() => { setMenu(menu === 'add' ? null : 'add'); setAddView('root'); }}
             >
-              <Square className="w-2 h-2 fill-current" />
+              <Plus className="w-4 h-4" /> Add
+            </button>
+            {menu === 'add' && (
+              <div className="ma-menu absolute left-0 bottom-full mb-2 w-[320px] max-w-[calc(100vw-48px)]" role="menu" aria-label="Add">
+                {addView === 'root' ? (
+                  <>
+                    <button type="button" className="ma-menu-item" onClick={() => { setMenu(null); fileInputRef.current?.click(); }}>
+                      <Paperclip className="w-4 h-4 mt-0.5 shrink-0" />
+                      <span>
+                        <span className="ma-item-title block">Upload files</span>
+                        <span className="ma-item-desc block">PDFs, CSVs, and documents up to 25 MB</span>
+                      </span>
+                    </button>
+                    <button type="button" className="ma-menu-item" onClick={() => { setMenu(null); imageInputRef.current?.click(); }}>
+                      <ImageIcon className="w-4 h-4 mt-0.5 shrink-0" />
+                      <span>
+                        <span className="ma-item-title block">Add images</span>
+                        <span className="ma-item-desc block">Screenshots and photos for the agent to read</span>
+                      </span>
+                    </button>
+                    <button type="button" className="ma-menu-item" onClick={() => setAddView('projects')}>
+                      <Folder className="w-4 h-4 mt-0.5 shrink-0" />
+                      <span>
+                        <span className="ma-item-title block">Project context</span>
+                        <span className="ma-item-desc block">{selectedProject ? `Using ${selectedProject.name}` : 'Attach a saved agent or project'}</span>
+                      </span>
+                    </button>
+                    <button type="button" className="ma-menu-item" onClick={() => { setMenu(null); setInput(input ? `${input} /` : '/'); textareaRef.current?.focus(); }}>
+                      <Sparkles className="w-4 h-4 mt-0.5 shrink-0" />
+                      <span>
+                        <span className="ma-item-title block">Use a skill</span>
+                        <span className="ma-item-desc block">Type / for follow-ups, audits, lead finding…</span>
+                      </span>
+                    </button>
+                    <button type="button" className="ma-menu-item" onClick={() => { setMenu(null); setInput(input ? `${input} @` : '@'); textareaRef.current?.focus(); }}>
+                      <AtSign className="w-4 h-4 mt-0.5 shrink-0" />
+                      <span>
+                        <span className="ma-item-title block">Mention</span>
+                        <span className="ma-item-desc block">Type @ for agents, projects, and records</span>
+                      </span>
+                    </button>
+                    {onToggleTemporary && (
+                      <button type="button" className="ma-menu-item" onClick={() => { setMenu(null); onToggleTemporary(); }}>
+                        <Ghost className="w-4 h-4 mt-0.5 shrink-0" />
+                        <span>
+                          <span className="ma-item-title block">{isTemporary ? 'Temporary chat is on' : 'Temporary chat'}</span>
+                          <span className="ma-item-desc block">This conversation won’t be saved to history</span>
+                        </span>
+                        {isTemporary && <Check className="w-4 h-4 ml-auto mt-0.5 shrink-0" />}
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="ma-menu-label">Project context</div>
+                    <button type="button" className="ma-menu-item" onClick={() => { setCurrentProjectId(null); onSelectProject?.(null); setMenu(null); }}>
+                      <span className="flex-1">
+                        <span className="ma-item-title block">No project</span>
+                        <span className="ma-item-desc block">General chat, no saved instructions</span>
+                      </span>
+                      {!currentProjectId && <Check className="w-4 h-4 mt-0.5" />}
+                    </button>
+                    {projects.filter((p) => !p.archivedAt).map((project) => (
+                      <button key={project.id} type="button" className="ma-menu-item"
+                        onClick={() => { setCurrentProjectId(project.id); onSelectProject?.(project.id); setMenu(null); }}>
+                        <span className="flex-1 min-w-0">
+                          <span className="ma-item-title block truncate">{project.name}</span>
+                          <span className="ma-item-desc block truncate">{project.description || 'Saved instructions and context'}</span>
+                        </span>
+                        {currentProjectId === project.id && <Check className="w-4 h-4 mt-0.5 shrink-0" />}
+                      </button>
+                    ))}
+                    <button type="button" className="ma-menu-item" onClick={() => { setMenu(null); navigate('/assistant/projects'); }}>
+                      <Folder className="w-4 h-4 mt-0.5 shrink-0" />
+                      <span>
+                        <span className="ma-item-title block">Manage projects</span>
+                        <span className="ma-item-desc block">Files, instructions, and visibility</span>
+                      </span>
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Access mode — approval posture stays visible before any send */}
+          <div className="relative hidden sm:block">
+            <button
+              type="button" className="ma-pill" aria-haspopup="menu" aria-expanded={menu === 'mode'}
+              onClick={() => setMenu(menu === 'mode' ? null : 'mode')}
+            >
+              {MODE_OPTIONS.find((m) => m.id === mode)?.label}
+              <ChevronDown className="w-3.5 h-3.5 ma-muted" />
+            </button>
+            {menu === 'mode' && (
+              <div className="ma-menu absolute left-0 bottom-full mb-2 w-[300px]" role="menu" aria-label="Access mode">
+                {MODE_OPTIONS.map((option) => (
+                  <button key={option.id} type="button" className="ma-menu-item"
+                    onClick={() => { onModeChange(option.id); setMenu(null); }}>
+                    <span className="flex-1">
+                      <span className="ma-item-title block">{option.label}</span>
+                      <span className="ma-item-desc block">{option.desc}</span>
+                    </span>
+                    {mode === option.id && <Check className="w-4 h-4 mt-0.5" />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex-1" />
+
+          {isNearLimit && (
+            <span className="text-[12px] ma-muted font-mono mr-1">
+              {charCount.toLocaleString()} / {maxChars.toLocaleString()}
+            </span>
+          )}
+
+          {/* Model picker pill — Stone tiers map to the real thinking setting */}
+          <span className="text-[13px] ma-muted hidden md:inline">AI Agent</span>
+          <div className="relative">
+            <button
+              type="button" className="ma-pill" aria-haspopup="menu" aria-expanded={menu === 'model'}
+              aria-label="Model"
+              onClick={() => setMenu(menu === 'model' ? null : 'model')}
+            >
+              {MODEL_TIERS.find((t) => t.id === thinkingMode)?.label}
+              <ChevronDown className="w-3.5 h-3.5 ma-muted" />
+            </button>
+            {menu === 'model' && (
+              <div className="ma-menu absolute right-0 bottom-full mb-2 w-[300px] max-w-[calc(100vw-48px)]" role="menu" aria-label="Model">
+                <div className="ma-menu-label">Stone AI model</div>
+                {MODEL_TIERS.map((tier) => (
+                  <button key={tier.id} type="button" className="ma-menu-item"
+                    onClick={() => {
+                      setThinkingMode(tier.id);
+                      onThinkingChange?.(tier.think);
+                      setMenu(null);
+                    }}>
+                    <span className="flex-1">
+                      <span className="ma-item-title block">{tier.label}</span>
+                      <span className="ma-item-desc block">{tier.desc}</span>
+                    </span>
+                    {thinkingMode === tier.id && <Check className="w-4 h-4 mt-0.5" />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={toggleRecording}
+            aria-label={isRecording ? 'Stop voice recording' : 'Voice input'}
+            title={isRecording ? 'Listening... click to stop' : 'Voice input'}
+            className="ma-icon-btn"
+            style={isRecording ? { color: '#f87171' } : undefined}
+          >
+            <Mic className="w-[18px] h-[18px]" />
+          </button>
+
+          {isStreaming ? (
+            <button type="button" onClick={onStop} aria-label="Stop generating" className="ma-send">
+              <Square className="w-3 h-3 fill-current" />
             </button>
           ) : (
             <button
               type="button"
               onClick={handleSendClick}
               disabled={!hasSendContent}
-              aria-label="Send reply"
-              className={`w-6 h-6 rounded-[var(--radius-control)] flex items-center justify-center shrink-0 transition-colors ${
-                hasSendContent
-                  ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-surface-hover cursor-pointer'
-                  : 'text-text-muted cursor-default'
-              }`}
+              aria-label="Send message"
+              className="ma-send"
             >
-              <CornerDownLeft className="w-3.5 h-3.5 stroke-[2.2]" />
+              <ArrowUp className="w-[18px] h-[18px]" strokeWidth={2.5} />
             </button>
           )}
-        </div>
-      )}
-
-      {/* Outer Bottom Row: Tools/Project on Bottom Left, Disclaimer in Center (Active thread), Model & Mode on Bottom Right */}
-      <div className="flex items-center justify-between text-xs text-text-muted px-2 pt-2.5 select-none">
-        {/* Bottom Left: Project Dropdown (Empty State) or Tools Row (Active Thread) */}
-        {isCenteredEmptyState ? (
-          <div ref={projectMenuRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setProjectMenuOpen(!projectMenuOpen)}
-              className="flex items-center gap-1.5 text-caption font-medium text-text-muted hover:text-text-main transition-colors cursor-pointer"
-            >
-              <span>{selectedProject ? selectedProject.name : 'Project'}</span>
-              <ChevronDown className={`w-3 h-3 text-text-muted transition-transform ${projectMenuOpen ? 'rotate-180' : ''}`} />
-            </button>
-
-            {projectMenuOpen && (
-              <div className="absolute bottom-full left-0 mb-2 w-52 rounded-[var(--radius-panel)] bg-surface-hover border border-border  p-1 z-50 text-xs animate-in fade-in zoom-in-95">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCurrentProjectId(null);
-                    onSelectProject?.(null);
-                    setProjectMenuOpen(false);
-                  }}
-                  className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-[var(--radius-control)] text-left transition-colors ${
-                    !currentProjectId ? 'bg-surface-hover text-text-main font-medium' : 'text-text-muted hover:text-text-main hover:bg-surface-hover'
-                  }`}
-                >
-                  <span>No project (General)</span>
-                  {!currentProjectId && <Check className="w-3.5 h-3.5 text-text-main" />}
-                </button>
-
-                {projects.map((proj) => (
-                  <button
-                    key={proj.id}
-                    type="button"
-                    onClick={() => {
-                      setCurrentProjectId(proj.id);
-                      onSelectProject?.(proj.id);
-                      setProjectMenuOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-[var(--radius-control)] text-left transition-colors ${
-                      currentProjectId === proj.id ? 'bg-surface-hover text-text-main font-medium' : 'text-text-muted hover:text-text-main hover:bg-surface-hover'
-                    }`}
-                  >
-                    <span className="truncate">{proj.name}</span>
-                    {currentProjectId === proj.id && <Check className="w-3.5 h-3.5 text-text-main" />}
-                  </button>
-                ))}
-
-                <div className="border-t border-border my-1 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProjectMenuOpen(false);
-                      navigate('/assistant/projects');
-                    }}
-                    className="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-[var(--radius-control)] text-left text-text-main hover:bg-surface-hover transition-colors"
-                  >
-                    <Folder className="w-3.5 h-3.5" />
-                    <span>Manage Projects</span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              aria-label="Add files"
-              title="Attach files"
-              className="text-text-muted hover:text-text-main transition-colors cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={toggleRecording}
-              aria-label="Voice input"
-              title="Voice input"
-              className={`p-1 text-text-muted hover:text-text-main transition-colors cursor-pointer ${
-                isRecording ? 'text-[var(--ds-danger)] animate-pulse' : ''
-              }`}
-            >
-              <Mic className="w-4 h-4" />
-            </button>
-          </div>
-        )}
-
-        {/* Center: Disclaimer in Active Chat & Character Counter */}
-        <div className="flex items-center gap-2">
-          {!isCenteredEmptyState && (
-            <div className="hidden sm:block text-caption text-text-muted tracking-tight">
-              Stone AI can make mistakes. Check important info.
-            </div>
-          )}
-          {isNearLimit && (
-            <span className={`font-mono text-caption ${isOverLimit ? 'text-[var(--ds-danger)] font-semibold' : 'text-text-muted'}`}>
-              {charCount.toLocaleString()} / {maxChars.toLocaleString()}
-            </span>
-          )}
-        </div>
-
-        {/* Bottom Right: Agent label & thinking mode */}
-        <div className="flex items-center gap-3">
-          {/* Honest agent label — backend model is not user-selectable at launch */}
-          <span className="text-caption font-medium text-text-muted">AI Agent</span>
-
-          {/* Mode Selector: Auto / Deep Thinking / Standard */}
-          <div ref={modeMenuRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setModeMenuOpen(!modeMenuOpen)}
-              className="text-caption font-medium text-text-muted hover:text-text-main transition-colors cursor-pointer flex items-center gap-1"
-            >
-              <span>
-                {thinkingMode === 'deep' ? 'Deep Thinking' : thinkingMode === 'standard' ? 'Standard' : 'Auto'}
-              </span>
-            </button>
-
-            {modeMenuOpen && (
-              <div className="absolute bottom-full right-0 mb-2 w-48 rounded-[var(--radius-panel)] bg-surface-hover border border-border  p-1 z-50 text-xs animate-in fade-in zoom-in-95">
-                {[
-                  { id: 'auto', label: 'Auto', desc: 'Balanced intelligence & speed', think: 'auto' },
-                  { id: 'deep', label: 'Deep Thinking', desc: 'Extended reasoning chain', think: 'extended' },
-                  { id: 'standard', label: 'Standard', desc: 'Fast, direct responses', think: 'auto' },
-                ].map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setThinkingMode(item.id as ThinkingMode);
-                      onThinkingChange?.(item.think as any);
-                      setModeMenuOpen(false);
-                    }}
-                    className={`w-full flex items-start justify-between px-2.5 py-2 rounded-[var(--radius-control)] text-left transition-colors ${
-                      thinkingMode === item.id ? 'bg-surface-hover text-text-main font-medium' : 'text-text-muted hover:text-text-main hover:bg-surface-hover'
-                    }`}
-                  >
-                    <div>
-                      <div className="text-caption font-medium text-text-main">{item.label}</div>
-                      <div className="text-caption text-text-muted">{item.desc}</div>
-                    </div>
-                    {thinkingMode === item.id && <Check className="w-3.5 h-3.5 text-text-main mt-0.5" />}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
         </div>
       </div>
+
+      {!isCenteredEmptyState && (
+        <p className="text-center text-[12px] ma-muted pt-2 select-none">
+          Stone AI can make mistakes. Check important info.
+        </p>
+      )}
+      {isTemporary && (
+        <p className="text-center text-[12px] ma-muted pt-1 select-none">
+          Temporary chat — this conversation won’t be saved.
+        </p>
+      )}
     </div>
   );
 }

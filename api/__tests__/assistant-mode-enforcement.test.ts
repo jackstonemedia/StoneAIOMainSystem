@@ -247,7 +247,7 @@ describe('Mode Gate Table-Driven Enforcement for CRM Tools', () => {
   });
 
   describe('Capability & Daily Limit Gating in Full Autonomy', () => {
-    it('proposes action if capability is disabled in workspace settings', () => {
+    it('requires approval for a send even if capability is disabled in workspace settings', () => {
       const decision = evaluateModeGate({
         chatMode: 'full',
         workspaceMaxMode: 'full',
@@ -258,10 +258,9 @@ describe('Mode Gate Table-Driven Enforcement for CRM Tools', () => {
         capabilityEnabled: false,
       });
 
-      expect(decision.action).toBe('proposal');
-      if (decision.action === 'proposal') {
-        expect(decision.reason).toContain('send_sms');
-      }
+      // Sends always need approval (Macro gap spec), which is stronger
+      // than the old capability-disabled proposal.
+      expect(decision.action).toBe('needs_approval');
     });
 
     it('requires approval if daily outreach limit is exceeded', () => {

@@ -107,7 +107,7 @@ describe('eval-gap tools in the registry', () => {
     expect(toolRegistry.getTool('list_inbox_conversations')!.risk).toBe('read');
   });
 
-  it('update_deal is blocked in read-only and a proposal in draft; send_campaign proposes in draft', () => {
+  it('update_deal is blocked in read-only and a proposal in draft; send_campaign needs approval in draft', () => {
     const updateDeal = toolRegistry.getTool('update_deal')!;
     expect(
       evaluateModeGate({ chatMode: 'read_only', userRole: 'member', toolRisk: updateDeal.risk, minimumRole: updateDeal.minimumRole }),
@@ -118,7 +118,7 @@ describe('eval-gap tools in the registry', () => {
     const sendCampaign = toolRegistry.getTool('send_campaign')!;
     expect(
       evaluateModeGate({ chatMode: 'draft', userRole: 'member', toolRisk: sendCampaign.risk, minimumRole: sendCampaign.minimumRole }),
-    ).toMatchObject({ action: 'proposal' });
+    ).toMatchObject({ action: 'needs_approval' }); // sends always approve (Macro gap spec)
   });
 
   it('list_pipelines is a genuine read: it executes even in read-only mode', () => {
