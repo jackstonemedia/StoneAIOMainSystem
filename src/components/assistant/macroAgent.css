@@ -1,0 +1,168 @@
+/* Stone AIO AI Agent — page-local Macro-standard dark neutrals.
+   Every value reads a shell-owned --macro-* token first and falls back to
+   the measured spec value, so the shell stream can retokenize globally
+   without touching this page. Do not move these into index.css here. */
+.ma-root {
+  --ma-rail: var(--macro-rail, #0e0e0e);
+  --ma-bg: var(--macro-bg, #121212);
+  --ma-panel: var(--macro-panel, #171717);
+  --ma-raised: var(--macro-raised, #1f1f1f);
+  --ma-border: var(--macro-border, #262626);
+  --ma-text: var(--macro-text, #ffffff);
+  --ma-secondary: var(--macro-text-secondary, #c7c7c7);
+  --ma-muted: var(--macro-text-muted, #818181);
+  --ma-primary: var(--macro-primary, #ffffff);
+  --ma-on-primary: var(--macro-on-primary, #0e0e0e);
+  --ma-hover: var(--macro-hover, #1f1f1f);
+  --ma-selected: var(--macro-selected, #262626);
+  background: var(--ma-bg);
+  color: var(--ma-text);
+  font-size: 14px;
+}
+.ma-rail { background: var(--ma-rail); border-right: 1px solid var(--ma-border); }
+.ma-panel { background: var(--ma-panel); border: 1px solid var(--ma-border); }
+.ma-raised { background: var(--ma-raised); }
+.ma-border { border-color: var(--ma-border); }
+.ma-text { color: var(--ma-text); }
+.ma-secondary { color: var(--ma-secondary); }
+.ma-muted { color: var(--ma-muted); }
+.ma-greeting {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 28px; line-height: 1.25; font-weight: 400; letter-spacing: -0.01em;
+}
+.ma-composer {
+  background: var(--ma-panel);
+  border: 1px solid var(--ma-border);
+  border-radius: 24px;
+  min-height: 130px;
+  transition: border-color 120ms ease;
+}
+.ma-composer:focus-within { border-color: #3a3a3a; }
+.ma-composer-compact { min-height: 0; border-radius: 24px; }
+.ma-menu {
+  background: var(--ma-raised);
+  border: 1px solid var(--ma-border);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(0,0,0,.55);
+  padding: 6px;
+  z-index: 60;
+}
+.ma-menu-item {
+  display: flex; width: 100%; align-items: flex-start; gap: 10px;
+  padding: 8px 10px; border-radius: 8px; text-align: left; cursor: pointer;
+  color: var(--ma-secondary); font-size: 13px; line-height: 1.35;
+}
+.ma-menu-item:hover, .ma-menu-item[data-active="true"] { background: var(--ma-selected); color: var(--ma-text); }
+.ma-menu-item .ma-item-title { color: var(--ma-text); font-size: 13px; font-weight: 500; }
+.ma-menu-item .ma-item-desc { color: var(--ma-muted); font-size: 12px; }
+.ma-menu-label { padding: 6px 10px 4px; font-size: 12px; color: var(--ma-muted); }
+.ma-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  border-radius: 999px; border: 1px solid var(--ma-border);
+  background: var(--ma-panel); color: var(--ma-secondary);
+  font-size: 13px; padding: 5px 12px; cursor: pointer; white-space: nowrap;
+}
+.ma-pill:hover { background: var(--ma-raised); color: var(--ma-text); }
+.ma-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border-radius: 999px; cursor: pointer;
+  color: var(--ma-secondary); flex-shrink: 0;
+}
+.ma-icon-btn:hover { background: var(--ma-raised); color: var(--ma-text); }
+.ma-send {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border-radius: 999px; flex-shrink: 0;
+  background: var(--ma-primary); color: var(--ma-on-primary); cursor: pointer;
+  transition: opacity 120ms ease;
+}
+.ma-send:disabled { opacity: .28; cursor: default; }
+.ma-nav-item {
+  display: flex; width: 100%; align-items: center; gap: 9px;
+  padding: 7px 10px; border-radius: 8px; font-size: 13px;
+  color: var(--ma-secondary); cursor: pointer; text-align: left;
+}
+.ma-nav-item:hover { background: var(--ma-hover); color: var(--ma-text); }
+.ma-nav-item[data-active="true"] { background: var(--ma-selected); color: var(--ma-text); }
+.ma-input {
+  background: var(--ma-panel); border: 1px solid var(--ma-border);
+  border-radius: 999px; color: var(--ma-text); font-size: 13px; outline: none;
+}
+.ma-input:focus { border-color: #3a3a3a; }
+.ma-input::placeholder, .ma-textarea::placeholder { color: var(--ma-muted); }
+.ma-textarea { color: var(--ma-text); font-size: 14px; line-height: 1.5; }
+.ma-card {
+  background: var(--ma-panel); border: 1px solid var(--ma-border);
+  border-radius: 16px; padding: 18px;
+}
+.ma-card:hover { border-color: #333; }
+.ma-avatar {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; border-radius: 999px; flex-shrink: 0;
+  background: var(--ma-raised); border: 1px solid var(--ma-border); color: var(--ma-text);
+}
+.ma-toggle {
+  position: relative; width: 38px; height: 22px; border-radius: 999px;
+  background: var(--ma-selected); cursor: pointer; flex-shrink: 0;
+  transition: background 120ms ease; border: 1px solid var(--ma-border);
+}
+.ma-toggle::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+  border-radius: 999px; background: var(--ma-muted); transition: all 120ms ease;
+}
+.ma-toggle[aria-checked="true"] { background: var(--ma-primary); }
+.ma-toggle[aria-checked="true"]::after { left: 18px; background: var(--ma-on-primary); }
+.ma-toggle:disabled { opacity: .4; cursor: default; }
+.ma-btn-primary {
+  display: inline-flex; align-items: center; gap: 6px; border-radius: 999px;
+  background: var(--ma-primary); color: var(--ma-on-primary);
+  font-size: 13px; font-weight: 500; padding: 7px 16px; cursor: pointer;
+}
+.ma-btn-primary:disabled { opacity: .35; cursor: default; }
+.ma-btn-ghost {
+  display: inline-flex; align-items: center; gap: 6px; border-radius: 999px;
+  border: 1px solid var(--ma-border); background: transparent; color: var(--ma-secondary);
+  font-size: 13px; padding: 7px 14px; cursor: pointer;
+}
+.ma-btn-ghost:hover { background: var(--ma-raised); color: var(--ma-text); }
+.ma-chip {
+  display: inline-flex; align-items: center; gap: 5px; border-radius: 999px;
+  border: 1px solid var(--ma-border); color: var(--ma-muted);
+  font-size: 12px; padding: 2px 9px; white-space: nowrap;
+}
+.ma-scroll::-webkit-scrollbar { width: 8px; }
+.ma-scroll::-webkit-scrollbar-thumb { background: #2c2c2c; border-radius: 999px; }
+
+/* Motion (measured): menus 120ms, modals 160ms, hover 100ms, ease-out, no bounce. */
+@keyframes ma-menu-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes ma-modal-in { from { opacity: 0; transform: translateY(6px) scale(.99); } to { opacity: 1; transform: none; } }
+@keyframes ma-working-dot { 0%, 60%, 100% { opacity: .25; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
+.ma-menu { animation: ma-menu-in 120ms ease-out; }
+.ma-modal { animation: ma-modal-in 160ms ease-out; }
+.ma-nav-item, .ma-pill, .ma-menu-item, .ma-icon-btn, .ma-btn-primary, .ma-btn-ghost, .ma-card, .ma-toggle, .ma-send {
+  transition: background-color 100ms ease-out, color 100ms ease-out, border-color 100ms ease-out, opacity 100ms ease-out;
+}
+.ma-user-bubble {
+  background: var(--macro-raised, #1f1f1f);
+  border-radius: 20px;
+  color: var(--ma-text);
+  font-size: 14px; line-height: 1.55;
+  padding: 10px 16px;
+}
+.ma-working-dot {
+  width: 6px; height: 6px; border-radius: 999px; background: var(--ma-secondary);
+  animation: ma-working-dot 1.2s ease-out infinite;
+}
+.ma-working-dot:nth-child(2) { animation-delay: .15s; }
+.ma-working-dot:nth-child(3) { animation-delay: .3s; }
+@media (prefers-reduced-motion: reduce) {
+  .ma-menu, .ma-modal, .ma-working-dot { animation: none; }
+}
+
+/* Keep legacy token utilities inside this page on the dark spec until the
+   shell stream retokenizes globally (thread, markdown, action cards). */
+.ma-root .text-text-main { color: var(--ma-text); }
+.ma-root .text-text-muted { color: var(--ma-muted); }
+.ma-root .bg-surface { background-color: var(--ma-panel); }
+.ma-root .bg-surface-hover { background-color: var(--ma-raised); }
+.ma-root .bg-bg { background-color: var(--ma-bg); }
+.ma-root .border-border { border-color: var(--ma-border); }

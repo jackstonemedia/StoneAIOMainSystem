@@ -106,6 +106,7 @@ export const crmTools: ToolDefinition[] = [
     name: 'create_contact',
     description: 'Create a new CRM contact in the workspace.',
     risk: 'write',
+    isInternalCreate: true,
     minimumRole: 'member',
     parameters: {
       type: 'object',
@@ -270,6 +271,7 @@ export const crmTools: ToolDefinition[] = [
     name: 'add_contact_note',
     description: 'Add a note or activity log to a contact\'s timeline. Use this ONLY when the person explicitly asks to add or log a note — never as the way to update a contact.',
     risk: 'write',
+    isInternalCreate: true,
     minimumRole: 'member',
     parameters: {
       type: 'object',
@@ -391,6 +393,7 @@ export const crmTools: ToolDefinition[] = [
     name: 'create_deal',
     description: 'Create a new sales deal in the CRM.',
     risk: 'write',
+    isInternalCreate: true,
     minimumRole: 'member',
     parameters: {
       type: 'object',
@@ -508,6 +511,7 @@ export const crmTools: ToolDefinition[] = [
     name: 'create_task',
     description: 'Create a new CRM task.',
     risk: 'write',
+    isInternalCreate: true,
     minimumRole: 'member',
     parameters: {
       type: 'object',
@@ -651,6 +655,7 @@ export const crmTools: ToolDefinition[] = [
     name: 'create_company',
     description: 'Create a new company in the workspace CRM.',
     risk: 'write',
+    isInternalCreate: true,
     minimumRole: 'member',
     parameters: {
       type: 'object',

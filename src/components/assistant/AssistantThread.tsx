@@ -1,20 +1,23 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Copy, Check, RotateCcw, ThumbsUp, ThumbsDown,
-  Edit2, ArrowDown, AlertTriangle, ShieldAlert, Volume2, VolumeX,
-  Sparkles, ChevronDown, Layers
+  Edit2, ArrowDown, AlertTriangle, Volume2, VolumeX,
+  ChevronDown, Layers, Square,
 } from 'lucide-react';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { ActionCard, type ActionCardProps } from './ActionCards';
 import type { AssistantMessage } from '../../lib/api/assistant';
+import { WorkLog, type WorkLogEntry } from './WorkLog';
 
 interface AssistantThreadProps {
   messages: AssistantMessage[];
   isStreaming: boolean;
   streamingText: string;
+  isThinking?: boolean;
   isThinking: boolean;
   streamingThought?: string;
   actionCards?: ActionCardProps[];
+  workLog?: WorkLogEntry[];
   onSelectMode?: (mode: string) => void;
   onActionComplete?: () => void;
   onRegenerate: () => void;
@@ -22,17 +25,24 @@ interface AssistantThreadProps {
   onFeedback: (messageId: string, rating: 'up' | 'down', comment?: string) => void;
   onRetryError?: () => void;
   onOpenArtifact?: (artifact: { title: string; content: string; type: 'table' | 'proposal' | 'email' | 'document' }) => void;
+  onStop?: () => void;
   lastError?: { code: string; message: string; retryable: boolean } | null;
   isTemporary?: boolean;
 }
 
+/**
+ * Thread (Macro-standard): user messages in a #1F1F1F radius-20 bubble,
+ * assistant replies as plain markdown with no bubble, "Working" dots while
+ * streaming, square Stop button. No fabricated thought traces — the thought
+ * expander only appears when the stream actually sends a thought summary.
+ */
 export function AssistantThread({
   messages,
   isStreaming,
   streamingText,
-  isThinking,
   streamingThought,
   actionCards = [],
+  workLog = [],
   onSelectMode,
   onActionComplete,
   onRegenerate,
@@ -40,6 +50,7 @@ export function AssistantThread({
   onFeedback,
   onRetryError,
   onOpenArtifact,
+  onStop,
   lastError,
   isTemporary = false,
 }: AssistantThreadProps) {
@@ -47,36 +58,16 @@ export function AssistantThread({
   const [editInput, setEditInput] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [feedbackPromptId, setFeedbackPromptId] = useState<string | null>(null);
-  const [thinkingSeconds, setThinkingSeconds] = useState(0);
-  const [isThinkingExpanded, setIsThinkingExpanded] = useState(false);
-  const [expandedThoughtIds, setExpandedThoughtIds] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    let interval: any;
-    if (isStreaming) {
-      setThinkingSeconds(0);
-      interval = setInterval(() => {
-        setThinkingSeconds((prev) => prev + 1);
-      }, 1000);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [isStreaming]);
   const [feedbackComment, setFeedbackComment] = useState('');
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
+  const [thoughtOpen, setThoughtOpen] = useState(false);
 
   const threadEndRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Stop speech synthesis on unmount
-  useEffect(() => {
-    return () => {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-    };
+  useEffect(() => () => {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   }, []);
 
   const handleToggleSpeak = (id: string, text: string) => {
@@ -94,19 +85,16 @@ export function AssistantThread({
     }
   };
 
-  // Auto-scroll on new streaming text
   useEffect(() => {
     if (!showScrollBottom && typeof threadEndRef.current?.scrollIntoView === 'function') {
       threadEndRef.current.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages, streamingText, isThinking, showScrollBottom]);
+  }, [messages, streamingText, isStreaming, showScrollBottom]);
 
-  // Track scroll position to show "Jump to latest"
   const handleScroll = () => {
     const el = containerRef.current;
     if (!el) return;
-    const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    setShowScrollBottom(distanceToBottom > 250);
+    setShowScrollBottom(el.scrollHeight - el.scrollTop - el.clientHeight > 250);
   };
 
   const handleCopy = async (id: string, text: string) => {
@@ -114,15 +102,7 @@ export function AssistantThread({
       await navigator.clipboard.writeText(text);
       setCopiedId(id);
       setTimeout(() => setCopiedId(null), 2000);
-    } catch {
-      // Ignore copy error
-    }
-  };
-
-  const handleStartEdit = (msg: AssistantMessage) => {
-    const text = msg.searchableText || (msg.parts?.[0]?.text as string) || '';
-    setEditingMessageId(msg.id);
-    setEditInput(text);
+    } catch { /* ignore */ }
   };
 
   const handleConfirmEdit = (messageId: string) => {
@@ -143,22 +123,22 @@ export function AssistantThread({
   const assistantMessages = messages.filter((m) => m.role === 'assistant');
   const lastAssistantMessageId = assistantMessages[assistantMessages.length - 1]?.id;
 
+  const actionBtn = 'ma-icon-btn';
+  const actionBtnStyle = { width: 28, height: 28 } as const;
+
   return (
     <div
       ref={containerRef}
       onScroll={handleScroll}
-      className="flex-1 overflow-y-auto px-4 py-6 space-y-6 relative custom-scrollbar select-text"
+      className="flex-1 overflow-y-auto ma-scroll px-4 py-6 relative select-text"
     >
-      {/* Temporary Chat Notice Banner */}
       {isTemporary && (
-        <div className="max-w-3xl mx-auto px-4 py-2.5 rounded-[var(--radius-panel)] bg-[var(--ds-warning-bg)] border border-transparent text-[var(--ds-warning)] dark:text-[var(--ds-warning)] text-xs flex items-center gap-2 select-none ">
-          <ShieldAlert className="w-4 h-4 shrink-0" />
-          <span>Temporary chat. This conversation won’t be saved.</span>
+        <div className="max-w-[720px] mx-auto mb-6 px-4 py-2.5 ma-panel text-[13px] ma-secondary text-center" style={{ borderRadius: 12 }}>
+          Temporary chat. This conversation won’t be saved.
         </div>
       )}
 
-      {/* Messages List */}
-      <div className="max-w-3xl mx-auto space-y-7">
+      <div className="max-w-[720px] mx-auto space-y-7">
         {messages.map((m) => {
           const isUser = m.role === 'user';
           const text = m.searchableText || (m.parts?.[0]?.text as string) || '';
@@ -166,65 +146,44 @@ export function AssistantThread({
           if (isUser) {
             return (
               <div key={m.id} className="flex justify-end w-full group">
-                <div className="max-w-[80%] space-y-1.5">
+                <div className="max-w-[80%]">
                   {editingMessageId === m.id ? (
-                    <div className="p-3 rounded-[var(--radius-panel)] bg-surface-hover/80 border border-border/60 space-y-2">
+                    <div className="ma-panel p-3" style={{ borderRadius: 20 }}>
                       <textarea
                         value={editInput}
                         onChange={(e) => setEditInput(e.target.value)}
-                        className="w-full text-[14.5px] text-text-main bg-transparent outline-none resize-none"
+                        className="ma-textarea w-full bg-transparent outline-none resize-none"
                         rows={3}
+                        aria-label="Edit message"
                       />
-                      <div className="flex justify-end gap-2 text-xs">
-                        <button
-                          type="button"
-                          onClick={() => setEditingMessageId(null)}
-                          className="px-2.5 py-1 rounded border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)]  hover:text-text-main"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleConfirmEdit(m.id)}
-                          className="px-2.5 py-1 rounded bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:opacity-90 font-medium"
-                        >
-                          Send
-                        </button>
+                      <div className="flex justify-end gap-2 mt-2">
+                        <button type="button" className="ma-btn-ghost" onClick={() => setEditingMessageId(null)}>Cancel</button>
+                        <button type="button" className="ma-btn-primary" onClick={() => handleConfirmEdit(m.id)}>Send</button>
                       </div>
                     </div>
                   ) : (
                     <>
-                      <div className="px-4 py-2.5 rounded-[var(--radius-panel)] bg-surface-hover text-text-main text-[14.5px] leading-relaxed  space-y-2">
-                        {Array.isArray(m.parts) &&
-                          m.parts.map((p, idx) =>
-                            p.type === 'image' && p.data ? (
-                              <img
-                                key={idx}
-                                src={p.data as string}
-                                alt={(p.name as string) || 'Attachment'}
-                                className="max-w-[280px] max-h-[200px] object-cover rounded-[var(--radius-control)] border border-white/20"
-                              />
-                            ) : null
-                          )}
-                        {text && <div>{text}</div>}
+                      <div className="ma-user-bubble">
+                        {Array.isArray(m.parts) && m.parts.map((p, idx) =>
+                          p.type === 'image' && p.data ? (
+                            <img
+                              key={idx}
+                              src={p.data as string}
+                              alt={(p.name as string) || 'Attachment'}
+                              className="max-w-[280px] max-h-[200px] object-cover mb-2"
+                              style={{ borderRadius: 12 }}
+                            />
+                          ) : null
+                        )}
+                        {text && <div className="whitespace-pre-wrap">{text}</div>}
                       </div>
-
-                      {/* User message hover actions */}
-                      <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity text-xs text-text-muted">
-                        <button
-                          type="button"
-                          onClick={() => handleCopy(m.id, text)}
-                          aria-label="Copy message"
-                          className="p-1 rounded hover:bg-surface-hover hover:text-text-main transition-colors"
-                        >
-                          {copiedId === m.id ? <Check className="w-3.5 h-3.5 text-[var(--ds-success)]" /> : <Copy className="w-3.5 h-3.5" />}
+                      <div className="flex items-center justify-end gap-0.5 mt-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100" style={{ transition: 'opacity 100ms ease-out' }}>
+                        <button type="button" aria-label="Copy message" className={actionBtn} style={actionBtnStyle}
+                          onClick={() => handleCopy(m.id, text)}>
+                          {copiedId === m.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleStartEdit(m)}
-                          aria-label="Edit message"
-                          className="p-1 rounded hover:bg-surface-hover hover:text-text-main transition-colors"
-                        >
+                        <button type="button" aria-label="Edit message" className={actionBtn} style={actionBtnStyle}
+                          onClick={() => { setEditingMessageId(m.id); setEditInput(text); }}>
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
@@ -235,164 +194,69 @@ export function AssistantThread({
             );
           }
 
-          // Assistant message
           const isLastAssistant = m.id === lastAssistantMessageId;
-          const isStopped = m.status === 'stopped';
-
-          // Detect structured artifacts (tables, proposals, emails)
           const hasTable = text.includes('| --- |') || text.includes('|:---|') || text.includes('| :--- |');
           const hasProposal = text.includes('### Executive Summary') || text.includes('## Proposal') || text.includes('Commercial Investment');
           const hasEmail = text.toLowerCase().includes('subject:') && (text.toLowerCase().includes('hi ') || text.toLowerCase().includes('dear ') || text.toLowerCase().includes('hello'));
           const artifactType: 'table' | 'proposal' | 'email' | null = hasTable ? 'table' : hasProposal ? 'proposal' : hasEmail ? 'email' : null;
           const artifactTitle = text.split('\n').find((l) => l.startsWith('#'))?.replace(/^#+\s*/, '') || (hasTable ? 'Data Table Analysis' : hasEmail ? 'Outreach Draft' : 'Strategic Proposal');
-          const isThoughtExpanded = Boolean(expandedThoughtIds[m.id]);
 
           return (
-            <div key={m.id} className="w-full space-y-1.5 group">
-              {isStopped && (
-                <span className="text-caption font-normal  px-1.5 py-0.5 rounded bg-surface-hover border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)]/40 inline-block mb-1">
-                  Stopped
-                </span>
+            <div key={m.id} className="w-full group">
+              {m.status === 'stopped' && (
+                <span className="ma-chip mb-2">Stopped</span>
               )}
-
-              {/* Collapsible Thought Process Pill for Completed Messages */}
-              <div className="flex items-center justify-between gap-2 pb-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setExpandedThoughtIds((prev) => ({
-                      ...prev,
-                      [m.id]: !prev[m.id],
-                    }))
-                  }
-                  className="inline-flex items-center gap-1.5 text-[11.5px] text-text-main hover:text-text-main transition-colors cursor-pointer"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--ds-selected)]" />
-                  <span className=" italic">Thought for 2s</span>
-                  <ChevronDown className={`w-3 h-3 transition-transform duration-200 ${isThoughtExpanded ? 'rotate-180' : ''}`} />
-                </button>
-
-                {/* Open in Artifacts button if structured content exists */}
-                {artifactType && onOpenArtifact && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenArtifact({ title: artifactTitle, content: text, type: artifactType })}
-                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--radius-control)] bg-surface  border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-caption text-text-main hover:text-text-main/90 transition-colors cursor-pointer "
-                  >
-                    <Layers className="w-3 h-3" />
-                    <span>Open in Artifacts ↗</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Expanded Thinking Process Drawer */}
-              {isThoughtExpanded && (
-                <div className="mb-2.5 p-3 rounded-[var(--radius-panel)] bg-surface border border-border text-xs font-mono text-text-main space-y-1.5 animate-in fade-in duration-150">
-                  <div className="flex items-center gap-1.5 text-text-main text-caption font-medium uppercase tracking-wider">
-                    <Sparkles className="w-3 h-3" />
-                    <span>Reasoning & Analysis Steps</span>
-                  </div>
-                  <p className="leading-relaxed text-text-main">
-                    Analyzed user directive, evaluated workspace pipeline state, verified data schema constraints, and formatted structured response.
-                  </p>
-                </div>
-              )}
-
-              <div className="text-text-main text-body-lg leading-relaxed">
+              {/* Assistant: no bubble, plain markdown */}
+              <div className="ma-text text-[14px] leading-[1.65]">
                 <MarkdownRenderer content={text} />
               </div>
 
-              {/* Assistant Actions Row */}
-              <div className="flex items-center gap-1 pt-1 opacity-0 group-hover:opacity-100 transition-opacity text-xs text-text-muted">
-                <button
-                  type="button"
-                  onClick={() => handleCopy(m.id, text)}
-                  aria-label="Copy message"
-                  className="p-1.5 rounded-[var(--radius-control)] hover:bg-surface-hover hover:text-text-main transition-colors"
-                >
-                  {copiedId === m.id ? <Check className="w-3.5 h-3.5 text-[var(--ds-success)]" /> : <Copy className="w-3.5 h-3.5" />}
+              <div className="flex items-center gap-0.5 pt-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100" style={{ transition: 'opacity 100ms ease-out' }}>
+                <button type="button" aria-label="Copy message" className={actionBtn} style={actionBtnStyle}
+                  onClick={() => handleCopy(m.id, text)}>
+                  {copiedId === m.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleToggleSpeak(m.id, text)}
+                <button type="button" className={actionBtn} style={actionBtnStyle}
                   aria-label={speakingMessageId === m.id ? 'Stop reading' : 'Read aloud'}
-                  title={speakingMessageId === m.id ? 'Stop' : 'Read aloud'}
-                  className={`p-1.5 rounded-[var(--radius-control)] hover:bg-surface-hover hover:text-text-main transition-colors ${
-                    speakingMessageId === m.id ? 'text-text-main animate-pulse' : ''
-                  }`}
-                >
+                  onClick={() => handleToggleSpeak(m.id, text)}>
                   {speakingMessageId === m.id ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
                 </button>
-
                 {isLastAssistant && !isStreaming && (
-                  <button
-                    type="button"
-                    onClick={onRegenerate}
-                    aria-label="Regenerate reply"
-                    className="p-1.5 rounded-[var(--radius-control)] hover:bg-surface-hover hover:text-text-main transition-colors"
-                  >
+                  <button type="button" aria-label="Regenerate reply" className={actionBtn} style={actionBtnStyle} onClick={onRegenerate}>
                     <RotateCcw className="w-3.5 h-3.5" />
                   </button>
                 )}
-
-                <button
-                  type="button"
-                  onClick={() => onFeedback(m.id, 'up')}
-                  aria-label="Thumbs up"
-                  className={`p-1.5 rounded-[var(--radius-control)] hover:bg-surface-hover hover:text-text-main transition-colors ${
-                    m.feedback?.rating === 'up' ? 'text-text-main font-semibold' : ''
-                  }`}
-                >
+                <button type="button" aria-label="Thumbs up" className={actionBtn} style={actionBtnStyle}
+                  onClick={() => onFeedback(m.id, 'up')}>
                   <ThumbsUp className="w-3.5 h-3.5" />
                 </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (feedbackPromptId === m.id) {
-                      setFeedbackPromptId(null);
-                    } else {
-                      setFeedbackPromptId(m.id);
-                    }
-                  }}
-                  aria-label="Thumbs down"
-                  className={`p-1.5 rounded-[var(--radius-control)] hover:bg-surface-hover hover:text-text-main transition-colors ${
-                    m.feedback?.rating === 'down' ? 'text-[var(--ds-danger)] font-semibold' : ''
-                  }`}
-                >
+                <button type="button" aria-label="Thumbs down" className={actionBtn} style={actionBtnStyle}
+                  onClick={() => setFeedbackPromptId(feedbackPromptId === m.id ? null : m.id)}>
                   <ThumbsDown className="w-3.5 h-3.5" />
                 </button>
+                {artifactType && onOpenArtifact && (
+                  <button type="button" className="ma-pill ml-1" style={{ padding: '3px 10px', fontSize: 12 }}
+                    onClick={() => onOpenArtifact({ title: artifactTitle, content: text, type: artifactType })}>
+                    <Layers className="w-3 h-3" /> Open in Artifacts
+                  </button>
+                )}
               </div>
 
-              {/* Optional Feedback Comment Box */}
               {feedbackPromptId === m.id && (
-                <div className="mt-2 p-2.5 rounded-[var(--radius-panel)] border border-border bg-surface space-y-2 max-w-sm animate-in fade-in text-xs">
-                  <p className="font-medium text-text-main">What could have been better?</p>
+                <div className="ma-panel mt-2 p-3 max-w-sm" style={{ borderRadius: 12 }}>
+                  <p className="text-[13px] font-medium ma-text mb-2">What could have been better?</p>
                   <textarea
                     value={feedbackComment}
                     onChange={(e) => setFeedbackComment(e.target.value)}
                     placeholder="Optional feedback..."
                     rows={2}
-                    className="w-full p-2 text-xs rounded-[var(--radius-control)] bg-bg border border-border/50 text-text-main outline-none"
+                    className="ma-input w-full px-3 py-2 resize-none"
+                    style={{ borderRadius: 10 }}
                   />
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setFeedbackPromptId(null)}
-                      className="px-2.5 py-1 rounded  hover:text-text-main"
-                    >
-                      Skip
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onFeedback(m.id, 'down', feedbackComment.trim());
-                        setFeedbackPromptId(null);
-                        setFeedbackComment('');
-                      }}
-                      className="px-2.5 py-1 rounded bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] font-medium hover:opacity-90"
-                    >
+                  <div className="flex justify-end gap-2 mt-2">
+                    <button type="button" className="ma-btn-ghost" onClick={() => setFeedbackPromptId(null)}>Skip</button>
+                    <button type="button" className="ma-btn-primary"
+                      onClick={() => { onFeedback(m.id, 'down', feedbackComment.trim()); setFeedbackPromptId(null); setFeedbackComment(''); }}>
                       Submit
                     </button>
                   </div>
@@ -402,65 +266,55 @@ export function AssistantThread({
           );
         })}
 
-        {/* Live Streaming Message with Claude Thinking Drawer & Timer */}
+        {/* Streaming: Working dots + square Stop, then plain markdown */}
         {isStreaming && (
-          <div className="w-full space-y-2 animate-in fade-in">
-            {/* Thinking Pill & Expandable Trace */}
-            <div>
-              <button
-                type="button"
-                onClick={() => setIsThinkingExpanded(!isThinkingExpanded)}
-                className="inline-flex items-center gap-1.5 text-xs text-text-main hover:text-text-main transition-colors cursor-pointer"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-[var(--ds-button-bg)] animate-pulse" />
-                <span className=" italic">
-                  {streamingText ? `Thought for ${Math.max(1, thinkingSeconds)}s` : `Thinking... (${thinkingSeconds}s)`}
-                </span>
-                <ChevronDown className={`w-3 h-3 transition-transform duration-200 ${isThinkingExpanded ? 'rotate-180' : ''}`} />
-              </button>
-
-              {isThinkingExpanded && (
-                <div className="mt-1.5 p-3 rounded-[var(--radius-panel)] bg-surface border border-border text-xs font-mono text-text-main space-y-1.5 animate-in fade-in duration-150">
-                  <div className="flex items-center gap-1.5 text-text-main text-caption font-medium uppercase tracking-wider">
-                    <Sparkles className="w-3 h-3" />
-                    <span>Real-time Thought Process</span>
-                  </div>
-                  <p className="leading-relaxed">
-                    {streamingThought || 'Analyzing request context, checking pipeline data, evaluating constraints, and synthesizing response...'}
-                  </p>
-                </div>
+          <div className="w-full">
+            <div className="flex items-center gap-2.5">
+              <span className="text-[13px] ma-muted">Working</span>
+              <span className="flex items-center gap-1" aria-hidden="true">
+                <span className="ma-working-dot" />
+                <span className="ma-working-dot" />
+                <span className="ma-working-dot" />
+              </span>
+              {streamingThought && (
+                <button type="button" className="ma-icon-btn" style={{ width: 24, height: 24 }}
+                  aria-label="Show thought summary" aria-expanded={thoughtOpen}
+                  onClick={() => setThoughtOpen(!thoughtOpen)}>
+                  <ChevronDown className="w-3.5 h-3.5" style={{ transform: thoughtOpen ? 'rotate(180deg)' : undefined, transition: 'transform 100ms ease-out' }} />
+                </button>
+              )}
+              {onStop && (
+                <button type="button" className="ma-pill" style={{ padding: '3px 10px', fontSize: 12 }}
+                  aria-label="Stop generating" onClick={onStop}>
+                  <Square className="w-2.5 h-2.5 fill-current" /> Stop
+                </button>
               )}
             </div>
-
+            {thoughtOpen && streamingThought && (
+              <p className="mt-2 text-[13px] ma-muted leading-relaxed">{streamingThought}</p>
+            )}
             {streamingText && (
-              <div className="text-text-main text-body-lg leading-relaxed" aria-live="polite">
+              <div className="mt-3 ma-text text-[14px] leading-[1.65]" aria-live="polite">
                 <MarkdownRenderer content={streamingText} />
-                <span className="inline-block w-1.5 h-4 ml-1 bg-text-muted/60 animate-pulse align-middle" />
               </div>
             )}
           </div>
         )}
 
-        {/* Inline Error Bubble */}
         {lastError && (
-          <div className="p-3.5 rounded-[var(--radius-panel)] border border-transparent bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] dark:text-[var(--ds-danger)] text-xs flex items-start justify-between gap-3 animate-in fade-in">
-            <div className="flex items-center gap-2">
+          <div className="ma-panel p-3.5 flex items-start justify-between gap-3" style={{ borderRadius: 12 }}>
+            <div className="flex items-center gap-2 text-[13px] ma-secondary">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{lastError.message}</span>
             </div>
             {lastError.retryable && onRetryError && (
-              <button
-                type="button"
-                onClick={onRetryError}
-                className="px-2.5 py-1 rounded font-medium bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-bg)] transition-colors  shrink-0"
-              >
-                Try again
-              </button>
+              <button type="button" className="ma-btn-primary shrink-0" onClick={onRetryError}>Try again</button>
             )}
           </div>
         )}
 
-        {/* Action Cards & Approvals */}
+        {workLog.length > 0 && <WorkLog entries={workLog} />}
+
         {actionCards && actionCards.length > 0 && (
           <div className="space-y-3 pt-2">
             {actionCards.map((card, idx) => (
@@ -477,13 +331,13 @@ export function AssistantThread({
         <div ref={threadEndRef} />
       </div>
 
-      {/* Floating Jump to Latest Button */}
       {showScrollBottom && (
         <button
           type="button"
           onClick={scrollToBottom}
           aria-label="Jump to latest"
-          className="fixed bottom-24 left-1/2 -translate-x-1/2 w-7 h-7 rounded-full bg-surface-hover border border-border  flex items-center justify-center text-text-main hover:text-text-main hover:bg-surface-hover transition-all z-20 cursor-pointer"
+          className="ma-icon-btn fixed bottom-28 left-1/2 -translate-x-1/2 z-20"
+          style={{ background: 'var(--ma-raised)', border: '1px solid var(--ma-border)' }}
         >
           <ArrowDown className="w-4 h-4" />
         </button>

@@ -347,7 +347,7 @@ describe("Jack's Acceptance Run (12 Scenarios from Spec Section 15)", () => {
       toolRisk: sendTool.risk,
       minimumRole: sendTool.minimumRole,
     });
-    expect(decision.action).toBe('proposal');
+    expect(decision.action).toBe('needs_approval'); // sends always approve (Macro gap spec)
   });
 
   // Scenario 3: The same request in Read-only explains and offers switch to Ask first
@@ -365,7 +365,7 @@ describe("Jack's Acceptance Run (12 Scenarios from Spec Section 15)", () => {
   });
 
   // Scenario 4: Autonomous mode with email cap respects daily limits
-  it('Scenario 4: Autonomous mode with email cap allows sends under cap and queues excess', () => {
+  it('Scenario 4: Autonomous mode still requires approval for sends, cap or not', () => {
     const sendTool = toolRegistry.getTool('send_email')!;
 
     // Case A: under cap in full mode with admin role
@@ -378,7 +378,7 @@ describe("Jack's Acceptance Run (12 Scenarios from Spec Section 15)", () => {
       capabilityEnabled: true,
       dailyLimitExceeded: false,
     });
-    expect(decisionUnder.action).toBe('execute');
+    expect(decisionUnder.action).toBe('needs_approval'); // approval still for sends (Macro gap spec)
 
     // Case B: exceeds daily cap
     const decisionOver = evaluateModeGate({

@@ -205,6 +205,7 @@ export const communicationTools: ToolDefinition[] = [
     name: 'draft_email',
     description: 'Create a draft email in the workspace inbox for review before sending. Use this only when the person asks to draft (not send) an email.',
     risk: 'write',
+    isInternalCreate: true,
     minimumRole: 'member',
     parameters: {
       type: 'object',

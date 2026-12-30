@@ -15,6 +15,7 @@ export interface GateEvaluationInput {
   affectedRecordsCount?: number;
   bulkThreshold?: number;
   requiresExplicitApproval?: boolean;
+  isInternalCreate?: boolean;
   hasUntrustedContent?: boolean;
   isPaused?: boolean;
   capability?: string;
@@ -95,6 +96,7 @@ export function evaluateModeGate(input: GateEvaluationInput): GateDecision {
     affectedRecordsCount = 1,
     bulkThreshold = 25,
     requiresExplicitApproval = false,
+    isInternalCreate = false,
     hasUntrustedContent = false,
     isPaused = false,
     capability,
@@ -148,9 +150,24 @@ export function evaluateModeGate(input: GateEvaluationInput): GateDecision {
     };
   }
 
-  // 6. Hard stops & bulk threshold check
+  // 6. Hard stops & bulk threshold check. Sends, deletes/destructive and
+  // explicit-approval tools (money drafts, external actions) always need
+  // approval, in draft and full alike.
   const isBulkExceeded = affectedRecordsCount > bulkThreshold;
-  const isHardStop = toolRisk === 'hardstop' || isBulkExceeded || requiresExplicitApproval;
+  const isHardStop =
+    toolRisk === 'hardstop' ||
+    toolRisk === 'send' ||
+    toolRisk === 'destructive' ||
+    isBulkExceeded ||
+    requiresExplicitApproval;
+
+  // 7. Internal creates (new contact/deal/task/company, email draft, note)
+  // run without an approval card — they stay inside the workspace and are
+  // reversible. Untrusted content above still forces approval, and
+  // read-only/paused/unset were already handled.
+  if (isInternalCreate && toolRisk === 'write' && !isHardStop) {
+    return { action: 'execute' };
+  }
 
   if (effectiveMode === 'draft') {
     if (isHardStop) {
@@ -173,7 +190,9 @@ export function evaluateModeGate(input: GateEvaluationInput): GateDecision {
         action: 'needs_approval',
         reason: isBulkExceeded
           ? `Touches ${affectedRecordsCount} records (exceeds bulk threshold of ${bulkThreshold})`
-          : 'Action requires explicit approval even in Full autonomy',
+          : dailyLimitExceeded
+            ? 'Daily outreach limit reached for this capability; requires approval.'
+            : 'Action requires explicit approval even in Full autonomy',
       };
     }
 

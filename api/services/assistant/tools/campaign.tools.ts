@@ -103,6 +103,7 @@ export const campaignTools: ToolDefinition[] = [
     name: 'create_campaign',
     description: 'Create an email marketing campaign (draft status). This is the only campaign-creation tool — use it whenever the person asks to create a campaign.',
     risk: 'write',
+    isInternalCreate: true,
     minimumRole: 'member',
     capability: 'campaigns',
     parameters: {

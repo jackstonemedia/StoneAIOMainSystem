@@ -34,6 +34,10 @@ export interface ToolDefinition<TArgs = any, TResult = any> {
   capability?: string;
   isUntrustedContentSource?: boolean;
   requiresExplicitApproval?: boolean;
+  /** Internal record creation (contact/deal/task/company/draft). Executes
+   *  without an approval card in draft/full; sends, money, deletes and
+   *  external actions never set this. */
+  isInternalCreate?: boolean;
   affectedRecordsCount?: (args: TArgs) => number;
   execute: (args: TArgs, ctx: ToolContext) => Promise<TResult>;
 }
