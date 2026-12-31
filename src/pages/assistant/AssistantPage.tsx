@@ -56,7 +56,13 @@ export default function AssistantPage() {
   const [lastError, setLastError] = useState<{ code: string; message: string; retryable: boolean } | null>(null);
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [panelHidden, setPanelHidden] = useState(false);
+  // Jack (2026-12-31): Agents sidebar stays open on the AI home / new chat,
+  // closes when entering a thread, and reopens back on the home. Manual
+  // show/hide within a view is respected until the next thread/home change.
+  const [panelHidden, setPanelHidden] = useState(() => !!conversationId);
+  useEffect(() => {
+    setPanelHidden(!!conversationId || isTemporary);
+  }, [conversationId, isTemporary]);
   const [linkProjectOpen, setLinkProjectOpen] = useState(false);
   const [projects, setProjects] = useState<AssistantProject[]>([]);
   const [view, setView] = useState<'chat' | 'library'>('chat');

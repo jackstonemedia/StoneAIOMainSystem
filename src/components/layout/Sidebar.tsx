@@ -26,19 +26,22 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
   const navigate = useNavigate();
   const location = useLocation();
 
-  const isAssistant = location.pathname.startsWith('/assistant');
-  const [collapsed, setCollapsed] = useState(() => isAssistant);
-  const prevIsAssistantRef = useRef(isAssistant);
+  // Jack (2026-12-31): the main sidebar does NOT auto-fold on the AI home /
+  // main part of the AI page — it folds only inside an open thread
+  // (/assistant/c/:id) for focused width, and restores on leaving the thread.
+  const isAssistantThread = /^\/assistant\/c\/[^/]+/.test(location.pathname);
+  const [collapsed, setCollapsed] = useState(() => isAssistantThread);
+  const prevIsAssistantThreadRef = useRef(isAssistantThread);
   const userCollapsedOutsideAssistantRef = useRef(false);
 
   useEffect(() => {
-    if (isAssistant && !prevIsAssistantRef.current) {
+    if (isAssistantThread && !prevIsAssistantThreadRef.current) {
       setCollapsed(true);
-    } else if (!isAssistant && prevIsAssistantRef.current) {
+    } else if (!isAssistantThread && prevIsAssistantThreadRef.current) {
       setCollapsed(userCollapsedOutsideAssistantRef.current);
     }
-    prevIsAssistantRef.current = isAssistant;
-  }, [isAssistant]);
+    prevIsAssistantThreadRef.current = isAssistantThread;
+  }, [isAssistantThread]);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [upgradeExpanded, setUpgradeExpanded] = useState(false);
   const [searchParams] = useSearchParams();
@@ -349,7 +352,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
             </div>
           )}
           <button
-            onClick={() => { const next = !collapsed; setCollapsed(next); if (!isAssistant) { userCollapsedOutsideAssistantRef.current = next; } }}
+            onClick={() => { const next = !collapsed; setCollapsed(next); if (!isAssistantThread) { userCollapsedOutsideAssistantRef.current = next; } }}
             className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors hover:bg-[var(--sidebar-active)] shrink-0"
             style={{ color: 'var(--sidebar-text-muted)' }}
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -550,7 +553,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
             {collapsed ? (
               <button
                 type="button"
-                onClick={() => { setCollapsed(false); if (!isAssistant) userCollapsedOutsideAssistantRef.current = false; setProfileMenuOpen(true); }}
+                onClick={() => { setCollapsed(false); if (!isAssistantThread) userCollapsedOutsideAssistantRef.current = false; setProfileMenuOpen(true); }}
                 className="flex items-center justify-center w-10 h-9 mx-auto rounded-[var(--radius-control)] transition-colors hover:bg-[var(--sidebar-active)]"
                 style={{ color: 'var(--sidebar-text-muted)' }}
                 title="Profile"
