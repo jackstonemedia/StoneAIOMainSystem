@@ -206,6 +206,18 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     };
   }, [menu]);
 
+  // Connect-email / Save-view modals close on Escape, like the menus.
+  useEffect(() => {
+    if (!connectOpen && !createViewOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setConnectOpen(false);
+      setCreateViewOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [connectOpen, createViewOpen]);
+
   const draftScope: DraftScope | null = selected
     ? { workspaceId, userId: clerkUserId, source: selected.source, threadId: selected.id }
     : null;
@@ -1233,7 +1245,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                 ) : null}
               </span>
               <span className={unread ? 'text-[var(--mi-secondary)]' : 'text-[var(--mi-muted)]'}><ChannelIcon channel={t.channel} /></span>
-              <span className="mi-sender flex w-[158px] shrink-0 items-center gap-1.5">
+              <span className="mi-sender flex w-[150px] shrink-0 items-center gap-1.5">
                 {draftThreadKeys.has(key) && <span className="mi-draft-pill">Draft</span>}
                 <span
                   className={`min-w-0 truncate text-[13.5px] ${unread ? 'font-semibold text-[var(--mi-text)]' : 'font-medium text-[var(--mi-secondary)]'}`}
@@ -1244,9 +1256,13 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
               </span>
               <span className="ml-1 min-w-0 flex-1 truncate text-[13.5px]">
                 <span className="font-medium text-[var(--mi-text)]">
-                  {t.subject || t.preview || '(no subject)'}
+                  {t.subject
+                    || (['email', 'gmail', 'outlook'].includes(t.channel)
+                      ? '(no subject)'
+                      : t.preview || '(no subject)')}
                 </span>
-                {t.subject && t.preview && (
+                {t.preview && t.preview !== t.subject
+                  && (t.subject || ['email', 'gmail', 'outlook'].includes(t.channel)) && (
                   <span className="text-[var(--mi-muted)]"> {t.preview}</span>
                 )}
                 {t.status === 'snoozed' && t.snoozedUntil && (

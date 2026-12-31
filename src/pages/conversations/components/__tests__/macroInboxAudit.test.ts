@@ -48,10 +48,22 @@ describe('mail audit geometry', () => {
     expect(css).toMatch(/\.mi-row \{\s*\n\s*height: 44px;\s*\n\s*margin: 0 8px;\s*\n\s*padding: 0 10px 0 12px;/);
     expect(css).toMatch(/\.mi-date-group \{\s*\n\s*padding: 15px 18px 1px 44px;/);
     expect(tsx).toContain('mi-skeleton h-[44px]');
-    expect(tsx).toContain('mi-sender flex w-[158px]');
+    expect(tsx).toContain('mi-sender flex w-[150px]');
     // unread dot + selection hooks preserved
     expect(tsx).toContain('h-1.5 w-1.5 rounded-full bg-[var(--mi-text)]');
     expect(css).toMatch(/\.mi-row\[aria-current="true"\] \{ background: var\(--mi-raised\); \}/);
+  });
+
+  it('rows: subject (or (no subject)) in white, gray snippet after it; date groups render', () => {
+    expect(tsx).toContain("? '(no subject)'");
+    expect(tsx).toContain('<span className="text-[var(--mi-muted)]"> {t.preview}</span>');
+    expect(tsx).not.toContain('t.subject || t.preview');
+    expect(tsx).toContain("{showGroup && group !== 'Today' && <p className=\"mi-date-group\">{group}</p>}");
+  });
+
+  it('connect / save-view modals close on Escape', () => {
+    expect(tsx).toContain('if (!connectOpen && !createViewOpen) return;');
+    expect(tsx).toContain('setConnectOpen(false);\n      setCreateViewOpen(false);');
   });
 
   it('one shared New style at 32px; background tokens unchanged; Stone surfaces preserved', () => {
