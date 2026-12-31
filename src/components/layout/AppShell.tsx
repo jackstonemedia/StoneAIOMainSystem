@@ -90,7 +90,7 @@ export default function AppShell() {
     <ToastProvider>
       <ThemeProvider>
           <div
-            className="flex h-screen overflow-hidden relative"
+            className="flex h-dvh overflow-hidden relative"
             style={{ background: 'var(--ds-rail)' }}
           >
           {/* Mobile Header */}
@@ -128,9 +128,12 @@ export default function AppShell() {
           {/* Sidebar */}
           <Sidebar mobileOpen={mobileMenuOpen} setMobileOpen={setMobileMenuOpen} />
 
-          {/* Main Content */}
+          {/* Main Content — flush edge-to-edge (Jack, 2026-12-31): no
+              inset gap, no rounded outer corners, no outer border; the
+              sidebar and page content are one connected surface filling
+              the viewport. Inner cards/panels keep their own radius. */}
           <main
-            className="flex-1 flex flex-col min-w-0 overflow-hidden border border-[var(--ds-border)] rounded-[var(--radius-shell)] my-[var(--ds-shell-inset)] mr-[var(--ds-shell-inset)] pt-[var(--ds-topbar-h)] md:pt-0"
+            className="flex-1 flex flex-col min-w-0 overflow-hidden pt-[var(--ds-topbar-h)] md:pt-0"
             style={{ background: 'var(--ds-app)' }}
           >
             <BetaAccessBanner />

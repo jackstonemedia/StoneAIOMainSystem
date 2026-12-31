@@ -8,12 +8,13 @@ import { GO_SHORTCUTS, modKeyLabel } from '../../lib/shortcuts';
  * Geometry/type/motion come from the --ds-* tokens in index.css and
  * the precision spec (macro-precision-sweep-2026-12-31/SPEC.md),
  * measured on AI Agent / Calendar / Inbox / Conversations: 200px
- * labeled main sidebar, inset rounded workspace panel, no global
+ * labeled main sidebar, flush edge-to-edge workspace (Jack,
+ * 2026-12-31: no inset/rounded floating shell), no global
  * top bar, Phosphor icons, Inter + Roboto Slab. Sidebar rows are
  * 32px on a 34px pitch with 13.5px labels, section headers
  * sentence-case 13px medium secondary, the create action is
  * NewButton (shared/Button.tsx). Radius 8 rows+inputs / 14 menus /
- * 12 cards+shell / 20 modals / 24 composer / full pills, hover
+ * 12 cards / 20 modals / 24 composer / full pills, hover
  * 100ms background-only, menus 120ms, modals 160ms, ease-out.
  *
  * Page-lane APIs (import from '../shared' or '../shared/shell'):

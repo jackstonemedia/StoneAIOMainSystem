@@ -84,17 +84,16 @@
 :root {
   --ds-control-h: 32px;
   /* Shell (locked): 200px labeled main sidebar on #0E0E0E (60px
-     collapsed on AI Agent only), no global top bar. The workspace is
-     one inset rounded bordered panel: 8px inset on top/right/bottom,
-     flush against the sidebar, 12px radius, --ds-app #121212; page
-     sidebars #121212 with a subtle divider, panels #171717.
-     --ds-topbar-h is the in-page PageFrame header height.
-     See ~/workspace/macro-precision-sweep-2026-12-31/SPEC.md. */
+     collapsed on AI Agent only), no global top bar. Flush edge-to-edge
+     everywhere (Jack, 2026-12-31, superseding the Macro inset rounded
+     shell): no inset gap, no rounded outer corners, no outer border —
+     sidebar + page sidebar + content are one connected surface filling
+     the viewport; --ds-app #121212, page sidebars #121212 with a subtle
+     divider, panels #171717. Inner cards keep their own radius.
+     --ds-topbar-h is the in-page PageFrame header height. */
   --ds-rail-w: 56px;
   --ds-rail-item: 40px;
   --ds-rail-pitch: 44px;
-  --ds-shell-inset: 8px;
-  --radius-shell: 12px;
   /* Audit (Jack, 2026-12-31): headers/toolbars sat 10px too low —
      header height 50 -> 40px, content below moves up 10px. */
   --ds-topbar-h: 40px;

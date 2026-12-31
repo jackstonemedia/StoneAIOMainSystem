@@ -33,6 +33,20 @@ const PAGES = [
   'src/pages/opportunities/OpportunitiesPage.tsx',
 ];
 
+describe('flush shell (Jack, 2026-12-31)', () => {
+  it('AppShell main is flush edge-to-edge: no inset, radius, or outer border', () => {
+    const src = readFileSync(join(process.cwd(), 'src/components/layout/AppShell.tsx'), 'utf8');
+    expect(src).not.toMatch(/ds-shell-inset|radius-shell/);
+    const main = src.match(/<main[\s\S]*?className="([^"]+)"/)?.[1] ?? '';
+    expect(main).not.toMatch(/\bborder\b|\brounded|\bmy-|\bmr-|\bmx-|\bm-/);
+  });
+
+  it('shell inset/radius tokens are gone from index.css', () => {
+    const css = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8');
+    expect(css).not.toMatch(/--ds-shell-inset|--radius-shell/);
+  });
+});
+
 describe('full-bleed rollout', () => {
   it.each(PAGES)('%s has no floating-panel wrapper or frosted overlay', (page) => {
     const src = readFileSync(join(process.cwd(), page), 'utf8');
