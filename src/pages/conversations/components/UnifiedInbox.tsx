@@ -321,6 +321,16 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     return () => io.disconnect();
   }, [listQ.hasNextPage, listQ.isFetchingNextPage, listQ.fetchNextPage]);
 
+  // Segment/folder filtering is client-side over 25-thread pages: if a
+  // page filters down to almost nothing, keep loading instead of
+  // stranding imported mail behind an empty-looking list whose
+  // sentinel sits below the fold (2026-12-31 all-mail fix).
+  useEffect(() => {
+    if (visibleThreads.length < 10 && listQ.hasNextPage && !listQ.isFetchingNextPage && !listQ.isLoading) {
+      listQ.fetchNextPage();
+    }
+  }, [visibleThreads.length, listQ.hasNextPage, listQ.isFetchingNextPage, listQ.isLoading, listQ.fetchNextPage]);
+
   // Deep link: id alone does not say which store; try list, then both.
   useEffect(() => {
     if (!initialId || selected) return;
@@ -1183,6 +1193,13 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
             ? emptyPanel(`Nothing in ${activeView.name} yet`,
                 'This saved view matches on senders, subjects, and tags saved on this device. New matching mail will land here.',
                 <Button className="mi-btn" onClick={() => setActiveViewId(null)}>Back to Inbox</Button>)
+            : threads.length > 0 && folder === 'inbox' && segment !== 'noise'
+              ? emptyPanel('No mail in this segment',
+                  `${threads.length} conversation${threads.length === 1 ? '' : 's'} loaded — read mail with nobody waiting collects under Noise, and everything is under All mail. Nothing is hidden.`,
+                  <>
+                    <Button className="mi-btn" onClick={() => setSegment('noise')}>Show Noise</Button>
+                    <Button className="mi-btn" onClick={() => goFolder('all')}>All mail</Button>
+                  </>)
             : folder === 'favorites'
               ? emptyPanel('No favorite emails', 'Star an email to keep it here for easy access.',
                   <Button className="mi-btn" onClick={() =>
@@ -1206,7 +1223,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                           : folder === 'inbox' && segment === 'noise'
                             ? emptyPanel('No noise', 'Read mail with nobody waiting and no CRM link — bulk and notification-like — collects here, out of Signal.')
                             : mailAccount?.provider === 'gmail' && (mailAccount.gmailSyncStatus === 'syncing' || !mailAccount.gmailBackfillCompletedAt)
-                              ? emptyPanel('Syncing your Gmail inbox…', 'Importing your recent email now. This usually takes under a minute — refresh in a moment, or use Sync now in Conversations settings.')
+                              ? emptyPanel('Syncing your Gmail inbox…', 'Importing the last 90 days of your Gmail inbox now (up to 2,000 emails per sync; more continues automatically). Refresh in a moment, or use Sync now in Conversations settings.')
                               : mailAccount?.provider === 'gmail' && mailAccount.gmailSyncStatus === 'error'
                                 ? emptyPanel('Gmail sync hit a problem', `Your mailbox is connected, but the last sync failed${mailAccount.gmailSyncError ? `: ${mailAccount.gmailSyncError}` : ''}. Try Sync now in Conversations settings.`)
                                 : mailAccount?.provider === 'gmail'
@@ -1314,9 +1331,13 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
         );
       })}
       <div ref={sentinelRef} aria-hidden className="h-1" />
-      {listQ.isFetchingNextPage && (
+      {listQ.isFetchingNextPage ? (
         <p className="px-4 py-3 text-center text-[12.5px] text-[var(--mi-muted)]">Loading more…</p>
-      )}
+      ) : listQ.hasNextPage ? (
+        <div className="flex justify-center px-4 py-3">
+          <Button className="mi-btn" onClick={() => listQ.fetchNextPage()}>Load more conversations</Button>
+        </div>
+      ) : null}
     </div>
   );
 

@@ -314,6 +314,15 @@ export interface GmailSyncSummary {
   duplicates: number;
   filtered: number;
   backfilled: boolean;
+  /** True when another run holds a fresh sync claim (this run did not
+   *  backfill, but live polling still proceeded where possible). */
+  syncing?: boolean;
+  /** True when the per-run cap was hit and older mail in the window
+   *  remains — the next poll / Sync now imports the next chunk. */
+  moreAvailable?: boolean;
+  /** History baseline captured before listing (internal: lets the
+   *  poll that follows a backfill start from the right point). */
+  historyId?: string;
 }
 
 // Always excluded, even in all-mail mode: Gmail already judged these
@@ -325,8 +334,71 @@ const GMAIL_CATEGORY_SKIP_LABELS = [
   'CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_UPDATES', 'CATEGORY_FORUMS',
 ];
 
-export const GMAIL_BACKFILL_DAYS = 30;
-export const GMAIL_BACKFILL_CAP = 200;
+// Backfill bound, stated plainly in the UI: the last 90 days of INBOX
+// mail, up to 2,000 messages per sync run. If a mailbox has more than
+// that in the window, the run records moreAvailable + a date cursor
+// and the next poll (2-min) or Sync now imports the next chunk —
+// older mail is never silently dropped. (Was 30 days / cap 200 with
+// silent truncation, 2026-12-31.)
+export const GMAIL_BACKFILL_DAYS = 90;
+export const GMAIL_BACKFILL_CAP = 2000;
+/** A 'syncing' claim older than this is dead (process killed
+ *  mid-backfill, e.g. deploy rollover) and reclaimable. Live runs
+ *  heartbeat gmailSyncStartedAt as they progress. */
+export const GMAIL_SYNC_CLAIM_STALE_MS = 10 * 60 * 1000;
+/** Parallel ingest width for backfill (thread groups; see below). */
+export const GMAIL_BACKFILL_CONCURRENCY = 5;
+
+/** Prisma where-fragment: sync claim is free, legacy-stuck (syncing
+ *  with no timestamp — pre-2026-12-31 rows), or expired. */
+export function gmailClaimFreeWhere(now = new Date()) {
+  return {
+    OR: [
+      { gmailSyncStatus: null },
+      { gmailSyncStatus: { not: 'syncing' } },
+      { gmailSyncStartedAt: null },
+      { gmailSyncStartedAt: { lt: new Date(now.getTime() - GMAIL_SYNC_CLAIM_STALE_MS) } },
+    ],
+  };
+}
+
+/**
+ * Reset dead 'syncing' claims (legacy rows with no timestamp, or
+ * claims older than the stale window) back to idle. Called by the
+ * poller before each run — which includes the boot run — so a
+ * crashed backfill never blocks sync across a deploy. Returns the
+ * number of claims reset.
+ */
+export async function resetStaleGmailSyncClaims(now = new Date()): Promise<number> {
+  const cutoff = new Date(now.getTime() - GMAIL_SYNC_CLAIM_STALE_MS);
+  const res = await db.channelConnection.updateMany({
+    where: {
+      provider: 'gmail',
+      gmailSyncStatus: 'syncing',
+      OR: [{ gmailSyncStartedAt: null }, { gmailSyncStartedAt: { lt: cutoff } }],
+    },
+    data: { gmailSyncStatus: 'idle', gmailSyncStartedAt: null },
+  });
+  if (res.count > 0) {
+    console.log(`[Gmail Poller] Reset ${res.count} stale sync claim(s) (crashed/killed run) — backfill will retry`);
+  }
+  return res.count;
+}
+
+// In-process per-workspace mutex around contact/conversation
+// resolve+create+message insert. Backfill ingests thread groups in
+// parallel (Gmail fetch is the slow part and stays outside the lock);
+// without this, two messages from one new sender — or a poll racing a
+// backfill on the same message — could create duplicate contacts,
+// duplicate conversations, or duplicate message rows. Cross-process
+// (deploy overlap) races still rely on externalId dedupe, as before.
+const ingestLocks = new Map<string, Promise<unknown>>();
+export function withWorkspaceIngestLock<T>(workspaceId: string, fn: () => Promise<T>): Promise<T> {
+  const prev = ingestLocks.get(workspaceId) ?? Promise.resolve();
+  const run = prev.then(fn, fn);
+  ingestLocks.set(workspaceId, run.then(() => undefined, () => undefined));
+  return run;
+}
 
 /**
  * Shared ingestion for one Gmail message — used by BOTH the live poller
@@ -409,62 +481,75 @@ export async function ingestGmailMessage(
   const messageDate = new Date(date);
   const validDate = Number.isNaN(messageDate.getTime()) ? new Date() : messageDate;
 
-  let convo = await db.conversation.findFirst({
-    where: { workspaceId: conn.workspaceId, externalId: threadId },
-  });
-  let contact = senderEmail ? await db.contact.findFirst({
-    where: { workspaceId: conn.workspaceId, email: senderEmail },
-  }) : null;
-  if (!contact && senderEmail) {
-    const rawName = from.split('<')[0].trim().replace(/^"|"$/g, '');
-    const firstName = rawName.split(' ')[0] || senderEmail.split('@')[0];
-    const lastName = rawName.split(' ').slice(1).join(' ') || '';
-    contact = await db.contact.create({
-      data: { workspaceId: conn.workspaceId, email: senderEmail, firstName, lastName, status: 'Lead' },
-    }).catch(() => null);
-  }
-  if (!convo) {
-    convo = await db.conversation.create({
+  const convo = await withWorkspaceIngestLock(conn.workspaceId, async () => {
+    // Dedupe recheck inside the lock: a parallel run (poll racing
+    // backfill) may have stored this message since the first check.
+    const recheck = await db.conversationMessage.findFirst({
+      where: { externalId: msgId, conversation: { workspaceId: conn.workspaceId } },
+    });
+    if (recheck) return null;
+    let convo = await db.conversation.findFirst({
+      where: { workspaceId: conn.workspaceId, externalId: threadId },
+    });
+    let contact = senderEmail ? await db.contact.findFirst({
+      where: { workspaceId: conn.workspaceId, email: senderEmail },
+    }) : null;
+    if (!contact && senderEmail) {
+      const rawName = from.split('<')[0].trim().replace(/^"|"$/g, '');
+      const firstName = rawName.split(' ')[0] || senderEmail.split('@')[0];
+      const lastName = rawName.split(' ').slice(1).join(' ') || '';
+      contact = await db.contact.create({
+        data: { workspaceId: conn.workspaceId, email: senderEmail, firstName, lastName, status: 'Lead' },
+      }).catch(() => null);
+    }
+    if (!convo) {
+      convo = await db.conversation.create({
+        data: {
+          workspaceId: conn.workspaceId,
+          contactId: contact?.id ?? null,
+          channel: 'email',
+          status: 'open',
+          subject,
+          externalId: threadId,
+          channelConnectionId: conn.id,
+          lastMessageAt: validDate,
+          unreadCount: 0,
+        },
+      });
+    } else if (!convo.contactId && contact) {
+      await db.conversation.update({ where: { id: convo.id }, data: { contactId: contact.id } }).catch(() => null);
+    }
+
+    const msgMeta = JSON.stringify({ fromEmail: from, subject, date, htmlBody: cleanedHtml });
+    await db.conversationMessage.create({
       data: {
-        workspaceId: conn.workspaceId,
-        contactId: contact?.id ?? null,
+        conversationId: convo.id,
+        sender: from,
+        body: bodyStr,
+        direction: 'inbound',
+        externalId: msgId,
         channel: 'email',
-        status: 'open',
-        subject,
-        externalId: threadId,
-        channelConnectionId: conn.id,
-        lastMessageAt: validDate,
-        unreadCount: 0,
+        attachments: msgMeta,
+        createdAt: validDate,
       },
     });
-  } else if (!convo.contactId && contact) {
-    await db.conversation.update({ where: { id: convo.id }, data: { contactId: contact.id } }).catch(() => null);
-  }
 
-  const msgMeta = JSON.stringify({ fromEmail: from, subject, date, htmlBody: cleanedHtml });
-  await db.conversationMessage.create({
-    data: {
-      conversationId: convo.id,
-      sender: from,
-      body: bodyStr,
-      direction: 'inbound',
-      externalId: msgId,
-      channel: 'email',
-      attachments: msgMeta,
-      createdAt: validDate,
-    },
+    // Backfill respects Gmail read state; live mail is new by definition.
+    const countUnread = mode === 'poll' || labelIds.includes('UNREAD');
+    // Never move lastMessageAt backwards (a continuation chunk imports
+    // older mail into threads that may already hold newer messages).
+    const prevLast = convo.lastMessageAt ? new Date(convo.lastMessageAt).getTime() : 0;
+    await db.conversation.update({
+      where: { id: convo.id },
+      data: {
+        ...(countUnread ? { unreadCount: { increment: 1 } } : {}),
+        ...(validDate.getTime() >= prevLast ? { lastMessageAt: validDate } : {}),
+        updatedAt: new Date(),
+      },
+    });
+    return convo;
   });
-
-  // Backfill respects Gmail read state; live mail is new by definition.
-  const countUnread = mode === 'poll' || labelIds.includes('UNREAD');
-  await db.conversation.update({
-    where: { id: convo.id },
-    data: {
-      ...(countUnread ? { unreadCount: { increment: 1 } } : {}),
-      lastMessageAt: validDate,
-      updatedAt: new Date(),
-    },
-  });
+  if (!convo) return 'duplicate';
 
   try {
     const { publishConversationEvent } = await import('./realtime.service.js');
@@ -500,80 +585,188 @@ export async function ingestGmailMessage(
 }
 
 /**
- * One-time backfill of recent existing INBOX mail (last 30 days, cap
- * 200, paginated, oldest first). Runs on connect and — via the poller —
- * for already-connected mailboxes that never got one (completedAt
- * null). Idempotent: claim-guarded against concurrent runs, deduped by
- * externalId, completedAt only set on success so failures retry.
+ * Backfill of existing INBOX mail: last 90 days, up to 2,000 messages
+ * per run, paginated, oldest first within the chunk. Runs on connect
+ * and — via the poller — for already-connected mailboxes that never
+ * got one (completedAt null), including continuation chunks.
+ *
+ * Reliability (2026-12-31, "still not showing all my emails"):
+ * - The 'syncing' claim carries gmailSyncStartedAt and expires after
+ *   GMAIL_SYNC_CLAIM_STALE_MS (heartbeat while running), so a run
+ *   killed mid-backfill by a deploy rollover is reclaimable instead
+ *   of blocking sync forever. Legacy stuck rows (syncing, no
+ *   timestamp) are reclaimable immediately.
+ * - Cap continuation: if the window holds more than the per-run cap,
+ *   the run stores gmailBackfillMoreAvailable + a date cursor (oldest
+ *   listed message) and leaves completedAt null, so the next poll /
+ *   Sync now imports the next older chunk (deduped by externalId)
+ *   until the window is exhausted. Nothing truncates silently.
+ * - Ingest runs GMAIL_BACKFILL_CONCURRENCY thread groups in parallel
+ *   (messages within a thread sequential, oldest first); the
+ *   per-workspace ingest lock guards contact/conversation creation.
  * Baseline: historyId is captured BEFORE listing and stored after, so
- * mail arriving during backfill is picked up by the next poll and
- * nothing double-imports (dedupe covers overlap either way).
+ * mail arriving during backfill is picked up by the poll that follows
+ * and nothing double-imports (dedupe covers overlap either way).
  */
 export async function backfillGmailInbox(
   connectionId: string,
-  opts: { force?: boolean } = {},
+  opts: { force?: boolean; resetCursor?: boolean; cap?: number } = {},
 ): Promise<GmailSyncSummary> {
   const summary: GmailSyncSummary = { imported: 0, duplicates: 0, filtered: 0, backfilled: false };
-  // Claim: only one backfill/sync at a time per connection.
+  const cap = opts.cap ?? GMAIL_BACKFILL_CAP;
+  // Claim: only one backfill/sync at a time per connection, unless the
+  // previous claim is dead (expired or legacy timestamp-less).
   const claim = await db.channelConnection.updateMany({
     where: {
       id: connectionId,
       provider: 'gmail',
       ...(opts.force ? {} : { gmailBackfillCompletedAt: null }),
-      OR: [{ gmailSyncStatus: null }, { gmailSyncStatus: { not: 'syncing' } }],
+      ...gmailClaimFreeWhere(),
     },
-    data: { gmailSyncStatus: 'syncing', gmailSyncError: null },
+    data: {
+      gmailSyncStatus: 'syncing',
+      gmailSyncError: null,
+      gmailSyncStartedAt: new Date(),
+      ...(opts.resetCursor
+        ? { gmailBackfillCursorAt: null, gmailBackfillMoreAvailable: false }
+        : {}),
+    },
   });
-  if (claim.count === 0) return summary;
+  if (claim.count === 0) {
+    // Distinguish "another run holds a fresh claim" from "already
+    // completed" so callers can say syncing instead of no-new-mail —
+    // and so live polling still proceeds behind a held claim.
+    const row = await db.channelConnection.findUnique({
+      where: { id: connectionId },
+      select: { gmailSyncStatus: true, gmailSyncStartedAt: true, gmailBackfillMoreAvailable: true },
+    }).catch(() => null);
+    const startedAt = row?.gmailSyncStartedAt ? new Date(row.gmailSyncStartedAt).getTime() : null;
+    summary.syncing = row?.gmailSyncStatus === 'syncing'
+      && startedAt !== null
+      && Date.now() - startedAt < GMAIL_SYNC_CLAIM_STALE_MS;
+    summary.moreAvailable = Boolean(row?.gmailBackfillMoreAvailable);
+    return summary;
+  }
 
   try {
     const { gmail, conn } = await getAuthenticatedGmail(connectionId);
     const profile = await gmail.users.getProfile({ userId: 'me' });
     const baselineHistoryId = String(profile.data.historyId);
+    summary.historyId = baselineHistoryId;
 
     // All-mail mode lists the whole INBOX (spam/trash are never in
     // INBOX; excluded explicitly anyway). Opted-out accounts keep the
     // category exclusions so their backfill matches their poll filter.
     const allMail = conn.allowColdInbound ?? true;
-    const listQuery = allMail
+    const cursorAt = opts.resetCursor ? null : (conn.gmailBackfillCursorAt ?? null);
+    const cursorEpoch = cursorAt ? Math.floor(new Date(cursorAt).getTime() / 1000) : null;
+    // Continuation: resume strictly older than the previous chunk's
+    // oldest message. before:<epoch+1> re-includes that boundary
+    // second; dedupe skips what already imported.
+    const beforeClause = cursorEpoch !== null ? ` before:${cursorEpoch + 1}` : '';
+    const listQuery = (allMail
       ? `newer_than:${GMAIL_BACKFILL_DAYS}d -in:spam -in:trash`
-      : `newer_than:${GMAIL_BACKFILL_DAYS}d -category:promotions -category:social -category:updates -category:forums -in:spam -in:trash`;
+      : `newer_than:${GMAIL_BACKFILL_DAYS}d -category:promotions -category:social -category:updates -category:forums -in:spam -in:trash`)
+      + beforeClause;
 
-    const ids: string[] = [];
+    const listed: Array<{ id: string; threadId: string }> = [];
     let pageToken: string | undefined;
-    while (ids.length < GMAIL_BACKFILL_CAP) {
+    let hasMorePages = false;
+    while (listed.length < cap) {
       const page = await gmail.users.messages.list({
         userId: 'me',
         labelIds: ['INBOX'],
         q: listQuery,
-        maxResults: Math.min(100, GMAIL_BACKFILL_CAP - ids.length),
+        maxResults: Math.min(100, cap - listed.length),
         ...(pageToken ? { pageToken } : {}),
       });
-      for (const m of page.data.messages ?? []) if (m.id) ids.push(m.id);
+      for (const m of page.data.messages ?? []) {
+        if (m.id) listed.push({ id: m.id, threadId: m.threadId ?? m.id });
+      }
       pageToken = page.data.nextPageToken ?? undefined;
+      hasMorePages = Boolean(pageToken);
       if (!pageToken) break;
     }
+    const capHit = hasMorePages && listed.length >= cap;
 
-    for (const msgId of ids.reverse()) {
-      const result = await ingestGmailMessage(gmail, conn, msgId, 'backfill');
-      if (result === 'imported') summary.imported++;
-      else if (result === 'duplicate') summary.duplicates++;
-      else if (result === 'filtered') summary.filtered++;
+    // Group by thread (list is newest-first): threads ingest in
+    // parallel, messages within a thread oldest-first, so a thread's
+    // conversation is created once and lastMessageAt ends newest.
+    const byThread = new Map<string, string[]>();
+    for (const m of listed) {
+      const group = byThread.get(m.threadId) ?? [];
+      group.push(m.id);
+      byThread.set(m.threadId, group);
+    }
+    const groups = [...byThread.values()].map(ids => ids.reverse());
+    let processed = 0;
+    let nextGroup = 0;
+    const worker = async () => {
+      while (nextGroup < groups.length) {
+        const group = groups[nextGroup++];
+        for (const msgId of group) {
+          const result = await ingestGmailMessage(gmail, conn, msgId, 'backfill');
+          if (result === 'imported') summary.imported++;
+          else if (result === 'duplicate') summary.duplicates++;
+          else if (result === 'filtered') summary.filtered++;
+          processed++;
+          if (processed % 100 === 0) {
+            // Heartbeat: a long chunk must not look like a dead claim.
+            await db.channelConnection.updateMany({
+              where: { id: connectionId, gmailSyncStatus: 'syncing' },
+              data: { gmailSyncStartedAt: new Date() },
+            }).catch(() => null);
+          }
+        }
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(GMAIL_BACKFILL_CONCURRENCY, groups.length) }, worker),
+    );
+
+    // Cap continuation cursor: internalDate of the oldest listed
+    // message (last in newest-first order). If that lookup fails we
+    // still flag moreAvailable; the next run rescans deduped rather
+    // than pretending the window is done.
+    let nextCursorAt: Date | null = null;
+    if (capHit && listed.length > 0) {
+      try {
+        const oldest = await gmail.users.messages.get({
+          userId: 'me', id: listed[listed.length - 1].id, format: 'metadata',
+        });
+        const internal = Number(oldest.data.internalDate);
+        if (Number.isFinite(internal) && internal > 0) {
+          nextCursorAt = new Date(internal);
+          // Guarantee progress even if >cap messages share one second.
+          if (cursorEpoch !== null && Math.floor(internal / 1000) >= cursorEpoch) {
+            nextCursorAt = new Date((cursorEpoch - 1) * 1000);
+            console.warn(`[Gmail Backfill] connection ${connectionId}: continuation cursor forced past a >${cap}-message second`);
+          }
+        }
+      } catch (cursorErr: any) {
+        console.warn(`[Gmail Backfill] connection ${connectionId}: cursor lookup failed, next run rescans deduped:`, cursorErr?.message);
+      }
     }
 
     await db.channelConnection.update({
       where: { id: connectionId },
       data: {
         gmailHistoryId: baselineHistoryId,
-        gmailBackfillCompletedAt: new Date(),
+        // completedAt only when the whole window is in; while more
+        // remains it stays null so the poller auto-continues.
+        gmailBackfillCompletedAt: capHit ? null : new Date(),
+        gmailBackfillMoreAvailable: capHit,
+        gmailBackfillCursorAt: capHit ? nextCursorAt : null,
         gmailBackfillImported: { increment: summary.imported },
         gmailSyncStatus: 'idle',
         gmailSyncError: null,
+        gmailSyncStartedAt: null,
         lastPolledAt: new Date(),
       },
     });
     summary.backfilled = true;
-    console.log(`[Gmail Backfill] connection ${connectionId}: imported ${summary.imported}, duplicates ${summary.duplicates}, filtered ${summary.filtered}`);
+    summary.moreAvailable = capHit;
+    console.log(`[Gmail Backfill] connection ${connectionId}: imported ${summary.imported}, duplicates ${summary.duplicates}, filtered ${summary.filtered}${capHit ? `, cap ${cap} hit — more mail available, next sync continues` : ''}`);
     return summary;
   } catch (err: any) {
     console.error(`[Gmail Backfill] connection ${connectionId} failed:`, err);
@@ -582,6 +775,7 @@ export async function backfillGmailInbox(
       data: {
         gmailSyncStatus: 'error',
         gmailSyncError: String(err?.message ?? err).slice(0, 500),
+        gmailSyncStartedAt: null,
         lastPolledAt: new Date(),
       },
     }).catch(() => null);
@@ -589,26 +783,31 @@ export async function backfillGmailInbox(
   }
 }
 
-/** Called by the Gmail poller every 2 minutes for one connection. */
+/** Called by the Gmail poller every 2 minutes (and once on boot). */
 export async function fetchGmailHistory(connectionId: string): Promise<GmailSyncSummary> {
   const summary: GmailSyncSummary = { imported: 0, duplicates: 0, filtered: 0, backfilled: false };
   const { gmail, conn } = await getAuthenticatedGmail(connectionId);
 
-  // Never backfilled (new connect, or connected before backfill shipped):
-  // import recent existing mail first; it also sets the history baseline.
+  let startHistoryId: string | null = conn.gmailHistoryId ?? null;
+
+  // Never backfilled (new connect, connected before backfill shipped,
+  // marker reset by migration, or a cap-continuation chunk remains):
+  // import existing mail first. Live polling then STILL proceeds from
+  // the baseline — including when another run holds the backfill
+  // claim, so a long/stuck backfill can never stall new mail.
   if (!conn.gmailBackfillCompletedAt) {
     const backfill = await backfillGmailInbox(connectionId);
     summary.imported += backfill.imported;
     summary.duplicates += backfill.duplicates;
     summary.filtered += backfill.filtered;
     summary.backfilled = backfill.backfilled;
-    if (!backfill.backfilled) return summary; // another run holds the claim
-    // Baseline now set; next poll handles anything newer. Returning here
-    // avoids racing the history window backfill just covered.
-    return summary;
+    summary.syncing = backfill.syncing;
+    summary.moreAvailable = backfill.moreAvailable;
+    if (backfill.historyId) startHistoryId = backfill.historyId;
+    if (!startHistoryId) return summary; // claim held, no baseline yet
   }
 
-  if (!conn.gmailHistoryId) {
+  if (!startHistoryId) {
     const profile = await gmail.users.getProfile({ userId: 'me' });
     await db.channelConnection.update({
       where: { id: conn.id },
@@ -624,7 +823,7 @@ export async function fetchGmailHistory(connectionId: string): Promise<GmailSync
     do {
       const page = await gmail.users.history.list({
         userId: 'me',
-        startHistoryId: conn.gmailHistoryId,
+        startHistoryId,
         historyTypes: ['messageAdded'],
         labelId: 'INBOX',
         ...(pageToken ? { pageToken } : {}),
@@ -635,24 +834,29 @@ export async function fetchGmailHistory(connectionId: string): Promise<GmailSync
     historyRes = { data: { history: pages.flatMap((pg: any) => pg.data.history ?? []), historyId: pages[pages.length - 1]?.data.historyId } };
   } catch (err: any) {
     if (err.code === 404) {
-      // historyId expired — re-baseline via a forced backfill scan so the
-      // gap window is imported (deduped) instead of silently skipped.
-      const backfill = await backfillGmailInbox(connectionId, { force: true });
+      // historyId expired — re-baseline via a forced fresh backfill
+      // scan so the gap window is imported (deduped) instead of
+      // silently skipped.
+      const backfill = await backfillGmailInbox(connectionId, { force: true, resetCursor: true });
       summary.imported += backfill.imported;
       summary.duplicates += backfill.duplicates;
       summary.filtered += backfill.filtered;
       summary.backfilled = backfill.backfilled;
+      summary.syncing = backfill.syncing;
+      summary.moreAvailable = backfill.moreAvailable;
       return summary;
     }
-    await db.channelConnection.update({
-      where: { id: conn.id },
+    // Record the error without clobbering a concurrent backfill's
+    // live 'syncing' claim.
+    await db.channelConnection.updateMany({
+      where: { id: conn.id, OR: [{ gmailSyncStatus: null }, { gmailSyncStatus: { not: 'syncing' } }] },
       data: { gmailSyncStatus: 'error', gmailSyncError: String(err?.message ?? err).slice(0, 500), lastPolledAt: new Date() },
     }).catch(() => null);
     throw err;
   }
 
   const history = historyRes.data.history ?? [];
-  const newHistoryId = historyRes.data.historyId ?? conn.gmailHistoryId;
+  const newHistoryId = historyRes.data.historyId ?? startHistoryId;
   for (const item of history) {
     for (const added of item.messagesAdded ?? []) {
       const msgId = added.message?.id;
@@ -666,13 +870,14 @@ export async function fetchGmailHistory(connectionId: string): Promise<GmailSync
 
   await db.channelConnection.update({
     where: { id: conn.id },
-    data: {
-      gmailHistoryId: String(newHistoryId),
-      lastPolledAt: new Date(),
-      gmailSyncStatus: 'idle',
-      gmailSyncError: null,
-    },
+    data: { gmailHistoryId: String(newHistoryId), lastPolledAt: new Date() },
   });
+  // Clear sync status only if no backfill claim is live — a poll must
+  // never mark a running backfill idle (that would reopen the claim).
+  await db.channelConnection.updateMany({
+    where: { id: conn.id, OR: [{ gmailSyncStatus: null }, { gmailSyncStatus: { not: 'syncing' } }] },
+    data: { gmailSyncStatus: 'idle', gmailSyncError: null, gmailSyncStartedAt: null },
+  }).catch(() => null);
   return summary;
 }
 

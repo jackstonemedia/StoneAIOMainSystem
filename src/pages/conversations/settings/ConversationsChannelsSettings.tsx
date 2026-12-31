@@ -26,7 +26,11 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
   const sync = useMutation({
     mutationFn: (id: string) => channelConnectionsApi.syncGmail(id),
     onSuccess: (r) => {
-      toast('success', r.imported > 0 ? `Gmail synced — ${r.imported} email${r.imported === 1 ? '' : 's'} imported` : 'Gmail synced — no new email to import');
+      toast('success', r.syncing
+        ? 'Gmail is already syncing — new mail keeps arriving, and the import continues automatically'
+        : r.moreAvailable
+          ? `Gmail synced — ${r.imported} imported. More mail from the last 90 days is available; Sync now imports the next batch (up to 2,000 at a time), or it continues automatically`
+          : r.imported > 0 ? `Gmail synced — ${r.imported} email${r.imported === 1 ? '' : 's'} imported` : 'Gmail synced — no new email to import');
       qc.invalidateQueries({ queryKey: queryKeys.conversations.channelConnections() });
     },
     onError: (err: any) => {
@@ -83,12 +87,14 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
                     {conn.provider === 'gmail' && (
                       <span className="text-[11px] text-text-muted">
                         {conn.gmailSyncStatus === 'syncing' || sync.isPending
-                          ? '· Syncing your inbox…'
+                          ? '· Syncing your inbox (last 90 days, up to 2,000 per sync)…'
                           : conn.gmailSyncStatus === 'error'
-                            ? `· Sync failed${conn.gmailSyncError ? `: ${conn.gmailSyncError}` : ''}`
-                            : conn.gmailBackfillCompletedAt
-                              ? `· ${conn.gmailBackfillImported ?? 0} imported${conn.lastPolledAt ? ` · last synced ${new Date(conn.lastPolledAt).toLocaleString()}` : ''}`
-                              : '· Inbox sync pending'}
+                            ? `· Sync failed${conn.gmailSyncError ? `: ${conn.gmailSyncError}` : ''} — Sync now retries`
+                            : conn.gmailBackfillMoreAvailable
+                              ? `· ${conn.gmailBackfillImported ?? 0} imported — more mail from the last 90 days available, Sync now imports the next batch`
+                              : conn.gmailBackfillCompletedAt
+                                ? `· ${conn.gmailBackfillImported ?? 0} imported from the last 90 days${conn.lastPolledAt ? ` · last synced ${new Date(conn.lastPolledAt).toLocaleString()}` : ''}`
+                                : '· Inbox sync pending — imports the last 90 days automatically'}
                       </span>
                     )}
                   </div>

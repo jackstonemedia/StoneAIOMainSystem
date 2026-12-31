@@ -176,7 +176,7 @@ describe('Gmail all-mail default', () => {
     const ids = h.state.createdMessages.map((m: any) => m.externalId).sort();
     expect(ids).toEqual(['auto1', 'bot1', 'cold1', 'forums1', 'list1', 'promo1', 'social1', 'updates1']);
     // Whole-INBOX listing: no category exclusions in all-mail mode.
-    expect(h.state.listCalls[0].q).toContain('newer_than:30d');
+    expect(h.state.listCalls[0].q).toContain('newer_than:90d');
     expect(h.state.listCalls[0].q).not.toContain('category:');
   });
 

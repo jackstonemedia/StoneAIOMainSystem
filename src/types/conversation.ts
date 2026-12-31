@@ -97,6 +97,9 @@ export interface ChannelConnection {
   lastPolledAt?: string | null;
   gmailBackfillCompletedAt?: string | null;
   gmailBackfillImported?: number;
+  // True when the last-90-days window holds more than one sync run's
+  // 2,000-message cap — next poll / Sync now imports the next chunk.
+  gmailBackfillMoreAvailable?: boolean;
   gmailSyncStatus?: string | null;
   gmailSyncError?: string | null;
 }

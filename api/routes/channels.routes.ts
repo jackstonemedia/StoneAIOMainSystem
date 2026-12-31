@@ -24,6 +24,7 @@ router.get('/connections', async (req, res) => {
         archiveOnReply: true, quietHoursEnabled: true,
         allowColdInbound: true, filteredColdCount: true, lastFilteredColdAt: true,
         lastPolledAt: true, gmailBackfillCompletedAt: true, gmailBackfillImported: true,
+        gmailBackfillMoreAvailable: true,
         gmailSyncStatus: true, gmailSyncError: true,
       },
       orderBy: { createdAt: 'desc' },
@@ -55,14 +56,18 @@ router.post('/connections/:id/sync', async (req, res) => {
     if (conn.workspaceId !== req.workspaceId) return res.status(403).json({ error: 'Forbidden' });
     if (conn.userId !== req.userId) return res.status(403).json({ error: 'You can only sync your own accounts' });
     if (conn.provider !== 'gmail') return res.status(400).json({ error: 'Sync is only available for Gmail accounts' });
+    // Completed mailbox: fresh rescan of the window. Incomplete
+    // (never done, or a cap-continuation chunk remains): continue
+    // where the cursor left off, plus live poll.
     const summary = conn.gmailBackfillCompletedAt
-      ? await backfillGmailInbox(conn.id, { force: true })
+      ? await backfillGmailInbox(conn.id, { force: true, resetCursor: true })
       : await fetchGmailHistory(conn.id);
     const updated = await db.channelConnection.findUnique({
       where: { id: conn.id },
-      select: { lastPolledAt: true, gmailBackfillCompletedAt: true, gmailBackfillImported: true, gmailSyncStatus: true, gmailSyncError: true },
+      select: { lastPolledAt: true, gmailBackfillCompletedAt: true, gmailBackfillImported: true, gmailBackfillMoreAvailable: true, gmailSyncStatus: true, gmailSyncError: true },
     });
-    res.json({ success: true, ...summary, connection: updated });
+    const { historyId: _historyId, ...publicSummary } = summary;
+    res.json({ success: true, ...publicSummary, connection: updated });
   } catch (e: any) {
     console.error('[Gmail sync]', e);
     res.status(500).json({ error: 'Gmail sync failed. Check the connection and try again.', code: 'GMAIL_SYNC_FAILED' });
@@ -175,7 +180,7 @@ router.get('/gmail/callback', async (req, res) => {
 
     // Populate the inbox now (recent mail backfill) instead of waiting
     // for the next poll; claim-guarded + idempotent if poller races it.
-    void backfillGmailInbox(connection.id, { force: true }).catch(err =>
+    void backfillGmailInbox(connection.id, { force: true, resetCursor: true }).catch(err =>
       console.error('[Gmail callback] backfill failed (poller will retry):', err));
     res.redirect('/settings?tab=integrations&channel_connected=gmail');
   } catch (e: any) {

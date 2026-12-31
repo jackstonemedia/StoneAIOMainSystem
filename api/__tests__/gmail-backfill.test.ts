@@ -125,7 +125,7 @@ describe('Gmail backfill', () => {
     expect(h.state.conn.gmailBackfillCompletedAt).toBeInstanceOf(Date);
     expect(h.state.conn.gmailHistoryId).toBe('9999');
     expect(h.state.conn.gmailSyncStatus).toBe('idle');
-    expect(h.state.listCalls[0].q).toContain('newer_than:30d');
+    expect(h.state.listCalls[0].q).toContain('newer_than:90d');
     expect(h.state.listCalls[0].maxResults).toBeLessThanOrEqual(100);
   });
 
