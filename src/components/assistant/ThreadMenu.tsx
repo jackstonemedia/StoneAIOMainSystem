@@ -31,10 +31,10 @@ export function ContextRing({ usedTokens }: { usedTokens: number }) {
       width="20" height="20" viewBox="0 0 20 20" role="img"
       aria-label={`Context: ${usedTokens.toLocaleString()} tokens used in this chat`}
     >
-      <circle cx="10" cy="10" r={r} fill="none" stroke="var(--ma-border)" strokeWidth="2.5" />
+      <circle cx="10" cy="10" r={r} fill="none" stroke="#4d4d4d" strokeWidth="2.5" />
       <circle
         cx="10" cy="10" r={r} fill="none"
-        stroke="var(--ma-secondary)" strokeWidth="2.5" strokeLinecap="round"
+        stroke="#e8e8e8" strokeWidth="2.5" strokeLinecap="round"
         strokeDasharray={circumference}
         strokeDashoffset={circumference * (1 - fraction)}
         transform="rotate(-90 10 10)"

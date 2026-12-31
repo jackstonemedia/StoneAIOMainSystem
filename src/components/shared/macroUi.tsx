@@ -282,6 +282,7 @@ export function TreeSection({
   onDragStartSection,
   onDropSection,
   indent = false,
+  muted = false,
   children,
 }: {
   label: string;
@@ -292,6 +293,8 @@ export function TreeSection({
   onDropSection: () => void;
   /** Subgroup header (e.g. Team under Direct messages): label indented one step. */
   indent?: boolean;
+  /** De-emphasized section (e.g. External): quieter label, same behavior. */
+  muted?: boolean;
   children: React.ReactNode;
 }) {
   const [dragOver, setDragOver] = useState(false);
@@ -311,7 +314,7 @@ export function TreeSection({
       }}
       className={dragOver ? 'rounded-[10px] outline outline-1 outline-[var(--mc-border)]' : ''}
     >
-      <div className={`relative flex items-center pb-0.5 pt-3.5 ${indent ? 'pl-6 pr-2' : 'px-2'}`}>
+      <div className={`relative flex items-center pb-[3px] pt-[15px] ${indent ? 'pl-4 pr-2' : 'px-2'}`}>
         <McBtn
           aria-expanded={!collapsed}
           onClick={onToggle}
@@ -321,7 +324,7 @@ export function TreeSection({
             e.dataTransfer.effectAllowed = 'move';
             onDragStartSection();
           }}
-          className="min-w-0 flex-1 cursor-grab !justify-start rounded-[6px] px-2 py-0 text-left text-[13px] font-medium leading-5 text-[var(--mc-secondary)] hover:text-[var(--mc-text)]"
+          className={`min-w-0 flex-1 cursor-grab !justify-start rounded-[6px] px-2 py-0 text-left text-[13px] leading-5 hover:text-[var(--mc-text)] ${muted ? 'font-normal text-[var(--mc-muted)]' : 'font-medium text-[var(--mc-secondary)]'}`}
         >
           <span className="truncate">{label}</span>
           {collapsed && <span aria-hidden className="text-[var(--mc-muted)]">›</span>}
@@ -335,13 +338,13 @@ export function TreeSection({
               onClick={() => setMenuOpen((v) => !v)}
               className="h-5 w-5 shrink-0 rounded-full text-[var(--mc-muted)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
+              <SlidersHorizontal size={14} aria-hidden />
             </McBtn>
             <McMenu open={menuOpen} onClose={() => setMenuOpen(false)} align="right" items={options} width={240} />
           </>
         )}
       </div>
-      {!collapsed && <div className="px-2">{children}</div>}
+      {!collapsed && <div className={indent ? 'pl-4 pr-2' : 'px-2'}>{children}</div>}
     </section>
   );
 }
@@ -373,14 +376,14 @@ export function TreeRow({
   return (
     <div
       onContextMenu={onContextMenu}
-      className={`group relative flex h-8 items-center gap-2 rounded-[8px] px-3 transition-colors duration-100 ease-out ${
+      className={`group relative flex h-8 items-center gap-2.5 rounded-[8px] px-3 transition-colors duration-100 ease-out ${
         selected ? 'bg-[var(--mc-hover)]' : 'hover:bg-[var(--mc-raised)]'
       }`}
     >
       <McBtn
         aria-current={selected || undefined}
         onClick={onSelect}
-        className="min-w-0 flex-1 !justify-start gap-2 text-left"
+        className="min-w-0 flex-1 !justify-start gap-2.5 text-left"
       >
         <span className="shrink-0 text-[var(--mc-muted)]">{icon}</span>
         <span className="flex min-w-0 flex-1 items-baseline gap-1.5">

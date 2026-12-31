@@ -26,12 +26,14 @@ import { useNavigate } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Archive, ArchiveRestore, ArrowLeft, ArrowUp, AtSign, Bell, Bot, CheckSquare, ChevronDown,
-  Clock, Copy, FileText, Globe, Hash, Image as ImageIcon, Link2, Lock, LogOut, Mail,
+  Clock, Copy, FileText, Globe, Image as ImageIcon, Link2, Lock, LogOut, Mail,
   MessageSquare, Mic, MoreHorizontal, PanelLeft, PanelRight, Paperclip,
   Pencil, Phone, Pin, Plus, Search, Send, Settings, ShieldAlert, Smile, Sparkles, Star,
   Tag, Upload, UserPlus, Users, X,
 } from 'lucide-react';
+import { Hash as HashIcon, PlayCircle } from '@phosphor-icons/react';
 import { useUser } from '@clerk/react';
+import { SUPPORT_URL } from '../../../lib/community';
 import { SidePanel, useToast } from '../../../components/shared';
 import { apiFetch } from '../../../lib/apiClient';
 import { getSelectedWorkspaceId } from '../../../lib/workspaceSelection';
@@ -630,7 +632,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
     return (
       <TreeRow
         key={key}
-        icon={<Hash className="h-4 w-4" aria-hidden />}
+        icon={<HashIcon size={16} className="text-[#8ec9e8]" aria-hidden />}
         label={ch.name}
         sub={ch.isEnabled ? undefined : 'Off'}
         selected={sel?.kind === 'channel' && sel.id === ch.id}
@@ -717,6 +719,9 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
       case 'external':
         return (
           <>
+            <p className="px-3 pb-1 pt-0.5 text-[12px] leading-4 text-[var(--mc-muted)]">
+              Customer email &amp; live chat
+            </p>
             {listQ.isLoading && threads.length === 0 && <TreeEmpty>Loading conversations…</TreeEmpty>}
             {listQ.isError && threads.length === 0 && (
               <TreeEmpty>
@@ -754,7 +759,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
     },
     {
       id: 'new-channel', label: 'Channel', hint: 'Live-chat channel',
-      icon: <Hash className="h-4 w-4" aria-hidden />,
+      icon: <HashIcon size={16} className="text-[#8ec9e8]" aria-hidden />,
       onSelect: () => setWizard({ step: 1, name: '', autoAdd: false, query: '' }),
     },
     {
@@ -792,7 +797,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
       };
     if (activeChannel)
       return {
-        icon: <Hash className="h-4 w-4 shrink-0 text-[var(--mc-secondary)]" aria-hidden />,
+        icon: <HashIcon size={16} className="shrink-0 text-[#8ec9e8]" aria-hidden />,
         title: activeChannel.name,
         sub: activeChannel.welcomeMessage || `Customer live-chat channel${activeChannel.isEnabled ? '' : ' · off'}`,
       };
@@ -1200,7 +1205,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
               aria-haspopup="menu"
               aria-expanded={openMenu === 'new'}
               onClick={() => setOpenMenu(openMenu === 'new' ? null : 'new')}
-              className="h-8 w-full !justify-start rounded-full bg-[var(--mc-raised)] pl-3.5 pr-3 text-[13.5px] font-medium text-[var(--mc-text)] shadow-[inset_0_0_0_1px_var(--mc-border)] hover:bg-[var(--mc-hover)]"
+              className="h-8 w-full !justify-start rounded-full bg-[var(--mc-hover)] pl-3.5 pr-3 text-[13.5px] font-medium text-[var(--mc-text)] hover:bg-[var(--mc-border)]"
             >
               <Plus className="h-4 w-4" aria-hidden /> New
               <span className="flex-1" />
@@ -1243,6 +1248,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
             <TreeSection
               key={id}
               indent={id === 'team'}
+              muted={id === 'external'}
               label={id === 'channels' ? `${workspaceName} channels` : SECTION_LABELS[id]}
               collapsed={!!tree.collapsed[id]}
               onToggle={() =>
@@ -1314,19 +1320,29 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
               <p className="text-[14px] font-semibold tracking-tight">Chat</p>
             </header>
             <div className="flex flex-1 items-center justify-center px-6 pb-10">
-              <div className="max-w-[400px] text-center">
+              <div className="mt-[19px] max-w-[400px] text-center">
                 <p className="text-[15px] font-semibold leading-5">Select a conversation</p>
                 <p className="mt-2 text-[14px] leading-5 text-[var(--mc-secondary)]">
                   Choose a channel or person from the sidebar to open the conversation here.
                 </p>
-                <span className="relative mt-5 inline-block">
+                {/* Stone has no tutorial video yet; help equivalent is the
+                    Discord community (same destination as Support). */}
+                <a
+                  href={SUPPORT_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-5 inline-flex h-8 items-center gap-2 rounded-full bg-[var(--mc-hover)] px-3.5 text-[13.5px] font-medium text-[var(--mc-text)] hover:bg-[var(--mc-border)]"
+                >
+                  <PlayCircle size={16} aria-hidden /> Stone help &amp; tutorials
+                </a>
+                <span className="relative mt-3 block">
                   <McBtn
                     aria-haspopup="menu"
                     aria-expanded={openMenu === 'empty-new'}
                     onClick={() => setOpenMenu(openMenu === 'empty-new' ? null : 'empty-new')}
-                    className="h-8 rounded-full bg-[var(--mc-raised)] px-3.5 text-[13.5px] font-medium text-[var(--mc-text)] shadow-[inset_0_0_0_1px_var(--mc-border)] hover:bg-[var(--mc-hover)]"
+                    className="rounded-full px-2 py-1 text-[13px] text-[var(--mc-muted)] hover:text-[var(--mc-text)]"
                   >
-                    <Plus className="h-4 w-4" aria-hidden /> New conversation
+                    <Plus className="h-3.5 w-3.5" aria-hidden /> New conversation
                   </McBtn>
                   <McMenu
                     open={openMenu === 'empty-new'}
@@ -1344,7 +1360,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
 
             {/* Channel header (reference single row) */}
             <header className="shrink-0 px-3 pt-[18px] sm:px-4">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-2 md:flex-nowrap">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 md:flex-nowrap">
                 <span className="md:hidden">
                   <McBtn
                     aria-label="Back to conversations"
@@ -1522,7 +1538,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--mc-raised)] text-[var(--mc-secondary)]">
                           {sel.kind === 'team'
                             ? <Users className="h-4 w-4" aria-hidden />
-                            : <Hash className="h-4 w-4" aria-hidden />}
+                            : <HashIcon size={16} aria-hidden />}
                         </span>
                         <div className="min-w-0">
                           <p className="text-[14px] font-semibold leading-5">
@@ -2079,7 +2095,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
             </p>
             <div className="mt-6 rounded-[20px] border border-[var(--mc-border)] bg-[var(--mc-raised)] px-4 pb-3 pt-4">
               <p className="flex items-center gap-1.5 text-[14px] font-medium">
-                {sel.kind === 'channel' ? <Hash className="h-3.5 w-3.5 text-[var(--mc-muted)]" aria-hidden /> : null}
+                {sel.kind === 'channel' ? <HashIcon size={14} className="text-[#8ec9e8]" aria-hidden /> : null}
                 <span className="truncate underline decoration-[var(--mc-muted)] underline-offset-4">
                   {header.title}
                 </span>
@@ -2213,7 +2229,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
             <>
               <p className="mb-2 mt-5 text-[14px] font-medium">Name</p>
               <div className="flex h-11 items-center gap-2 rounded-full border border-[var(--mc-border)] bg-[var(--mc-hover)] px-4 focus-within:border-[var(--mc-muted)]">
-                <Hash className="h-4 w-4 shrink-0 text-[var(--mc-muted)]" aria-hidden />
+                <HashIcon size={16} className="shrink-0 text-[#8ec9e8]" aria-hidden />
                 <McInput
                   autoFocus
                   value={wizard.name}
@@ -2276,7 +2292,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
           {wizard.step === 2 && (
             <>
               <p className="mt-1 flex items-center gap-1.5 text-[14px] text-[var(--mc-secondary)]">
-                <Hash className="h-3.5 w-3.5" aria-hidden /> {wizard.name}
+                <HashIcon size={14} aria-hidden /> {wizard.name}
               </p>
               <p className="mb-2.5 mt-6 text-[14px] font-medium">Visibility</p>
               <div className="grid gap-2.5 sm:grid-cols-2">
@@ -2285,7 +2301,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                   className="rounded-[14px] bg-[var(--mc-hover)] p-4 shadow-[inset_0_0_0_1px_var(--mc-border)]"
                 >
                   <p className="flex items-center gap-2 text-[14px] font-semibold">
-                    <Hash className="h-4 w-4" aria-hidden /> Team
+                    <HashIcon size={16} aria-hidden /> Team
                     <span className="flex-1" />
                     <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-[var(--mc-text)]">
                       <span className="h-2 w-2 rounded-full bg-[var(--mc-text)]" />
