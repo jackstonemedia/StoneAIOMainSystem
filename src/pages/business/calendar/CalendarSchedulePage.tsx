@@ -988,7 +988,7 @@ export default function CalendarSchedulePage() {
   );
 
   const sidebar = (
-    <aside className="flex h-full min-h-0 w-[256px] shrink-0 flex-col border-r border-[#1F1F1F] bg-[var(--cal-sidebar)]">
+    <aside className="flex h-full min-h-0 w-[256px] shrink-0 flex-col border-r border-[var(--ds-page-sidebar-border)] bg-[var(--cal-sidebar)]">
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-3 pt-3 [&>*]:shrink-0">
       {/* Calendar chevron + hide */}
       <div className="relative flex items-center justify-between" data-cal-menu>

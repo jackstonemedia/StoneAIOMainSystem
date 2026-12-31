@@ -45,6 +45,20 @@ describe('flush shell (Jack, 2026-12-31)', () => {
     const css = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8');
     expect(css).not.toMatch(/--ds-shell-inset|--radius-shell/);
   });
+
+  it('secondary sidebar divider is standard border tone, not near-invisible (Jack, 2026-12-31)', () => {
+    const css = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8');
+    // Dark themes: #262626 (was #1A1A1A — sidebar/chat read as merged);
+    // light theme matches --ds-border #E5E5E5.
+    expect(css.match(/--ds-page-sidebar-border: #262626;/g)).toHaveLength(2);
+    expect(css).toContain('--ds-page-sidebar-border: #E5E5E5;');
+    expect(css).not.toContain('--ds-page-sidebar-border: #1A1A1A');
+    // AI Agents panel + Calendar sidebar draw from the same token.
+    const agent = readFileSync(join(process.cwd(), 'src/components/assistant/macroAgent.css'), 'utf8');
+    expect(agent).toContain('.ma-agents-panel { background: var(--ds-page-sidebar, #121212); border-right: 1px solid var(--ds-page-sidebar-border, #262626); }');
+    const calendar = readFileSync(join(process.cwd(), 'src/pages/business/calendar/CalendarSchedulePage.tsx'), 'utf8');
+    expect(calendar).toContain('border-r border-[var(--ds-page-sidebar-border)]');
+  });
 });
 
 describe('full-bleed rollout', () => {
