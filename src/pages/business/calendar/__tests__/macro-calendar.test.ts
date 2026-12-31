@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { usHolidays } from '../CalendarSchedulePage';
+import { usHolidays, wallTimeToInstant, zonedKey, zonedMinutes } from '../CalendarSchedulePage';
 
 const src = readFileSync(
   join(process.cwd(), 'src/pages/business/calendar/CalendarSchedulePage.tsx'),
@@ -132,7 +132,7 @@ describe('Calendar audit fixes (Jack, 2026-12-30 refs)', () => {
 
   it('both New buttons have no divider', () => {
     expect(src).not.toContain('my-2 w-px');
-    expect(src).toContain("variant === 'side' ? 'h-8 w-full' : 'h-[30px] w-[88px]'"); // top New 30px narrower
+    expect(src).toContain("variant === 'side' ? 'h-[30px] w-full' : 'h-[30px] w-[88px]'"); // both New 30px, top narrower
   });
 
   it('mini calendar: medium title, small arrows, dim outside month, no whole-week highlight', () => {
@@ -174,5 +174,32 @@ describe('Calendar audit fixes (Jack, 2026-12-30 refs)', () => {
     expect(src).toContain('CircleHalf');
     expect(src).toContain("text-[#F59E0B]");
     expect(src).not.toContain('bg-[#F5A623]');
+  });
+});
+
+describe('Calendar timezone consistency (workspace wall clock)', () => {
+  it('grid position, grouping and labels share the workspace timezone', () => {
+    const instant = new Date('2026-12-28T10:00:00.000Z'); // 2am in Los Angeles
+    expect(zonedMinutes(instant, 'America/Los_Angeles')).toBe(120);
+    expect(zonedKey(instant, 'America/Los_Angeles')).toBe('2026-12-28');
+    expect(zonedKey(new Date('2027-01-01T04:00:00.000Z'), 'America/Los_Angeles')).toBe('2026-12-31');
+    expect(src).toContain('zonedMinutes(s, configuredTimeZone)');
+    expect(src).toContain('keyOfInstant(new Date(apt.startTime))');
+  });
+
+  it('editor wall time saves as the instant the label shows', () => {
+    expect(wallTimeToInstant('2026-12-31', '10:00', 'America/Los_Angeles').toISOString())
+      .toBe('2026-12-31T18:00:00.000Z');
+    // DST: July is PDT (UTC-7).
+    expect(wallTimeToInstant('2026-07-01', '10:00', 'America/Los_Angeles').toISOString())
+      .toBe('2026-07-01T17:00:00.000Z');
+    expect(src).toContain('wallTimeToInstant(form.date, form.time, configuredTimeZone)');
+  });
+
+  it('measured surfaces: #1B1B1B editor popover, #121212 task pane, 34px date circles', () => {
+    expect(src).toContain('bg-[#1B1B1B]');
+    expect(src).toContain('bg-[var(--cal-bg)] shadow-[0_24px_64px');
+    expect(src).toContain('h-[34px] w-[34px]');
+    expect(src).toContain('ml-[30px] mt-1');
   });
 });

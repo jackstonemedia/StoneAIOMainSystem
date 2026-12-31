@@ -6,7 +6,7 @@ import {
   Plus, VideoCamera as Video, Clock, X, MapPin, Trash as Trash2, User, Check, Copy,
   Link as LinkIcon, Phone, CalendarBlank as CalendarDays, ListChecks as ListTodo,
   Gear as SettingsIcon, SidebarSimple as PanelLeft, Bell, Eye, Flag,
-  ArrowSquareOut as ExternalLink, TextAlignLeft as AlignLeft, CalendarCheck,
+  ArrowSquareOut as ExternalLink, TextAlignLeft as AlignLeft, CalendarCheck, Users,
   ArrowsOutSimple as Maximize2, Question as CircleHelp, PlayCircle, CircleHalf,
 } from '@phosphor-icons/react';
 import { useToast } from '../../../components/ui/Toast';
@@ -143,6 +143,49 @@ const fmtRangeShort = (s: Date, e: Date) => {
 };
 const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12}${h >= 12 ? 'pm' : 'am'}`;
 
+/**
+ * Workspace-timezone wall clock. Labels (fmtShort) already render in the
+ * configured timezone; grid position, day grouping, editor fields and save
+ * must use the same wall clock or an event sits at 10am labelled 2am when
+ * the browser timezone differs from the workspace timezone.
+ */
+export function zonedParts(d: Date, timeZone: string | null) {
+  if (!timeZone) {
+    return { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate(), hour: d.getHours(), minute: d.getMinutes() };
+  }
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(d);
+  const get = (t: string) => Number(parts.find((x) => x.type === t)?.value || 0);
+  return { year: get('year'), month: get('month'), day: get('day'), hour: get('hour') % 24, minute: get('minute') };
+}
+export function zonedKey(d: Date, timeZone: string | null) {
+  const z = zonedParts(d, timeZone);
+  return `${z.year}-${String(z.month).padStart(2, '0')}-${String(z.day).padStart(2, '0')}`;
+}
+export function zonedMinutes(d: Date, timeZone: string | null) {
+  const z = zonedParts(d, timeZone);
+  return z.hour * 60 + z.minute;
+}
+/** Instant for a wall-clock date+time in the given timezone. */
+export function wallTimeToInstant(dateStr: string, timeStr: string, timeZone: string | null): Date {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const [h, mi] = (timeStr || '00:00').split(':').map(Number);
+  if (!timeZone) { const x = new Date(y, (m || 1) - 1, d || 1); x.setHours(h || 0, mi || 0, 0, 0); return x; }
+  const target = Date.UTC(y, (m || 1) - 1, d || 1, h || 0, mi || 0);
+  let guess = target;
+  for (let i = 0; i < 3; i++) {
+    const z = zonedParts(new Date(guess), timeZone);
+    const asUtc = Date.UTC(z.year, z.month - 1, z.day, z.hour, z.minute);
+    const next = guess + (target - asUtc);
+    if (next === guess) break;
+    guess = next;
+  }
+  return new Date(guess);
+}
+const keyOfInstant = (d: Date) => zonedKey(d, configuredTimeZone);
+
 function isAllDay(apt: Appointment) {
   const s = new Date(apt.startTime); const e = new Date(apt.endTime || apt.startTime);
   return e.getTime() - s.getTime() >= 20 * 3600_000;
@@ -152,9 +195,10 @@ interface LayoutEv { apt: Appointment; top: number; height: number; left: number
 function layoutDay(events: Appointment[]): LayoutEv[] {
   const parsed = events.map((apt) => {
     const s = new Date(apt.startTime); const e = new Date(apt.endTime || apt.startTime);
-    const sm = s.getHours() * 60 + s.getMinutes();
-    let em = e.getHours() * 60 + e.getMinutes();
+    const sm = zonedMinutes(s, configuredTimeZone);
+    let em = sm + Math.round((e.getTime() - s.getTime()) / 60000);
     if (em <= sm) em = sm + 15;
+    em = Math.min(em, 1440);
     return { apt, sm, em, col: 0 };
   }).sort((a, b) => a.sm - b.sm || b.em - a.em);
   const out: LayoutEv[] = [];
@@ -265,6 +309,18 @@ export default function CalendarSchedulePage() {
   const [anchor, setAnchor] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [form, setForm] = useState<FormState>({ ...EMPTY_FORM, date: keyOf(new Date()) });
   const [initialForm, setInitialForm] = useState<string>('');
+  // Once the workspace timezone loads, "today" is that timezone's today —
+  // otherwise a browser in another timezone selects the wrong day and both
+  // today and the selection render as white circles.
+  const tzSyncedRef = useRef(false);
+  useEffect(() => {
+    if (!configTimeZone || tzSyncedRef.current) return;
+    tzSyncedRef.current = true;
+    const d = parseKey(zonedKey(new Date(), configTimeZone));
+    setCurrentDate(d);
+    setMiniMonth(new Date(d.getFullYear(), d.getMonth(), 1));
+    setForm((prev) => (prev.id ? prev : { ...prev, date: keyOf(d) }));
+  }, [configTimeZone]);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [contactSearch, setContactSearch] = useState('');
@@ -322,7 +378,7 @@ export default function CalendarSchedulePage() {
     const map = new Map<string, Appointment[]>();
     for (const apt of filtered) {
       if (!apt.startTime) continue;
-      const k = keyOf(new Date(apt.startTime));
+      const k = keyOfInstant(new Date(apt.startTime));
       map.set(k, [...(map.get(k) || []), apt]);
     }
     for (const list of map.values()) list.sort((a, b) => a.startTime.localeCompare(b.startTime));
@@ -345,24 +401,27 @@ export default function CalendarSchedulePage() {
     if (!settings.showTasks) return map;
     for (const t of openTasks) {
       if (!t.dueDate) continue;
-      const k = keyOf(new Date(t.dueDate));
+      const k = keyOfInstant(new Date(t.dueDate));
       map.set(k, [...(map.get(k) || []), t]);
     }
     return map;
   }, [openTasks, settings.showTasks]);
 
-  const todayStr = keyOf(new Date());
+  const todayStr = keyOfInstant(new Date());
+  const tomorrowStr = keyOf(addDays(parseKey(todayStr), 1));
   const upcoming = useMemo(() => {
     const now = Date.now();
     const items: { key: string; title: string; when: string; color: string; date: Date; apt?: Appointment }[] = [];
     for (const apt of filtered) {
       const s = new Date(apt.startTime);
-      if (s.getTime() < now && !(isAllDay(apt) && keyOf(s) === todayStr)) continue;
+      const sKey = keyOfInstant(s);
+      if (s.getTime() < now && !(isAllDay(apt) && sKey === todayStr)) continue;
+      const sDay = parseKey(sKey);
       items.push({
-        key: apt.id, title: apt.title, date: s, apt, color: EVENT_BLUE,
+        key: apt.id, title: apt.title, date: sDay, apt, color: EVENT_BLUE,
         when: isAllDay(apt)
-          ? `${keyOf(s) === todayStr ? 'Today' : keyOf(s) === keyOf(addDays(new Date(), 1)) ? 'Tomorrow' : `${MONTHS_S[s.getMonth()]} ${s.getDate()}`}, all day`
-          : `${keyOf(s) === todayStr ? 'Today' : keyOf(s) === keyOf(addDays(new Date(), 1)) ? 'Tomorrow' : `${MONTHS_S[s.getMonth()]} ${s.getDate()}`}, ${fmtShort(s)}`,
+          ? `${sKey === todayStr ? 'Today' : sKey === tomorrowStr ? 'Tomorrow' : `${MONTHS_S[sDay.getMonth()]} ${sDay.getDate()}`}, all day`
+          : `${sKey === todayStr ? 'Today' : sKey === tomorrowStr ? 'Tomorrow' : `${MONTHS_S[sDay.getMonth()]} ${sDay.getDate()}`}, ${fmtShort(s)}`,
       });
     }
     if (settings.showHolidays) {
@@ -373,13 +432,13 @@ export default function CalendarSchedulePage() {
           const d = parseKey(h.dateStr);
           items.push({
             key: `hol-${h.dateStr}-${h.title}`, title: h.title, date: d, color: HOLIDAY_GREEN,
-            when: `${h.dateStr === todayStr ? 'Today' : h.dateStr === keyOf(addDays(new Date(), 1)) ? 'Tomorrow' : `${MONTHS_S[d.getMonth()]} ${d.getDate()}`}, all day`,
+            when: `${h.dateStr === todayStr ? 'Today' : h.dateStr === tomorrowStr ? 'Tomorrow' : `${MONTHS_S[d.getMonth()]} ${d.getDate()}`}, all day`,
           });
         }
       }
     }
-    return items.sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, 6);
-  }, [filtered, settings.showHolidays, todayStr]);
+    return items.sort((a, b) => (a.apt ? new Date(a.apt.startTime).getTime() : a.date.getTime()) - (b.apt ? new Date(b.apt.startTime).getTime() : b.date.getTime())).slice(0, 6);
+  }, [filtered, settings.showHolidays, todayStr, tomorrowStr]);
 
   // ── Mutations ──
   const saveMutation = useMutation({
@@ -513,7 +572,7 @@ export default function CalendarSchedulePage() {
     else d.setMonth(d.getMonth() + dir);
     setCurrentDate(d);
   };
-  const jumpToday = () => { const d = new Date(); setCurrentDate(d); setMiniMonth(new Date(d.getFullYear(), d.getMonth(), 1)); };
+  const jumpToday = () => { const d = parseKey(keyOfInstant(new Date())); setCurrentDate(d); setMiniMonth(new Date(d.getFullYear(), d.getMonth(), 1)); };
   const goToDate = (d: Date) => { setCurrentDate(d); };
 
   const weekDays = useMemo(() => {
@@ -547,7 +606,7 @@ export default function CalendarSchedulePage() {
     const isLink = /^https?:\/\//.test(loc);
     openEditor({
       id: apt.id, title: apt.title, type: apt.type || 'meeting',
-      date: keyOf(s), time: `${String(s.getHours()).padStart(2, '0')}:${String(s.getMinutes()).padStart(2, '0')}`,
+      date: keyOfInstant(s), time: `${String(zonedParts(s, configuredTimeZone).hour).padStart(2, '0')}:${String(zonedParts(s, configuredTimeZone).minute).padStart(2, '0')}`,
       duration: Math.max(15, Math.round((e.getTime() - s.getTime()) / 60000)),
       contactId: apt.contactId || '', contactName: cn,
       contactEmail: apt.contact?.email || '', contactPhone: apt.contact?.phone || '',
@@ -562,8 +621,7 @@ export default function CalendarSchedulePage() {
 
   const draftApt: Appointment | null = useMemo(() => {
     if (!editorOpen || form.id || !form.date || !form.time) return null;
-    const [h, m] = form.time.split(':').map(Number);
-    const s = parseKey(form.date); s.setHours(h || 0, m || 0, 0, 0);
+    const s = wallTimeToInstant(form.date, form.time, configuredTimeZone);
     const e = new Date(s.getTime() + form.duration * 60000);
     return {
       id: '__draft__', workspaceId: '', title: form.title.trim() || 'New event',
@@ -581,8 +639,7 @@ export default function CalendarSchedulePage() {
       toast('warning', 'Missing required fields', 'Please enter a title, date, and start time.');
       return;
     }
-    const [h, m] = form.time.split(':').map(Number);
-    const s = parseKey(form.date); s.setHours(h || 0, m || 0, 0, 0);
+    const s = wallTimeToInstant(form.date, form.time, configuredTimeZone);
     const e = new Date(s.getTime() + form.duration * 60000);
     saveMutation.mutate({
       id: form.id || undefined, title: form.title.trim(), type: form.type,
@@ -670,9 +727,9 @@ export default function CalendarSchedulePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
 
-  const [nowMin, setNowMin] = useState(() => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); });
+  const [nowMin, setNowMin] = useState(() => zonedMinutes(new Date(), configuredTimeZone));
   useEffect(() => {
-    const t = setInterval(() => { const n = new Date(); setNowMin(n.getHours() * 60 + n.getMinutes()); }, 60000);
+    const t = setInterval(() => setNowMin(zonedMinutes(new Date(), configuredTimeZone)), 60000);
     return () => clearInterval(t);
   }, []);
 
@@ -718,7 +775,7 @@ export default function CalendarSchedulePage() {
     const menuId = variant === 'side' ? 'sideNew' : 'headNew';
     return (
       <div className={`relative ${variant === 'side' ? 'w-full' : ''}`} data-cal-menu>
-        <div className={`flex items-stretch overflow-hidden rounded-full border border-[#2E2E2E] bg-[var(--cal-panel)] ${variant === 'side' ? 'h-8 w-full' : 'h-[30px] w-[88px]'}`}>
+        <div className={`flex items-stretch overflow-hidden rounded-full border border-[#2E2E2E] bg-[var(--cal-panel)] ${variant === 'side' ? 'h-[30px] w-full' : 'h-[30px] w-[88px]'}`}>
           <button type="button" aria-label="New event"
             onClick={(e) => openDraft(keyOf(currentDate), '10:00', { x: variant === 'side' ? e.clientX + 24 : Math.max(12, e.clientX - 500), y: 110 })}
             className={`cal-hover flex items-center gap-1.5 text-[13px] font-medium text-white hover:bg-[var(--cal-hover)] ${variant === 'side' ? 'flex-1 px-4' : 'flex-1 px-3'}`}>
@@ -801,7 +858,7 @@ export default function CalendarSchedulePage() {
     const dateStr = keyOf(date);
     const isToday = dateStr === todayStr;
     const dayEvents = (byDate.get(dateStr) || []).filter((a) => !isAllDay(a));
-    if (draftApt && keyOf(new Date(draftApt.startTime)) === dateStr) dayEvents.push(draftApt);
+    if (draftApt && keyOfInstant(new Date(draftApt.startTime)) === dateStr) dayEvents.push(draftApt);
     return (
       <div
         key={dateStr}
@@ -879,7 +936,7 @@ export default function CalendarSchedulePage() {
       <div>
         <div className="grid grid-cols-7 text-center">
           {weekdayOrder.map((d, i) => (
-            <span key={i} className="py-1.5 text-[11px] font-medium text-[var(--cal-muted)]">{d[0]}</span>
+            <span key={i} className="py-1 text-[11px] font-medium text-[var(--cal-muted)]">{d[0]}</span>
           ))}
         </div>
         <div className="grid grid-cols-7">
@@ -890,7 +947,7 @@ export default function CalendarSchedulePage() {
               <button
                 key={cell.dateStr} type="button" onClick={() => onPick(cell.date)}
                 aria-label={cell.dateStr}
-                className={`cal-hover relative mx-auto flex h-7 w-full max-w-[34px] items-center justify-center rounded-lg text-[13px] tabular-nums ${
+                className={`cal-hover relative mx-auto flex h-[26px] w-full max-w-[34px] items-center justify-center rounded-lg text-[13px] tabular-nums ${
                   isToday ? 'font-semibold text-white ring-1 ring-inset ring-white/80'
                     : isSel ? 'bg-[#3A3A3A] font-medium text-white'
                     : cell.inMonth ? 'text-[var(--cal-sec)] hover:bg-[var(--cal-hover)] hover:text-white'
@@ -1015,7 +1072,7 @@ export default function CalendarSchedulePage() {
         {openTasks.length === 0 ? (
           <p className="px-1 py-1 text-[13px] text-[var(--cal-muted)]">No open tasks.</p>
         ) : openTasks.slice(0, 5).map((t) => {
-          const due = t.dueDate ? new Date(t.dueDate) : null;
+          const due = t.dueDate ? parseKey(keyOfInstant(new Date(t.dueDate))) : null;
           const overdue = due && keyOf(due) < todayStr;
           return (
             <button key={t.id} type="button" onClick={() => { setOpenTask(t); setSidebarOpen(false); }}
@@ -1034,7 +1091,7 @@ export default function CalendarSchedulePage() {
 
       {/* Booking links */}
       {settings.showBooking && (
-        <div className="mt-[34px]">
+        <div className="mt-[30px]">
           <div className="mb-1.5 flex items-center justify-between px-1 py-0.5">
             <span className={sideLabel}>Booking links</span>
             <button type="button" aria-label="New booking link" className={`${iconBtn} !h-6 !w-6`}
@@ -1064,7 +1121,7 @@ export default function CalendarSchedulePage() {
       )}
 
       {/* Upcoming events */}
-      <div className="mt-[34px]">
+      <div className="mt-[30px]">
         <div className="mb-1.5 flex items-center justify-between px-1 py-0.5">
           <span className={sideLabel}>Upcoming events</span>
           <button type="button" aria-label="New event"
@@ -1098,13 +1155,13 @@ export default function CalendarSchedulePage() {
         </button>
         {calendarsOpen && (<>
         {calendarCheckRow('Stone calendar', EVENT_BLUE, settings.showEvents,
-          (v) => updateSettings({ showEvents: v }), 'Internal events')}
+          (v) => updateSettings({ showEvents: v }))}
         {calendarCheckRow('Holidays in United States', HOLIDAY_GREEN, settings.showHolidays,
           (v) => updateSettings({ showHolidays: v }))}
         <p className="px-1.5 pt-1.5 text-[12px] leading-snug text-[var(--cal-muted)]">
           {syncLoading ? 'Checking external calendar…'
             : calendarConnected ? 'An external calendar is connected.'
-            : 'No external calendar connected — invites blocked; internal events save in Stone.'}
+            : 'No external calendar connected — invites blocked.'}
         </p>
         {!calendarConnected && !syncLoading && (
           <Link to="/settings?tab=outreach" className="cal-hover mt-0.5 inline-block px-1.5 text-[12px] font-medium text-white underline underline-offset-2">
@@ -1121,7 +1178,6 @@ export default function CalendarSchedulePage() {
           onClick={() => setSettingsOpen(!settingsOpen)}
           className="cal-hover flex w-full items-center gap-2.5 rounded-lg px-1.5 py-2 text-[14px] text-[var(--cal-sec)] hover:bg-[var(--cal-hover)] hover:text-white">
           <SettingsIcon className="h-4 w-4" /> Settings
-          <ChevronDown className={`ml-auto h-3.5 w-3.5 transition-transform duration-[120ms] ease-out ${settingsOpen ? 'rotate-180' : ''}`} />
         </button>
         {settingsOpen && (
           <div className="cal-menu mt-1 max-h-[46vh] space-y-3 overflow-y-auto px-1 pb-2">
@@ -1280,7 +1336,7 @@ export default function CalendarSchedulePage() {
                   <span className={`text-[13px] ${isToday || isSel ? 'font-semibold text-white' : 'text-[var(--cal-muted)]'}`}>
                     {DAYS_S[d.getDay()]}
                   </span>
-                  <span className={`flex h-8 w-8 items-center justify-center rounded-full text-[20px] leading-none tabular-nums ${
+                  <span className={`flex h-[34px] w-[34px] items-center justify-center rounded-full text-[20px] leading-none tabular-nums ${
                     isToday || isSel ? 'bg-white font-semibold text-black'
                       : 'font-medium text-[var(--cal-sec)]'}`}>
                     {d.getDate()}
@@ -1312,7 +1368,7 @@ export default function CalendarSchedulePage() {
           className="cal-hover flex flex-1 flex-col items-center gap-0.5 py-2 hover:bg-white/[.03]"
           aria-label="Back to week">
           <span className="text-[13px] font-semibold text-white">{DAYS_S[currentDate.getDay()]}</span>
-          <span className={`flex h-8 w-8 items-center justify-center rounded-full text-[20px] leading-none tabular-nums ${
+          <span className={`flex h-[34px] w-[34px] items-center justify-center rounded-full text-[20px] leading-none tabular-nums ${
             'bg-white font-semibold text-black'}`}>
             {currentDate.getDate()}
           </span>
@@ -1343,7 +1399,7 @@ export default function CalendarSchedulePage() {
       <div className="grid flex-1 grid-cols-7" style={{ gridTemplateRows: 'repeat(6, minmax(104px, 1fr))' }}>
         {grid.map((cell) => {
           const dayEvents = [...(byDate.get(cell.dateStr) || [])];
-          if (draftApt && keyOf(new Date(draftApt.startTime)) === cell.dateStr) dayEvents.push(draftApt);
+          if (draftApt && keyOfInstant(new Date(draftApt.startTime)) === cell.dateStr) dayEvents.push(draftApt);
           const holidays = holidayByDate.get(cell.dateStr) || [];
           const dayTasks = tasksByDate.get(cell.dateStr) || [];
           const isToday = cell.dateStr === todayStr;
@@ -1357,7 +1413,7 @@ export default function CalendarSchedulePage() {
               className="cursor-pointer border-b border-l border-[var(--cal-grid)] px-1 pb-1 pt-3 [&:nth-child(7n+1)]:border-l-0 [&:nth-child(n+36)]:border-b-0"
               aria-label={`Create event on ${cell.dateStr}`}>
               <div className="mb-[7px] px-2">
-                <span className={`inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1 text-[13px] tabular-nums ${
+                <span className={`inline-flex h-[20px] min-w-[20px] items-center justify-center rounded-full px-1 text-[13px] tabular-nums ${
                   isToday ? 'bg-white font-semibold text-black'
                     : isSel ? 'rounded-md bg-[#E8E8E8] font-semibold text-black'
                     : cell.inMonth ? 'text-[var(--cal-sec)]'
@@ -1416,7 +1472,7 @@ export default function CalendarSchedulePage() {
         ...(byDate.get(k) || []).map((apt) => ({ kind: 'event' as const, apt })),
         ...(tasksByDate.get(k) || []).map((task) => ({ kind: 'task' as const, task })),
       ];
-      if (draftApt && keyOf(new Date(draftApt.startTime)) === k) items.push({ kind: 'event', apt: draftApt });
+      if (draftApt && keyOfInstant(new Date(draftApt.startTime)) === k) items.push({ kind: 'event', apt: draftApt });
       if (items.length === 0) {
         if (emptyRun) emptyRun.to = d;
         else { emptyRun = { from: d, to: d, items: [] }; blocks.push(emptyRun); }
@@ -1457,7 +1513,7 @@ export default function CalendarSchedulePage() {
                     return (
                       <div key={`h-${i}`} className="flex items-start gap-3">
                         <span className="w-16 shrink-0 pt-2 text-[13px] text-[var(--cal-sec)]">All day</span>
-                        <div className="w-full max-w-[556px] rounded-lg px-3.5 py-[9px]" style={{ backgroundColor: HOLIDAY_GREEN }}>
+                        <div className="w-full max-w-[556px] rounded-md px-3.5 py-[9px]" style={{ backgroundColor: HOLIDAY_GREEN }}>
                           <div className="text-[14px] font-semibold leading-5 text-white">{item.name}</div>
                           <div className="text-[12px] leading-4 text-white/85">{DAYS_S[d.getDay()]}, {MONTHS_S[d.getMonth()]} {d.getDate()}, all day</div>
                         </div>
@@ -1490,7 +1546,7 @@ export default function CalendarSchedulePage() {
                       </span>
                       <button type="button" data-cal-event
                         onClick={(ev) => { if (apt.id !== '__draft__') openEdit(apt, { x: ev.clientX, y: ev.clientY }); }}
-                        className={`cal-hover w-full max-w-[556px] rounded-lg px-3.5 py-[9px] text-left hover:brightness-110 ${apt.id === '__draft__' ? 'border border-dashed border-white/70' : ''}`}
+                        className={`cal-hover w-full max-w-[556px] rounded-md px-3.5 py-[9px] text-left hover:brightness-110 ${apt.id === '__draft__' ? 'border border-dashed border-white/70' : ''}`}
                         style={{ backgroundColor: EVENT_BLUE }}>
                         <span className="block truncate text-[14px] font-semibold leading-5 text-[#04263B]">{apt.title}</span>
                         <span className="block text-[12px] leading-4 tabular-nums text-[#04263B]/75">
@@ -1522,14 +1578,10 @@ export default function CalendarSchedulePage() {
     const top = Math.max(12, Math.min(anchor.y - 24, window.innerHeight - 600));
     return { left, top: Math.max(12, top), width };
   };
-  const popCls = 'cal-pop fixed z-[70] max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl border border-[var(--cal-border)] bg-[var(--cal-raised)] shadow-[0_24px_64px_rgba(0,0,0,.6)]';
+  const popCls = 'cal-pop fixed z-[70] max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl border border-[var(--cal-border)] bg-[#1B1B1B] shadow-[0_24px_64px_rgba(0,0,0,.6)]';
 
   const editorDate = form.date ? parseKey(form.date) : new Date();
-  const editorStart = (() => {
-    const [h, m] = (form.time || '10:00').split(':').map(Number);
-    const s = new Date(editorDate); s.setHours(h || 0, m || 0, 0, 0);
-    return s;
-  })();
+  const editorStart = wallTimeToInstant(form.date || keyOf(editorDate), form.time || '10:00', configuredTimeZone);
   const editorEnd = new Date(editorStart.getTime() + form.duration * 60000);
   const tzLabel = configTimeZone
     ? `${configTimeZone.split('/').pop()?.replace('_', ' ')} (${new Intl.DateTimeFormat([], { timeZone: configTimeZone, timeZoneName: 'short' }).formatToParts(editorStart).find((p) => p.type === 'timeZoneName')?.value || configTimeZone})`
@@ -1556,10 +1608,10 @@ export default function CalendarSchedulePage() {
 
           <input autoFocus value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}
             placeholder={form.type === 'calls' ? 'Call title' : 'Event title'} aria-label="Event title"
-            className="mt-1 w-full bg-transparent text-[20px] font-semibold leading-tight text-white outline-none placeholder:text-[var(--cal-muted)]" />
+            className="ml-[30px] mt-1 w-[calc(100%-30px)] bg-transparent text-[24px] font-semibold leading-tight text-white outline-none placeholder:text-[var(--cal-muted)]" />
 
           {/* Event / Task toggle */}
-          <div className="mt-2.5 flex items-center gap-1.5">
+          <div className="ml-[30px] mt-2.5 flex items-center gap-1.5">
             <span className="rounded-full bg-[#E8E8E8] px-3 py-[3px] text-[12px] font-semibold text-black">Event</span>
             <button type="button"
               onClick={() => {
@@ -1580,7 +1632,7 @@ export default function CalendarSchedulePage() {
             </div>
           )}
 
-          <div className="mt-4 space-y-3">
+          <div className="mt-5 space-y-5">
             {/* When */}
             <div className="flex items-start gap-3.5">
               <Clock className={rowIcon} />
@@ -1636,7 +1688,7 @@ export default function CalendarSchedulePage() {
 
             {/* Guests */}
             <div className="flex items-start gap-3.5">
-              <User className={rowIcon} />
+              <Users className={rowIcon} />
               <div className="relative min-w-0 flex-1">
                 {form.contactName ? (
                   <span className="flex items-center gap-2">
@@ -1858,7 +1910,7 @@ export default function CalendarSchedulePage() {
   const detailField = (label: string, value: React.ReactNode) => (
     <div>
       <div className="text-[12px] text-[var(--cal-muted)]">{label}</div>
-      <div className="mt-0.5 break-words text-[13px] font-medium text-white">{value}</div>
+      <div className="mt-0.5 break-words text-[14px] font-medium text-white">{value}</div>
     </div>
   );
 
@@ -1876,10 +1928,10 @@ export default function CalendarSchedulePage() {
   }, [bookingDetail, bookingEditing]);
 
   const bookingModal = bookingDetail && (
-    <div className="fixed inset-0 z-[75] flex items-start justify-center bg-black/60 p-3 pt-6 backdrop-blur-[2px]"
+    <div className="fixed inset-0 z-[75] flex items-start justify-center bg-black/60 p-3 pt-6 backdrop-blur-[2px] sm:pt-[72px]"
       role="dialog" aria-label="Booking link details"
       onClick={() => { setBookingDetail(null); setBookingEditing(false); }}>
-      <div className="cal-pop max-h-[calc(100dvh-48px)] w-full max-w-[672px] overflow-y-auto rounded-2xl border border-[var(--cal-border)] bg-[var(--cal-main)] shadow-[0_24px_64px_rgba(0,0,0,.6)]"
+      <div className="cal-pop max-h-[calc(100dvh-96px)] w-full max-w-[672px] overflow-y-auto rounded-2xl border border-[var(--cal-border)] bg-[var(--cal-main)] shadow-[0_24px_64px_rgba(0,0,0,.6)]"
         onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-[var(--cal-grid)] px-5 py-3">
           <h2 className="text-[16px] font-semibold text-white">Booking link details</h2>
@@ -1891,7 +1943,7 @@ export default function CalendarSchedulePage() {
 
         {!bookingEditing ? (
           <>
-            <div className="space-y-4 px-5 py-4">
+            <div className="space-y-5 px-5 py-5">
               <div className="flex items-start gap-3.5">
                 <CalendarDays className={rowIcon} />
                 <div className="min-w-0 flex-1 space-y-3">
@@ -1908,7 +1960,7 @@ export default function CalendarSchedulePage() {
                       </button>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-x-6 gap-y-3">
+                  <div className="grid grid-cols-2 gap-x-6 gap-y-4">
                     {detailField('Duration', (bookingDetail.durations?.length ? bookingDetail.durations : [30]).map((d) => `${d}m`).join(', '))}
                     {detailField('Status', bookingDetail.enabled === false ? 'Paused' : 'Active')}
                     {detailField('Meeting location', 'Internal Stone event')}
@@ -1930,7 +1982,7 @@ export default function CalendarSchedulePage() {
                 <CalendarDays className={rowIcon} />
                 <div className="min-w-0 flex-1">
                   <div className="text-[14px] font-semibold text-white">Booking rules</div>
-                  <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3">
+                  <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-4">
                     {detailField('Time-slot interval', `${bookingDetail.durations?.[0] || 30} minutes`)}
                     {detailField('Follow-up task', bookingDetail.createTask === false
                       ? 'Off'
@@ -2053,7 +2105,7 @@ export default function CalendarSchedulePage() {
   const taskPane = openTask && (
     <>
       <div className="fixed inset-0 z-[72] bg-black/40" onClick={() => setOpenTask(null)} aria-hidden />
-      <aside className="cal-pop fixed inset-y-0 right-0 z-[73] flex w-[560px] max-w-full flex-col border-l border-[var(--cal-border)] bg-[var(--cal-panel)] shadow-[0_24px_64px_rgba(0,0,0,.6)]"
+      <aside className="cal-pop fixed inset-y-0 right-0 z-[73] flex w-[560px] max-w-full flex-col border-l border-[var(--cal-border)] bg-[var(--cal-bg)] shadow-[0_24px_64px_rgba(0,0,0,.6)]"
         role="dialog" aria-label={`Task: ${openTask.title}`}>
         <div className="flex items-center gap-2 border-b border-[var(--cal-grid)] px-4 py-3">
           <span className={`flex h-5 w-5 items-center justify-center rounded-[5px] border ${openTask.status === 'completed' ? 'border-emerald-400 bg-emerald-400 text-black' : 'border-[#3A3A3A] text-transparent'}`}>
@@ -2072,37 +2124,37 @@ export default function CalendarSchedulePage() {
           <textarea value={openTask.title} aria-label="Task title" rows={1}
             onChange={(e) => setOpenTask({ ...openTask, title: e.target.value })}
             onBlur={(e) => { if (e.target.value.trim()) updateTask.mutate({ id: openTask.id, patch: { title: e.target.value.trim() } }); }}
-            className="w-full resize-none bg-transparent text-[20px] font-semibold leading-tight text-white outline-none" />
+            className="w-full resize-none bg-transparent text-[24px] font-semibold leading-tight text-white outline-none" />
 
           <div className="mt-4 flex flex-wrap items-center gap-1.5">
             <select value={openTask.status} aria-label="Task status"
               onChange={(e) => updateTask.mutate({ id: openTask.id, patch: { status: e.target.value } })}
-              className="cal-hover h-7 rounded-full bg-[var(--cal-hover)] px-3 text-[13px] font-medium text-white outline-none">
+              className="cal-hover h-[26px] rounded-full bg-[var(--cal-hover)] px-3 text-[12px] font-medium text-white outline-none">
               <option value="pending">To do</option>
               <option value="in_progress">In Progress</option>
               <option value="completed">Completed</option>
             </select>
             <select value={openTask.priority || 'medium'} aria-label="Task priority"
               onChange={(e) => updateTask.mutate({ id: openTask.id, patch: { priority: e.target.value } })}
-              className="cal-hover h-7 rounded-full bg-[var(--cal-hover)] px-3 text-[13px] text-[var(--cal-sec)] outline-none">
+              className="cal-hover h-[26px] rounded-full bg-[var(--cal-hover)] px-3 text-[12px] text-[var(--cal-sec)] outline-none">
               <option value="low">Low priority</option>
               <option value="medium">Medium priority</option>
               <option value="high">High priority</option>
             </select>
-            <label className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[var(--cal-hover)] px-3">
+            <label className="inline-flex h-[26px] items-center gap-1.5 rounded-full bg-[var(--cal-hover)] px-3">
               <CalendarDays className="h-3.5 w-3.5 text-[var(--cal-muted)]" />
               <span className="text-[13px] text-[var(--cal-sec)]">Due</span>
               <input type="date" aria-label="Task due date"
-                value={openTask.dueDate ? keyOf(new Date(openTask.dueDate)) : ''}
+                value={openTask.dueDate ? keyOfInstant(new Date(openTask.dueDate)) : ''}
                 onChange={(e) => updateTask.mutate({ id: openTask.id, patch: { dueDate: e.target.value || null } })}
                 className="bg-transparent text-[13px] tabular-nums text-white outline-none" />
             </label>
-            <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[var(--cal-hover)] px-3 text-[13px] text-[var(--cal-sec)]">
+            <span className="inline-flex h-[26px] items-center gap-1.5 rounded-full bg-[var(--cal-hover)] px-3 text-[13px] text-[var(--cal-sec)]">
               <User className="h-3.5 w-3.5 text-[var(--cal-muted)]" />
               {openTask.assigneeId ? 'Assigned' : 'Unassigned'}
             </span>
             {openTask.contact && (
-              <span className="inline-flex h-7 items-center rounded-full bg-[var(--cal-hover)] px-3 text-[13px] text-[var(--cal-sec)]">
+              <span className="inline-flex h-[26px] items-center rounded-full bg-[var(--cal-hover)] px-3 text-[12px] text-[var(--cal-sec)]">
                 {`${openTask.contact.firstName || ''} ${openTask.contact.lastName || ''}`.trim()}
               </span>
             )}
