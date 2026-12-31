@@ -120,7 +120,7 @@ export function ImportOpportunitiesModal({
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
-        className="w-full max-w-xl bg-surface border border-border rounded-2xl shadow-2xl overflow-hidden flex flex-col"
+        className="w-full max-w-xl bg-surface border border-border rounded-[20px] shadow-2xl overflow-hidden flex flex-col"
       >
         {/* Header */}
         <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-surface-hover/30">
@@ -147,7 +147,7 @@ export function ImportOpportunitiesModal({
             <div className="space-y-4">
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-border hover:border-primary/60 rounded-2xl p-8 text-center cursor-pointer bg-surface-hover/20 hover:bg-surface-hover/40 transition-all flex flex-col items-center justify-center gap-3"
+                className="border-2 border-dashed border-border hover:border-[var(--text-muted)] rounded-[var(--radius-panel)] p-8 text-center cursor-pointer bg-surface-hover/20 hover:bg-surface-hover/40 transition-all flex flex-col items-center justify-center gap-3"
               >
                 <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center">
                   <FileText className="w-6 h-6" />
@@ -176,7 +176,7 @@ export function ImportOpportunitiesModal({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-semibold text-text-muted uppercase">Target Pipeline</label>
+                  <label className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">Target Pipeline</label>
                   <select
                     value={pipelineId}
                     onChange={e => setPipelineId(e.target.value)}
@@ -188,7 +188,7 @@ export function ImportOpportunitiesModal({
                   </select>
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-text-muted uppercase">Default Stage</label>
+                  <label className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">Default Stage</label>
                   <select
                     value={stageId}
                     onChange={e => setStageId(e.target.value)}

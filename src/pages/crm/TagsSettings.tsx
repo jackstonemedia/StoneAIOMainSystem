@@ -77,7 +77,7 @@ export function TagsSettings() {
           placeholder="New tag name" 
           value={newTagName} 
           onChange={e => setNewTagName(e.target.value)}
-          className="flex-1 px-3 py-2 bg-surface-hover border border-border rounded-[8px] text-[13px] text-text-main focus:outline-none focus:border-primary"
+          className="flex-1 px-3 py-2 bg-surface-hover border border-border rounded-[8px] text-[13px] text-text-main focus:outline-none focus:border-[var(--ds-accent)]"
         />
         <button 
           disabled={!newTagName || createTag.isPending}
@@ -98,8 +98,8 @@ export function TagsSettings() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-border bg-surface-hover">
-                <th className="p-3 text-[12px] font-bold text-text-muted uppercase tracking-wider">Tag Name</th>
-                <th className="p-3 text-[12px] font-bold text-text-muted uppercase tracking-wider text-right">Actions</th>
+                <th className="p-3 text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">Tag Name</th>
+                <th className="p-3 text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)] text-right">Actions</th>
               </tr>
             </thead>
             <tbody>

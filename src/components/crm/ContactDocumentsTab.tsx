@@ -115,14 +115,14 @@ export default function ContactDocumentsTab({ contactId }: { contactId: string }
             placeholder="Search by document name"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-surface border border-border/50 rounded-[6px] pl-9 pr-3 py-1.5 text-[13px] text-text-main placeholder:text-text-muted focus:outline-none focus:border-[var(--primary)]"
+            className="w-full bg-surface border border-border/50 rounded-[var(--radius-control)] pl-9 pr-3 py-1.5 text-[13px] text-text-main placeholder:text-text-muted focus:outline-none focus:border-[var(--primary)]"
           />
         </div>
         <div className="flex gap-2">
-          <button onClick={() => setShowForm(!showForm)} className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-[6px] text-[12px] font-bold hover:opacity-90">
+          <button onClick={() => setShowForm(!showForm)} className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-[var(--radius-control)] text-[12px] font-bold hover:opacity-90">
             <Plus className="w-3.5 h-3.5" /> New document
           </button>
-          <button onClick={() => fileRef.current?.click()} disabled={uploading} className="flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-border rounded-[6px] text-[12px] font-semibold text-text-main hover:bg-surface-hover disabled:opacity-50">
+          <button onClick={() => fileRef.current?.click()} disabled={uploading} className="flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-border rounded-[var(--radius-control)] text-[12px] font-semibold text-text-main hover:bg-surface-hover disabled:opacity-50">
             {uploading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <UploadCloud className="w-3.5 h-3.5" />} Upload text file
           </button>
         </div>
@@ -132,13 +132,13 @@ export default function ContactDocumentsTab({ contactId }: { contactId: string }
       {showForm && (
         <div className="bg-bg border border-border rounded-[10px] p-4 space-y-3 mb-4">
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Document title *"
-            className="w-full bg-surface border border-border rounded-[6px] px-3 py-2 text-[13px] text-text-main focus:outline-none focus:border-[var(--primary)]" />
+            className="w-full bg-surface border border-border rounded-[var(--radius-control)] px-3 py-2 text-[13px] text-text-main focus:outline-none focus:border-[var(--primary)]" />
           <textarea value={content} onChange={(e) => setContent(e.target.value)} placeholder="Document content"
-            className="w-full bg-surface border border-border rounded-[6px] px-3 py-2 text-[12px] text-text-main focus:outline-none focus:border-[var(--primary)] resize-none min-h-[90px]" />
+            className="w-full bg-surface border border-border rounded-[var(--radius-control)] px-3 py-2 text-[12px] text-text-main focus:outline-none focus:border-[var(--primary)] resize-none min-h-[90px]" />
           <div className="flex gap-2 justify-end">
             <button onClick={() => setShowForm(false)} className="px-3 py-1.5 text-[12px] font-semibold text-text-muted hover:text-text-main">Cancel</button>
             <button onClick={() => createDoc.mutate({ title: title.trim(), content })} disabled={!title.trim() || createDoc.isPending}
-              className="px-4 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-[6px] text-[12px] font-bold hover:opacity-90 disabled:opacity-50">
+              className="px-4 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-[var(--radius-control)] text-[12px] font-bold hover:opacity-90 disabled:opacity-50">
               {createDoc.isPending ? 'Saving…' : 'Save document'}
             </button>
           </div>

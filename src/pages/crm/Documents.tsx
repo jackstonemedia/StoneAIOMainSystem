@@ -195,7 +195,7 @@ export default function Documents() {
       <div className="flex-1 flex min-h-0 w-full bg-[var(--bg)]">
         {/* Document list — one pane at a time under md */}
         <div
-          className={`${selectedDocId ? 'hidden md:flex' : 'flex'} w-full md:w-[280px] shrink-0 bg-[var(--surface)] md:border-r border-[var(--border)] flex-col min-h-0`}
+          className={`${selectedDocId ? 'hidden md:flex' : 'flex'} w-full md:w-[280px] shrink-0 bg-[var(--bg)] md:border-r border-[var(--ds-page-sidebar-border)] flex-col min-h-0`}
         >
           <div className="flex-1 overflow-y-auto px-2 py-3 space-y-1 min-h-0">
             {isLoading ? (

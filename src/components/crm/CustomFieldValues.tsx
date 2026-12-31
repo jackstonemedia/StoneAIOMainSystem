@@ -105,7 +105,7 @@ export default function CustomFieldValues({
   };
 
   const inputCls =
-    'w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all';
+    'w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all';
 
   return (
     <div className="space-y-3">
@@ -151,7 +151,7 @@ export default function CustomFieldValues({
           <button
             type="button"
             onClick={() => setDraft(null)}
-            className="px-3 py-1.5 border border-border rounded-[6px] text-[12px] font-semibold text-text-main hover:bg-surface-hover transition-colors"
+            className="px-3 py-1.5 border border-border rounded-[var(--radius-control)] text-[12px] font-semibold text-text-main hover:bg-surface-hover transition-colors"
           >
             Cancel
           </button>
@@ -159,7 +159,7 @@ export default function CustomFieldValues({
             type="button"
             disabled={save.isPending}
             onClick={() => save.mutate(current)}
-            className="px-4 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-[6px] text-[12px] font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
+            className="px-4 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-[var(--radius-control)] text-[12px] font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
           >
             {save.isPending ? 'Saving…' : 'Save custom fields'}
           </button>

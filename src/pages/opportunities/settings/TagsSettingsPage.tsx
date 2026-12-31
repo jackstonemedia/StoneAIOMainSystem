@@ -2,13 +2,13 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
-  ChevronLeft, Plus, Tag as TagIcon, Edit2, Trash2, GitMerge,
+  ChevronLeft, Plus, Edit2, Trash2, GitMerge,
   Check, X, AlertCircle
 } from '../../../components/shared/icons';
 import { motion, AnimatePresence } from 'motion/react';
 import { opportunitiesApi } from '../../../lib/api/opportunities';
 import { useToast } from '../../../components/ui/Toast';
-import { HeaderPortal } from '../../../components/layout/HeaderPortal';
+import { PageFrame, Button } from '../../../components/shared';
 import type { Tag } from '../../../types/opportunities';
 
 const COLOR_SWATCHES = [
@@ -98,44 +98,16 @@ export default function TagsSettingsPage() {
   };
 
   return (
-    <div className="h-full flex flex-col bg-bg overflow-hidden">
-      {/* Top Header */}
-      {/* ── Banner control (portal → CrmLayout banner row) ── */}
-      <HeaderPortal>
-        <button
-          onClick={() => setShowMergeModal(true)}
-          disabled={tags.length < 2}
-          className="px-4 py-2 bg-surface-hover hover:bg-surface-hover/80 border border-border text-text-main text-[13px] font-semibold rounded-xl flex items-center gap-2 shadow-xs disabled:opacity-50 transition-all"
-        >
-          <GitMerge className="w-4 h-4" /> Merge Tags
-        </button>
-      </HeaderPortal>
-
-      <header className="px-8 py-4 border-b border-border bg-surface shrink-0 flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Link
-            to="/opportunities"
-            className="p-1.5 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </Link>
-          <div>
-            <h1 className="text-[20px] font-bold text-text-main flex items-center gap-2">
-              <TagIcon className="w-5 h-5 text-primary" />
-              Tag Management
-            </h1>
-            <p className="text-[12px] text-text-muted mt-0.5">
-              Organize and label deals with custom tags, recolor, or merge duplicate tags
-            </p>
-          </div>
-        </div>
-
-      </header>
+    <PageFrame
+      title="Tag Management"
+      count="Organize and label deals with custom tags, recolor, or merge duplicate tags"
+      mainAction={(<><Link to="/crm/opportunities" className="inline-flex h-[var(--ds-control-h)] items-center gap-1 rounded-[var(--radius-control)] px-2 text-body font-medium text-[var(--text-muted)] transition-colors duration-100 hover:bg-[var(--surface-hover)] hover:text-[var(--text-main)]"><ChevronLeft className="w-4 h-4" aria-hidden />Back</Link><Button variant="primary" icon={<GitMerge className="w-4 h-4" aria-hidden />} disabled={tags.length < 2} onClick={() => setShowMergeModal(true)}>Merge Tags</Button></>)}
+    >
 
       {/* Body Content */}
-      <div className="flex-1 overflow-auto p-8 max-w-4xl space-y-6">
+      <div className="flex-1 overflow-auto px-4 py-4 w-full max-w-4xl space-y-4">
         {/* Quick Add Tag Card */}
-        <div className="bg-surface border border-border rounded-2xl p-5 shadow-sm space-y-4">
+        <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-5 shadow-sm space-y-4">
           <h3 className="text-[14px] font-bold text-text-main">Create New Tag</h3>
           <div className="flex flex-wrap items-center gap-3">
             <input
@@ -143,7 +115,7 @@ export default function TagsSettingsPage() {
               placeholder="Tag name (e.g. VIP, Enterprise, High Margin)..."
               value={newTagName}
               onChange={e => setNewTagName(e.target.value)}
-              className="flex-1 min-w-[200px] px-3.5 py-2 bg-surface-hover/50 border border-border rounded-xl text-[13px] text-text-main focus:outline-none focus:border-primary"
+              className="flex-1 min-w-[200px] h-[var(--ds-control-h)] px-3 bg-[var(--ds-panel)] border border-[var(--border)] rounded-[var(--radius-control)] text-[13px] text-text-main focus:outline-none focus:border-[var(--ds-accent)]"
             />
 
             {/* Color Swatch Picker */}
@@ -180,7 +152,7 @@ export default function TagsSettingsPage() {
         </div>
 
         {/* Tags Table */}
-        <div className="bg-surface border border-border rounded-2xl shadow-sm overflow-hidden">
+        <div className="bg-surface border border-border rounded-[var(--radius-panel)] shadow-sm overflow-hidden">
           {isLoading ? (
             <div className="p-8 text-center text-text-muted text-sm">Loading tags...</div>
           ) : tags.length === 0 ? (
@@ -254,7 +226,7 @@ export default function TagsSettingsPage() {
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
-              className="w-full max-w-sm bg-surface border border-border rounded-2xl shadow-2xl p-6 space-y-4"
+              className="w-full max-w-sm bg-surface border border-border rounded-[20px] shadow-2xl p-6 space-y-4"
             >
               <div className="flex items-center justify-between border-b border-border pb-3">
                 <h3 className="text-[16px] font-bold text-text-main">Edit Tag</h3>
@@ -270,7 +242,7 @@ export default function TagsSettingsPage() {
                     type="text"
                     value={editName}
                     onChange={e => setEditName(e.target.value)}
-                    className="w-full px-3.5 py-2 bg-surface-hover/50 border border-border rounded-xl text-[13px] text-text-main focus:outline-none focus:border-primary"
+                    className="w-full h-[var(--ds-control-h)] px-3 bg-[var(--ds-panel)] border border-[var(--border)] rounded-[var(--radius-control)] text-[13px] text-text-main focus:outline-none focus:border-[var(--ds-accent)]"
                   />
                 </div>
 
@@ -320,7 +292,7 @@ export default function TagsSettingsPage() {
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
-              className="w-full max-w-md bg-surface border border-border rounded-2xl shadow-2xl p-6 space-y-4"
+              className="w-full max-w-md bg-surface border border-border rounded-[20px] shadow-2xl p-6 space-y-4"
             >
               <div className="flex items-center justify-between border-b border-border pb-3">
                 <div className="flex items-center gap-2">
@@ -342,7 +314,7 @@ export default function TagsSettingsPage() {
                   <select
                     value={sourceTagId}
                     onChange={e => setSourceTagId(e.target.value)}
-                    className="w-full px-3 py-2 bg-surface-hover/50 border border-border rounded-xl text-[13px] text-text-main"
+                    className="w-full h-[var(--ds-control-h)] px-3 bg-[var(--ds-panel)] border border-[var(--border)] rounded-[var(--radius-control)] text-[13px] text-text-main"
                   >
                     <option value="">Select source tag...</option>
                     {tags.map(t => (
@@ -356,7 +328,7 @@ export default function TagsSettingsPage() {
                   <select
                     value={targetTagId}
                     onChange={e => setTargetTagId(e.target.value)}
-                    className="w-full px-3 py-2 bg-surface-hover/50 border border-border rounded-xl text-[13px] text-text-main"
+                    className="w-full h-[var(--ds-control-h)] px-3 bg-[var(--ds-panel)] border border-[var(--border)] rounded-[var(--radius-control)] text-[13px] text-text-main"
                   >
                     <option value="">Select destination tag...</option>
                     {tags.filter(t => t.id !== sourceTagId).map(t => (
@@ -387,6 +359,6 @@ export default function TagsSettingsPage() {
           </div>
         )}
       </AnimatePresence>
-    </div>
+    </PageFrame>
   );
 }

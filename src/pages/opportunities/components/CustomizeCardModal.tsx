@@ -48,7 +48,7 @@ export function CustomizeCardModal({
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
-        className="w-full max-w-md bg-surface border border-border rounded-2xl shadow-2xl overflow-hidden flex flex-col"
+        className="w-full max-w-md bg-surface border border-border rounded-[20px] shadow-2xl overflow-hidden flex flex-col"
       >
         {/* Header */}
         <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-surface-hover/30">
@@ -72,9 +72,9 @@ export function CustomizeCardModal({
         {/* Content */}
         <div className="p-6 space-y-5 max-h-[60vh] overflow-y-auto">
           <div className="space-y-3">
-            <h3 className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Core Card Elements</h3>
+            <h3 className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">Core Card Elements</h3>
             
-            <label className="flex items-center justify-between p-3 bg-surface-hover/40 border border-border rounded-xl cursor-pointer hover:border-primary/40">
+            <label className="flex items-center justify-between p-3 bg-surface-hover/40 border border-border rounded-xl cursor-pointer hover:border-[var(--text-muted)]">
               <span className="text-[13px] font-medium text-text-main">Opportunity Value ($)</span>
               <input
                 type="checkbox"
@@ -84,7 +84,7 @@ export function CustomizeCardModal({
               />
             </label>
 
-            <label className="flex items-center justify-between p-3 bg-surface-hover/40 border border-border rounded-xl cursor-pointer hover:border-primary/40">
+            <label className="flex items-center justify-between p-3 bg-surface-hover/40 border border-border rounded-xl cursor-pointer hover:border-[var(--text-muted)]">
               <span className="text-[13px] font-medium text-text-main">Linked Contact & Initials</span>
               <input
                 type="checkbox"
@@ -94,7 +94,7 @@ export function CustomizeCardModal({
               />
             </label>
 
-            <label className="flex items-center justify-between p-3 bg-surface-hover/40 border border-border rounded-xl cursor-pointer hover:border-primary/40">
+            <label className="flex items-center justify-between p-3 bg-surface-hover/40 border border-border rounded-xl cursor-pointer hover:border-[var(--text-muted)]">
               <span className="text-[13px] font-medium text-text-main">Tag Pills</span>
               <input
                 type="checkbox"
@@ -104,7 +104,7 @@ export function CustomizeCardModal({
               />
             </label>
 
-            <label className="flex items-center justify-between p-3 bg-surface-hover/40 border border-border rounded-xl cursor-pointer hover:border-primary/40">
+            <label className="flex items-center justify-between p-3 bg-surface-hover/40 border border-border rounded-xl cursor-pointer hover:border-[var(--text-muted)]">
               <span className="text-[13px] font-medium text-text-main">"Days in Stage" Age Badge</span>
               <input
                 type="checkbox"
@@ -119,7 +119,7 @@ export function CustomizeCardModal({
           {customFields.length > 0 && (
             <div className="space-y-3 pt-3 border-t border-border">
               <div className="flex items-center justify-between">
-                <h3 className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Custom Field Chips</h3>
+                <h3 className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">Custom Field Chips</h3>
                 <label className="flex items-center gap-2 cursor-pointer text-xs text-primary font-medium">
                   <input
                     type="checkbox"

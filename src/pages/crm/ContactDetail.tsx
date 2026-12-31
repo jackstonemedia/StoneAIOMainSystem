@@ -253,7 +253,7 @@ export default function ContactDetail() {
     <div className="flex flex-col items-center justify-center h-full w-full bg-bg space-y-3 p-12 text-center">
       <h2 className="text-[18px] font-bold text-text-main">Contact not found</h2>
       <p className="text-[13px] text-text-muted">This contact does not exist in your workspace, or was deleted.</p>
-      <Link to="/crm/contacts" className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-[12px] font-semibold rounded-[6px]">
+      <Link to="/crm/contacts" className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-[12px] font-semibold rounded-[var(--radius-control)]">
         Back to Contacts
       </Link>
     </div>
@@ -263,7 +263,7 @@ export default function ContactDetail() {
     <div className="flex flex-col items-center justify-center h-full w-full bg-bg space-y-3 p-12 text-center">
       <h2 className="text-[18px] font-bold text-text-main">Contact failed to load</h2>
       <p className="text-[13px] text-[var(--ds-danger)]">{(contactError as Error).message}</p>
-      <Link to="/crm/contacts" className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-[12px] font-semibold rounded-[6px]">
+      <Link to="/crm/contacts" className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-[12px] font-semibold rounded-[var(--radius-control)]">
         Back to Contacts
       </Link>
     </div>
@@ -412,7 +412,7 @@ export default function ContactDetail() {
                 <div key={`contact-${i}`} className="flex flex-col relative group">
                   <label className="text-[12px] font-semibold text-text-muted mb-1.5">{field.label}</label>
                   <div className="relative flex items-center">
-                    <input type={field.name === 'dateOfBirth' ? 'date' : 'text'} name={field.name} defaultValue={field.value} placeholder={field.label} className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/40" />
+                    <input type={field.name === 'dateOfBirth' ? 'date' : 'text'} name={field.name} defaultValue={field.value} placeholder={field.label} className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-text-main h-[var(--ds-control-h)] px-3 focus:outline-none focus:border-[var(--ds-accent)] transition-all placeholder:text-text-muted/40" />
                   </div>
                 </div>
               ))}
@@ -424,7 +424,7 @@ export default function ContactDetail() {
                   <select
                     name="contactOwner"
                     defaultValue={(contact as any).ownerId ?? (contact as any).assignedUserId ?? ''}
-                    className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all appearance-none cursor-pointer"
+                    className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-text-main h-[var(--ds-control-h)] px-3 focus:outline-none focus:border-[var(--ds-accent)] transition-all appearance-none cursor-pointer"
                   >
                     <option value="">— Unassigned —</option>
                     {members.map((m: any) => (
@@ -450,7 +450,7 @@ export default function ContactDetail() {
                 <div key={`advanced-${i}`} className="flex flex-col relative group">
                   <label className="text-[12px] font-semibold text-text-muted mb-1.5">{field.label}</label>
                   <div className="relative flex items-center">
-                    <input type={field.name === 'dateOfBirth' ? 'date' : 'text'} name={field.name} defaultValue={field.value} placeholder={field.label} className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/40" />
+                    <input type={field.name === 'dateOfBirth' ? 'date' : 'text'} name={field.name} defaultValue={field.value} placeholder={field.label} className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-text-main h-[var(--ds-control-h)] px-3 focus:outline-none focus:border-[var(--ds-accent)] transition-all placeholder:text-text-muted/40" />
                   </div>
                 </div>
               ))}
@@ -497,7 +497,7 @@ export default function ContactDetail() {
                       onKeyDown={handleAddTag}
                       placeholder="Type tag &amp; press Enter..."
                       autoFocus
-                      className="flex-1 bg-surface border border-[var(--primary)] rounded-[6px] text-[12px] font-medium text-text-main py-1.5 px-3 focus:outline-none placeholder:text-text-muted/40"
+                      className="flex-1 bg-surface border border-[var(--ds-accent)] rounded-[var(--radius-control)] text-[12px] font-medium text-text-main py-1.5 px-3 focus:outline-none placeholder:text-text-muted/40"
                     />
                     <button
                       type="button"
@@ -621,7 +621,7 @@ export default function ContactDetail() {
             <div className="flex justify-end pt-2">
               <button
                 type="submit"
-                className="px-5 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-[6px] text-[13px] font-semibold hover:opacity-90 transition-opacity shadow-sm"
+                className="px-5 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-[var(--radius-control)] text-[13px] font-semibold hover:opacity-90 transition-opacity"
               >
                 Save Changes
               </button>
@@ -690,19 +690,19 @@ export default function ContactDetail() {
                 <button 
                   key={t.id}
                   onClick={() => setCommsTab(t.id as any)}
-                  className={`flex items-center gap-1.5 pb-3 text-[13px] font-bold transition-colors border-b-[2px] -mb-[1px] ${commsTab === t.id ? 'text-[var(--text-main)] border-[var(--primary)]' : 'text-text-muted hover:text-text-main border-transparent'}`}
+                  className={`flex items-center gap-1.5 pb-3 text-[13px] font-bold transition-colors border-b-[2px] -mb-[1px] ${commsTab === t.id ? 'text-[var(--text-main)] border-[var(--ds-accent)]' : 'text-text-muted hover:text-text-main border-transparent'}`}
                 >
                   {t.label}
                 </button>
               ))}
               <div className="flex-1 flex justify-end pb-3 items-center gap-3">
-                 <button onClick={() => setCommsText('')} className="px-4 py-1.5 border-none rounded-[6px] text-[12px] font-bold text-[var(--text-main)] transition-opacity bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] border-transparent shadow-sm">
+                 <button onClick={() => setCommsText('')} className="px-4 py-1.5 border-none rounded-[var(--radius-control)] text-[12px] font-bold text-[var(--text-main)] transition-opacity bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] border-transparent">
                    Clear
                  </button>
                  <button 
                    onClick={handleSend}
                    disabled={addEvent.isPending || sendEmail.isPending || !commsText.replace(/<[^>]+>/g, '').trim()}
-                   className="px-4 py-1.5 rounded-[6px] text-[12px] font-bold text-[var(--text-main)] transition-opacity bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] border-transparent disabled:opacity-50 flex items-center gap-1.5 shadow-sm"
+                   className="px-4 py-1.5 rounded-[var(--radius-control)] text-[12px] font-bold text-[var(--text-main)] transition-opacity bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] border-transparent disabled:opacity-50 flex items-center gap-1.5"
                  >
                    {(addEvent.isPending || sendEmail.isPending) ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : commsTab === 'email' ? 'Send Email' : 'Log'}
                    <ChevronDown className="w-3.5 h-3.5 ml-0.5 border-l border-[var(--border)] pl-1" />
@@ -785,7 +785,7 @@ export default function ContactDetail() {
                               <button 
                                 key={c}
                                 onClick={() => setSelectedColor(c)}
-                                className={`w-8 h-8 rounded flex items-center justify-center transition-colors ${selectedColor === c ? 'border-2 border-[var(--primary)] text-[var(--text-main)]' : 'border border-transparent hover:brightness-95'}`}
+                                className={`w-8 h-8 rounded flex items-center justify-center transition-colors ${selectedColor === c ? 'border-2 border-[var(--ds-accent)] text-[var(--text-main)]' : 'border border-transparent hover:brightness-95'}`}
                                 style={{ backgroundColor: c }}
                               >
                                 {selectedColor === c && <CheckCircle2 className="w-4 h-4" />}
@@ -799,7 +799,7 @@ export default function ContactDetail() {
                         <div className="flex items-center justify-end gap-3 pt-2">
                           <button 
                             onClick={() => setIsCreatingNote(false)}
-                            className="px-4 py-2 border border-border rounded-[6px] text-[13px] font-semibold text-text-main hover:bg-surface-hover transition-colors"
+                            className="px-4 py-2 border border-border rounded-[var(--radius-control)] text-[13px] font-semibold text-text-main hover:bg-surface-hover transition-colors"
                           >
                             Cancel
                           </button>
@@ -811,7 +811,7 @@ export default function ContactDetail() {
                               setIsCreatingNote(false);
                             }}
                             disabled={addEvent.isPending || !newNote.trim()}
-                            className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-[6px] text-[13px] font-bold hover:bg-[var(--ds-button-hover)] transition-colors disabled:opacity-50"
+                            className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-[var(--radius-control)] text-[13px] font-bold hover:bg-[var(--ds-button-hover)] transition-colors disabled:opacity-50"
                           >
                             Save
                           </button>
@@ -828,12 +828,12 @@ export default function ContactDetail() {
                               placeholder="Search notes"
                               value={noteSearch}
                               onChange={(e) => setNoteSearch(e.target.value)}
-                              className="w-full bg-surface border border-border/50 rounded-[6px] pl-9 pr-3 py-1.5 text-[13px] text-text-main placeholder:text-text-muted focus:outline-none focus:border-[var(--primary)]"
+                              className="w-full bg-surface border border-border/50 rounded-[var(--radius-control)] pl-9 pr-3 py-1.5 text-[13px] text-text-main placeholder:text-text-muted focus:outline-none focus:border-[var(--ds-accent)]"
                             />
                           </div>
                           <button 
                             onClick={() => setNoteSort((s: 'desc' | 'asc') => s === 'desc' ? 'asc' : 'desc')}
-                            className={`w-8 h-8 flex items-center justify-center border border-border/50 rounded-[6px] transition-colors ${noteSort === 'asc' ? 'bg-[var(--surface-hover)] text-[var(--text-main)] border-transparent' : 'bg-surface text-text-muted hover:text-text-main'}`}>
+                            className={`w-8 h-8 flex items-center justify-center border border-border/50 rounded-[var(--radius-control)] transition-colors ${noteSort === 'asc' ? 'bg-[var(--surface-hover)] text-[var(--text-main)] border-transparent' : 'bg-surface text-text-muted hover:text-text-main'}`}>
                             <svg className={`w-4 h-4 transition-transform ${noteSort === 'asc' ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
                           </button>
                         </div>
@@ -845,7 +845,7 @@ export default function ContactDetail() {
                               ? new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
                               : new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
                             .map((note: any) => (
-                            <div key={note.id} className="p-4 rounded-[8px] flex flex-col gap-3 relative shadow-sm" style={{ backgroundColor: (note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) || 'rgba(40, 54, 77, 0.05)', border: (note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) ? '1px solid rgba(0,0,0,0.05)' : '1px solid rgba(40, 54, 77, 0.2)' }} >
+                            <div key={note.id} className="p-4 rounded-[8px] flex flex-col gap-3 relative" style={{ backgroundColor: (note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) || 'rgba(40, 54, 77, 0.05)', border: (note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) ? '1px solid rgba(0,0,0,0.05)' : '1px solid rgba(40, 54, 77, 0.2)' }} >
                               <div className="flex items-start justify-between">
                                 <div className={`text-[14px] prose prose-p:my-0 font-medium leading-snug pr-6 ${(note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })()) ? 'text-[var(--ds-button-text)] prose-p:text-[var(--text-main)]' : 'text-text-main [--tw-prose-body:var(--text-main)] [--tw-prose-headings:var(--text-main)] [--tw-prose-bold:var(--text-main)] [--tw-prose-code:var(--text-main)] [--tw-prose-links:var(--accent-blue)] [--tw-prose-bullets:var(--text-muted)] [--tw-prose-counters:var(--text-muted)] [--tw-prose-quotes:var(--text-muted)] [--tw-prose-hr:var(--border)]'}`} dangerouslySetInnerHTML={{ __html: note.content }} />
                               </div>

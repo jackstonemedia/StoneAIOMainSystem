@@ -445,6 +445,7 @@ export default function Companies() {
       key: 'actions',
       label: 'Actions',
       align: 'right',
+      className: 'py-1.5',
       render: (c: Company) => (
         <span className="flex items-center justify-end">
           <Button

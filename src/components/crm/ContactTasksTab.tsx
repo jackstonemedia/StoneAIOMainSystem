@@ -65,7 +65,7 @@ export default function ContactTasksTab({ contactId, compact, autoOpenForm }: Pr
           ))}
         </div>
         <button onClick={() => setShowForm(!showForm)}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-[6px] text-[12px] font-bold hover:opacity-90 transition-opacity">
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-[var(--radius-control)] text-[12px] font-bold hover:opacity-90 transition-opacity">
           <Plus className="w-3.5 h-3.5" /> New Task
         </button>
       </div>
@@ -73,17 +73,17 @@ export default function ContactTasksTab({ contactId, compact, autoOpenForm }: Pr
       {showForm && (
         <div className="bg-bg border border-border rounded-[10px] p-4 space-y-3">
           <input value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="Task title *"
-            className="w-full bg-surface border border-border rounded-[6px] px-3 py-2 text-[13px] text-text-main focus:outline-none focus:border-[var(--primary)]" />
+            className="w-full bg-surface border border-border rounded-[var(--radius-control)] px-3 py-2 text-[13px] text-text-main focus:outline-none focus:border-[var(--primary)]" />
           <div className={`grid gap-3 ${compact ? 'grid-cols-1' : 'grid-cols-3'}`}>
             <div>
               <label className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-1 block">Due Date</label>
               <input type="date" value={form.dueDate} onChange={e => setForm({ ...form, dueDate: e.target.value })}
-                className="w-full bg-surface border border-border rounded-[6px] px-3 py-1.5 text-[12px] text-text-main focus:outline-none focus:border-[var(--primary)]" />
+                className="w-full bg-surface border border-border rounded-[var(--radius-control)] px-3 py-1.5 text-[12px] text-text-main focus:outline-none focus:border-[var(--primary)]" />
             </div>
             <div>
               <label className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-1 block">Priority</label>
               <select value={form.priority} onChange={e => setForm({ ...form, priority: e.target.value })}
-                className="w-full bg-surface border border-border rounded-[6px] px-3 py-1.5 text-[12px] text-text-main focus:outline-none focus:border-[var(--primary)]">
+                className="w-full bg-surface border border-border rounded-[var(--radius-control)] px-3 py-1.5 text-[12px] text-text-main focus:outline-none focus:border-[var(--primary)]">
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
                 <option value="high">High</option>
@@ -92,7 +92,7 @@ export default function ContactTasksTab({ contactId, compact, autoOpenForm }: Pr
             <div>
               <label className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-1 block">Type</label>
               <select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}
-                className="w-full bg-surface border border-border rounded-[6px] px-3 py-1.5 text-[12px] text-text-main focus:outline-none focus:border-[var(--primary)]">
+                className="w-full bg-surface border border-border rounded-[var(--radius-control)] px-3 py-1.5 text-[12px] text-text-main focus:outline-none focus:border-[var(--primary)]">
                 <option value="follow_up">Follow Up</option>
                 <option value="call">Call</option>
                 <option value="email">Email</option>
@@ -104,7 +104,7 @@ export default function ContactTasksTab({ contactId, compact, autoOpenForm }: Pr
           <div>
             <label className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-1 block">Linked appointment (optional)</label>
             <select value={form.appointmentId} onChange={e => setForm({ ...form, appointmentId: e.target.value })}
-              className="w-full bg-surface border border-border rounded-[6px] px-3 py-1.5 text-[12px] text-text-main focus:outline-none focus:border-[var(--primary)]">
+              className="w-full bg-surface border border-border rounded-[var(--radius-control)] px-3 py-1.5 text-[12px] text-text-main focus:outline-none focus:border-[var(--primary)]">
               <option value="">No appointment</option>
               {appointments.map((a: any) => (
                 <option key={a.id} value={a.id}>{a.title} — {new Date(a.startTime).toLocaleDateString()}</option>
@@ -112,7 +112,7 @@ export default function ContactTasksTab({ contactId, compact, autoOpenForm }: Pr
             </select>
           </div>
           <textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Description (optional)"
-            className="w-full bg-surface border border-border rounded-[6px] px-3 py-2 text-[12px] text-text-main focus:outline-none focus:border-[var(--primary)] resize-none min-h-[60px]" />
+            className="w-full bg-surface border border-border rounded-[var(--radius-control)] px-3 py-2 text-[12px] text-text-main focus:outline-none focus:border-[var(--primary)] resize-none min-h-[60px]" />
           <div className="flex gap-2 justify-end">
             <button onClick={() => setShowForm(false)} className="px-3 py-1.5 text-[12px] font-semibold text-text-muted hover:text-text-main transition-colors">Cancel</button>
             <button 
@@ -121,7 +121,7 @@ export default function ContactTasksTab({ contactId, compact, autoOpenForm }: Pr
                 createTask.mutate(submitData);
               }} 
               disabled={!form.title || createTask.isPending}
-              className="px-4 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-[6px] text-[12px] font-bold hover:opacity-90 disabled:opacity-50 flex items-center gap-1.5">
+              className="px-4 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-[var(--radius-control)] text-[12px] font-bold hover:opacity-90 disabled:opacity-50 flex items-center gap-1.5">
               {createTask.isPending ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : null} Create Task
             </button>
           </div>

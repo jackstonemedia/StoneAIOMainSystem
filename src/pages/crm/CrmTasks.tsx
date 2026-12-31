@@ -887,6 +887,7 @@ export default function CrmTasks() {
       key: 'actions',
       label: 'Actions',
       align: 'right',
+      className: 'py-1.5',
       render: (t) => (
         <span className="flex items-center justify-end gap-1">
           <Button

@@ -789,7 +789,7 @@ export default function OpportunitiesPage() {
                                             setEditingStageId(null);
                                           }
                                         }}
-                                        className="text-body font-semibold bg-[var(--bg)] border border-[var(--primary)] rounded-[var(--radius-control)] px-1 py-0.5 focus:outline-none w-28 text-[var(--text-main)]"
+                                        className="text-body font-semibold bg-[var(--bg)] border border-[var(--ds-accent)] rounded-[var(--radius-control)] px-1 py-0.5 focus:outline-none w-28 text-[var(--text-main)]"
                                       />
                                     ) : (
                                       <h3
@@ -817,7 +817,7 @@ export default function OpportunitiesPage() {
                                         setCreateStageTargetId(stage.id);
                                         setShowCreateModal(true);
                                       }}
-                                      className="p-1 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer"
+                                      className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer"
                                       aria-label={`Add opportunity to ${stage.name}`}
                                       title={`Add opportunity to ${stage.name}`}
                                     >
@@ -832,7 +832,7 @@ export default function OpportunitiesPage() {
                                           e.preventDefault();
                                           setStageToDelete(stage);
                                         }}
-                                        className="p-1 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer"
+                                        className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer"
                                         aria-label={`Remove stage "${stage.name}"`}
                                         title={`Remove stage "${stage.name}"`}
                                       >
@@ -909,7 +909,7 @@ export default function OpportunitiesPage() {
                             setIsAddingNewStage(false);
                             setNewStageName('');
                           }}
-                          className="p-1 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer"
                           aria-label="Cancel adding stage"
                         >
                           <X className="w-4 h-4" aria-hidden />
@@ -933,7 +933,7 @@ export default function OpportunitiesPage() {
                                 if (e.key === 'Escape') setIsAddingNewStage(false);
                               }}
                               autoFocus
-                              className="w-full h-[var(--ds-control-h)] px-3 bg-[var(--bg)] border border-[var(--border)] rounded-[var(--radius-control)] text-body text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)]"
+                              className="w-full h-[var(--ds-control-h)] px-3 bg-[var(--bg)] border border-[var(--border)] rounded-[var(--radius-control)] text-body text-[var(--text-main)] focus:outline-none focus:border-[var(--ds-accent)]"
                             />
                           </div>
 
@@ -1024,7 +1024,7 @@ export default function OpportunitiesPage() {
                                   : [...prev, stage.id]
                               )
                             }
-                            className="p-1 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer"
                             aria-label={isCollapsed ? `Expand ${stage.name}` : `Collapse ${stage.name}`}
                           >
                             {isCollapsed ? (
@@ -1061,7 +1061,7 @@ export default function OpportunitiesPage() {
                                   setEditingStageId(null);
                                 }
                               }}
-                              className="text-body-lg font-semibold bg-[var(--bg)] border border-[var(--primary)] rounded-[var(--radius-control)] px-2 py-0.5 focus:outline-none text-[var(--text-main)]"
+                              className="text-body-lg font-semibold bg-[var(--bg)] border border-[var(--ds-accent)] rounded-[var(--radius-control)] px-2 py-0.5 focus:outline-none text-[var(--text-main)]"
                             />
                           ) : (
                             <h3
@@ -1151,7 +1151,7 @@ export default function OpportunitiesPage() {
                                 e.stopPropagation();
                                 setStageToDelete(stage);
                               }}
-                              className="p-1 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer"
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer"
                               aria-label={`Delete stage "${stage.name}"`}
                               title={`Delete stage "${stage.name}"`}
                             >
@@ -1309,7 +1309,7 @@ export default function OpportunitiesPage() {
                                               <td className="py-2.5 px-3 text-right" onClick={e => e.stopPropagation()}>
                                                 <button
                                                   onClick={() => navigate(`/crm/opportunities/${deal.id}`)}
-                                                  className="p-1 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer opacity-0 group-hover/row:opacity-100"
+                                                  className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer opacity-0 group-hover/row:opacity-100"
                                                   aria-label={`Open ${deal.title}`}
                                                 >
                                                   <ArrowRight className="w-4 h-4" />
@@ -1551,7 +1551,7 @@ export default function OpportunitiesPage() {
                   <select
                     value={reassignmentStageId}
                     onChange={e => setReassignmentStageId(e.target.value)}
-                    className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-control)] text-caption text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)]"
+                    className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-control)] text-caption text-[var(--text-main)] focus:outline-none focus:border-[var(--ds-accent)]"
                   >
                     {stages.filter(s => s.id !== stageToDelete.id).map(s => (
                       <option key={s.id} value={s.id}>{s.name}</option>
@@ -1670,7 +1670,7 @@ export default function OpportunitiesPage() {
                     placeholder="e.g. Strategic Opportunities, Partnerships, Expansion..."
                     value={newPipelineName}
                     onChange={e => setNewPipelineName(e.target.value)}
-                    className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-control)] text-caption text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)]"
+                    className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-control)] text-caption text-[var(--text-main)] focus:outline-none focus:border-[var(--ds-accent)]"
                     autoFocus
                   />
                 </div>
@@ -1680,7 +1680,7 @@ export default function OpportunitiesPage() {
                   <select
                     value={newPipelinePreset}
                     onChange={e => setNewPipelinePreset(e.target.value)}
-                    className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-control)] text-caption text-[var(--text-main)] focus:outline-none focus:border-[var(--primary)]"
+                    className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-control)] text-caption text-[var(--text-main)] focus:outline-none focus:border-[var(--ds-accent)]"
                   >
                     <option value="sales">Standard B2B Sales (New Lead, Proposal Sent, Closed)</option>
                     <option value="saas">SaaS Inbound & Expansion (Discovery, Demo, Contract, Won)</option>
@@ -1776,7 +1776,7 @@ function KanbanCard({
                       aria-haspopup="menu"
                       aria-expanded={menuOpen}
                       onClick={() => setMenuOpen((o) => !o)}
-                      className="p-1 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer"
                     >
                       <MoreVertical className="w-3.5 h-3.5" aria-hidden />
                     </button>

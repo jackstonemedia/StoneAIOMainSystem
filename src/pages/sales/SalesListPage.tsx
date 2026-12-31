@@ -406,7 +406,7 @@ export default function SalesListPage({ kind }: { kind: SalesKind }) {
           value={searchInput}
           onChange={setSearchInput}
           placeholder={`Search ${meta.plural}`}
-          className="w-[92px] sm:w-56"
+          className="w-[92px] sm:w-[220px]"
         />
       }
       mainAction={

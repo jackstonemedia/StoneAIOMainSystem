@@ -13,7 +13,7 @@ export default function CrmLayout() {
   // Migrated CRM pages render the shared PageFrame themselves, so the
   // legacy CRM bar must not double up on those routes. Record/detail
   // (contact/company/opportunity) and bulk-actions migrated 2026-12-23;
-  // only CRM settings routes keep this bar until they migrate.
+  // CRM settings routes migrated in the precision sweep (2026-12-31).
   const MIGRATED = new Set([
     '/crm/contacts',
     '/crm/opportunities',
@@ -22,6 +22,10 @@ export default function CrmLayout() {
     '/crm/documents',
     '/crm/smart-lists',
     '/crm/bulk-actions',
+    '/crm/settings',
+    '/crm/opportunities/settings/pipelines',
+    '/crm/opportunities/settings/fields',
+    '/crm/opportunities/settings/tags',
   ]);
   const isRecordPage = /^\/crm\/(contacts|companies|opportunities)\/[^/]+$/.test(location.pathname);
   if (MIGRATED.has(location.pathname) || isRecordPage) {

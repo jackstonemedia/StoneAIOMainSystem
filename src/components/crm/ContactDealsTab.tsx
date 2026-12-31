@@ -56,7 +56,7 @@ export default function ContactDealsTab({ contactId, compact, autoOpenCreate }: 
         <h3 className="text-[13px] font-bold text-text-main">Opportunities</h3>
         <button
           onClick={() => setShowCreateModal(true)}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-[6px] text-[12px] font-bold hover:opacity-90 transition-opacity"
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-[var(--radius-control)] text-[12px] font-bold hover:opacity-90 transition-opacity"
         >
           <Plus className="w-3.5 h-3.5" /> Create Opportunity
         </button>

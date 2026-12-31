@@ -594,6 +594,7 @@ export default function SmartLists() {
       key: 'actions',
       label: 'Actions',
       align: 'right',
+      className: 'py-1.5',
       render: (l) => rowActions(l),
     },
   ];
