@@ -53,7 +53,7 @@ describe('Calendar + Workflows on the Contacts standard', () => {
       'utf8',
     );
     expect(src).toContain('h-[var(--ds-topbar-h)]');
-    expect(src).toContain('bg-[var(--sidebar-bg)]');
+    expect(src).toContain('bg-[var(--ds-app)]');
     expect(src).not.toContain('Native Engine');
     expect(src).toContain('onDrop={onDrop}');
     expect(src).toContain('onConnect={onConnect}');
