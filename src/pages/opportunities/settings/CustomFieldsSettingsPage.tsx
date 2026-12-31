@@ -8,7 +8,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { opportunitiesApi } from '../../../lib/api/opportunities';
 import { useToast } from '../../../components/ui/Toast';
-import { HeaderPortal } from '../../../components/layout/HeaderPortal';
+import { PageFrame, Button } from '../../../components/shared';
 import type { CustomField, Pipeline } from '../../../types/opportunities';
 
 const FIELD_TYPES = [
@@ -132,45 +132,15 @@ export default function CustomFieldsSettingsPage() {
   };
 
   return (
-    <div className="h-full flex flex-col bg-bg overflow-hidden">
-      {/* Top Header */}
-      {/* ── Banner control (portal → CrmLayout banner row) ── */}
-      <HeaderPortal>
-        <button
-          onClick={() => {
-            resetForm();
-            setShowModal(true);
-          }}
-          className="px-4 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] text-[13px] font-semibold rounded-lg flex items-center gap-2 shadow-sm transition-all"
-        >
-          <Plus className="w-4 h-4" /> New Field
-        </button>
-      </HeaderPortal>
-
-      <header className="px-8 py-4 border-b border-border bg-surface shrink-0 flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Link
-            to="/opportunities"
-            className="p-1.5 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </Link>
-          <div>
-            <h1 className="text-[20px] font-bold text-text-main flex items-center gap-2">
-              <Layers className="w-5 h-5 text-primary" />
-              Custom Field Builder
-            </h1>
-            <p className="text-[12px] text-text-muted mt-0.5">
-              Define custom data fields for opportunities, scoped globally or per-pipeline
-            </p>
-          </div>
-        </div>
-
-      </header>
+    <PageFrame
+      title="Custom Field Builder"
+      count="Define custom data fields for opportunities, scoped globally or per-pipeline"
+      mainAction={(<><Link to="/crm/opportunities" className="inline-flex h-[var(--ds-control-h)] items-center gap-1 rounded-[var(--radius-control)] px-2 text-body font-medium text-[var(--text-muted)] transition-colors duration-100 hover:bg-[var(--surface-hover)] hover:text-[var(--text-main)]"><ChevronLeft className="w-4 h-4" aria-hidden />Back</Link><Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => { resetForm(); setShowModal(true); }}>New Field</Button></>)}
+    >
 
       {/* Body Table */}
-      <div className="flex-1 overflow-auto p-8 max-w-5xl">
-        <div className="bg-surface border border-border rounded-2xl shadow-sm overflow-hidden">
+      <div className="flex-1 overflow-auto px-4 py-4 w-full max-w-5xl">
+        <div className="bg-surface border border-border rounded-[var(--radius-panel)] shadow-sm overflow-hidden">
           {isLoading ? (
             <div className="p-8 text-center text-text-muted text-sm">Loading custom fields...</div>
           ) : customFields.length === 0 ? (
@@ -280,7 +250,7 @@ export default function CustomFieldsSettingsPage() {
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
-              className="w-full max-w-md bg-surface border border-border rounded-2xl shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+              className="w-full max-w-md bg-surface border border-border rounded-[20px] shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between border-b border-border pb-3">
                 <h3 className="text-[16px] font-bold text-text-main">
@@ -293,22 +263,22 @@ export default function CustomFieldsSettingsPage() {
 
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="text-[12px] font-semibold text-text-muted uppercase tracking-wider">Field Label *</label>
+                  <label className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">Field Label *</label>
                   <input
                     type="text"
                     placeholder="e.g. Contract Duration (Months)"
                     value={label}
                     onChange={e => setLabel(e.target.value)}
-                    className="w-full px-3.5 py-2 bg-surface-hover/50 border border-border rounded-xl text-[13px] text-text-main focus:outline-none focus:border-primary"
+                    className="w-full h-[var(--ds-control-h)] px-3 bg-[var(--ds-panel)] border border-[var(--border)] rounded-[var(--radius-control)] text-[13px] text-text-main focus:outline-none focus:border-[var(--ds-accent)]"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[12px] font-semibold text-text-muted uppercase tracking-wider">Field Type *</label>
+                  <label className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">Field Type *</label>
                   <select
                     value={type}
                     onChange={e => setType(e.target.value as any)}
-                    className="w-full px-3.5 py-2 bg-surface-hover/50 border border-border rounded-xl text-[13px] text-text-main focus:outline-none focus:border-primary cursor-pointer"
+                    className="w-full h-[var(--ds-control-h)] px-3 bg-[var(--ds-panel)] border border-[var(--border)] rounded-[var(--radius-control)] text-[13px] text-text-main focus:outline-none focus:border-[var(--ds-accent)] cursor-pointer"
                   >
                     {FIELD_TYPES.map(ft => (
                       <option key={ft.id} value={ft.id}>{ft.label}</option>
@@ -319,7 +289,7 @@ export default function CustomFieldsSettingsPage() {
                 {/* Dropdown Options manager */}
                 {(type === 'select' || type === 'dropdown' || type === 'multi-select') && (
                   <div className="space-y-2 p-3 bg-surface-hover/30 border border-border rounded-xl">
-                    <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider">Dropdown Options</label>
+                    <label className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">Dropdown Options</label>
                     <div className="space-y-1.5">
                       {optionsList.map((opt, i) => (
                         <div key={i} className="flex items-center gap-2">
@@ -376,7 +346,7 @@ export default function CustomFieldsSettingsPage() {
                 )}
 
                 <div className="space-y-1.5">
-                  <label className="text-[12px] font-semibold text-text-muted uppercase tracking-wider">Pipeline Scope</label>
+                  <label className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">Pipeline Scope</label>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
@@ -405,7 +375,7 @@ export default function CustomFieldsSettingsPage() {
                     <select
                       value={pipelineId}
                       onChange={e => setPipelineId(e.target.value)}
-                      className="w-full px-3 py-2 bg-surface-hover/50 border border-border rounded-xl text-[13px] text-text-main"
+                      className="w-full h-[var(--ds-control-h)] px-3 bg-[var(--ds-panel)] border border-[var(--border)] rounded-[var(--radius-control)] text-[13px] text-text-main"
                     >
                       {pipelines.map(p => (
                         <option key={p.id} value={p.id}>{p.name}</option>
@@ -419,7 +389,7 @@ export default function CustomFieldsSettingsPage() {
                     type="checkbox"
                     checked={required}
                     onChange={e => setRequired(e.target.checked)}
-                    className="w-4 h-4 rounded text-primary"
+                    className="w-4 h-4 rounded accent-[var(--text-main)]"
                   />
                   <div>
                     <span className="text-[13px] font-semibold text-text-main block">Default Required</span>
@@ -449,6 +419,6 @@ export default function CustomFieldsSettingsPage() {
           </div>
         )}
       </AnimatePresence>
-    </div>
+    </PageFrame>
   );
 }

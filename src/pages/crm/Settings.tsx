@@ -5,6 +5,7 @@ import { Database, Shield, Webhook, ChevronRight, Tag, Plus, Trash2 } from '../.
 import { motion, AnimatePresence } from 'motion/react';
 import { TagsSettings } from './TagsSettings';
 import { apiFetch } from '../../lib/apiClient';
+import { PageFrame } from '../../components/shared';
 import { useToast } from '../../components/ui/Toast';
 
 type SectionId = 'data' | 'tags' | 'security' | 'integrations';
@@ -40,20 +41,9 @@ export default function CrmSettings() {
   const active = sections.find(s => s.id === activeSection);
 
   return (
-    <div className="h-full flex flex-col">
-      {/* Header */}
-      <header className="flex items-center justify-between px-8 border-b border-border bg-surface shrink-0 h-[68px]">
-        <div>
-          <h1 className="text-[20px] font-bold text-text-main">CRM Settings</h1>
-          <p className="text-[12px] text-text-muted mt-0.5">Manage your CRM configuration and preferences.</p>
-        </div>
-      </header>
-
-      {/* Content */}
-      <div className="flex-1 overflow-auto p-8">
-        <div className="max-w-4xl mx-auto">
-
-          {/* Cards Grid */}
+    <PageFrame title="CRM Settings" count="Manage your CRM configuration and preferences">
+      <div className="flex-1 overflow-auto px-4 py-4">
+        <div className="w-full max-w-4xl">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {sections.map(section => (
               <button
@@ -62,28 +52,21 @@ export default function CrmSettings() {
                   if (section.link) { navigate(section.link); return; }
                   setActiveSection(activeSection === section.id ? null : section.id);
                 }}
-                className={`text-left bg-surface border-2 rounded-xl p-5 transition-all group relative ${
+                aria-expanded={section.link ? undefined : activeSection === section.id}
+                className={`flex items-center gap-3 text-left bg-[var(--surface)] border rounded-[var(--radius-panel)] px-4 py-3.5 transition-colors duration-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)] ${
                   activeSection === section.id
-                    ? 'border-primary ring-1 ring-primary/20'
-                    : 'border-border hover:border-primary/50 cursor-pointer'
+                    ? 'border-[var(--text-muted)] bg-[var(--ds-selected)]'
+                    : 'border-[var(--border)] hover:bg-[var(--surface-hover)]'
                 }`}
               >
-                <div className="flex items-start gap-4">
-                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-                    activeSection === section.id
-                      ? 'bg-primary/10 border border-primary/30'
-                      : 'bg-bg border border-border group-hover:bg-primary/5 group-hover:border-primary/20'
-                  }`}>
-                    <section.icon className={`w-5 h-5 transition-colors ${activeSection === section.id ? 'text-primary' : 'text-text-muted group-hover:text-primary'}`} />
-                  </div>
-                  <div className="flex-1 min-w-0 text-left">
-                    <h3 className={`font-semibold mb-1 transition-colors ${activeSection === section.id ? 'text-primary' : 'group-hover:text-primary'}`}>
-                      {section.title}
-                    </h3>
-                    <p className="text-sm text-text-muted">{section.description}</p>
-                  </div>
-                </div>
-                <ChevronRight className={`w-4 h-4 text-text-muted shrink-0 mt-0.5 transition-transform ${activeSection === section.id ? 'rotate-90 text-primary' : ''}`} />
+                <span className="w-8 h-8 rounded-[var(--radius-control)] bg-[var(--bg)] border border-[var(--border)] flex items-center justify-center shrink-0">
+                  <section.icon className="w-4 h-4 text-[var(--text-muted)]" aria-hidden />
+                </span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-body-lg font-semibold text-[var(--text-main)]">{section.title}</span>
+                  <span className="block text-body text-[var(--text-muted)]">{section.description}</span>
+                </span>
+                <ChevronRight className={`w-4 h-4 text-[var(--text-muted)] shrink-0 transition-transform duration-100 ${activeSection === section.id ? 'rotate-90' : ''}`} aria-hidden />
               </button>
             ))}
           </div>
@@ -97,10 +80,10 @@ export default function CrmSettings() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.18 }}
-                className="mt-6 bg-surface border border-border rounded-xl p-6"
+                className="mt-4 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] p-4"
               >
-                <div className="flex items-center justify-between mb-5">
-                  <h2 className="text-[15px] font-bold text-text-main">{active?.title} Settings</h2>
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="text-body-lg font-semibold text-[var(--text-main)]">{active?.title} Settings</h2>
                 </div>
 
                 <div className="space-y-4">
@@ -117,7 +100,7 @@ export default function CrmSettings() {
 
         </div>
       </div>
-    </div>
+    </PageFrame>
   );
 }
 
@@ -165,12 +148,12 @@ function CustomFieldsManager() {
     <div className="space-y-3">
       <p className="text-[13px] text-text-muted">Custom fields on your contacts. Add one here and it appears wherever contact fields are edited.</p>
       {fields.length === 0 ? (
-        <div className="text-[13px] text-text-muted text-center py-6 border border-dashed border-border rounded-[8px]">
+        <div className="text-[13px] text-text-muted text-center py-6 border border-dashed border-border rounded-[var(--radius-control)]">
           No custom fields yet.
         </div>
       ) : (
         fields.map((f: any) => (
-          <div key={f.id} className="flex items-center justify-between px-3 py-2 border border-border rounded-[8px] bg-surface-hover">
+          <div key={f.id} className="flex items-center justify-between px-3 py-2 border border-border rounded-[var(--radius-control)] bg-surface-hover">
             <span className="text-[13px] font-medium text-text-main">{f.label}</span>
             <button
               onClick={() => deleteField.mutate(f.id)}
@@ -190,13 +173,12 @@ function CustomFieldsManager() {
           onChange={e => setNewLabel(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && newLabel.trim()) createField.mutate(newLabel.trim()); }}
           placeholder="New field name…"
-          className="flex-1 bg-surface border border-border text-[13px] px-3 py-2 rounded-[6px] focus:border-primary focus:outline-none"
+          className="flex-1 h-[var(--ds-control-h)] bg-[var(--bg)] border border-[var(--border)] text-body px-3 rounded-[var(--radius-control)] text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:border-[var(--text-muted)] focus:outline-none"
         />
         <button
           onClick={() => { if (newLabel.trim()) createField.mutate(newLabel.trim()); }}
           disabled={!newLabel.trim() || createField.isPending}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-[6px] text-[13px] font-semibold text-white disabled:opacity-40"
-          style={{ backgroundColor: 'var(--primary)' }}
+className="flex items-center gap-1.5 h-[var(--ds-control-h)] px-3 rounded-[var(--radius-control)] text-body font-semibold bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors duration-100 disabled:opacity-45 disabled:cursor-not-allowed"
         >
           <Plus className="w-4 h-4" /> Add Field
         </button>

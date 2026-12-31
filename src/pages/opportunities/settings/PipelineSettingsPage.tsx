@@ -9,7 +9,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { opportunitiesApi } from '../../../lib/api/opportunities';
 import { useToast } from '../../../components/ui/Toast';
-import { HeaderPortal } from '../../../components/layout/HeaderPortal';
+import { PageFrame, Button } from '../../../components/shared';
 import type { Pipeline, Stage, WonLostReason, CustomField } from '../../../types/opportunities';
 
 // Pipeline template presets (Phase 6): stage preview before install.
@@ -190,44 +190,17 @@ export default function PipelineSettingsPage() {
   }
 
   return (
-    <div className="h-full flex flex-col bg-bg overflow-hidden">
-      {/* Top Header Bar */}
-      {/* ── Banner control (portal → CrmLayout banner row) ── */}
-      <HeaderPortal>
-        <button
-          onClick={() => setShowNewPipelineModal(true)}
-          className="px-4 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] text-[13px] font-semibold rounded-lg flex items-center gap-2 shadow-sm transition-all"
-        >
-          <Plus className="w-4 h-4" /> New Pipeline
-        </button>
-      </HeaderPortal>
-
-      <header className="px-8 py-4 border-b border-border bg-surface shrink-0 flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Link
-            to="/opportunities"
-            className="p-1.5 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </Link>
-          <div>
-            <h1 className="text-[20px] font-bold text-text-main flex items-center gap-2">
-              <Sliders className="w-5 h-5 text-primary" />
-              Pipeline & Stage Management
-            </h1>
-            <p className="text-[12px] text-text-muted mt-0.5">
-              Customize sales processes, stage criteria, and win/loss tracking per pipeline
-            </p>
-          </div>
-        </div>
-
-      </header>
+    <PageFrame
+      title="Pipeline & Stage Management"
+      count="Customize sales processes, stage criteria, and win/loss tracking per pipeline"
+      mainAction={(<><Link to="/crm/opportunities" className="inline-flex h-[var(--ds-control-h)] items-center gap-1 rounded-[var(--radius-control)] px-2 text-body font-medium text-[var(--text-muted)] transition-colors duration-100 hover:bg-[var(--surface-hover)] hover:text-[var(--text-main)]"><ChevronLeft className="w-4 h-4" aria-hidden />Back</Link><Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => setShowNewPipelineModal(true)}>New Pipeline</Button></>)}
+    >
 
       {/* Main Body */}
-      <div className="flex-1 overflow-auto p-8 flex gap-8">
+      <div className="flex-1 overflow-auto px-4 py-4 flex gap-4">
         {/* Left Sidebar: Pipelines List */}
         <div className="w-72 shrink-0 space-y-3">
-          <h2 className="text-[12px] font-bold text-text-muted uppercase tracking-wider px-1">Your Pipelines</h2>
+          <h2 className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)] px-1">Your Pipelines</h2>
           <div className="space-y-1.5">
             {pipelines.map(p => {
               const isActive = activePipeline?.id === p.id;
@@ -235,10 +208,10 @@ export default function PipelineSettingsPage() {
                 <div
                   key={p.id}
                   onClick={() => setActivePipelineId(p.id)}
-                  className={`w-full text-left p-3.5 rounded-2xl border cursor-pointer transition-all ${
+                  className={`w-full text-left p-3.5 rounded-[var(--radius-panel)] border cursor-pointer transition-all ${
                     isActive
-                      ? 'bg-surface border-primary ring-1 ring-primary/20 shadow-sm'
-                      : 'bg-surface/50 border-border hover:bg-surface hover:border-primary/40'
+                      ? 'bg-surface border-[var(--text-muted)] shadow-sm'
+                      : 'bg-surface/50 border-border hover:bg-surface hover:border-[var(--text-muted)]'
                   }`}
                 >
                   <div className="flex items-center justify-between">
@@ -262,9 +235,9 @@ export default function PipelineSettingsPage() {
 
         {/* Right Content: Active Pipeline Configuration */}
         {activePipeline && (
-          <div className="flex-1 space-y-8 max-w-4xl pb-12">
+          <div className="flex-1 space-y-4 max-w-4xl pb-12">
             {/* General Pipeline Settings Card */}
-            <div className="bg-surface border border-border rounded-2xl p-6 shadow-sm space-y-5">
+            <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-6 shadow-sm space-y-5">
               <div className="flex items-center justify-between border-b border-border pb-4">
                 <div>
                   <h3 className="text-[16px] font-bold text-text-main">Pipeline Configuration</h3>
@@ -293,34 +266,34 @@ export default function PipelineSettingsPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-[12px] font-semibold text-text-muted uppercase tracking-wider">Pipeline Name</label>
+                  <label className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">Pipeline Name</label>
                   <input
                     type="text"
                     value={activePipeline.name}
                     onChange={e => updatePipelineMut.mutate({ name: e.target.value })}
-                    className="w-full px-3.5 py-2 bg-surface-hover/50 border border-border rounded-xl text-[13px] text-text-main focus:outline-none focus:border-primary"
+                    className="w-full h-[var(--ds-control-h)] px-3 bg-[var(--ds-panel)] border border-[var(--border)] rounded-[var(--radius-control)] text-[13px] text-text-main focus:outline-none focus:border-[var(--ds-accent)]"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[12px] font-semibold text-text-muted uppercase tracking-wider">Stale Opportunity Threshold (Days)</label>
+                  <label className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">Stale Opportunity Threshold (Days)</label>
                   <input
                     type="number"
                     min="1"
                     value={activePipeline.staleThresholdDays || 14}
                     onChange={e => updatePipelineMut.mutate({ staleThresholdDays: parseInt(e.target.value) || 14 })}
-                    className="w-full px-3.5 py-2 bg-surface-hover/50 border border-border rounded-xl text-[13px] text-text-main focus:outline-none focus:border-primary"
+                    className="w-full h-[var(--ds-control-h)] px-3 bg-[var(--ds-panel)] border border-[var(--border)] rounded-[var(--radius-control)] text-[13px] text-text-main focus:outline-none focus:border-[var(--ds-accent)]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                <label className="flex items-center gap-3 p-3.5 bg-surface-hover/30 border border-border rounded-xl cursor-pointer hover:border-primary/40">
+                <label className="flex items-center gap-3 p-3.5 bg-surface-hover/30 border border-border rounded-xl cursor-pointer hover:border-[var(--text-muted)]">
                   <input
                     type="checkbox"
                     checked={activePipeline.allowStageSkip}
                     onChange={e => updatePipelineMut.mutate({ allowStageSkip: e.target.checked })}
-                    className="w-4 h-4 rounded text-primary"
+                    className="w-4 h-4 rounded accent-[var(--text-main)]"
                   />
                   <div>
                     <span className="text-[13px] font-semibold text-text-main block">Allow Stage Skipping</span>
@@ -328,12 +301,12 @@ export default function PipelineSettingsPage() {
                   </div>
                 </label>
 
-                <label className="flex items-center gap-3 p-3.5 bg-surface-hover/30 border border-border rounded-xl cursor-pointer hover:border-primary/40">
+                <label className="flex items-center gap-3 p-3.5 bg-surface-hover/30 border border-border rounded-xl cursor-pointer hover:border-[var(--text-muted)]">
                   <input
                     type="checkbox"
                     checked={activePipeline.enableLineItems}
                     onChange={e => updatePipelineMut.mutate({ enableLineItems: e.target.checked })}
-                    className="w-4 h-4 rounded text-primary"
+                    className="w-4 h-4 rounded accent-[var(--text-main)]"
                   />
                   <div>
                     <span className="text-[13px] font-semibold text-text-main block">Enable Line Items / Products</span>
@@ -344,7 +317,7 @@ export default function PipelineSettingsPage() {
             </div>
 
             {/* Stages Editor Card */}
-            <div className="bg-surface border border-border rounded-2xl p-6 shadow-sm space-y-5">
+            <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-6 shadow-sm space-y-5">
               <div className="flex items-center justify-between border-b border-border pb-4">
                 <div>
                   <h3 className="text-[16px] font-bold text-text-main">Pipeline Stages</h3>
@@ -403,7 +376,7 @@ export default function PipelineSettingsPage() {
                             type="text"
                             value={stage.name}
                             onChange={e => updateStageMut.mutate({ id: stage.id, data: { name: e.target.value } })}
-                            className="bg-transparent border-b border-transparent hover:border-border focus:border-primary text-[14px] font-bold text-text-main px-1 py-0.5 focus:outline-none flex-1 max-w-xs"
+                            className="bg-transparent border-b border-transparent hover:border-border focus:border-[var(--ds-accent)] text-[14px] font-bold text-text-main px-1 py-0.5 focus:outline-none flex-1 max-w-xs"
                           />
 
                           {/* Probability % */}
@@ -415,7 +388,7 @@ export default function PipelineSettingsPage() {
                               max="100"
                               value={stage.probability}
                               onChange={e => updateStageMut.mutate({ id: stage.id, data: { probability: parseInt(e.target.value) || 0 } })}
-                              className="w-12 px-1.5 py-0.5 bg-surface border border-border rounded text-center text-text-main focus:outline-none focus:border-primary"
+                              className="w-12 px-1.5 py-0.5 bg-surface border border-border rounded text-center text-text-main focus:outline-none focus:border-[var(--ds-accent)]"
                             />
                             <span>%</span>
                           </div>
@@ -486,7 +459,7 @@ export default function PipelineSettingsPage() {
                               className={`px-2 py-0.5 rounded-md text-[11px] font-medium border transition-all ${
                                 isRequired
                                   ? 'bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] border-[var(--ds-warning-bg)] shadow-xs'
-                                  : 'bg-surface text-text-muted border-border hover:border-primary/40'
+                                  : 'bg-surface text-text-muted border-border hover:border-[var(--text-muted)]'
                               }`}
                             >
                               {isRequired && '✓ '} {rf.label}
@@ -501,7 +474,7 @@ export default function PipelineSettingsPage() {
             </div>
 
             {/* Won / Lost Reasons Card */}
-            <div className="bg-surface border border-border rounded-2xl p-6 shadow-sm space-y-5">
+            <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-6 shadow-sm space-y-5">
               <div className="border-b border-border pb-4">
                 <h3 className="text-[16px] font-bold text-text-main">Won & Lost Reasons</h3>
                 <p className="text-[12px] text-text-muted mt-0.5">Predefined reasons for reps to select when marking deals as Won or Lost</p>
@@ -514,12 +487,12 @@ export default function PipelineSettingsPage() {
                   placeholder="New reason (e.g. Superior Product Demo, Budget Constraint)..."
                   value={newReasonText}
                   onChange={e => setNewReasonText(e.target.value)}
-                  className="flex-1 px-3.5 py-2 bg-surface-hover/50 border border-border rounded-xl text-[13px] text-text-main focus:outline-none focus:border-primary"
+                  className="flex-1 h-[var(--ds-control-h)] px-3 bg-[var(--ds-panel)] border border-[var(--border)] rounded-[var(--radius-control)] text-[13px] text-text-main focus:outline-none focus:border-[var(--ds-accent)]"
                 />
                 <select
                   value={newReasonType}
                   onChange={e => setNewReasonType(e.target.value as any)}
-                  className="px-3 py-2 bg-surface-hover/50 border border-border rounded-xl text-[13px] text-text-main focus:outline-none focus:border-primary cursor-pointer"
+                  className="h-[var(--ds-control-h)] px-3 bg-[var(--ds-panel)] border border-[var(--border)] rounded-[var(--radius-control)] text-[13px] text-text-main focus:outline-none focus:border-[var(--ds-accent)] cursor-pointer"
                 >
                   <option value="both">Won & Lost</option>
                   <option value="won">Won Only</option>
@@ -574,7 +547,7 @@ export default function PipelineSettingsPage() {
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
-              className="w-full max-w-md bg-surface border border-border rounded-2xl shadow-2xl p-6 space-y-4"
+              className="w-full max-w-md bg-surface border border-border rounded-[20px] shadow-2xl p-6 space-y-4"
             >
               <div className="flex items-center justify-between border-b border-border pb-3">
                 <h3 className="text-[16px] font-bold text-text-main">Create New Pipeline</h3>
@@ -591,7 +564,7 @@ export default function PipelineSettingsPage() {
                     placeholder="e.g. Enterprise Outbound"
                     value={newPipelineName}
                     onChange={e => setNewPipelineName(e.target.value)}
-                    className="w-full px-3.5 py-2 bg-surface-hover/50 border border-border rounded-xl text-[13px] text-text-main focus:outline-none focus:border-primary"
+                    className="w-full h-[var(--ds-control-h)] px-3 bg-[var(--ds-panel)] border border-[var(--border)] rounded-[var(--radius-control)] text-[13px] text-text-main focus:outline-none focus:border-[var(--ds-accent)]"
                   />
                 </div>
 
@@ -625,7 +598,7 @@ export default function PipelineSettingsPage() {
                     <select
                       value={selectedPreset}
                       onChange={e => setSelectedPreset(e.target.value)}
-                      className="w-full px-3 py-2 bg-surface-hover/50 border border-border rounded-xl text-[13px] text-text-main"
+                      className="w-full h-[var(--ds-control-h)] px-3 bg-[var(--ds-panel)] border border-[var(--border)] rounded-[var(--radius-control)] text-[13px] text-text-main"
                     >
                       {PIPELINE_PRESETS.map(preset => (
                         <option key={preset.id} value={preset.id}>
@@ -656,7 +629,7 @@ export default function PipelineSettingsPage() {
                     <select
                       value={selectedSourcePipelineId}
                       onChange={e => setSelectedSourcePipelineId(e.target.value)}
-                      className="w-full px-3 py-2 bg-surface-hover/50 border border-border rounded-xl text-[13px] text-text-main"
+                      className="w-full h-[var(--ds-control-h)] px-3 bg-[var(--ds-panel)] border border-[var(--border)] rounded-[var(--radius-control)] text-[13px] text-text-main"
                     >
                       <option value="">Select pipeline...</option>
                       {pipelines.map(p => (
@@ -697,7 +670,7 @@ export default function PipelineSettingsPage() {
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
-              className="w-full max-w-md bg-surface border border-[var(--ds-danger-bg)] rounded-2xl shadow-2xl p-6 space-y-4"
+              className="w-full max-w-md bg-surface border border-[var(--ds-danger-bg)] rounded-[20px] shadow-2xl p-6 space-y-4"
             >
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] flex items-center justify-center shrink-0">
@@ -749,7 +722,7 @@ export default function PipelineSettingsPage() {
           </div>
         )}
       </AnimatePresence>
-    </div>
+    </PageFrame>
   );
 }
 

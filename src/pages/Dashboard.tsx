@@ -479,7 +479,7 @@ export default function Dashboard() {
       menuGroups={menuGroups}
     >
       <div className="flex-1 overflow-y-auto min-h-0">
-        <div className="px-3 sm:px-4 py-4 space-y-4 max-w-[1600px] mx-auto w-full">
+        <div className="px-3 sm:px-4 py-4 space-y-4 w-full">
 
           {/* ── Today: money + work ─────────────────────────────────── */}
           {today.isLoading ? (

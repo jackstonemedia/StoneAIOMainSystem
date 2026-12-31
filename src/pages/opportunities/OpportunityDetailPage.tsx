@@ -228,7 +228,7 @@ export default function OpportunityDetailPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-full text-text-muted text-sm">
-        <div className="w-8 h-8 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin mr-3" />
+        <div className="w-8 h-8 rounded-full border-2 border-[var(--ds-accent)] border-t-transparent animate-spin mr-3" />
         Loading opportunity details...
       </div>
     );
@@ -337,7 +337,7 @@ export default function OpportunityDetailPage() {
                         updateMut.mutate({ title: e.target.value.trim() });
                       }
                     }}
-                    className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all"
+                    className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-text-main h-[var(--ds-control-h)] px-3 focus:outline-none focus:border-[var(--ds-accent)] transition-all"
                   />
                 </div>
 
@@ -353,7 +353,7 @@ export default function OpportunityDetailPage() {
                         updateMut.mutate({ amount: val });
                       }
                     }}
-                    className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all font-mono"
+                    className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-text-main h-[var(--ds-control-h)] px-3 focus:outline-none focus:border-[var(--ds-accent)] transition-all font-mono"
                   />
                 </div>
 
@@ -366,7 +366,7 @@ export default function OpportunityDetailPage() {
                       const target = stages.find(s => s.id === e.target.value);
                       if (target) handleStageSelect(target);
                     }}
-                    className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all"
+                    className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-text-main h-[var(--ds-control-h)] px-3 focus:outline-none focus:border-[var(--ds-accent)] transition-all"
                   >
                     {stages.map(s => (
                       <option key={s.id} value={s.id}>
@@ -384,7 +384,7 @@ export default function OpportunityDetailPage() {
                       type="date"
                       defaultValue={opp.closeDate ? new Date(opp.closeDate).toISOString().split('T')[0] : ''}
                       onChange={e => updateMut.mutate({ closeDate: e.target.value ? new Date(e.target.value).toISOString() : undefined })}
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all"
+                      className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-text-main h-[var(--ds-control-h)] px-3 focus:outline-none focus:border-[var(--ds-accent)] transition-all"
                     />
                   </div>
                 )}
@@ -402,7 +402,7 @@ export default function OpportunityDetailPage() {
                         const val = parseInt(e.target.value, 10);
                         if (!isNaN(val)) updateMut.mutate({ probability: val });
                       }}
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all font-mono"
+                      className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-text-main h-[var(--ds-control-h)] px-3 focus:outline-none focus:border-[var(--ds-accent)] transition-all font-mono"
                     />
                   </div>
                 )}
@@ -416,7 +416,7 @@ export default function OpportunityDetailPage() {
                       defaultValue={opp.source || ''}
                       onBlur={e => updateMut.mutate({ source: e.target.value })}
                       placeholder="e.g. Website, Referral"
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-text-main py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all"
+                      className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-text-main h-[var(--ds-control-h)] px-3 focus:outline-none focus:border-[var(--ds-accent)] transition-all"
                     />
                   </div>
                 )}
@@ -547,7 +547,7 @@ export default function OpportunityDetailPage() {
                         }
                       }}
                       placeholder="Type tag & press Enter..."
-                      className="flex-1 bg-surface border border-[var(--primary)] rounded-[6px] text-[12px] font-medium text-text-main py-1 px-2.5 focus:outline-none"
+                      className="flex-1 bg-surface border border-[var(--ds-accent)] rounded-[var(--radius-control)] text-[12px] font-medium text-text-main py-1 px-2.5 focus:outline-none"
                     />
                     <button
                       type="button"
@@ -647,7 +647,7 @@ export default function OpportunityDetailPage() {
                     onClick={() => setCommsTab(t.id as any)}
                     className={`flex items-center gap-1.5 pb-3 text-[13px] font-bold transition-colors border-b-[2px] -mb-[1px] ${
                       commsTab === t.id
-                        ? 'text-[var(--text-main)] border-[var(--primary)]'
+                        ? 'text-[var(--text-main)] border-[var(--ds-accent)]'
                         : 'text-text-muted hover:text-text-main border-transparent'
                     }`}
                   >
@@ -712,7 +712,7 @@ export default function OpportunityDetailPage() {
                   {rightTab === 'notes' && (
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
+                        <span className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
                           Notes
                         </span>
                         {!isCreatingNote && (
@@ -883,7 +883,7 @@ export default function OpportunityDetailPage() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md bg-surface border border-border rounded-2xl p-6 space-y-4 shadow-2xl"
+              className="w-full max-w-md bg-surface border border-border rounded-[20px] p-6 space-y-4 shadow-2xl"
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-[var(--text-main)]">Link Contact to Opportunity</h3>
@@ -903,7 +903,7 @@ export default function OpportunityDetailPage() {
                     value={contactSearchTerm}
                     onChange={e => setContactSearchTerm(e.target.value)}
                     placeholder="Search contacts by name or email..."
-                    className="w-full bg-surface-hover border border-border rounded-xl px-3 py-2 text-xs text-[var(--text-main)] outline-none focus:border-[var(--primary)] placeholder:text-text-muted/60"
+                    className="w-full bg-surface-hover border border-border rounded-xl px-3 py-2 text-xs text-[var(--text-main)] outline-none focus:border-[var(--ds-accent)] placeholder:text-text-muted/60"
                   />
                 </div>
 

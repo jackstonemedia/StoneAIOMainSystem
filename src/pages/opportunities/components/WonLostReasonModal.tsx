@@ -39,7 +39,7 @@ export function WonLostReasonModal({
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
-        className="w-full max-w-md bg-surface border border-border rounded-2xl shadow-2xl overflow-hidden flex flex-col"
+        className="w-full max-w-md bg-surface border border-border rounded-[20px] shadow-2xl overflow-hidden flex flex-col"
       >
         {/* Header */}
         <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-surface-hover/30">
@@ -76,7 +76,7 @@ export function WonLostReasonModal({
               <select
                 value={selectedReason}
                 onChange={e => setSelectedReason(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-surface-hover/50 border border-border rounded-xl text-[13px] text-text-main focus:outline-none focus:border-primary cursor-pointer"
+                className="w-full h-[var(--ds-control-h)] px-3 bg-[var(--ds-panel)] border border-[var(--border)] rounded-[var(--radius-control)] text-[13px] text-text-main focus:outline-none focus:border-[var(--ds-accent)] cursor-pointer"
               >
                 <option value="">Select a reason...</option>
                 {filteredReasons.map(r => (
@@ -89,7 +89,7 @@ export function WonLostReasonModal({
                 placeholder={isWon ? 'e.g. Great price, fast response' : 'e.g. Budget cut, competitor'}
                 value={selectedReason}
                 onChange={e => setSelectedReason(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-surface-hover/50 border border-border rounded-xl text-[13px] text-text-main focus:outline-none focus:border-primary"
+                className="w-full h-[var(--ds-control-h)] px-3 bg-[var(--ds-panel)] border border-[var(--border)] rounded-[var(--radius-control)] text-[13px] text-text-main focus:outline-none focus:border-[var(--ds-accent)]"
               />
             )}
           </div>
@@ -101,7 +101,7 @@ export function WonLostReasonModal({
               placeholder="Any details or lessons learned..."
               value={notes}
               onChange={e => setNotes(e.target.value)}
-              className="w-full px-3.5 py-2 bg-surface-hover/50 border border-border rounded-xl text-[13px] text-text-main focus:outline-none focus:border-primary resize-none"
+              className="w-full h-[var(--ds-control-h)] px-3 bg-[var(--ds-panel)] border border-[var(--border)] rounded-[var(--radius-control)] text-[13px] text-text-main focus:outline-none focus:border-[var(--ds-accent)] resize-none"
             />
           </div>
         </form>

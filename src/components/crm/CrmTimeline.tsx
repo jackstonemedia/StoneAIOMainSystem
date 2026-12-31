@@ -196,7 +196,7 @@ export default function CrmTimeline({ endpoint, queryKey }: { endpoint: string; 
             <button
               onClick={loadMore}
               disabled={loadingMore}
-              className="self-center px-4 py-1.5 border border-border rounded-[6px] text-[12px] font-semibold text-text-main hover:bg-surface-hover transition-colors disabled:opacity-50"
+              className="self-center px-4 py-1.5 border border-border rounded-[var(--radius-control)] text-[12px] font-semibold text-text-main hover:bg-surface-hover transition-colors disabled:opacity-50"
             >
               {loadingMore ? 'Loading…' : 'Load more'}
             </button>

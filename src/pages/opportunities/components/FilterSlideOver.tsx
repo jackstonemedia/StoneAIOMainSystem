@@ -105,7 +105,7 @@ export function FilterSlideOver({
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* Status Filter */}
           <div className="space-y-2">
-            <label className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Opportunity Status</label>
+            <label className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">Opportunity Status</label>
             <div className="flex gap-2">
               {[
                 { id: 'all', label: 'All' },
@@ -131,7 +131,7 @@ export function FilterSlideOver({
           {/* Stages Checklist */}
           {stages.length > 0 && (
             <div className="space-y-2">
-              <label className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Stages</label>
+              <label className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">Stages</label>
               <div className="space-y-1 max-h-40 overflow-y-auto">
                 {stages.map(s => {
                   const checked = (filters.stages || []).includes(s.id);
@@ -159,7 +159,7 @@ export function FilterSlideOver({
 
           {/* Value Range Min / Max */}
           <div className="space-y-2">
-            <label className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Estimated Value ($)</label>
+            <label className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">Estimated Value ($)</label>
             <div className="grid grid-cols-2 gap-3">
               <div className="relative">
                 <span className="absolute left-3 top-2 text-text-muted text-xs">$</span>
@@ -168,7 +168,7 @@ export function FilterSlideOver({
                   placeholder="Min value"
                   value={filters.minValue || ''}
                   onChange={e => onFilterChange({ ...filters, minValue: parseFloat(e.target.value) || null })}
-                  className="w-full pl-7 pr-3 py-1.5 bg-surface-hover/50 border border-border rounded-xl text-xs text-text-main focus:outline-none focus:border-primary"
+                  className="w-full pl-7 pr-3 py-1.5 bg-surface-hover/50 border border-border rounded-xl text-xs text-text-main focus:outline-none focus:border-[var(--ds-accent)]"
                 />
               </div>
               <div className="relative">
@@ -178,7 +178,7 @@ export function FilterSlideOver({
                   placeholder="Max value"
                   value={filters.maxValue || ''}
                   onChange={e => onFilterChange({ ...filters, maxValue: parseFloat(e.target.value) || null })}
-                  className="w-full pl-7 pr-3 py-1.5 bg-surface-hover/50 border border-border rounded-xl text-xs text-text-main focus:outline-none focus:border-primary"
+                  className="w-full pl-7 pr-3 py-1.5 bg-surface-hover/50 border border-border rounded-xl text-xs text-text-main focus:outline-none focus:border-[var(--ds-accent)]"
                 />
               </div>
             </div>
@@ -187,7 +187,7 @@ export function FilterSlideOver({
           {/* Owners Multi-select */}
           {teamMembers.length > 0 && (
             <div className="space-y-2">
-              <label className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Owner</label>
+              <label className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">Owner</label>
               <div className="space-y-1 max-h-36 overflow-y-auto">
                 {teamMembers.map((m: any) => {
                   const checked = (filters.owners || []).includes(m.userId);
@@ -218,7 +218,7 @@ export function FilterSlideOver({
           {/* Tags Multi-select */}
           {tags.length > 0 && (
             <div className="space-y-2">
-              <label className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Tags</label>
+              <label className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">Tags</label>
               <div className="flex flex-wrap gap-1.5">
                 {tags.map(t => {
                   const checked = (filters.tags || []).includes(t.name);
@@ -229,7 +229,7 @@ export function FilterSlideOver({
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-all ${
                         checked
                           ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-primary shadow-xs'
-                          : 'bg-surface-hover/40 text-text-muted border-border hover:border-primary/40'
+                          : 'bg-surface-hover/40 text-text-muted border-border hover:border-[var(--text-muted)]'
                       }`}
                     >
                       <span className="w-2 h-2 rounded-full" style={{ backgroundColor: t.color }} />
@@ -243,7 +243,7 @@ export function FilterSlideOver({
 
           {/* Sources Multi-select */}
           <div className="space-y-2">
-            <label className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Lead Source</label>
+            <label className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">Lead Source</label>
             <div className="space-y-1 max-h-36 overflow-y-auto">
               {SOURCES.map(src => {
                 const checked = (filters.sources || []).includes(src);
@@ -267,7 +267,7 @@ export function FilterSlideOver({
 
           {/* Close Date Range */}
           <div className="space-y-2">
-            <label className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Expected Close Date Range</label>
+            <label className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">Expected Close Date Range</label>
             <div className="grid grid-cols-2 gap-3">
               <input
                 type="date"
@@ -286,7 +286,7 @@ export function FilterSlideOver({
 
           {/* Created Date Range */}
           <div className="space-y-2">
-            <label className="text-[12px] font-bold text-text-muted uppercase tracking-wider">Created Date Range</label>
+            <label className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">Created Date Range</label>
             <div className="grid grid-cols-2 gap-3">
               <input
                 type="date"

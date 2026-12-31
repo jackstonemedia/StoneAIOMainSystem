@@ -296,7 +296,7 @@ export default function CompanyDetail() {
   if (isLoading) {
     return (
       <div className="h-full flex items-center justify-center bg-bg">
-        <div className="w-8 h-8 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin" />
+        <div className="w-8 h-8 rounded-full border-2 border-[var(--ds-accent)] border-t-transparent animate-spin" />
       </div>
     );
   }
@@ -310,7 +310,7 @@ export default function CompanyDetail() {
         <p className="text-[13px] text-text-muted">
           {companyError ? (companyError as Error).message : 'This company does not exist in your workspace, or was deleted.'}
         </p>
-        <Link to="/crm/companies" className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-[12px] font-semibold rounded-[6px]">
+        <Link to="/crm/companies" className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-[12px] font-semibold rounded-[var(--radius-control)]">
           Back to Companies
         </Link>
       </div>
@@ -424,7 +424,7 @@ export default function CompanyDetail() {
                         handleSaveField('name', e.target.value.trim());
                       }
                     }}
-                    className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all"
+                    className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-[var(--text-main)] h-[var(--ds-control-h)] px-3 focus:outline-none focus:border-[var(--ds-accent)] transition-all"
                   />
                 </div>
 
@@ -437,7 +437,7 @@ export default function CompanyDetail() {
                       defaultValue={company.industry || ''}
                       onBlur={e => handleSaveField('industry', e.target.value)}
                       placeholder="e.g. Technology, Retail"
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50"
+                      className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-[var(--text-main)] h-[var(--ds-control-h)] px-3 focus:outline-none focus:border-[var(--ds-accent)] transition-all placeholder:text-text-muted/50"
                     />
                   </div>
                 )}
@@ -451,7 +451,7 @@ export default function CompanyDetail() {
                       defaultValue={company.website || ''}
                       onBlur={e => handleSaveField('website', e.target.value)}
                       placeholder="e.g. acme.com"
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50"
+                      className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-[var(--text-main)] h-[var(--ds-control-h)] px-3 focus:outline-none focus:border-[var(--ds-accent)] transition-all placeholder:text-text-muted/50"
                     />
                   </div>
                 )}
@@ -465,7 +465,7 @@ export default function CompanyDetail() {
                       defaultValue={company.location || ''}
                       onBlur={e => handleSaveField('location', e.target.value)}
                       placeholder="e.g. New York, NY"
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50"
+                      className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-[var(--text-main)] h-[var(--ds-control-h)] px-3 focus:outline-none focus:border-[var(--ds-accent)] transition-all placeholder:text-text-muted/50"
                     />
                   </div>
                 )}
@@ -479,7 +479,7 @@ export default function CompanyDetail() {
                       defaultValue={company.employees || ''}
                       onBlur={e => handleSaveField('employees', e.target.value)}
                       placeholder="e.g. 50-100"
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50"
+                      className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-[var(--text-main)] h-[var(--ds-control-h)] px-3 focus:outline-none focus:border-[var(--ds-accent)] transition-all placeholder:text-text-muted/50"
                     />
                   </div>
                 )}
@@ -493,7 +493,7 @@ export default function CompanyDetail() {
                       defaultValue={company.revenue || ''}
                       onBlur={e => handleSaveField('revenue', e.target.value)}
                       placeholder="e.g. $2.5M"
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--ds-success)] font-mono py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50"
+                      className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-[var(--ds-success)] font-mono h-[var(--ds-control-h)] px-3 focus:outline-none focus:border-[var(--ds-accent)] transition-all placeholder:text-text-muted/50"
                     />
                   </div>
                 )}
@@ -507,7 +507,7 @@ export default function CompanyDetail() {
                       defaultValue={company.description || ''}
                       onBlur={e => handleSaveField('description', e.target.value)}
                       placeholder="Company notes and summary..."
-                      className="w-full bg-surface border border-border/70 rounded-[6px] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--primary)] transition-all placeholder:text-text-muted/50 resize-none"
+                      className="w-full bg-surface border border-border/70 rounded-[var(--radius-control)] text-[13px] font-medium text-[var(--text-main)] py-2 px-3 focus:outline-none focus:border-[var(--ds-accent)] transition-all placeholder:text-text-muted/50 resize-none"
                     />
                   </div>
                 )}
@@ -550,7 +550,7 @@ export default function CompanyDetail() {
                       onChange={e => setNewTagInput(e.target.value)}
                       onKeyDown={handleAddTag}
                       placeholder="Type tag & press Enter..."
-                      className="flex-1 bg-surface border border-[var(--primary)] rounded-[6px] text-[12px] font-medium text-[var(--text-main)] py-1 px-2.5 focus:outline-none"
+                      className="flex-1 bg-surface border border-[var(--ds-accent)] rounded-[var(--radius-control)] text-[12px] font-medium text-[var(--text-main)] py-1 px-2.5 focus:outline-none"
                     />
                     <button
                       type="button"
@@ -653,7 +653,7 @@ export default function CompanyDetail() {
                     onClick={() => setCommsTab(t.id as any)}
                     className={`flex items-center gap-1.5 pb-3 text-[13px] font-bold transition-colors border-b-[2px] -mb-[1px] ${
                       commsTab === t.id
-                        ? 'text-[var(--text-main)] border-[var(--primary)]'
+                        ? 'text-[var(--text-main)] border-[var(--ds-accent)]'
                         : 'text-[var(--text-muted)] hover:text-[var(--text-main)] border-transparent'
                     }`}
                   >
@@ -833,7 +833,7 @@ export default function CompanyDetail() {
                       {!isCreatingNote ? (
                         <button
                           onClick={() => setIsCreatingNote(true)}
-                          className="w-full py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-sm"
+                          className="w-full py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5"
                         >
                           <Plus className="w-3.5 h-3.5" /> Add Note
                         </button>
@@ -932,7 +932,7 @@ export default function CompanyDetail() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md bg-surface border border-border rounded-2xl p-6 space-y-4 shadow-2xl"
+              className="w-full max-w-md bg-surface border border-border rounded-[20px] p-6 space-y-4 shadow-2xl"
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-[var(--text-main)]">New Opportunity for {company.name}</h3>
@@ -949,7 +949,7 @@ export default function CompanyDetail() {
                     value={newDealForm.title}
                     onChange={e => setNewDealForm(f => ({ ...f, title: e.target.value }))}
                     placeholder="e.g. Q4 Platform License"
-                    className="w-full bg-surface-hover border border-border rounded-xl px-3 py-2 text-xs text-[var(--text-main)] outline-none focus:border-[var(--primary)]"
+                    className="w-full bg-surface-hover border border-border rounded-xl px-3 py-2 text-xs text-[var(--text-main)] outline-none focus:border-[var(--ds-accent)]"
                   />
                 </div>
                 <div>
@@ -967,7 +967,7 @@ export default function CompanyDetail() {
                   <select
                     value={newDealForm.stageId}
                     onChange={e => setNewDealForm(f => ({ ...f, stageId: e.target.value }))}
-                    className="w-full bg-surface-hover border border-border rounded-xl px-3 py-2 text-xs text-[var(--text-main)] outline-none focus:border-[var(--primary)]"
+                    className="w-full bg-surface-hover border border-border rounded-xl px-3 py-2 text-xs text-[var(--text-main)] outline-none focus:border-[var(--ds-accent)]"
                   >
                     <option value="">Select a stage...</option>
                     {allStages.map(s => (
@@ -1009,7 +1009,7 @@ export default function CompanyDetail() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md bg-surface border border-border rounded-2xl p-6 space-y-4 shadow-2xl"
+              className="w-full max-w-md bg-surface border border-border rounded-[20px] p-6 space-y-4 shadow-2xl"
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-[var(--text-main)]">Link Existing Contact</h3>
@@ -1027,7 +1027,7 @@ export default function CompanyDetail() {
                     value={contactSearchQuery}
                     onChange={e => setContactSearchQuery(e.target.value)}
                     placeholder="Search by name or email..."
-                    className="w-full bg-surface-hover border border-border rounded-xl pl-9 pr-3 py-2 text-xs text-[var(--text-main)] placeholder:text-text-muted outline-none focus:border-[var(--primary)] transition-colors"
+                    className="w-full bg-surface-hover border border-border rounded-xl pl-9 pr-3 py-2 text-xs text-[var(--text-main)] placeholder:text-text-muted outline-none focus:border-[var(--ds-accent)] transition-colors"
                   />
                   {contactSearchQuery && (
                     <button
