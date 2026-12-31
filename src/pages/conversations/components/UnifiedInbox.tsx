@@ -43,10 +43,9 @@ import {
 } from 'lucide-react';
 import {
   Archive as PhArchive, Bell as PhBell, Clock as PhClock, Columns as PhColumns,
-  EnvelopeSimple as PhEnvelope, EnvelopeSimpleOpen as PhEnvelopeOpen,
-  File as PhFile, Funnel as PhFunnel,
+  EnvelopeSimple as PhEnvelope, FileText as PhFileText, Funnel as PhFunnel,
   MagnifyingGlass as PhSearch, PaperPlaneTilt as PhSent, Plus as PhPlus,
-  Prohibit as PhSpam, Star as PhStar, TrashSimple as PhTrash, Tray as PhTray,
+  Prohibit as PhSpam, Star as PhStar, Trash as PhTrash, Tray as PhTray,
   Users as PhUsers,
 } from '@phosphor-icons/react';
 import { useUser } from '@clerk/react';
@@ -100,15 +99,12 @@ const LIBRARY_FOLDERS: { id: MacroFolder; label: string }[] = [
   { id: 'trash', label: 'Trash' },
 ];
 
-function ChannelIcon({ channel, unread = false }: { channel: string; unread?: boolean }) {
+function ChannelIcon({ channel }: { channel: string }) {
   const cls = 'h-3.5 w-3.5 shrink-0';
   if (channel === 'live_chat') return <Globe className={cls} aria-hidden />;
   if (channel === 'sms') return <MessageSquare className={cls} aria-hidden />;
   if (channel === 'email' || channel === 'gmail' || channel === 'outlook') {
-    // Unread: closed envelope in blue. Read: open envelope, muted.
-    return unread
-      ? <PhEnvelope size={15} weight="bold" className="shrink-0 text-[var(--mi-unread)]" aria-hidden />
-      : <PhEnvelopeOpen size={15} className="shrink-0" aria-hidden />;
+    return <PhEnvelope size={15} className="shrink-0" aria-hidden />;
   }
   return <MessageCircle className={cls} aria-hidden />;
 }
@@ -951,27 +947,25 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   ];
 
   const folderIcon = (f: MacroFolder) => {
-    // Thicker (bold) Phosphor, #D7D7D7 via .mi-folder svg in CSS.
-    // Drafts is a plain file (no text lines); Trash has no inner lines.
-    const cls = 'shrink-0';
+    const cls = 'shrink-0 text-[var(--mi-muted)]';
     switch (f) {
-      case 'inbox': return <PhTray size={16} weight="bold" className={cls} aria-hidden />;
-      case 'favorites': return <PhStar size={16} weight="bold" className={cls} aria-hidden />;
-      case 'drafts': return <PhFile size={16} weight="bold" className={cls} aria-hidden />;
-      case 'sent': return <PhSent size={16} weight="bold" className={cls} aria-hidden />;
-      case 'scheduled': return <PhClock size={16} weight="bold" className={cls} aria-hidden />;
-      case 'reminders': return <PhBell size={16} weight="bold" className={cls} aria-hidden />;
-      case 'all': return <PhEnvelope size={16} weight="bold" className={cls} aria-hidden />;
-      case 'archived': return <PhArchive size={16} weight="bold" className={cls} aria-hidden />;
-      case 'shared': return <PhUsers size={16} weight="bold" className={cls} aria-hidden />;
-      case 'spam': return <PhSpam size={16} weight="bold" className={cls} aria-hidden />;
-      case 'trash': return <PhTrash size={16} weight="bold" className={cls} aria-hidden />;
+      case 'inbox': return <PhTray size={16} className={cls} aria-hidden />;
+      case 'favorites': return <PhStar size={16} className={cls} aria-hidden />;
+      case 'drafts': return <PhFileText size={16} className={cls} aria-hidden />;
+      case 'sent': return <PhSent size={16} className={cls} aria-hidden />;
+      case 'scheduled': return <PhClock size={16} className={cls} aria-hidden />;
+      case 'reminders': return <PhBell size={16} className={cls} aria-hidden />;
+      case 'all': return <PhEnvelope size={16} className={cls} aria-hidden />;
+      case 'archived': return <PhArchive size={16} className={cls} aria-hidden />;
+      case 'shared': return <PhUsers size={16} className={cls} aria-hidden />;
+      case 'spam': return <PhSpam size={16} className={cls} aria-hidden />;
+      case 'trash': return <PhTrash size={16} className={cls} aria-hidden />;
       default: return <MessageSquare className="h-4 w-4 shrink-0 text-[var(--mi-muted)]" aria-hidden />;
     }
   };
 
   const sidebar = (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto px-2 pb-4 pt-[8px]">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto px-2 pb-4 pt-[18px]">
       {/* Email title + chevron + hide */}
       <div className="relative flex h-8 items-center">
         <Button className="mi-title-btn" aria-haspopup="menu" aria-expanded={menu === 'email'}
@@ -1018,10 +1012,10 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
       </div>
 
       {/* Accounts card */}
-      <div className="mi-accounts relative mt-[18px] px-3 py-2">
+      <div className="mi-accounts relative mt-[18px] px-3 py-2.5">
         <p className="mi-section-label !px-0">Accounts</p>
         {mailAccounts.length > 0 ? mailAccounts.map((c: any) => (
-          <div key={c.id ?? c.email} className="mt-2 flex items-center gap-2">
+          <div key={c.id ?? c.email} className="mt-3 flex items-center gap-2">
             <span aria-hidden className="mi-account-disc">
               {(c.email || c.label || 'S').replace(/[^a-zA-Z]/g, '').slice(0, 2).toUpperCase() || 'S'}
             </span>
@@ -1054,7 +1048,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
             onSelect: () => setConnectOpen(true),
           },
         ])}
-        <div className="mt-1 border-t border-[var(--mi-card-border)] pt-1.5">
+        <div className="mt-1 border-t border-[var(--mi-border)] pt-2">
           <Button className="mi-connect-link" onClick={() => setConnectOpen(true)}>
             <Plus className="h-3.5 w-3.5" aria-hidden /> Connect another account
           </Button>
@@ -1077,7 +1071,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
       </nav>
 
       {/* Library */}
-      <p className="mi-section-label mt-7">Library</p>
+      <p className="mi-section-label mt-6">Library</p>
       <nav aria-label="Library" className="mt-2.5 space-y-0.5">
         {LIBRARY_FOLDERS.map(({ id, label }) => (
           <Button key={id} className="mi-folder"
@@ -1091,7 +1085,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
       </nav>
 
       {/* Saved views */}
-      <div className="mt-7 flex h-6 items-center">
+      <div className="mt-9 flex h-6 items-center">
         <p className="mi-section-label flex-1">Saved views</p>
         <Button className="mi-row-action !h-6 !w-6" iconOnly aria-label="Create saved view"
           onClick={openCreateView}
@@ -1119,7 +1113,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
         </nav>
       )}
       {savedViews.length === 0 && (
-        <div className="mi-saved-card mt-2.5 flex flex-col items-center px-3 py-3 text-center">
+        <div className="mi-saved-card mt-2.5 px-3 py-3">
           <p className="text-[13px] font-semibold text-[var(--mi-text)]">Your go-to views</p>
           <p className="mt-1 text-[12.5px] leading-[18px] text-[var(--mi-secondary)] opacity-80">
             Save a set of senders, subjects, or filters to triage first.
@@ -1235,14 +1229,14 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                     onClick={(e) => { e.stopPropagation(); toggleChecked(t); }}
                     icon={<Check className="h-3 w-3" aria-hidden />} />
                 ) : unread ? (
-                  <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[var(--mi-unread)]" />
+                  <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[var(--mi-text)]" />
                 ) : null}
               </span>
-              <span className={unread ? 'text-[var(--mi-unread)]' : 'text-[var(--mi-muted)]'}><ChannelIcon channel={t.channel} unread={unread} /></span>
+              <span className={unread ? 'text-[var(--mi-secondary)]' : 'text-[var(--mi-muted)]'}><ChannelIcon channel={t.channel} /></span>
               <span className="mi-sender flex w-[158px] shrink-0 items-center gap-1.5">
                 {draftThreadKeys.has(key) && <span className="mi-draft-pill">Draft</span>}
                 <span
-                  className={`min-w-0 truncate text-[13.5px] ${unread ? 'font-semibold text-[var(--mi-text)]' : 'font-normal text-[var(--mi-sidebar-label)]'}`}
+                  className={`min-w-0 truncate text-[13.5px] ${unread ? 'font-semibold text-[var(--mi-text)]' : 'font-medium text-[var(--mi-secondary)]'}`}
                   title={t.contactLabel}
                 >
                   {folder === 'sent' ? 'me' : t.contactLabel}
@@ -1253,7 +1247,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                   {t.subject || t.preview || '(no subject)'}
                 </span>
                 {t.subject && t.preview && (
-                  <span className="ml-2 text-[var(--mi-muted)]">{t.preview}</span>
+                  <span className="text-[var(--mi-muted)]"> {t.preview}</span>
                 )}
                 {t.status === 'snoozed' && t.snoozedUntil && (
                   <span className="ml-2 text-[12px] text-[var(--mi-muted)]">
@@ -1734,7 +1728,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
             {/* Main header (Jack's screenshots): title + Focus/Signal/
                 Noise segmented left; filter / reading pane / dark
                 +New / search circles right. */}
-            <div className="relative flex min-h-[46px] shrink-0 flex-wrap items-center gap-2 px-3 py-2 sm:h-[46px] sm:flex-nowrap sm:py-0 sm:pl-5 sm:pr-2">
+            <div className="relative flex min-h-[56px] shrink-0 flex-wrap items-center gap-2 px-3 py-2 sm:h-[56px] sm:flex-nowrap sm:pb-0 sm:pl-5 sm:pr-6 sm:pt-2">
               <Button className="mi-circle-btn md:hidden" iconOnly aria-label="Open folders"
                 onClick={() => setFoldersOpen(true)}
                 icon={<PanelLeft className="h-4 w-4" aria-hidden />} />

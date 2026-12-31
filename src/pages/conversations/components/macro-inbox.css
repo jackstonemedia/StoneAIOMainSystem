@@ -50,19 +50,10 @@
   --radius-panel: 12px;
   --shadow-luxury: 0 16px 48px rgba(0, 0, 0, 0.55);
 
-  /* Sidebar brightness (audit): labels #C8C8CC, icons #D7D7D7. */
-  --mi-sidebar-label: #c8c8cc;
-  --mi-sidebar-icon: #d7d7d7;
-  --mi-unread: #6b9dff;
-  /* Card borders dimmer than the #1A1A1A sidebar divider. */
-  --mi-card-border: rgba(255, 255, 255, 0.045);
-
   background: var(--mi-bg);
   color: var(--mi-text);
   font-size: 14px;
   line-height: 20px;
-  /* Tracking stays Stone UI (-0.01em body standard), not tighter. */
-  letter-spacing: -0.01em;
 }
 
 .macro-inbox ::selection { background: #ffffff; color: #0e0e0e; }
@@ -151,7 +142,7 @@
 .macro-inbox .mi-circle-btn[aria-pressed="true"]:hover:not(:disabled) { background: #262626; color: var(--mi-text); }
 .macro-inbox .mi-accounts {
   background: var(--ds-panel);
-  border: 1px solid var(--mi-card-border);
+  border: 1px solid var(--ds-page-sidebar-border, #1a1a1a);
   border-radius: 10px;
 }
 .macro-inbox .mi-connect-link {
@@ -165,7 +156,7 @@
   /* ~18px narrower than the folder rows: 4px in from the left, 14px right,
      so the go-to copy wraps to two lines like the reference. */
   margin-left: 4px; margin-right: 14px;
-  border: 1px solid var(--mi-card-border);
+  border: 1px solid var(--ds-page-sidebar-border, #1a1a1a);
   border-radius: 10px;
   background: transparent;
 }
@@ -194,14 +185,11 @@
   padding: 0 12px;
   border-radius: var(--mi-r8);
   background: transparent;
-  color: var(--mi-sidebar-label);
+  color: var(--mi-secondary);
   font-size: 13.5px; font-weight: 500;
   transition: background var(--mi-hover), color var(--mi-hover);
 }
-.macro-inbox .mi-folder svg { color: var(--mi-sidebar-icon); }
 .macro-inbox .mi-folder:hover:not(:disabled) { background: var(--mi-card); color: var(--mi-text); }
-.macro-inbox .mi-folder:hover:not(:disabled) svg,
-.macro-inbox .mi-folder[aria-current="page"] svg { color: var(--mi-text); }
 /* Active row: highlight + white label only — same weight as siblings. */
 .macro-inbox .mi-folder[aria-current="page"] { background: var(--ds-selected); color: var(--mi-text); font-weight: 500; }
 .macro-inbox .mi-folder .mi-count { margin-left: auto; color: var(--mi-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
