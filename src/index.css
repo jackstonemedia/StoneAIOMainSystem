@@ -129,7 +129,7 @@
     --ds-rail: #0E0E0E; --ds-app: #121212; --ds-sidebar: #0E0E0E; --ds-page-sidebar: #121212;
     --ds-panel: #171717; --ds-composer: #171717; --ds-card: #171717;
     --ds-raised: #1B1B1B; --ds-selected: #1F1F1F; --ds-hover: #1B1B1B;
-    --ds-border: #262626; --ds-border-subtle: rgba(255,255,255,0.08);
+    --ds-border: #262626; --ds-border-subtle: rgba(255,255,255,0.08); --ds-page-sidebar-border: #1A1A1A;
     --ds-text: #FFFFFF; --ds-text-secondary: #C7C7C7; --ds-text-muted: #818181;
     --ds-accent: #6B9DFF; --ds-accent-soft: rgba(107,157,255,0.16);
     --ds-primary-bg: #FFFFFF; --ds-primary-hover: #E8E8E8; --ds-primary-text: #000000;
@@ -165,7 +165,7 @@
     --ds-rail: #0E0E0E; --ds-app: #121212; --ds-sidebar: #0E0E0E; --ds-page-sidebar: #121212;
     --ds-panel: #171717; --ds-composer: #171717; --ds-card: #171717;
     --ds-raised: #1B1B1B; --ds-selected: #1F1F1F; --ds-hover: #1B1B1B;
-    --ds-border: #262626; --ds-border-subtle: rgba(255,255,255,0.08);
+    --ds-border: #262626; --ds-border-subtle: rgba(255,255,255,0.08); --ds-page-sidebar-border: #1A1A1A;
     --ds-text: #FFFFFF; --ds-text-secondary: #C7C7C7; --ds-text-muted: #818181;
     --ds-accent: #6B9DFF; --ds-accent-soft: rgba(107,157,255,0.16);
     --ds-primary-bg: #FFFFFF; --ds-primary-hover: #E8E8E8; --ds-primary-text: #000000;
@@ -202,7 +202,7 @@
     --ds-rail: #F5F5F5; --ds-app: #FCFCFC; --ds-sidebar: #F5F5F5; --ds-page-sidebar: #F5F5F5;
     --ds-panel: #F5F5F5; --ds-composer: #F5F5F5; --ds-card: #FFFFFF;
     --ds-raised: #F5F5F5; --ds-selected: #EEEEEE; --ds-hover: #F5F5F5;
-    --ds-border: #E5E5E5; --ds-border-subtle: rgba(13,13,13,0.08);
+    --ds-border: #E5E5E5; --ds-border-subtle: rgba(13,13,13,0.08); --ds-page-sidebar-border: #EDEDED;
     --ds-text: #0D0D0D; --ds-text-secondary: #404040; --ds-text-muted: #737373;
     --ds-accent: #2563EB; --ds-accent-soft: rgba(37,99,235,0.10);
     --ds-primary-bg: #0D0D0D; --ds-primary-hover: #262626; --ds-primary-text: #FFFFFF;

@@ -109,7 +109,7 @@
 .macro-inbox .mi-folders {
   width: 292px;
   background: var(--ds-page-sidebar, #121212);
-  border-right: 1px solid var(--mi-border);
+  border-right: 1px solid var(--ds-page-sidebar-border, #1a1a1a);
 }
 .macro-inbox .mi-title-btn {
   height: 32px; padding: 0 8px;
@@ -144,8 +144,8 @@
 .macro-inbox .mi-circle-btn:hover:not(:disabled) { background: #262626; color: var(--mi-text); }
 .macro-inbox .mi-circle-btn[aria-pressed="true"] { background: #262626; color: var(--mi-text); }
 .macro-inbox .mi-accounts {
-  background: var(--mi-card);
-  border: 1px solid var(--mi-border);
+  background: #151515;
+  border: 1px solid var(--ds-page-sidebar-border, #1a1a1a);
   border-radius: 10px;
 }
 .macro-inbox .mi-connect-link {
@@ -156,13 +156,13 @@
 }
 .macro-inbox .mi-connect-link:hover:not(:disabled) { color: var(--mi-text); background: transparent; }
 .macro-inbox .mi-saved-card {
-  border: 1px solid var(--mi-border);
+  border: 1px solid var(--ds-page-sidebar-border, #1a1a1a);
   border-radius: 10px;
   background: transparent;
 }
 .macro-inbox .mi-create-view-btn {
   height: 28px; padding: 0 12px; border-radius: 999px;
-  background: #1c1c1c; color: var(--mi-text);
+  background: #171717; color: var(--mi-text);
   font-size: 12.5px; font-weight: 500;
   transition: background var(--mi-hover);
 }

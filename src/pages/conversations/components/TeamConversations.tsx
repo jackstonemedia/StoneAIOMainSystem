@@ -680,7 +680,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
         return members.length ? (
           <>{filterBySearch(members, searchInput, (m) => m.displayName).map(dmRow)}</>
         ) : (
-          <div className="mx-2 my-1 rounded-[10px] border border-[var(--mc-border)] px-4 py-3.5">
+          <div className="mx-2 my-1 rounded-[10px] border border-[var(--mc-sidebar-border)] px-4 py-3.5">
             <p className="text-[13px] leading-[19px] text-[var(--mc-secondary)]">
               Message a teammate to start a conversation.
             </p>
@@ -1159,7 +1159,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
           <workspace> channels / External) ─────────────────────── */}
       <aside
         aria-label="Conversations"
-        className={`${mobileMain ? 'hidden md:flex' : 'flex'} ${treeOpen ? '' : 'md:hidden'} w-full shrink-0 flex-col border-r border-[var(--mc-border)] bg-[var(--mc-sidebar)] md:w-[256px]`}
+        className={`${mobileMain ? 'hidden md:flex' : 'flex'} ${treeOpen ? '' : 'md:hidden'} w-full shrink-0 flex-col border-r border-[var(--mc-sidebar-border)] bg-[var(--mc-sidebar)] md:w-[256px]`}
       >
         <div className="shrink-0 px-2 pb-0 pt-4">
           <div className="flex h-7 items-center gap-1 px-2">

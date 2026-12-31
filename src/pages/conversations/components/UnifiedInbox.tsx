@@ -1078,7 +1078,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
       </nav>
 
       {/* Saved views */}
-      <div className="mt-3 flex h-6 items-center">
+      <div className="mt-9 flex h-6 items-center">
         <p className="mi-section-label flex-1">Saved views</p>
         <Button className="mi-row-action !h-6 !w-6" iconOnly aria-label="Create saved view"
           onClick={openCreateView}
@@ -1106,7 +1106,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
         </nav>
       )}
       {savedViews.length === 0 && (
-        <div className="mi-saved-card mt-3 px-6 py-3">
+        <div className="mi-saved-card mt-2.5 px-3 py-3">
           <p className="text-[13px] font-semibold text-[var(--mi-text)]">Your go-to views</p>
           <p className="mt-1 text-[12.5px] leading-[18px] text-[var(--mi-secondary)] opacity-80">
             Save a set of senders, subjects, or filters to triage first.

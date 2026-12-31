@@ -324,13 +324,11 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
       <aside
         className={`flex flex-col h-full shrink-0 transition-all duration-300 z-50
           fixed md:relative top-0 bottom-0 left-0
-          border-r
           ${collapsed ? 'w-[60px]' : 'w-[200px]'}
           ${mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
         `}
         style={{
           background: 'var(--sidebar-bg)',
-          borderColor: 'var(--sidebar-border)',
         }}
       >
         {/* ── Header — same height + divider as PageFrame top bar, so
@@ -411,7 +409,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
         </nav>
 
         {/* ── Bottom Footer ── */}
-        <div className="shrink-0 flex flex-col" style={{ borderTop: '1px solid var(--sidebar-border)' }}>
+        <div className="shrink-0 flex flex-col" style={{ borderTop: '1px solid var(--ds-page-sidebar-border)' }}>
 
           {collapsed && (
             <div className="pb-2 flex flex-col items-center gap-1">
