@@ -271,8 +271,8 @@ export default function LeadCaptureKit() {
         </p>
         {analytics && (
           <p className="text-caption text-text-muted mt-2">
-            Last 30 days: <strong className="text-text-main">{analytics.totals.accepted}</strong> leads captured
-            {' · '}<strong className="text-text-main">{analytics.totals.booked}</strong> booked
+            Last 30 days: <strong className="text-text-main tabular-nums">{analytics.totals.accepted}</strong> leads captured
+            {' · '}<strong className="text-text-main tabular-nums">{analytics.totals.booked}</strong> booked
             {' · '}{analytics.totals.duplicate} duplicates filtered
             {' · '}{analytics.totals.spam} spam blocked
           </p>
@@ -281,7 +281,7 @@ export default function LeadCaptureKit() {
 
       {/* Appointment-type templates: preview, then add an editable
           booking link. Hours/time zone come from canonical config. */}
-      <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-4">
+      <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-6">
         <h3 className="text-body font-semibold text-text-main">Appointment types</h3>
         <p className="text-caption text-text-muted mt-0.5 mb-3">
           Start from a template — preview shows exactly what customers will see.
@@ -303,7 +303,7 @@ export default function LeadCaptureKit() {
                 type="button"
                 onClick={() => installAppointmentTemplate.mutate(t)}
                 disabled={installAppointmentTemplate.isPending}
-                className="mt-2 px-3 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-caption font-semibold hover:opacity-90 disabled:opacity-50"
+                className="inline-flex items-center justify-center mt-2 px-3 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 disabled:opacity-50"
               >
                 Add this appointment type
               </button>
@@ -313,17 +313,17 @@ export default function LeadCaptureKit() {
       </div>
 
       {/* Create a labeled source */}
-      <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-4 flex flex-col sm:flex-row gap-2">
+      <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-6 flex flex-col sm:flex-row gap-2">
         <input
           value={newLabel}
           onChange={(e) => setNewLabel(e.target.value)}
           placeholder="Label — e.g. Discord, Website, Truck QR, Beta booking"
-          className="flex-1 px-3 py-2 bg-bg border border-border rounded-[var(--radius-control)] text-body text-text-main focus:outline-none "
+          className="flex-1 px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-body-lg leading-5 text-text-main outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
         />
         <select
           value={newKind}
           onChange={(e) => setNewKind(e.target.value as any)}
-          className="px-3 py-2 bg-bg border border-border rounded-[var(--radius-control)] text-body text-text-main"
+          className="px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-body-lg leading-5 text-text-main outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
         >
           <option value="form">Website form</option>
           <option value="booking">Booking link</option>
@@ -332,7 +332,7 @@ export default function LeadCaptureKit() {
         <button
           onClick={() => createSource.mutate()}
           disabled={createSource.isPending}
-          className="flex items-center justify-center gap-1.5 px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 disabled:opacity-50"
+          className="flex items-center justify-center gap-1.5 px-4 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 disabled:opacity-50"
         >
           <Plus className="w-4 h-4" /> Add source
         </button>
@@ -343,15 +343,15 @@ export default function LeadCaptureKit() {
         const link = sourceLink(source);
         return (
           <div key={source.id} className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
-            <div className="px-5 py-4 flex items-start justify-between gap-4">
+            <div className="px-6 py-4 flex items-start justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="text-body-lg font-semibold text-text-main">{source.label}</h3>
-                  <span className="text-caption font-semibold uppercase tracking-wider  bg-bg border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded px-1.5 py-0.5">
+                  <span className="inline-flex items-center text-caption font-medium bg-[var(--ds-selected)] text-text-main rounded-full px-2 py-0.5">
                     {KIND_LABELS[source.kind] || source.kind}
                   </span>
                   {!source.enabled && (
-                    <span className="text-caption font-semibold uppercase tracking-wider text-text-muted">Off</span>
+                    <span className="block mb-1.5 text-caption font-medium text-text-muted">Off</span>
                   )}
                 </div>
                 <p className="text-caption text-text-muted mt-1">
@@ -368,26 +368,26 @@ export default function LeadCaptureKit() {
                   onChange={(e) => patchSource.mutate({ id: source.id, patch: { enabled: e.target.checked } })}
                   className="sr-only peer"
                 />
-                <span className="w-9 h-5 bg-border rounded-full peer-checked:bg-[var(--ds-success)] relative after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-surface after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full inline-block" />
+                <span className="w-11 h-6 bg-surface-hover border border-border rounded-full peer-checked:bg-[var(--ds-success)] relative after:content-[''] after:absolute after:top-[1px] after:left-[1px] after:bg-[var(--ds-button-bg)] after:border after:border-border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5 inline-block" />
               </label>
             </div>
 
-            <div className="px-5 pb-4 space-y-3">
+            <div className="px-6 pb-6 space-y-4">
               <div className="flex items-center gap-2">
                 <input
                   readOnly
                   value={link}
-                  className="flex-1 px-3 py-2 bg-bg border border-border rounded-[var(--radius-control)] text-caption text-text-main font-mono focus:outline-none"
+                  className="flex-1 px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-caption text-text-main font-mono outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
                 />
                 <button
                   onClick={() => copy(link, source.kind === 'booking' ? 'Booking link' : 'Form link')}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-caption font-semibold  hover:text-text-main shrink-0"
+                  className="flex items-center gap-1.5 px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold hover:text-text-main shrink-0"
                 >
                   <Copy className="w-3.5 h-3.5" /> Copy link
                 </button>
                 <button
                   onClick={() => copy(embedSnippet(source), 'Embed code')}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-caption font-semibold  hover:text-text-main shrink-0"
+                  className="flex items-center gap-1.5 px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold hover:text-text-main shrink-0"
                 >
                   <Copy className="w-3.5 h-3.5" /> Embed
                 </button>
@@ -395,7 +395,7 @@ export default function LeadCaptureKit() {
                   <a
                     href={qrBySource[source.id]}
                     download={`${source.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-qr.png`}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-caption font-semibold  hover:text-text-main shrink-0"
+                    className="flex items-center gap-1.5 px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold hover:text-text-main shrink-0"
                   >
                     <QrCode className="w-3.5 h-3.5" /> QR
                     <Download className="w-3 h-3" />
@@ -404,7 +404,7 @@ export default function LeadCaptureKit() {
                 <button
                   onClick={() => testCapture.mutate(source.id)}
                   disabled={testCapture.isPending}
-                  className="px-3 py-2 rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-caption font-semibold  hover:text-text-main shrink-0 disabled:opacity-50"
+                  className="inline-flex items-center justify-center px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold hover:text-text-main shrink-0 disabled:opacity-50"
                 >
                   Send test lead
                 </button>
@@ -420,12 +420,12 @@ export default function LeadCaptureKit() {
                       value={utm[field]}
                       onChange={(e) => setUtm((u) => ({ ...u, [field]: e.target.value }))}
                       placeholder={`utm_${field}`}
-                      className="flex-1 px-3 py-2 bg-bg border border-border rounded-[var(--radius-control)] text-caption text-text-main font-mono focus:outline-none"
+                      className="flex-1 px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-caption text-text-main font-mono outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
                     />
                   ))}
                   <button
                     onClick={() => copy(utmLink(source), 'Campaign link')}
-                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-caption font-semibold  hover:text-text-main shrink-0"
+                    className="flex items-center justify-center gap-1.5 px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold hover:text-text-main shrink-0"
                   >
                     <Copy className="w-3.5 h-3.5" /> Copy campaign link
                   </button>
@@ -438,7 +438,7 @@ export default function LeadCaptureKit() {
                 <div className="mt-3 space-y-4 text-body">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <label className="block">
-                      <span className="text-caption font-semibold text-text-muted uppercase tracking-wider">Tag new leads</span>
+                      <span className="block mb-1.5 text-caption font-medium text-text-muted">Tag new leads</span>
                       <input
                         defaultValue={source.tag || ''}
                         placeholder="e.g. discord"
@@ -447,19 +447,20 @@ export default function LeadCaptureKit() {
                             patchSource.mutate({ id: source.id, patch: { tag: e.target.value.trim() || null } });
                           }
                         }}
-                        className="mt-1 w-full px-3 py-2 bg-bg border border-border rounded-[var(--radius-control)] text-text-main focus:outline-none"
+                        className="w-full px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-text-main text-body-lg leading-5 outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
                       />
                     </label>
                     <label className="flex items-center gap-2 pt-5 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={source.createTask}
+                        className="w-4 h-4 shrink-0 cursor-pointer accent-[var(--primary)]"
                         onChange={(e) => patchSource.mutate({ id: source.id, patch: { createTask: e.target.checked } })}
                       />
                       Create follow-up task
                     </label>
                     <label className="block">
-                      <span className="text-caption font-semibold text-text-muted uppercase tracking-wider">Task due (hours)</span>
+                      <span className="block mb-1.5 text-caption font-medium text-text-muted">Task due (hours)</span>
                       <input
                         type="number"
                         min={1}
@@ -471,7 +472,7 @@ export default function LeadCaptureKit() {
                             patchSource.mutate({ id: source.id, patch: { taskDueHours: v } });
                           }
                         }}
-                        className="mt-1 w-full px-3 py-2 bg-bg border border-border rounded-[var(--radius-control)] text-text-main focus:outline-none"
+                        className="w-full px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-text-main text-body-lg leading-5 outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
                       />
                     </label>
                   </div>
@@ -479,7 +480,7 @@ export default function LeadCaptureKit() {
                   {source.kind !== 'booking' && (
                     <>
                       <label className="block">
-                        <span className="text-caption font-semibold text-text-muted uppercase tracking-wider">
+                        <span className="block mb-1.5 text-caption font-medium text-text-muted">
                           Allowed website origins (one per line, blank = any)
                         </span>
                         <textarea
@@ -492,7 +493,7 @@ export default function LeadCaptureKit() {
                               patchSource.mutate({ id: source.id, patch: { allowedOrigins: origins } });
                             }
                           }}
-                          className="mt-1 w-full px-3 py-2 bg-bg border border-border rounded-[var(--radius-control)] text-text-main font-mono text-caption focus:outline-none"
+                          className="w-full px-3 py-2 bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-text-main font-mono text-caption outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
                         />
                       </label>
                       <div className="flex flex-wrap items-center gap-2">
@@ -503,14 +504,14 @@ export default function LeadCaptureKit() {
                         </span>
                         <button
                           onClick={() => rotateSecret.mutate(source.id)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-caption font-semibold  hover:text-text-main"
+                          className="flex items-center gap-1.5 px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold hover:text-text-main"
                         >
                           <RefreshCw className="w-3.5 h-3.5" /> {source.hasSecret ? 'Rotate secret' : 'Add secret'}
                         </button>
                         {source.hasSecret && (
                           <button
                             onClick={() => clearSecret.mutate(source.id)}
-                            className="px-3 py-1.5 rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-caption font-semibold  hover:text-text-main"
+                            className="inline-flex items-center justify-center px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold hover:text-text-main"
                           >
                             Remove secret
                           </button>
@@ -521,7 +522,7 @@ export default function LeadCaptureKit() {
                           <code className="flex-1 text-caption font-mono text-text-main break-all">{revealedSecret.secret}</code>
                           <button
                             onClick={() => copy(revealedSecret.secret, 'Secret')}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-caption font-semibold  hover:text-text-main shrink-0"
+                            className="flex items-center gap-1.5 px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold hover:text-text-main shrink-0"
                           >
                             <Copy className="w-3.5 h-3.5" /> Copy
                           </button>
@@ -534,7 +535,7 @@ export default function LeadCaptureKit() {
                     <div className="space-y-3">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <label className="block">
-                          <span className="text-caption font-semibold text-text-muted uppercase tracking-wider">Booking title</span>
+                          <span className="block mb-1.5 text-caption font-medium text-text-muted">Booking title</span>
                           <input
                             defaultValue={source.bookingTitle || ''}
                             placeholder="Book a time with us"
@@ -543,15 +544,15 @@ export default function LeadCaptureKit() {
                                 patchSource.mutate({ id: source.id, patch: { bookingTitle: e.target.value.trim() || null } });
                               }
                             }}
-                            className="mt-1 w-full px-3 py-2 bg-bg border border-border rounded-[var(--radius-control)] text-text-main focus:outline-none"
+                            className="w-full px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-text-main text-body-lg leading-5 outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
                           />
                         </label>
                         <label className="block">
-                          <span className="text-caption font-semibold text-text-muted uppercase tracking-wider">Timezone</span>
+                          <span className="block mb-1.5 text-caption font-medium text-text-muted">Timezone</span>
                           <select
                             value={source.timezone}
                             onChange={(e) => patchSource.mutate({ id: source.id, patch: { timezone: e.target.value } })}
-                            className="mt-1 w-full px-3 py-2 bg-bg border border-border rounded-[var(--radius-control)] text-text-main"
+                            className="w-full px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-text-main text-body-lg leading-5 outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
                           >
                             {[...new Set([source.timezone, ...TIMEZONES])].map((tz) => (
                               <option key={tz} value={tz}>{tz.replace(/_/g, ' ')}</option>
@@ -560,12 +561,13 @@ export default function LeadCaptureKit() {
                         </label>
                       </div>
                       <div className="flex flex-wrap items-center gap-3">
-                        <span className="text-caption font-semibold text-text-muted uppercase tracking-wider">Days</span>
+                        <span className="block mb-1.5 text-caption font-medium text-text-muted">Days</span>
                         {DAY_NAMES.map((name, day) => (
                           <label key={day} className="flex items-center gap-1 cursor-pointer">
                             <input
                               type="checkbox"
                               checked={source.hours.days.includes(day)}
+                              className="w-4 h-4 shrink-0 cursor-pointer accent-[var(--primary)]"
                               onChange={(e) => {
                                 const days = e.target.checked
                                   ? [...source.hours.days, day].sort()
@@ -586,7 +588,7 @@ export default function LeadCaptureKit() {
                                 patchSource.mutate({ id: source.id, patch: { hours: { ...source.hours, startHour: v } } });
                               }
                             }}
-                            className="w-16 px-2 py-1 bg-bg border border-border rounded-[var(--radius-control)] text-text-main"
+                            className="w-16 px-2 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-text-main text-body-lg leading-5 outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
                           />
                         </label>
                         <label className="flex items-center gap-1">
@@ -599,17 +601,18 @@ export default function LeadCaptureKit() {
                                 patchSource.mutate({ id: source.id, patch: { hours: { ...source.hours, endHour: v } } });
                               }
                             }}
-                            className="w-16 px-2 py-1 bg-bg border border-border rounded-[var(--radius-control)] text-text-main"
+                            className="w-16 px-2 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-text-main text-body-lg leading-5 outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
                           />
                         </label>
                       </div>
                       <div className="flex flex-wrap items-center gap-3">
-                        <span className="text-caption font-semibold text-text-muted uppercase tracking-wider">Lengths</span>
+                        <span className="block mb-1.5 text-caption font-medium text-text-muted">Lengths</span>
                         {[15, 30, 45, 60].map((dur) => (
                           <label key={dur} className="flex items-center gap-1 cursor-pointer">
                             <input
                               type="checkbox"
                               checked={source.durations.includes(dur)}
+                              className="w-4 h-4 shrink-0 cursor-pointer accent-[var(--primary)]"
                               onChange={(e) => {
                                 const durations = e.target.checked
                                   ? [...source.durations, dur].sort((a, b) => a - b)
@@ -627,7 +630,7 @@ export default function LeadCaptureKit() {
                   {!source.isDefault && (
                     <button
                       onClick={() => deleteSource.mutate(source.id)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-caption font-semibold  hover:text-[var(--ds-danger)]"
+                      className="flex items-center gap-1.5 px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold hover:text-[var(--ds-danger)]"
                     >
                       <Trash2 className="w-3.5 h-3.5" /> Delete source
                     </button>

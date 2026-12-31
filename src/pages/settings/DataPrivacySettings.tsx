@@ -111,7 +111,7 @@ export default function DataPrivacySettings({ workspaceName }: { workspaceName?:
         <button
           onClick={downloadExport}
           disabled={exporting}
-          className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-caption font-semibold text-text-main hover:border-transparent transition-colors disabled:opacity-50"
+          className="mt-3 inline-flex items-center gap-2 px-3 h-[var(--ds-control-h)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-body font-semibold text-text-main hover:border-transparent transition-colors disabled:opacity-50"
         >
           {exporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
           {exporting ? 'Preparing export…' : 'Download workspace data'}
@@ -119,7 +119,7 @@ export default function DataPrivacySettings({ workspaceName }: { workspaceName?:
       </div>
 
       {/* Delete workspace */}
-      <div className="bg-surface border border-transparent rounded-[var(--radius-panel)] p-6">
+      <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-6">
         <div className="text-body font-semibold text-[var(--ds-danger)]">Delete this workspace</div>
         {workspaceDeleted ? (
           <p className="text-caption text-text-muted mt-1">
@@ -135,12 +135,12 @@ export default function DataPrivacySettings({ workspaceName }: { workspaceName?:
               value={confirmName}
               onChange={(e) => setConfirmName(e.target.value)}
               placeholder={`Type ${workspaceName ?? 'the workspace name'} to confirm`}
-              className="mt-3 w-full px-3 py-2 bg-bg border border-border rounded-[var(--radius-control)] text-body focus:outline-none focus:border-[var(--ds-focus-ring)]"
+              className="mt-3 w-full px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-body-lg leading-5 outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
             />
             <button
               onClick={deleteWorkspace}
               disabled={deletingWorkspace || !workspaceName || confirmName !== workspaceName}
-              className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-[var(--radius-control)] text-caption font-semibold bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] transition-colors disabled:opacity-50"
+              className="mt-3 inline-flex items-center gap-2 px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] text-body font-semibold bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] transition-colors disabled:opacity-50"
             >
               {deletingWorkspace ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
               {deletingWorkspace ? 'Deleting…' : 'Delete workspace'}
@@ -150,7 +150,7 @@ export default function DataPrivacySettings({ workspaceName }: { workspaceName?:
       </div>
 
       {/* Delete account */}
-      <div className="bg-surface border border-transparent rounded-[var(--radius-panel)] p-6">
+      <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-6">
         <div className="text-body font-semibold text-[var(--ds-danger)]">Delete my account</div>
         {accountDeleted ? (
           <>
@@ -161,11 +161,11 @@ export default function DataPrivacySettings({ workspaceName }: { workspaceName?:
               . Shared business data (contacts, deals, campaigns) stays with the business.
             </p>
             {accountDeleted.clerkNote && (
-              <p className="text-caption text-amber mt-2">{accountDeleted.clerkNote}</p>
+              <p className="text-caption text-[var(--ds-warning)] mt-2">{accountDeleted.clerkNote}</p>
             )}
             <button
               onClick={signOut}
-              className="mt-3 px-3 py-1.5 rounded-[var(--radius-control)] text-caption font-semibold bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] transition-colors"
+              className="inline-flex items-center justify-center mt-3 px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] text-body font-semibold bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] transition-colors"
             >
               Sign out
             </button>
@@ -181,12 +181,12 @@ export default function DataPrivacySettings({ workspaceName }: { workspaceName?:
               value={confirmDelete}
               onChange={(e) => setConfirmDelete(e.target.value)}
               placeholder="Type DELETE to confirm"
-              className="mt-3 w-full px-3 py-2 bg-bg border border-border rounded-[var(--radius-control)] text-body focus:outline-none focus:border-[var(--ds-focus-ring)]"
+              className="mt-3 w-full px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-body-lg leading-5 outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
             />
             <button
               onClick={deleteAccount}
               disabled={deletingAccount || confirmDelete !== 'DELETE'}
-              className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-[var(--radius-control)] text-caption font-semibold bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] transition-colors disabled:opacity-50"
+              className="mt-3 inline-flex items-center gap-2 px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] text-body font-semibold bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] transition-colors disabled:opacity-50"
             >
               {deletingAccount ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
               {deletingAccount ? 'Deleting…' : 'Delete my account'}

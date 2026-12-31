@@ -65,11 +65,11 @@ export default function PlatformAdminMonitor() {
     ['Trials ending ≤7d', String(s.trialEndingSoon)], ['Open feedback', String(s.openFeedback)],
     ['AI tokens (mo)', s.aiTokensThisMonth.toLocaleString()], ['AI est. cost (mo)', `$${s.aiEstimatedCostUsd.toFixed(2)}`],
   ] : [];
-  const th = 'px-3 py-2.5 font-semibold text-left whitespace-nowrap'; const td = 'px-3 py-2.5 align-top';
-  const input = 'px-3 py-2 rounded-[var(--radius-control)] border border-border bg-bg text-body text-text-main';
+  const th = 'px-3 py-2.5 font-semibold text-left whitespace-nowrap first:pl-4 last:pr-4'; const td = 'px-3 py-2.5 align-top first:pl-4 last:pr-4';
+  const input = 'px-3 h-[var(--ds-control-h)] rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg leading-5 text-text-main outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed';
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div>
         <h2 className="text-title font-semibold text-text-main mb-0.5">Platform Admin</h2>
         <p className="text-body text-text-muted">Every workspace at a glance — aggregate usage only, no customer message content. Last active is derived from product activity (no login tracker).</p>
@@ -80,8 +80,8 @@ export default function PlatformAdminMonitor() {
         <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3">
           {cards.map(([label, value]) => (
             <div key={label} className="bg-surface border border-border rounded-[var(--radius-panel)] px-4 py-3">
-              <div className="text-caption font-semibold uppercase tracking-wider text-text-muted">{label}</div>
-              <div className="text-page font-semibold text-text-main">{value}</div>
+              <div className="text-caption font-semibold uppercase tracking-[0.06em] text-text-muted mb-1">{label}</div>
+              <div className="text-page font-semibold text-text-main tabular-nums">{value}</div>
             </div>))}
         </div>
         <div className="flex flex-wrap gap-2 items-center">
@@ -98,7 +98,7 @@ export default function PlatformAdminMonitor() {
         </div>
         <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-x-auto">
           <table className="w-full text-body min-w-[1080px]">
-            <thead className="text-text-muted text-caption uppercase tracking-wider border-b border-border"><tr>
+            <thead className="text-text-muted text-caption uppercase tracking-[0.06em] border-b border-border"><tr>
               <th className={th}>Workspace</th><th className={th}>Plan / trial</th><th className={th}>Setup</th>
               <th className={th}>Usage</th><th className={th}>AI (mo)</th><th className={th}>Flags</th><th className={th}>Actions</th>
             </tr></thead>
@@ -127,13 +127,13 @@ export default function PlatformAdminMonitor() {
                   <td className={td}>{w.grant ? (
                     <div className="space-y-1.5 min-w-[170px]">
                       <input value={reason[w.grant.id] ?? ''} onChange={e => setReason(p => ({ ...p, [w.grant!.id]: e.target.value }))}
-                        placeholder="Extension reason" className={`${input} w-full !py-1.5 text-caption`} />
+                        placeholder="Extension reason" className={`${input} w-full`} />
                       <div className="flex gap-1">
                         {[7, 14, 30].map(d => <button key={d} disabled={act.isPending}
                           onClick={() => act.mutate({ grantId: w.grant!.id, kind: 'extend', days: d })}
-                          className="px-2 py-1 rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-caption text-text-main  disabled:opacity-50">+{d}d</button>)}
+                          className="inline-flex items-center justify-center px-2.5 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-medium tabular-nums disabled:opacity-50">+{d}d</button>)}
                         <button disabled={act.isPending} onClick={() => { if (window.confirm(`Revoke beta access for ${w.name}?`)) act.mutate({ grantId: w.grant!.id, kind: 'revoke' }); }}
-                          className="px-2 py-1 rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-caption text-[var(--ds-danger)]  disabled:opacity-50">Revoke</button>
+                          className="inline-flex items-center justify-center px-2.5 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-medium text-[var(--ds-danger)] disabled:opacity-50">Revoke</button>
                       </div>
                     </div>) : <span className="text-text-muted">—</span>}</td>
                 </tr>))}

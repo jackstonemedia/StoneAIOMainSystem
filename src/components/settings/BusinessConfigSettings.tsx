@@ -38,9 +38,9 @@ const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NZD', 'JPY', 'INR', 'MXN
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const inputCls =
-  'w-full px-3 py-2 bg-bg border border-border rounded-[var(--radius-control)] text-body text-text-main focus:outline-none focus:border-transparent';
+  'w-full px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-body-lg leading-5 text-text-main outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed';
 const labelCls =
-  'text-caption font-semibold text-text-muted uppercase tracking-wider block mb-1.5';
+  'block mb-1.5 text-caption font-medium text-text-muted';
 
 interface FormState {
   businessName: string;
@@ -137,7 +137,7 @@ export default function BusinessConfigSettings() {
 
   return (
     <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
-      <div className="px-6 py-5 border-b border-border bg-surface-hover/20">
+      <div className="px-6 py-4 border-b border-border bg-surface-hover/20">
         <h3 className="text-body font-semibold text-text-main">Business</h3>
         <p className="text-caption text-text-muted mt-0.5">
           One set of business details for the whole platform — Today, calendar,
@@ -196,7 +196,7 @@ export default function BusinessConfigSettings() {
                   onClick={() =>
                     set('days', open ? form.days.filter((d) => d !== day) : [...form.days, day].sort())
                   }
-                  className={`px-3 py-1.5 rounded-[var(--radius-control)] text-caption font-semibold border transition-colors ${
+                  className={`inline-flex items-center justify-center w-[46px] px-0 h-[var(--ds-control-h)] rounded-[var(--radius-control)] text-body font-semibold border transition-colors ${
                     open
                       ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent'
                       : 'bg-bg  border-border hover:border-transparent'
@@ -210,7 +210,7 @@ export default function BusinessConfigSettings() {
             <select
               value={form.startHour}
               onChange={(e) => set('startHour', Number(e.target.value))}
-              className="px-2 py-1.5 bg-bg border border-border rounded-[var(--radius-control)] text-body text-text-main"
+              className="px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-body-lg leading-5 text-text-main outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
             >
               {Array.from({ length: 24 }, (_, h) => (
                 <option key={h} value={h}>{h === 0 ? '12 AM' : h < 12 ? `${h} AM` : h === 12 ? '12 PM' : `${h - 12} PM`}</option>
@@ -220,7 +220,7 @@ export default function BusinessConfigSettings() {
             <select
               value={form.endHour}
               onChange={(e) => set('endHour', Number(e.target.value))}
-              className="px-2 py-1.5 bg-bg border border-border rounded-[var(--radius-control)] text-body text-text-main"
+              className="px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-body-lg leading-5 text-text-main outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
             >
               {Array.from({ length: 24 }, (_, i) => i + 1).map((h) => (
                 <option key={h} value={h}>{h === 24 ? '12 AM' : h < 12 ? `${h} AM` : h === 12 ? '12 PM' : `${h - 12} PM`}</option>
@@ -263,7 +263,7 @@ export default function BusinessConfigSettings() {
           <button
             onClick={() => save.mutate()}
             disabled={save.isPending}
-            className="flex items-center gap-2 px-5 py-2.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity  shadow-primary/20"
+            className="flex items-center gap-2 px-4 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity"
           >
             {save.isPending ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             Save Business Settings

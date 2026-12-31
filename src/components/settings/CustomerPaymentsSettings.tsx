@@ -85,9 +85,9 @@ export default function CustomerPaymentsSettings() {
 
   return (
     <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
-      <div className="flex items-center gap-4 px-5 py-4">
-        <div className="w-9 h-9 rounded-[var(--radius-control)] flex items-center justify-center shrink-0 bg-[var(--primary-light)]">
-          <CreditCard className="w-4.5 h-4.5 text-[var(--accent-blue)]" />
+      <div className="flex items-center gap-4 px-6 py-4">
+        <div className="w-9 h-9 rounded-[var(--radius-control)] flex items-center justify-center shrink-0 bg-[var(--ds-selected)]">
+          <CreditCard className="w-4 h-4 text-text-main" />
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
@@ -123,13 +123,13 @@ export default function CustomerPaymentsSettings() {
         </div>
       </div>
       {routing && routing.state !== 'not_configured' && (
-        <div className="px-5 pb-5 pt-4 border-t border-border flex flex-wrap gap-2">
+        <div className="px-6 pb-6 pt-4 border-t border-border flex flex-wrap gap-2">
           {routing.state !== 'ready' && (
             <button
               type="button"
               disabled={busy}
               onClick={() => openLink.mutate('/api/billing/connect/onboarding-link')}
-              className="flex items-center gap-2 px-5 py-2.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-[var(--radius-panel)] text-body font-semibold  transition-all disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-2 px-4 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold transition-all disabled:opacity-50 cursor-pointer"
             >
               {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
               {routing.state === 'not_connected' ? 'Connect Stripe payouts' : 'Finish Stripe setup'}
@@ -141,7 +141,7 @@ export default function CustomerPaymentsSettings() {
                 type="button"
                 disabled={busy}
                 onClick={() => openLink.mutate('/api/billing/connect/dashboard-link')}
-                className="flex items-center gap-2 px-4 py-2.5 bg-surface  border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-text-main rounded-[var(--radius-panel)] text-body font-semibold transition-all disabled:opacity-50 cursor-pointer"
+                className="flex items-center gap-2 px-4 h-[var(--ds-control-h)] bg-surface border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-text-main rounded-[var(--radius-control)] text-body font-semibold transition-all disabled:opacity-50 cursor-pointer"
               >
                 <ExternalLink className="w-4 h-4" /> Open Stripe dashboard
               </button>
@@ -155,7 +155,7 @@ export default function CustomerPaymentsSettings() {
                   });
                   if (fresh) qc.setQueryData(['billing', 'connect', 'status'], fresh);
                 }}
-                className="flex items-center gap-2 px-4 py-2.5 bg-surface  border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-text-main rounded-[var(--radius-panel)] text-body font-semibold transition-all disabled:opacity-50 cursor-pointer"
+                className="flex items-center gap-2 px-4 h-[var(--ds-control-h)] bg-surface border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-text-main rounded-[var(--radius-control)] text-body font-semibold transition-all disabled:opacity-50 cursor-pointer"
               >
                 <RefreshCw className={`w-4 h-4 ${status.isFetching ? 'animate-spin' : ''}`} /> Refresh status
               </button>

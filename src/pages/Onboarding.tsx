@@ -275,13 +275,13 @@ export default function Onboarding() {
         {step === 1 && (
           <div>
             {header('Your business', 'Thirty seconds of basics so Today, your calendar, and follow-ups speak your language.')}
-            <label className="block text-caption font-semibold text-[var(--text-muted)] mb-2">Business name</label>
+            <label className="block text-caption font-medium text-[var(--text-muted)] mb-1.5">Business name</label>
             <TextField type="text" autoFocus autoComplete="organization" aria-label="Business name" value={answers.businessName ?? ''}
               onChange={(e) => set({ businessName: e.target.value })}
               placeholder="e.g. Stone Plumbing"
               className="h-11 px-3.5 text-body-lg font-medium mb-6" />
-            <label className="block text-caption font-semibold text-[var(--text-muted)] mb-2">What kind of business?</label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-6">
+            <label className="block text-caption font-medium text-[var(--text-muted)] mb-1.5">What kind of business?</label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-6">
               {BUSINESS_TYPES.map((bt) => (
                 <Button key={bt.id} variant="secondary" aria-pressed={answers.businessType === bt.id} onClick={() => set({ businessType: bt.id })} className={choiceBtn(answers.businessType === bt.id)}>
                   <span>
@@ -291,11 +291,11 @@ export default function Onboarding() {
                 </Button>
               ))}
             </div>
-            <label className="block text-caption font-semibold text-[var(--text-muted)] mb-2">First thing you want fixed</label>
+            <label className="block text-caption font-medium text-[var(--text-muted)] mb-1.5">First thing you want fixed</label>
             <div className="flex flex-wrap gap-2 mb-6">
               {GOALS.map((g) => (
                 <Button key={g.id} variant="secondary" aria-pressed={answers.goal === g.id} onClick={() => set({ goal: g.id })}
-                  className={`h-10 px-4 rounded-full text-body ${
+                  className={`h-9 px-3.5 rounded-full text-body-lg ${
                     answers.goal === g.id
                       ? 'bg-[var(--surface-hover)] text-[var(--text-main)] hover:bg-[var(--surface-hover)] font-semibold outline-2 outline-[var(--text-muted)]'
                       : 'bg-[var(--surface)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-main)]'
@@ -304,7 +304,7 @@ export default function Onboarding() {
                 </Button>
               ))}
             </div>
-            <label className="block text-caption font-semibold text-[var(--text-muted)] mb-2">Time zone</label>
+            <label className="block text-caption font-medium text-[var(--text-muted)] mb-1.5">Time zone</label>
             <SelectField aria-label="Time zone" value={answers.timezone ?? ''} onChange={(e) => set({ timezone: e.target.value })}
               className="h-11 px-3.5 text-body-lg">
               {[...new Set([answers.timezone, ...TIMEZONES].filter(Boolean))].map((tz) => (
