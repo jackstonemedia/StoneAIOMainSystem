@@ -281,6 +281,7 @@ export function TreeSection({
   options,
   onDragStartSection,
   onDropSection,
+  indent = false,
   children,
 }: {
   label: string;
@@ -289,6 +290,8 @@ export function TreeSection({
   options?: McMenuItem[];
   onDragStartSection: () => void;
   onDropSection: () => void;
+  /** Subgroup header (e.g. Team under Direct messages): label indented one step. */
+  indent?: boolean;
   children: React.ReactNode;
 }) {
   const [dragOver, setDragOver] = useState(false);
@@ -308,7 +311,7 @@ export function TreeSection({
       }}
       className={dragOver ? 'rounded-[10px] outline outline-1 outline-[var(--mc-border)]' : ''}
     >
-      <div className="relative flex items-center px-2 pb-0.5 pt-3.5">
+      <div className={`relative flex items-center pb-0.5 pt-3.5 ${indent ? 'pl-6 pr-2' : 'px-2'}`}>
         <McBtn
           aria-expanded={!collapsed}
           onClick={onToggle}

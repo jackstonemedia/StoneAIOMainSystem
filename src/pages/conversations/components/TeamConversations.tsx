@@ -673,19 +673,12 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
   const sectionBody = (id: SectionId) => {
     switch (id) {
       case 'favorites':
-        return favoriteRows.length ? <>{favoriteRows}</> : (
-          <TreeEmpty>Star a conversation to pin it here.</TreeEmpty>
-        );
+        // Reference: an empty section is just its header — no helper text.
+        return favoriteRows.length ? <>{favoriteRows}</> : null;
       case 'direct':
         return members.length ? (
           <>{filterBySearch(members, searchInput, (m) => m.displayName).map(dmRow)}</>
-        ) : (
-          <div className="mx-2 my-1 rounded-[10px] border border-[var(--mc-sidebar-border)] px-4 py-3.5">
-            <p className="text-[13px] leading-[19px] text-[var(--mc-secondary)]">
-              Message a teammate to start a conversation.
-            </p>
-          </div>
-        );
+        ) : null;
       case 'team':
         if (teamsQ.isLoading) return <TreeEmpty>Loading teams…</TreeEmpty>;
         if (teamsQ.isError)
@@ -700,9 +693,10 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
         return teams.length ? (
           <>{filterBySearch(teams, searchInput, (t) => t.name).map(teamRow)}</>
         ) : (
-          <div className="mx-2 my-1 rounded-[10px] border border-[var(--mc-border)] px-4 py-3.5">
+          // Reference: the teammate card sits under the Team subgroup.
+          <div className="mx-2 my-1 rounded-[10px] border border-[var(--mc-sidebar-border)] px-4 py-3.5">
             <p className="text-[13px] leading-[19px] text-[var(--mc-secondary)]">
-              No teams yet. Teams route customer conversations to the right people.
+              Message a teammate to start a conversation.
             </p>
           </div>
         );
@@ -719,33 +713,21 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
           );
         return channels.length ? (
           <>{filterBySearch(channels, searchInput, (c) => c.name).map(channelRow)}</>
-        ) : (
-          <div className="mx-2 my-1 rounded-[10px] border border-[var(--mc-border)] px-4 py-3.5">
-            <p className="text-[13px] leading-[19px] text-[var(--mc-secondary)]">
-              No channels yet. Create one to chat with website visitors.
-            </p>
-          </div>
-        );
+        ) : null;
       case 'external':
         return (
           <>
             {listQ.isLoading && threads.length === 0 && <TreeEmpty>Loading conversations…</TreeEmpty>}
             {listQ.isError && threads.length === 0 && (
               <TreeEmpty>
-                Conversations could not load — this is a load failure, not an empty inbox.{' '}
+                Conversations could not load.{' '}
                 <McBtn onClick={() => listQ.refetch()} className="font-semibold text-[var(--mc-secondary)] underline">
                   Retry
                 </McBtn>
               </TreeEmpty>
             )}
-            {!listQ.isLoading && !listQ.isError && threads.length === 0 && (
-              <TreeEmpty>
-                {search.trim()
-                  ? `No matches for “${search.trim()}”.`
-                  : view === 'unread'
-                    ? 'You are caught up.'
-                    : 'No customer conversations here yet. Email and live chat land in External.'}
-              </TreeEmpty>
+            {!listQ.isLoading && !listQ.isError && threads.length === 0 && search.trim() && (
+              <TreeEmpty>{`No matches for “${search.trim()}”.`}</TreeEmpty>
             )}
             {threads.map(externalRow)}
             <div ref={sentinelRef} aria-hidden className="h-1" />
@@ -1260,6 +1242,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
           {tree.order.map((id) => (
             <TreeSection
               key={id}
+              indent={id === 'team'}
               label={id === 'channels' ? `${workspaceName} channels` : SECTION_LABELS[id]}
               collapsed={!!tree.collapsed[id]}
               onToggle={() =>
