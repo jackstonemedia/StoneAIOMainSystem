@@ -1,90 +1,109 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { usHolidays } from '../CalendarSchedulePage';
 
 const src = readFileSync(
   join(process.cwd(), 'src/pages/business/calendar/CalendarSchedulePage.tsx'),
   'utf8',
 );
 
-describe('Macro-standard Calendar (Jack 2026-12-30)', () => {
-  it('page-local dark neutrals with fallbacks, no global CSS import', () => {
-    for (const hex of ['#0E0E0E', '#121212', '#171717', '#1F1F1F', '#262626', '#FFFFFF', '#C7C7C7', '#818181']) {
+describe('Calendar 1:1 with Jack screenshots (2026-12-30)', () => {
+  it('page-local dark neutrals, solid blue events, green holidays, no Macro assets', () => {
+    for (const hex of ['#0F0F0F', '#141414', '#1A1A1A', '#1F1F1F', '#262626', '#0E96FF', '#0E8A4D']) {
       expect(src).toContain(hex);
     }
-    expect(src).toContain('var(--cal-bg,#0E0E0E)');
     expect(src).not.toMatch(/from '.*\.css'/);
     expect(src.toLowerCase()).not.toContain('macro.so');
+    expect(src).not.toContain('Watch tutorial');
   });
 
-  it('220px sidebar: mini-month, tasks, booking links, upcoming, collapsible settings', () => {
-    expect(src).toContain('w-[220px]');
-    for (const label of ['Tasks assigned', 'Booking links', 'Upcoming', 'Settings',
-      'Visibility', 'Week starts on', 'Working hours', 'Notifications', 'Shortcuts']) {
+  it('sidebar: Calendar chevron + hide, dark +New split, mini month, tasks, booking, upcoming, calendars, settings', () => {
+    expect(src).toContain('w-[248px]');
+    expect(src).toContain('Hide calendar sidebar');
+    expect(src).toContain('More new options');
+    for (const label of ['Assigned to me', 'Booking links', 'Manage all booking links',
+      'Upcoming events', 'Calendars', 'Stone calendar', 'Holidays in United States', 'Settings']) {
       expect(src).toContain(label);
     }
-    // today white chip in mini-month
-    expect(src).toContain("bg-white font-semibold text-black");
   });
 
-  it('header pills, title picker, view menu D/W/M, +New menu', () => {
+  it('header: prev/next, Today, Month Year chevron, Day/Week/Month/Agenda segmented, +New split', () => {
     expect(src).toContain('Previous period');
     expect(src).toContain('>Today</button>');
     expect(src).toContain('Pick a date');
-    for (const v of ["label: 'Day', key: 'D'", "label: 'Week', key: 'W'", "label: 'Month', key: 'M'", "label: 'Agenda'"]) {
+    expect(src).toContain('role="tablist"');
+    for (const v of ["label: 'Day'", "label: 'Week'", "label: 'Month'", "label: 'Agenda'"]) {
       expect(src).toContain(v);
     }
-    for (const item of ['Event', 'Call', 'Booking link', 'Task']) {
-      expect(src).toContain(`> ${item}`);
+    expect(src).toContain("newSplit('head')");
+    expect(src).toContain("newSplit('side')");
+  });
+
+  it('internal events save; external invites blocked until connected (honest, no fake invite)', () => {
+    expect(src).toContain('/api/business/calendar/sync-status');
+    expect(src).toContain('calendarSyncConnected');
+    expect(src).toContain('External invites are blocked');
+    expect(src).toContain("'Save internally'");
+    expect(src).toContain('no invite is sent');
+    // Save is never disabled just because no external calendar is connected.
+    expect(src).toContain('disabled={saveMutation.isPending}');
+    expect(src).not.toContain('disabled={saveMutation.isPending || !calendarConnected}');
+    expect(src).not.toContain('saving is blocked');
+  });
+
+  it('create-event editor matches screenshot rows', () => {
+    for (const label of ['Event title', 'Add description, @mention anything', 'Add guests',
+      'Add meeting link', 'Add location', 'Stone calendar', 'does not repeat',
+      'busy, default visibility', "'Create event'"]) {
+      expect(src).toContain(label);
     }
-  });
-
-  it('week grid ~78px hours, month 7-col muted out-days', () => {
-    expect(src).toContain('const HOUR_H = 78');
-    expect(src).toContain('grid-cols-7');
-    expect(src).toContain('cell.inMonth');
-  });
-
-  it('measured behavior: slot click = 15-min draft, live chip, anchored editor, discard confirm', () => {
-    expect(src).toContain('duration: 15');
     expect(src).toContain('__draft__');
     expect(src).toContain('Discard');
     expect(src).toContain('Keep editing');
-    expect(src).toContain('popStyle');
-    // editor fields
-    for (const label of ['Event title', 'Add guests', 'Add location or meeting link', 'Add a description']) {
+  });
+
+  it('booking link details + manage + edit use real capture-source fields', () => {
+    for (const label of ['Booking link details', 'No custom questions', 'Booking rules',
+      'Edit booking link', 'Manage booking links']) {
       expect(src).toContain(label);
     }
-    expect(src).toContain('>Cancel</button>');
-    expect(src).toContain("'Save'");
+    expect(src).toContain("'/api/capture/sources'");
+    expect(src).toContain("kind: 'booking'");
+    expect(src).toContain('method: \'PATCH\'');
+    expect(src).toContain('/book/${');
+    // No invented booking rules.
+    expect(src).not.toContain('No buffers');
+    expect(src).not.toContain('Minimum notice');
   });
 
-  it('D/W/M shortcuts and motion timings (menu 120, popover 160, hover 100, ease-out)', () => {
-    expect(src).toContain("k === 'd'");
-    expect(src).toContain("k === 'w'");
-    expect(src).toContain("k === 'm'");
-    expect(src).toContain('cal-menu-in 120ms ease-out');
-    expect(src).toContain('cal-pop-in 160ms ease-out');
-    expect(src).toContain('100ms ease-out');
-    expect(src).not.toMatch(/animation:[^;]*bounce|cubic-bezier\([^)]*1\.[0-9]/);
+  it('task opened in right pane with real task fields', () => {
+    for (const label of ['Open in Tasks', 'In Progress', 'Mark complete', 'Discussion']) {
+      expect(src).toContain(label);
+    }
+    expect(src).toContain("'/api/crm/tasks'");
+    expect(src).toContain('setOpenTask(t)');
   });
 
-  it('saving blocked honestly when no calendar connected', () => {
-    expect(src).toContain('/api/business/calendar/sync-status');
-    expect(src).toContain('calendarSyncConnected');
-    expect(src).toContain('No calendar connected');
-    expect(src).toContain('saving is blocked');
-    expect(src).toContain('disabled={saveMutation.isPending || !calendarConnected}');
+  it('agenda collapses empty ranges with No events', () => {
+    expect(src).toContain('No events');
+    expect(src).toContain('agendaBlocks');
   });
 
-  it('live APIs preserved: appointments, booking capture sources, tasks', () => {
+  it('live APIs preserved: appointments CRUD + dedupe merge', () => {
     expect(src).toContain("apiClient.get('/business/appointments')");
     expect(src).toContain('saveAppointment');
     expect(src).toContain('deleteAppointment');
     expect(src).toContain('mergeCalendarAppointments');
-    expect(src).toContain("'/api/capture/sources'");
-    expect(src).toContain("kind: 'booking'");
-    expect(src).toContain('/book/${');
-    expect(src).toContain("'/api/crm/tasks'");
+  });
+
+  it('computed US holidays match the screenshots (2026/2027)', () => {
+    const y2026 = Object.fromEntries(usHolidays(2026).map((h) => [h.title, h.dateStr]));
+    const y2027 = Object.fromEntries(usHolidays(2027).map((h) => [h.title, h.dateStr]));
+    expect(y2026["New Year's Eve"]).toBe('2026-12-31');
+    expect(y2027["New Year's Day"]).toBe('2027-01-01');
+    expect(y2027['Martin Luther King Jr. Day']).toBe('2027-01-18');
+    expect(y2027["Valentine's Day"]).toBe('2027-02-14');
+    expect(y2027["Presidents' Day"]).toBe('2027-02-15');
   });
 });

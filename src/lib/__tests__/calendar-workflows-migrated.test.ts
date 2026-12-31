@@ -41,8 +41,9 @@ describe('Calendar + Workflows on the Contacts standard', () => {
       'utf8',
     );
     expect(src).not.toContain('<PageFrame');
-    expect(src).toContain('w-[220px]');
-    expect(src).toContain('const HOUR_H = 78');
+    // Jack's own Calendar screenshots (2026-12-30): 248px calendar sidebar.
+    expect(src).toContain('w-[248px]');
+    expect(src).toContain('const HOUR_H = 72');
     expect(src).not.toMatch(/bg-(emerald|blue|purple|amber|pink|zinc)-500/);
   });
 
