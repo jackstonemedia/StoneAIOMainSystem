@@ -8,7 +8,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 
-import { ArrowLeft, Play, Rocket, Save, History } from 'lucide-react';
+import { ArrowLeft, Play, Rocket, Save, History } from '../../components/shared/icons';
 import {
   useWorkflow, useUpdateWorkflow,
   useWorkflowRuns,
@@ -492,7 +492,7 @@ export default function WorkflowBuilder() {
           color, one height token, subtle divider, solid borderless
           same-color buttons, no AI button, no engine badge. Canvas
           drag/connect/run-history behavior below is unchanged. */}
-      <div className="h-[var(--ds-topbar-h)] shrink-0 flex items-center justify-between gap-2 px-3 sm:px-4 bg-[var(--sidebar-bg)] border-b border-[var(--border)] relative z-20">
+      <div className="h-[var(--ds-topbar-h)] shrink-0 flex items-center justify-between gap-2 px-3 sm:px-4 bg-[var(--ds-app)] border-b border-[var(--border)] relative z-20">
         <div className="flex items-center gap-2 min-w-0">
           <Button
             iconOnly

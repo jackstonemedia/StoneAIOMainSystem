@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import {
   ChevronLeft, Plus, Tag as TagIcon, Edit2, Trash2, GitMerge,
   Check, X, AlertCircle
-} from 'lucide-react';
+} from '../../../components/shared/icons';
 import { motion, AnimatePresence } from 'motion/react';
 import { opportunitiesApi } from '../../../lib/api/opportunities';
 import { useToast } from '../../../components/ui/Toast';
@@ -172,7 +172,7 @@ export default function TagsSettingsPage() {
             <button
               onClick={() => createTagMut.mutate()}
               disabled={!newTagName.trim() || createTagMut.isPending}
-              className="px-5 py-2 bg-primary hover:bg-primary-hover text-white text-[13px] font-semibold rounded-xl disabled:opacity-50 flex items-center gap-1.5 shadow-sm transition-all"
+              className="px-5 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] text-[13px] font-semibold rounded-lg disabled:opacity-50 flex items-center gap-1.5 shadow-sm transition-all"
             >
               <Plus className="w-4 h-4" /> Add Tag
             </button>
@@ -188,7 +188,7 @@ export default function TagsSettingsPage() {
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-border bg-surface-hover/30 text-[11px] font-bold text-slate-200 uppercase tracking-wider">
+                <tr className="border-b border-border bg-surface-hover/30 text-[11px] font-bold text-[var(--ds-text)] uppercase tracking-wider">
                   <th className="py-3 px-4 w-12 text-center">Swatch</th>
                   <th className="py-3 px-4">Tag Name</th>
                   <th className="py-3 px-4">Usage Count</th>
@@ -215,10 +215,10 @@ export default function TagsSettingsPage() {
                       </span>
                     </td>
                     <td className="py-3 px-4">
-                      <span className="text-xs text-slate-200">{t.usageCount || 0} deals / contacts</span>
+                      <span className="text-xs text-[var(--ds-text)]">{t.usageCount || 0} deals / contacts</span>
                     </td>
                     <td className="py-3 px-4">
-                      <span className="text-xs text-slate-200">
+                      <span className="text-xs text-[var(--ds-text)]">
                         {t.isShared ? 'Shared' : 'Opportunities Only'}
                       </span>
                     </td>
@@ -232,7 +232,7 @@ export default function TagsSettingsPage() {
                         </button>
                         <button
                           onClick={() => deleteTagMut.mutate(t.id)}
-                          className="p-1.5 rounded-lg text-text-muted hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                          className="p-1.5 rounded-lg text-text-muted hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -302,7 +302,7 @@ export default function TagsSettingsPage() {
                   type="button"
                   onClick={() => updateTagMut.mutate()}
                   disabled={!editName.trim() || updateTagMut.isPending}
-                  className="px-5 py-2 bg-primary text-white text-xs font-semibold rounded-xl disabled:opacity-50"
+                  className="px-5 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs font-semibold rounded-lg disabled:opacity-50"
                 >
                   Save Changes
                 </button>
@@ -378,7 +378,7 @@ export default function TagsSettingsPage() {
                   type="button"
                   onClick={() => mergeTagsMut.mutate()}
                   disabled={!sourceTagId || !targetTagId || mergeTagsMut.isPending}
-                  className="px-5 py-2 bg-primary text-white text-xs font-semibold rounded-xl disabled:opacity-50"
+                  className="px-5 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs font-semibold rounded-lg disabled:opacity-50"
                 >
                   Merge Tags
                 </button>

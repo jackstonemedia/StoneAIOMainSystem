@@ -6,7 +6,7 @@ import {
   Plus, X, Check, Edit2, Calendar, DollarSign, Tag as TagIcon, Clock,
   FileText, CheckSquare, Building2,
   Lock, RefreshCw, Send, CheckCircle2, ChevronDown
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import { motion, AnimatePresence } from 'motion/react';
 import { opportunitiesApi } from '../../lib/api/opportunities';
 import { apiFetch } from '../../lib/apiClient';
@@ -239,7 +239,7 @@ export default function OpportunityDetailPage() {
       <div className="p-12 text-center space-y-3">
         <h2 className="text-[18px] font-bold text-text-main">Opportunity Not Found</h2>
         <p className="text-xs text-text-muted">The requested opportunity does not exist or was deleted.</p>
-        <Link to="/crm/opportunities" className="inline-block px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-semibold rounded-xl mt-2">
+        <Link to="/crm/opportunities" className="inline-block px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-semibold rounded-lg mt-2">
           Back to Opportunities
         </Link>
       </div>
@@ -964,7 +964,7 @@ export default function OpportunityDetailPage() {
                     updateMut.mutate({ contactId: selectedContactToLink });
                     setLinkContactOpen(false);
                   }}
-                  className="px-4 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-bold rounded-xl shadow-sm disabled:opacity-50 transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-bold rounded-lg shadow-sm disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   {updateMut.isPending ? 'Linking...' : 'Link Contact'}
                 </button>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, ChevronDown, ChevronRight, Clock, CheckCircle2, XCircle, Loader2, Play } from 'lucide-react';
+import { X, ChevronDown, ChevronRight, Clock, CheckCircle2, XCircle, Loader2, Play } from '../shared/icons';
 import { useWorkflowRuns, useNativeWorkflowRunDetail } from '../../hooks/useWorkflows';
 import type { NativeWorkflowRun } from '../../types/automation';
 
@@ -12,10 +12,10 @@ interface RunLogPanelProps {
 }
 
 const STATUS_CONFIG = {
-  SUCCEEDED: { color: 'text-green-400', bg: 'bg-green-500/10', border: 'border-green-500/20', Icon: CheckCircle2 },
-  FAILED:    { color: 'text-red-400',   bg: 'bg-red-500/10',   border: 'border-red-500/20',   Icon: XCircle },
-  RUNNING:   { color: 'text-yellow-400',bg: 'bg-yellow-500/10',border: 'border-yellow-500/20',Icon: Loader2 },
-  PAUSED:    { color: 'text-blue-400',  bg: 'bg-blue-500/10',  border: 'border-blue-500/20',  Icon: Clock },
+  SUCCEEDED: { color: 'text-[var(--ds-success)]', bg: 'bg-[var(--ds-success-bg)]', border: 'border-[var(--ds-success-bg)]', Icon: CheckCircle2 },
+  FAILED:    { color: 'text-[var(--ds-danger)]',   bg: 'bg-[var(--ds-danger-bg)]',   border: 'border-[var(--ds-danger-bg)]',   Icon: XCircle },
+  RUNNING:   { color: 'text-[var(--ds-warning)]',bg: 'bg-[var(--ds-warning-bg)]',border: 'border-[var(--ds-warning-bg)]',Icon: Loader2 },
+  PAUSED:    { color: 'text-[var(--ds-accent)]',  bg: 'bg-[var(--ds-accent-soft)]',  border: 'border-[var(--ds-accent-soft)]',  Icon: Clock },
   STOPPED:   { color: 'text-text-muted',bg: 'bg-surface',      border: 'border-border',       Icon: Clock },
 };
 
@@ -108,9 +108,9 @@ export function RunLogPanel({ workflowId, onClose, onRunSelect, selectedRunId, c
 
           {/* Error message at run level */}
           {runDetail.errorMessage && (
-            <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg">
-              <p className="text-xs font-semibold text-red-400 mb-1">Run Error</p>
-              <p className="text-[10px] font-mono text-red-300">{runDetail.errorMessage}</p>
+            <div className="p-3 bg-[var(--ds-danger-bg)] border border-[var(--ds-danger-bg)] rounded-lg">
+              <p className="text-xs font-semibold text-[var(--ds-danger)] mb-1">Run Error</p>
+              <p className="text-[10px] font-mono text-[var(--ds-danger)]">{runDetail.errorMessage}</p>
             </div>
           )}
 
@@ -129,9 +129,9 @@ export function RunLogPanel({ workflowId, onClose, onRunSelect, selectedRunId, c
                     <span className="text-xs font-medium text-text-main">{nodeLabel(nodeId)}</span>
                   </div>
                   {isFailed ? (
-                    <XCircle className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                    <XCircle className="w-3.5 h-3.5 text-[var(--ds-danger)] shrink-0" />
                   ) : (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-green-400 shrink-0" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ds-success)] shrink-0" />
                   )}
                 </button>
                 {isExpanded && (

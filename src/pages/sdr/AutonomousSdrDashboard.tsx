@@ -13,7 +13,7 @@ import {
   ExternalLink, Check, X, Send, Terminal,
   Building2, Globe, Flame, Loader2, CheckSquare,
   Square, Eye, ChevronDown,
-} from 'lucide-react';
+} from '../../components/shared/icons';
 
 interface SdrAgent {
   id: string;
@@ -302,7 +302,7 @@ export default function AutonomousSdrDashboard() {
                 <button
                   onClick={() => toggleModeMutation.mutate('COPILOT')}
                   className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
-                    activeAgent.mode === 'COPILOT' ? 'bg-primary text-white shadow-sm' : 'text-text-muted hover:text-text-main'
+                    activeAgent.mode === 'COPILOT' ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] shadow-sm' : 'text-text-muted hover:text-text-main'
                   }`}
                 >
                   Copilot
@@ -310,7 +310,7 @@ export default function AutonomousSdrDashboard() {
                 <button
                   onClick={() => toggleModeMutation.mutate('AUTOPILOT')}
                   className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
-                    activeAgent.mode === 'AUTOPILOT' ? 'bg-primary text-white shadow-sm' : 'text-text-muted hover:text-text-main'
+                    activeAgent.mode === 'AUTOPILOT' ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] shadow-sm' : 'text-text-muted hover:text-text-main'
                   }`}
                 >
                   Autopilot
@@ -376,9 +376,9 @@ export default function AutonomousSdrDashboard() {
             <div className="bg-surface/40 border border-border/50 rounded-2xl p-5 backdrop-blur-md shadow-card space-y-1">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted">Meetings Booked</span>
-                <Calendar className="w-4 h-4 text-amber-400" />
+                <Calendar className="w-4 h-4 text-[var(--ds-warning)]" />
               </div>
-              <div className="text-2xl font-black text-amber-400">{stats.meetingsBooked}</div>
+              <div className="text-2xl font-black text-[var(--ds-warning)]">{stats.meetingsBooked}</div>
               <p className="text-[11px] text-text-muted">Calendar opportunities secured</p>
             </div>
           </div>
@@ -402,7 +402,7 @@ export default function AutonomousSdrDashboard() {
                     onClick={() => setStatusFilter(tab.id as any)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
                       statusFilter === tab.id
-                        ? 'bg-primary text-white shadow-sm'
+                        ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] shadow-sm'
                         : 'text-text-muted hover:text-text-main'
                     }`}
                   >
@@ -507,7 +507,7 @@ export default function AutonomousSdrDashboard() {
                           {/* Detected Hook */}
                           <td className="p-3.5 max-w-xs">
                             <div className="truncate font-medium text-text-main text-xs flex items-center gap-1">
-                              <Flame className="w-3 h-3 shrink-0 text-amber-400" />
+                              <Flame className="w-3 h-3 shrink-0 text-[var(--ds-warning)]" />
                               <span className="truncate">{dossier.hookAngle}</span>
                             </div>
                           </td>
@@ -521,7 +521,7 @@ export default function AutonomousSdrDashboard() {
                           <td className="p-3.5 whitespace-nowrap">
                             <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
                               dossier.status === 'MEETING_BOOKED'
-                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                                ? 'bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] border border-[var(--ds-warning-bg)]'
                                 : dossier.status === 'ENGAGED'
                                 ? 'bg-accent-green/20 text-accent-green border border-accent-green/30'
                                 : dossier.status === 'APPROVED' || dossier.status === 'SENDING'
@@ -580,7 +580,7 @@ export default function AutonomousSdrDashboard() {
               <div className="text-text-main">[Autonomous SDR Engine] Listening on ICP target: {activeAgent.targetIcp?.niche || 'All B2B'}...</div>
               <div className="text-text-muted">[Research Bot] Website scraper initialized with dynamic header rotation.</div>
               {dossiers.slice(0, 3).map((d, i) => (
-                <div key={i} className="text-emerald-400">
+                <div key={i} className="text-[var(--ds-success)]">
                   [Dossier Verified] {d.businessName} &rarr; Hook angle: "{d.hookAngle.slice(0, 45)}..." &rarr; 3-step sequence generated.
                 </div>
               ))}
@@ -634,7 +634,7 @@ export default function AutonomousSdrDashboard() {
                 </p>
                 <div className="p-3 bg-primary/10 border border-primary/20 rounded-xl space-y-1">
                   <span className="text-[10px] font-black uppercase text-text-main tracking-wider flex items-center gap-1">
-                    <Flame className="w-3 h-3 text-amber-400" /> Selected Personalization Hook
+                    <Flame className="w-3 h-3 text-[var(--ds-warning)]" /> Selected Personalization Hook
                   </span>
                   <p className="text-xs text-text-main font-medium">
                     {selectedDossier.hookAngle}
@@ -655,7 +655,7 @@ export default function AutonomousSdrDashboard() {
                         onClick={() => setActiveStepTab(stepNum)}
                         className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
                           activeStepTab === stepNum
-                            ? 'bg-primary text-white shadow-sm'
+                            ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] shadow-sm'
                             : 'text-text-muted hover:text-text-main'
                         }`}
                       >

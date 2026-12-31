@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { X, Save, Copy, Trash2, TestTube2, Braces, Zap, History, AlertTriangle } from 'lucide-react';
+import { X, Save, Copy, Trash2, TestTube2, Braces, Zap, History, AlertTriangle } from '../../shared/icons';
 import { useChannelConnections } from '../../../hooks/useConversations';
 import { channelConnectionsApi } from '../../../lib/api/conversations';
 
@@ -106,7 +106,7 @@ function VarInput({
         onClick={() => setShowDropdown(!showDropdown)}
         className={`absolute right-2 top-2 p-1.5 rounded transition-colors ${
           showDropdown 
-            ? 'bg-primary text-white' 
+            ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)]' 
             : 'text-text-muted hover:bg-surface hover:text-text-main'
         }`}
         title="Insert Variable"
@@ -375,15 +375,15 @@ export function NativeConfigPanel({
       {/* Scrollable Content */}
       <div className="flex-1 overflow-y-auto">
         {localNode.type === 'communication.send_email' && !hasGmail && (
-          <div className="m-4 p-3 bg-yellow-500/10 border border-yellow-500/20 rounded-xl flex items-start gap-3">
-            <AlertTriangle className="w-4 h-4 text-yellow-500 shrink-0 mt-0.5" />
+          <div className="m-4 p-3 bg-[var(--ds-warning-bg)] border border-[var(--ds-warning-bg)] rounded-xl flex items-start gap-3">
+            <AlertTriangle className="w-4 h-4 text-[var(--ds-warning)] shrink-0 mt-0.5" />
             <div className="flex-1 min-w-0 space-y-2">
-              <p className="text-xs text-yellow-200">
+              <p className="text-xs text-[var(--ds-warning)]">
                 You haven't connected an email provider yet. Emails will fail to send.
               </p>
               <button
                 onClick={() => channelConnectionsApi.connectGmail()}
-                className="text-[11px] font-medium text-yellow-500 hover:text-yellow-400 bg-yellow-500/10 hover:bg-yellow-500/20 px-2 py-1 rounded transition-colors"
+                className="text-[11px] font-medium text-[var(--ds-warning)] hover:text-[var(--ds-warning)] bg-[var(--ds-warning-bg)] hover:bg-[var(--ds-warning-bg)] px-2 py-1 rounded transition-colors"
               >
                 Connect Gmail Provider
               </button>
@@ -474,8 +474,8 @@ export function NativeConfigPanel({
                 Last Run Data
               </h4>
             </div>
-            <div className="p-4 bg-[#0F1115] overflow-x-auto max-h-[300px]">
-              <pre className="text-[11px] text-green-400 font-mono">
+            <div className="p-4 bg-[var(--ds-rail)] overflow-x-auto max-h-[300px]">
+              <pre className="text-[11px] text-[var(--ds-success)] font-mono">
                 {JSON.stringify(lastRunData, null, 2)}
               </pre>
             </div>
@@ -486,15 +486,15 @@ export function NativeConfigPanel({
         {(testOutput || testError || isTesting) && (
           <div className="mx-4 mb-3">
             {testError && (
-              <div className="p-2.5 bg-red-500/10 border border-red-500/20 rounded-lg text-xs text-red-400">
+              <div className="p-2.5 bg-[var(--ds-danger-bg)] border border-[var(--ds-danger-bg)] rounded-lg text-xs text-[var(--ds-danger)]">
                 <p className="font-semibold mb-1">Test failed</p>
                 <p className="font-mono">{testError}</p>
               </div>
             )}
             {testOutput && (
-              <div className="p-2.5 bg-green-500/10 border border-green-500/20 rounded-lg">
+              <div className="p-2.5 bg-[var(--ds-success-bg)] border border-[var(--ds-success-bg)] rounded-lg">
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-semibold text-green-400">Test passed</span>
+                  <span className="text-xs font-semibold text-[var(--ds-success)]">Test passed</span>
                   {testDuration !== null && (
                     <span className="text-[10px] text-text-muted">{testDuration}ms</span>
                   )}
@@ -531,7 +531,7 @@ export function NativeConfigPanel({
             </button>
             <button
               onClick={onDelete}
-              className="p-1.5 text-text-muted hover:text-red-500 hover:bg-red-500/10 rounded-md transition-colors"
+              className="p-1.5 text-text-muted hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] rounded-md transition-colors"
               title="Delete"
             >
               <Trash2 className="w-3.5 h-3.5" />

@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'motion/react';
-import { X } from 'lucide-react';
+import { X } from '../shared/icons';
 import { ReactNode } from 'react';
 
 export interface SlideOverPanelProps {

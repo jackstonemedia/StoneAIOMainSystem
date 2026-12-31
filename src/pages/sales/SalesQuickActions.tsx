@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { Plus } from '../../components/shared/icons';
 
 /**
  * Create-from-anywhere entry points for record pages (contact / company /

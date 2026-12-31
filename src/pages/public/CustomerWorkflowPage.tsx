@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Check, X, Loader2, Receipt, ClipboardList } from 'lucide-react';
+import { Check, X, Loader2, Receipt, ClipboardList } from '../../components/shared/icons';
 import { Button, TextAreaField, TextField } from '../../components/shared';
 import { publicBtnClass } from './publicUi';
 

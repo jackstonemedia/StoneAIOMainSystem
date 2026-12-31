@@ -4,7 +4,7 @@ import {
   Mail, Shield, Plus, AlertCircle, CheckCircle2,
   RefreshCw, PauseCircle, PlayCircle, Unlink, Settings2,
   Info, Sparkles, Check, Globe
-} from 'lucide-react';
+} from '../shared/icons';
 import { channelConnectionsApi } from '../../lib/api/conversations';
 import { apiClient } from '../../lib/apiClient';
 import { useToast } from '../ui/Toast';

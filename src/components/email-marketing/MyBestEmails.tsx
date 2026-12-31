@@ -161,7 +161,7 @@ export default function MyBestEmails({
                 <Button type="button" onClick={() => setExpanded(expanded === s.id ? null : s.id)} className="text-sm font-medium text-text-main text-left">
                   {s.title} <span className="text-text-muted font-normal">({s.source} · {s.content.length.toLocaleString()} chars)</span>
                 </Button>
-                <span className={`text-xs px-2 py-0.5 rounded-full ${s.approved ? 'bg-green-500/15 text-green-400' : 'bg-yellow-500/15 text-yellow-400'}`}>
+                <span className={`text-xs px-2 py-0.5 rounded-full ${s.approved ? 'bg-[var(--ds-success-bg)] text-[var(--ds-success)]' : 'bg-[var(--ds-warning-bg)] text-[var(--ds-warning)]'}`}>
                   {s.approved ? copy.approved : copy.pending}
                 </span>
               </div>

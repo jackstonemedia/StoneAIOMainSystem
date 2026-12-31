@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { TrendingUp, Plus, DollarSign, CircleDollarSign, ArrowRight } from 'lucide-react';
+import { TrendingUp, Plus, DollarSign, CircleDollarSign, ArrowRight } from '../shared/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { opportunitiesApi } from '../../lib/api/opportunities';
@@ -37,7 +37,7 @@ export default function ContactDealsTab({ contactId, compact, autoOpenCreate }: 
         <div className={`grid gap-3 ${compact ? 'grid-cols-1' : 'grid-cols-3'}`}>
           {[
             { label: 'Total Pipeline', value: `$${totalValue.toLocaleString()}`, icon: DollarSign, color: 'text-[var(--text-main)]' },
-            { label: 'Open Opportunities', value: openDeals.length, icon: TrendingUp, color: 'text-blue-400' },
+            { label: 'Open Opportunities', value: openDeals.length, icon: TrendingUp, color: 'text-[var(--ds-accent)]' },
             { label: 'Won Opportunities', value: wonDeals.length, icon: TrendingUp, color: 'text-[var(--ds-success)]' },
           ].map(stat => (
             <div key={stat.label} className="bg-bg border border-border rounded-[8px] p-3 flex items-center gap-2.5">

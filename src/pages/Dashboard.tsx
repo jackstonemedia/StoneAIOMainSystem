@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, RefreshCw } from 'lucide-react';
+import { ChevronRight, RefreshCw } from '../components/shared/icons';
 import { useDashboardMetrics } from '../hooks/useDashboardMetrics';
 import { apiFetch } from '../lib/apiClient';
 import { assistantApi } from '../lib/api/assistant';

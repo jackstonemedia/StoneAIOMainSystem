@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Check, Loader2 } from 'lucide-react';
+import { ArrowRight, Check, Loader2 } from '../components/shared/icons';
 import { apiFetch } from '../lib/apiClient';
 import { channelConnectionsApi } from '../lib/api/conversations';
 import { Button, SelectField, TextField } from '../components/shared';
@@ -209,7 +209,7 @@ export default function Onboarding() {
   if (loadError) {
     return (
       <div className="min-h-screen bg-[var(--bg)] flex flex-col items-center justify-center p-4 text-center">
-        <p className="text-title font-semibold text-[var(--text-main)]">Setup could not be loaded</p>
+        <p className="font-display text-title font-semibold text-[var(--text-main)]">Setup could not be loaded</p>
         <p className="text-body text-[var(--text-muted)] mt-1">{loadError}</p>
         <Button variant="primary" onClick={() => window.location.reload()} className="mt-4 h-11 px-5 text-body-lg">
           Retry
@@ -232,7 +232,7 @@ export default function Onboarding() {
       <p className="text-caption font-semibold text-[var(--text-muted)] mb-2">
         Step {step} of {TOTAL_STEPS} · {STEP_LABELS[step - 1]}
       </p>
-      <h1 className="text-page font-semibold tracking-tight mb-2">{title}</h1>
+      <h1 className="font-display text-page font-semibold tracking-tight mb-2">{title}</h1>
       <p className="text-body-lg text-[var(--text-muted)] leading-relaxed">{sub}</p>
     </div>
   );

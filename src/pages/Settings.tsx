@@ -9,7 +9,7 @@ import {
   ChevronRight, CheckCircle2, X, Loader2,
   QrCode, Monitor, Trash2, Unlink, CreditCard, Database,
   MessageSquare, KeyRound, Activity
-} from 'lucide-react';
+} from '../components/shared/icons';
 import Billing from './Billing';
 import DataPrivacySettings from './settings/DataPrivacySettings';
 import { useTheme } from '../context/ThemeContext';
@@ -760,7 +760,7 @@ export default function SettingsPage() {
       <PageFrame title="Settings" count={visibleTabs.find((t) => t.id === activeTab)?.label}>
       <div className="flex-1 flex flex-col md:flex-row overflow-hidden bg-bg min-h-0">
         {/* Left sidebar */}
-        <div className="md:w-[220px] shrink-0 md:border-r border-b md:border-b-0 border-[var(--ds-page-sidebar-border)] bg-[var(--sidebar-bg)] flex flex-col md:overflow-y-auto">
+        <div className="md:w-[220px] shrink-0 md:border-r border-b md:border-b-0 border-[var(--ds-page-sidebar-border)] bg-[var(--ds-page-sidebar)] flex flex-col md:overflow-y-auto">
           <nav className="p-3 flex md:flex-col gap-0.5 overflow-x-auto md:overflow-visible">
             {visibleTabs.map(tab => {
               const Icon = tab.icon;

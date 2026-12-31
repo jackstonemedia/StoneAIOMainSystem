@@ -5,7 +5,7 @@ import {
   ChevronLeft, Plus, Settings, Trash2, Edit2, GripVertical, Check,
   AlertCircle, Trophy, XCircle, ArrowRight, Sparkles, Layers,
   CheckCircle2, Copy, ShieldAlert, Sliders, ChevronDown
-} from 'lucide-react';
+} from '../../../components/shared/icons';
 import { motion, AnimatePresence } from 'motion/react';
 import { opportunitiesApi } from '../../../lib/api/opportunities';
 import { useToast } from '../../../components/ui/Toast';
@@ -196,7 +196,7 @@ export default function PipelineSettingsPage() {
       <HeaderPortal>
         <button
           onClick={() => setShowNewPipelineModal(true)}
-          className="px-4 py-2 bg-primary hover:bg-primary-hover text-white text-[13px] font-semibold rounded-xl flex items-center gap-2 shadow-sm transition-all"
+          className="px-4 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] text-[13px] font-semibold rounded-lg flex items-center gap-2 shadow-sm transition-all"
         >
           <Plus className="w-4 h-4" /> New Pipeline
         </button>
@@ -282,7 +282,7 @@ export default function PipelineSettingsPage() {
                   {pipelines.length > 1 && (
                     <button
                       onClick={() => setShowDeletePipelineModal(true)}
-                      className="p-1.5 text-text-muted hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                      className="p-1.5 text-text-muted hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] rounded-lg transition-colors"
                       title="Delete Pipeline"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -352,10 +352,10 @@ export default function PipelineSettingsPage() {
                 </div>
                 <button
                   onClick={() => createStageMut.mutate()}
-                  className="px-3.5 py-1.5 bg-primary hover:bg-primary-hover text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors shadow-xs"
+                  className="px-3.5 py-1.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-xs"
                 >
-                  <Plus className="w-3.5 h-3.5 text-white" />
-                  <span className="text-white">Add Stage</span>
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Stage</span>
                 </button>
               </div>
 
@@ -423,22 +423,22 @@ export default function PipelineSettingsPage() {
 
                         <div className="flex items-center gap-3">
                           {/* Won / Lost Flags */}
-                          <label className="flex items-center gap-1.5 text-xs text-emerald-400 cursor-pointer">
+                          <label className="flex items-center gap-1.5 text-xs text-[var(--ds-success)] cursor-pointer">
                             <input
                               type="checkbox"
                               checked={Boolean(stage.isWon)}
                               onChange={e => updateStageMut.mutate({ id: stage.id, data: { isWon: e.target.checked, isLost: false } })}
-                              className="w-3.5 h-3.5 rounded text-emerald-500"
+                              className="w-3.5 h-3.5 rounded text-[var(--ds-success)]"
                             />
                             Won Stage
                           </label>
 
-                          <label className="flex items-center gap-1.5 text-xs text-red-400 cursor-pointer">
+                          <label className="flex items-center gap-1.5 text-xs text-[var(--ds-danger)] cursor-pointer">
                             <input
                               type="checkbox"
                               checked={Boolean(stage.isLost)}
                               onChange={e => updateStageMut.mutate({ id: stage.id, data: { isLost: e.target.checked, isWon: false } })}
-                              className="w-3.5 h-3.5 rounded text-red-500"
+                              className="w-3.5 h-3.5 rounded text-[var(--ds-danger)]"
                             />
                             Lost Stage
                           </label>
@@ -450,7 +450,7 @@ export default function PipelineSettingsPage() {
                                 const nextS = stages.find(s => s.id !== stage.id);
                                 deleteStageMut.mutate({ id: stage.id, reassign: nextS?.id });
                               }}
-                              className="p-1 text-text-muted hover:text-red-400 transition-colors"
+                              className="p-1 text-text-muted hover:text-[var(--ds-danger)] transition-colors"
                               title="Delete stage"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -485,7 +485,7 @@ export default function PipelineSettingsPage() {
                               }}
                               className={`px-2 py-0.5 rounded-md text-[11px] font-medium border transition-all ${
                                 isRequired
-                                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-xs'
+                                  ? 'bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] border-[var(--ds-warning-bg)] shadow-xs'
                                   : 'bg-surface text-text-muted border-border hover:border-primary/40'
                               }`}
                             >
@@ -529,7 +529,7 @@ export default function PipelineSettingsPage() {
                   type="button"
                   onClick={() => createReasonMut.mutate()}
                   disabled={!newReasonText.trim()}
-                  className="px-4 py-2 bg-primary text-white text-[13px] font-semibold rounded-xl disabled:opacity-50 flex items-center gap-1.5"
+                  className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-[13px] font-semibold rounded-lg disabled:opacity-50 flex items-center gap-1.5"
                 >
                   <Plus className="w-4 h-4" /> Add
                 </button>
@@ -544,9 +544,9 @@ export default function PipelineSettingsPage() {
                   >
                     <div className="flex items-center gap-2">
                       <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border uppercase ${
-                        r.type === 'won' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
-                        r.type === 'lost' ? 'bg-red-500/10 text-red-400 border-red-500/30' :
-                        'bg-blue-500/10 text-blue-400 border-blue-500/30'
+                        r.type === 'won' ? 'bg-[var(--ds-success-bg)] text-[var(--ds-success)] border-[var(--ds-success-bg)]' :
+                        r.type === 'lost' ? 'bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] border-[var(--ds-danger-bg)]' :
+                        'bg-[var(--ds-accent-soft)] text-[var(--ds-accent)] border-[var(--ds-accent-soft)]'
                       }`}>
                         {r.type}
                       </span>
@@ -554,7 +554,7 @@ export default function PipelineSettingsPage() {
                     </div>
                     <button
                       onClick={() => deleteReasonMut.mutate(r.id)}
-                      className="p-1 text-text-muted hover:text-red-400 transition-colors"
+                      className="p-1 text-text-muted hover:text-[var(--ds-danger)] transition-colors"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -609,7 +609,7 @@ export default function PipelineSettingsPage() {
                         onClick={() => setNewPipelineMode(opt.id as any)}
                         className={`py-2 rounded-xl text-xs font-semibold border transition-all ${
                           newPipelineMode === opt.id
-                            ? 'bg-primary text-white border-primary shadow-xs'
+                            ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-primary shadow-xs'
                             : 'bg-surface-hover/40 text-text-muted border-border'
                         }`}
                       >
@@ -679,7 +679,7 @@ export default function PipelineSettingsPage() {
                   type="button"
                   onClick={() => createPipelineMut.mutate()}
                   disabled={!newPipelineName.trim() || createPipelineMut.isPending}
-                  className="px-5 py-2 bg-primary text-white text-xs font-semibold rounded-xl disabled:opacity-50"
+                  className="px-5 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs font-semibold rounded-lg disabled:opacity-50"
                 >
                   Create Pipeline
                 </button>
@@ -697,10 +697,10 @@ export default function PipelineSettingsPage() {
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
-              className="w-full max-w-md bg-surface border border-red-500/30 rounded-2xl shadow-2xl p-6 space-y-4"
+              className="w-full max-w-md bg-surface border border-[var(--ds-danger-bg)] rounded-2xl shadow-2xl p-6 space-y-4"
             >
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-red-500/10 text-red-400 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-full bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] flex items-center justify-center shrink-0">
                   <ShieldAlert className="w-5 h-5" />
                 </div>
                 <div>
@@ -710,7 +710,7 @@ export default function PipelineSettingsPage() {
               </div>
 
               {activePipeline.opportunityCount && activePipeline.opportunityCount > 0 ? (
-                <div className="space-y-2 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-xs text-red-300">
+                <div className="space-y-2 p-3 bg-[var(--ds-danger-bg)] border border-[var(--ds-danger-bg)] rounded-xl text-xs text-[var(--ds-danger)]">
                   <p>
                     This pipeline currently holds <strong>{activePipeline.opportunityCount} active opportunities</strong>.
                     You must choose a destination stage in another pipeline to reassign them:
@@ -740,7 +740,7 @@ export default function PipelineSettingsPage() {
                   type="button"
                   onClick={() => deletePipelineMut.mutate()}
                   disabled={Boolean(activePipeline.opportunityCount && activePipeline.opportunityCount > 0 && !reassignmentStageId)}
-                  className="px-5 py-2 bg-red-600 hover:bg-red-500 text-white text-xs font-semibold rounded-xl disabled:opacity-50"
+                  className="px-5 py-2 bg-[var(--ds-danger)] hover:bg-[var(--ds-danger)] text-white text-xs font-semibold rounded-xl disabled:opacity-50"
                 >
                   Delete Pipeline
                 </button>

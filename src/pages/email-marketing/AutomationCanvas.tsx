@@ -37,24 +37,24 @@ import {
   Mail, Clock, GitBranch, Tag, Target, Globe,
   LogOut, Plus, Save, ArrowLeft, Zap, List,
   UserMinus, UserPlus, Edit3, Loader2, Check, ClipboardList, UserCheck, Bell
-} from 'lucide-react';
+} from '../../components/shared/icons';
 
 // ── Custom Node styles ────────────────────────────────────────────────────────
 
 const NODE_STYLES: Record<string, { bg: string; border: string; icon: any; label: string }> = {
-  TRIGGER:          { bg: 'bg-purple-950/80',  border: 'border-purple-500/60',  icon: Zap,         label: 'Trigger' },
+  TRIGGER:          { bg: 'bg-[var(--ds-accent-soft)]',  border: 'border-[var(--ds-accent-soft)]',  icon: Zap,         label: 'Trigger' },
   SEND_EMAIL:       { bg: 'bg-[var(--surface-hover)]',    border: 'border-transparent',    icon: Mail,        label: 'Send Email' },
   WAIT:             { bg: 'bg-[var(--ds-warning-bg)]',   border: 'border-transparent',   icon: Clock,       label: 'Wait Delay' },
-  CONDITION_BRANCH: { bg: 'bg-orange-950/80',  border: 'border-orange-500/60',  icon: GitBranch,   label: 'If / Else' },
+  CONDITION_BRANCH: { bg: 'bg-[var(--ds-warning-bg)]',  border: 'border-[var(--ds-warning-bg)]',  icon: GitBranch,   label: 'If / Else' },
   ADD_TAG:          { bg: 'bg-[var(--ds-success-bg)]', border: 'border-transparent', icon: Tag,         label: 'Add Tag' },
-  REMOVE_TAG:       { bg: 'bg-rose-950/80',    border: 'border-rose-500/60',    icon: Tag,         label: 'Remove Tag' },
-  UPDATE_FIELD:     { bg: 'bg-indigo-950/80',  border: 'border-indigo-500/60',  icon: Edit3,       label: 'Update Field' },
-  ADD_TO_LIST:      { bg: 'bg-teal-950/80',    border: 'border-teal-500/60',    icon: UserPlus,    label: 'Add to List' },
-  REMOVE_FROM_LIST: { bg: 'bg-pink-950/80',    border: 'border-pink-500/60',    icon: UserMinus,   label: 'Remove from List' },
-  CREATE_TASK:      { bg: 'bg-sky-950/80',     border: 'border-sky-500/60',     icon: ClipboardList, label: 'Create Task' },
-  ASSIGN_OWNER:     { bg: 'bg-violet-950/80',  border: 'border-violet-500/60',  icon: UserCheck,   label: 'Assign Owner' },
+  REMOVE_TAG:       { bg: 'bg-[var(--ds-danger-bg)]',    border: 'border-[var(--ds-danger-bg)]',    icon: Tag,         label: 'Remove Tag' },
+  UPDATE_FIELD:     { bg: 'bg-[var(--ds-accent-soft)]',  border: 'border-[var(--ds-accent-soft)]',  icon: Edit3,       label: 'Update Field' },
+  ADD_TO_LIST:      { bg: 'bg-[var(--ds-accent-soft)]',    border: 'border-[var(--ds-accent-soft)]',    icon: UserPlus,    label: 'Add to List' },
+  REMOVE_FROM_LIST: { bg: 'bg-[var(--ds-danger-bg)]',    border: 'border-[var(--ds-danger-bg)]',    icon: UserMinus,   label: 'Remove from List' },
+  CREATE_TASK:      { bg: 'bg-[var(--ds-accent-soft)]',     border: 'border-[var(--ds-accent-soft)]',     icon: ClipboardList, label: 'Create Task' },
+  ASSIGN_OWNER:     { bg: 'bg-[var(--ds-accent-soft)]',  border: 'border-[var(--ds-accent-soft)]',  icon: UserCheck,   label: 'Assign Owner' },
   INTERNAL_NOTIFICATION: { bg: 'bg-[var(--ds-warning-bg)]', border: 'border-transparent', icon: Bell,    label: 'Notify Team' },
-  WEBHOOK_CALL:     { bg: 'bg-cyan-950/80',    border: 'border-cyan-500/60',    icon: Globe,       label: 'Webhook' },
+  WEBHOOK_CALL:     { bg: 'bg-[var(--ds-accent-soft)]',    border: 'border-[var(--ds-accent-soft)]',    icon: Globe,       label: 'Webhook' },
   GOAL_CHECK:       { bg: 'bg-[var(--ds-success-bg)]', border: 'border-transparent', icon: Target,      label: 'Goal Check' },
   EXIT_AUTOMATION:  { bg: 'bg-surface/90',     border: 'border-border/80',      icon: LogOut,      label: 'Exit' },
 };
@@ -94,10 +94,10 @@ function AutomationNode({ data, selected }: { data: any; selected?: boolean }) {
         <>
           <div className="flex justify-between px-4 pb-2.5 pt-1 border-t border-white/10">
             <span className="text-caption font-semibold text-[var(--ds-success)]">Yes (True)</span>
-            <span className="text-caption font-semibold text-rose-400">No (False)</span>
+            <span className="text-caption font-semibold text-[var(--ds-danger)]">No (False)</span>
           </div>
-          <Handle id="TRUE_PATH"  type="source" position={Position.Bottom} style={{ left: '30%' }}  className="!bg-emerald-400 !border-white !w-3 !h-3" />
-          <Handle id="FALSE_PATH" type="source" position={Position.Bottom} style={{ left: '70%' }}  className="!bg-rose-400 !border-white !w-3 !h-3" />
+          <Handle id="TRUE_PATH"  type="source" position={Position.Bottom} style={{ left: '30%' }}  className="!bg-[var(--ds-success)] !border-white !w-3 !h-3" />
+          <Handle id="FALSE_PATH" type="source" position={Position.Bottom} style={{ left: '70%' }}  className="!bg-[var(--ds-danger)] !border-white !w-3 !h-3" />
         </>
       ) : data.stepType !== 'EXIT_AUTOMATION' ? (
         <Handle type="source" position={Position.Bottom} className="!bg-[var(--ds-button-bg)] !border-white !w-3 !h-3" />
@@ -313,7 +313,7 @@ export default function AutomationCanvas() {
   return (
     <div className="flex flex-col h-full w-full bg-bg text-text-main">
       {/* Top Bar / Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 min-h-[var(--ds-topbar-h)] py-1.5 bg-[var(--sidebar-bg)] border-b border-[var(--border)] shrink-0 z-20">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 min-h-[var(--ds-topbar-h)] py-1.5 bg-[var(--ds-app)] border-b border-[var(--border)] shrink-0 z-20">
         <div className="flex items-center gap-4">
           <Button
             onClick={() => navigate('/email-marketing/automations')}

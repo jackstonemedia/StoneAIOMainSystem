@@ -6,7 +6,7 @@ import {
   UserPlus, UserCheck, Briefcase, StickyNote, CheckSquare,
   Bot, Code, Repeat, Timer, Webhook, CheckCircle2, XCircle,
   Loader2,
-} from 'lucide-react';
+} from '../../shared/icons';
 
 // Map node type strings to Lucide icons
 const ICON_MAP: Record<string, React.ComponentType<any>> = {

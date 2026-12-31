@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { Search, Bell, Command, Bot } from 'lucide-react';
+import { Search, Bell, Command, Bot } from '../../components/shared/icons';
 import { FEATURES } from '../../config/features';
 import { useUnreadNotificationsCount } from '../../hooks/useUnreadNotificationsCount';
 
@@ -12,30 +12,13 @@ export default function BusinessLayout() {
   return (
     <div className="flex flex-col h-full w-full text-sm font-sans relative z-0 bg-bg">
       {/* Top Nav Bar */}
-      <div 
-        className="w-full flex items-center justify-between pr-8 pl-0 pt-3 pb-0 shrink-0 border-b z-10 sticky top-0 shadow-sm"
-        style={{ 
-          background: 'var(--sidebar-bg)',
-          borderColor: 'var(--sidebar-border)',
-          color: 'var(--sidebar-text-main)',
-          '--text-main': '#ffffff',
-          '--text-muted': '#94a3b8',
-          '--border': 'rgba(255,255,255,0.15)',
-          '--surface': 'rgba(255,255,255,0.1)',
-          '--surface-hover': 'rgba(255,255,255,0.16)',
-          '--bg': 'var(--sidebar-bg)',
-          '--btn-bg': 'var(--primary)',
-          '--btn-hover': 'var(--primary-hover)',
-          '--btn-text': '#ffffff',
-          '--btn-border': 'transparent'
-        } as React.CSSProperties}
-      >
+      <div className="h-[var(--ds-topbar-h)] w-full flex items-center justify-between pr-4 pl-0 shrink-0 border-b border-[var(--ds-border)] bg-[var(--ds-app)] z-10 sticky top-0">
         {/* Left: AI Assistant Button + Bell + Tabs */}
-        <div className="flex items-center gap-5 pl-4 pb-3">
+        <div className="flex items-center gap-3 pl-4">
           {FEATURES.assistant && (
             <Link
               to="/assistant"
-              className="flex items-center text-[var(--sidebar-text-muted)] hover:text-[var(--sidebar-text-main)] transition-colors"
+              className="flex items-center text-[var(--ds-text-muted)] hover:text-[var(--ds-text)] transition-colors"
               title="AI Assistant"
             >
               <Bot className="w-[18px] h-[18px]" strokeWidth={2} />
@@ -46,30 +29,30 @@ export default function BusinessLayout() {
 
           <button
             onClick={() => document.dispatchEvent(new CustomEvent('open-notifications'))}
-            className="flex items-center text-[var(--sidebar-text-muted)] hover:text-[var(--text-main)] transition-colors relative"
+            className="flex items-center text-[var(--ds-text-muted)] hover:text-[var(--ds-text)] transition-colors relative"
           >
             <Bell className="w-[18px] h-[18px]" strokeWidth={2} />
             {unreadCount > 0 && (
               <span
-                className="absolute -top-1 -right-1.5 w-4 h-4 rounded-full text-[9px] font-black flex items-center justify-center border-2 border-[var(--sidebar-bg)]"
-                style={{ background: 'var(--primary)', color: '#ffffff' }}
+                className="absolute -top-1 -right-1.5 w-4 h-4 rounded-full text-[9px] font-black flex items-center justify-center border-2 border-[var(--ds-app)]"
+                style={{ background: 'var(--ds-accent)', color: '#ffffff' }}
               >{unreadCount}</span>
             )}
           </button>
         </div>
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-3 pb-3">
+        <div className="flex items-center gap-3">
           <button
             onClick={() => document.dispatchEvent(new CustomEvent('open-command-palette'))}
             className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-colors hover:opacity-80"
-            style={{ background: 'rgba(0,0,0,0.1)', borderColor: 'var(--border)', color: 'var(--sidebar-text-muted)' }}
+            style={{ background: 'var(--ds-panel)', borderColor: 'var(--ds-border)', color: 'var(--ds-text-muted)' }}
           >
             <Search className="w-4 h-4" />
             <span className="text-[13px]">Search</span>
             <div
               className="flex items-center gap-1 ml-3 px-1.5 py-0.5 rounded text-[10px] uppercase font-bold"
-              style={{ background: 'var(--surface-hover)', color: 'var(--sidebar-text-main)' }}
+              style={{ background: 'var(--ds-raised)', color: 'var(--ds-text-secondary)' }}
             >
               <Command className="w-3 h-3" />
               <span>K</span>

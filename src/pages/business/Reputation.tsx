@@ -21,7 +21,7 @@ import {
   Star, Send, MessageSquare, ThumbsUp, Globe, Mail, Phone,
   RefreshCw, Plus, Search, Filter, ChevronDown,
   TrendingUp, AlertCircle, ExternalLink, User, X
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import { apiClient } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
 import { SlideOverPanel } from '../../components/ui/SlideOverPanel';
@@ -58,7 +58,7 @@ function StarRow({ rating, size = 4 }: { rating: number; size?: number }) {
       {[1, 2, 3, 4, 5].map(s => (
         <Star
           key={s}
-          className={`w-${size} h-${size} ${s <= Math.round(rating) ? 'text-amber-400 fill-amber-400' : 'text-border'}`}
+          className={`w-${size} h-${size} ${s <= Math.round(rating) ? 'text-[var(--ds-warning)] fill-[var(--ds-warning)]' : 'text-border'}`}
         />
       ))}
     </div>
@@ -67,8 +67,8 @@ function StarRow({ rating, size = 4 }: { rating: number; size?: number }) {
 
 function PlatformBadge({ platform }: { platform: string }) {
   const cfg: Record<string, { label: string; color: string; bg: string; border: string }> = {
-    google:   { label: 'Google',   color: 'text-blue-400',   bg: 'bg-blue-400/10',   border: 'border-blue-400/20' },
-    facebook: { label: 'Facebook', color: 'text-indigo-400', bg: 'bg-indigo-400/10', border: 'border-indigo-400/20' },
+    google:   { label: 'Google',   color: 'text-[var(--ds-accent)]',   bg: 'bg-[var(--ds-accent-soft)]',   border: 'border-[var(--ds-accent-soft)]' },
+    facebook: { label: 'Facebook', color: 'text-[var(--ds-accent)]', bg: 'bg-[var(--ds-accent-soft)]', border: 'border-[var(--ds-accent-soft)]' },
     manual:   { label: 'Manual',   color: 'text-text-muted', bg: 'bg-surface-hover',  border: 'border-border/50' },
   };
   const c = cfg[platform] || cfg.manual;
@@ -222,28 +222,28 @@ export default function ReputationPage() {
             label: 'Avg Rating',
             value: avgRating > 0 ? avgRating.toFixed(1) : '—',
             sub: `${stats?.totalReviews || 0} reviews`,
-            color: 'text-amber-400',
+            color: 'text-[var(--ds-warning)]',
             icon: Star,
           },
           {
             label: 'Google',
             value: stats?.googleAvg ? stats.googleAvg.toFixed(1) : '—',
             sub: 'Google rating',
-            color: 'text-blue-400',
+            color: 'text-[var(--ds-accent)]',
             icon: Globe,
           },
           {
             label: 'Facebook',
             value: stats?.facebookAvg ? stats.facebookAvg.toFixed(1) : '—',
             sub: 'Facebook rating',
-            color: 'text-indigo-400',
+            color: 'text-[var(--ds-accent)]',
             icon: ThumbsUp,
           },
           {
             label: 'Awaiting Reply',
             value: pendingReplies,
             sub: pendingReplies > 0 ? 'needs attention' : 'all caught up',
-            color: pendingReplies > 0 ? 'text-amber-400' : 'text-emerald-400',
+            color: pendingReplies > 0 ? 'text-[var(--ds-warning)]' : 'text-[var(--ds-success)]',
             icon: MessageSquare,
           },
         ].map((k, i) => (
@@ -272,7 +272,7 @@ export default function ReputationPage() {
             onClick={() => setActiveTab(tab.id as any)}
             className={`px-3.5 py-1.5 rounded-lg text-[13px] font-semibold transition-all ${
               activeTab === tab.id
-                ? 'bg-primary text-white shadow-sm'
+                ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] shadow-sm'
                 : 'text-text-muted hover:text-text-main hover:bg-surface-hover'
             }`}
           >
@@ -292,7 +292,7 @@ export default function ReputationPage() {
               {/* Distribution */}
               <div className="col-span-1 bg-surface/60 border border-border/50 rounded-2xl p-4 space-y-3">
                 <div className="flex items-center gap-2 mb-2">
-                  <div className={`text-[36px] font-black leading-none ${avgRating >= 4 ? 'text-amber-400' : avgRating >= 3 ? 'text-amber-400/70' : 'text-red-400'}`}>
+                  <div className={`text-[36px] font-black leading-none ${avgRating >= 4 ? 'text-[var(--ds-warning)]' : avgRating >= 3 ? 'text-[var(--ds-warning)]' : 'text-[var(--ds-danger)]'}`}>
                     {avgRating > 0 ? avgRating.toFixed(1) : '—'}
                   </div>
                   <div>
@@ -310,12 +310,12 @@ export default function ReputationPage() {
                       className={`w-full flex items-center gap-2 group transition-all ${filterRating === d.stars ? 'opacity-100' : 'opacity-80 hover:opacity-100'}`}
                     >
                       <div className="flex items-center gap-1 shrink-0 w-16 text-[11px] font-bold text-text-muted">
-                        <Star className="w-3 h-3 text-amber-400 fill-amber-400" /> {d.stars}
+                        <Star className="w-3 h-3 text-[var(--ds-warning)] fill-[var(--ds-warning)]" /> {d.stars}
                       </div>
                       <div className="flex-1 h-1.5 bg-border/50 rounded-full overflow-hidden">
                         <motion.div
                           initial={{ width: 0 }} animate={{ width: `${pct}%` }}
-                          className={`h-full rounded-full ${filterRating === d.stars ? 'bg-amber-400' : 'bg-amber-400/50'}`}
+                          className={`h-full rounded-full ${filterRating === d.stars ? 'bg-[var(--ds-warning)]' : 'bg-[var(--ds-warning-bg)]'}`}
                         />
                       </div>
                       <span className="text-[10px] text-text-muted shrink-0 w-8 text-right">{d.count}</span>
@@ -363,12 +363,12 @@ export default function ReputationPage() {
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-[11px] text-text-muted">Filters:</span>
                     {filterRating && (
-                      <span className="flex items-center gap-1 px-2 py-0.5 bg-amber-400/10 border border-amber-400/20 rounded-full text-[11px] font-bold text-amber-400">
+                      <span className="flex items-center gap-1 px-2 py-0.5 bg-[var(--ds-warning-bg)] border border-[var(--ds-warning-bg)] rounded-full text-[11px] font-bold text-[var(--ds-warning)]">
                         {filterRating} stars <button onClick={() => setFilterRating(null)} className="ml-1"><X className="w-3 h-3" /></button>
                       </span>
                     )}
                     {filterPlatform !== 'all' && (
-                      <span className="flex items-center gap-1 px-2 py-0.5 bg-blue-400/10 border border-blue-400/20 rounded-full text-[11px] font-bold text-blue-400 capitalize">
+                      <span className="flex items-center gap-1 px-2 py-0.5 bg-[var(--ds-accent-soft)] border border-[var(--ds-accent-soft)] rounded-full text-[11px] font-bold text-[var(--ds-accent)] capitalize">
                         {filterPlatform} <button onClick={() => setFilterPlatform('all')} className="ml-1"><X className="w-3 h-3" /></button>
                       </span>
                     )}
@@ -569,9 +569,9 @@ export default function ReputationPage() {
                 Send Review Request Campaign
               </button>
 
-              <div className="flex items-start gap-2 p-3 bg-amber-500/5 border border-amber-500/20 rounded-xl">
-                <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                <p className="text-[11px] text-amber-400 leading-relaxed">
+              <div className="flex items-start gap-2 p-3 bg-[var(--ds-warning-bg)] border border-[var(--ds-warning-bg)] rounded-xl">
+                <AlertCircle className="w-4 h-4 text-[var(--ds-warning)] shrink-0 mt-0.5" />
+                <p className="text-[11px] text-[var(--ds-warning)] leading-relaxed">
                   Only contacts who haven't opted out of email communications will receive this message (CAN-SPAM compliant).
                 </p>
               </div>
@@ -595,7 +595,7 @@ export default function ReputationPage() {
                 <p className="text-[11px] font-bold text-text-muted uppercase mb-3">Widget Preview</p>
                 <div className="flex items-center gap-4 mb-4">
                   <div>
-                    <div className="text-[32px] font-black text-amber-400 leading-none">{avgRating > 0 ? avgRating.toFixed(1) : '—'}</div>
+                    <div className="text-[32px] font-black text-[var(--ds-warning)] leading-none">{avgRating > 0 ? avgRating.toFixed(1) : '—'}</div>
                     <StarRow rating={avgRating} size={4} />
                     <p className="text-[11px] text-text-muted mt-1">{stats?.totalReviews || 0} verified reviews</p>
                   </div>
@@ -607,7 +607,7 @@ export default function ReputationPage() {
                         <div key={s} className="flex items-center gap-2">
                           <span className="text-[10px] text-text-muted w-4">{s}</span>
                           <div className="flex-1 h-1.5 bg-border/50 rounded-full overflow-hidden">
-                            <div className="h-full bg-amber-400/70 rounded-full" style={{ width: `${(count / total) * 100}%` }} />
+                            <div className="h-full bg-[var(--ds-warning-bg)] rounded-full" style={{ width: `${(count / total) * 100}%` }} />
                           </div>
                         </div>
                       );
@@ -648,7 +648,7 @@ export default function ReputationPage() {
               <button
                 disabled={replyMutation.isPending || !replyText.trim()}
                 onClick={() => replyMutation.mutate({ id: replyTarget.id, reply: replyText })}
-                className="px-4 py-2 bg-primary text-white rounded-lg text-[13px] font-bold shadow-sm disabled:opacity-50 flex items-center gap-1.5"
+                className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-[13px] font-bold shadow-sm disabled:opacity-50 flex items-center gap-1.5"
               >
                 {replyMutation.isPending && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                 Post Reply

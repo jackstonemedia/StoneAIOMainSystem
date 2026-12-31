@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Plus, Trash2, Download, Check, X } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Download, Check, X } from '../../components/shared/icons';
 import {
   useTableDetail,
   useAddTableField,
@@ -393,7 +393,7 @@ export default function AutomationsTableDetail() {
       ]}
       banner={
         renamingTable ? (
-          <div className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--sidebar-bg)] border-b border-[var(--border)]">
+          <div className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--ds-app)] border-b border-[var(--border)]">
             <TextField
               autoFocus
               value={tableNameDraft}
@@ -419,7 +419,7 @@ export default function AutomationsTableDetail() {
             />
           </div>
         ) : showAddField ? (
-          <div className="shrink-0 flex flex-wrap items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--sidebar-bg)] border-b border-[var(--border)]">
+          <div className="shrink-0 flex flex-wrap items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--ds-app)] border-b border-[var(--border)]">
             <TextField
               autoFocus
               value={newFieldName}
@@ -456,7 +456,7 @@ export default function AutomationsTableDetail() {
             <Button onClick={() => setShowAddField(false)}>Cancel</Button>
           </div>
         ) : selectedLoaded.length > 0 ? (
-          <div className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--sidebar-bg)] border-b border-[var(--border)]">
+          <div className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--ds-app)] border-b border-[var(--border)]">
             <span className="text-body text-[var(--text-main)]">
               {selectedLoaded.length} selected
             </span>

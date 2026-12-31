@@ -9,7 +9,7 @@
 
 import React, { useState } from 'react';
 import { Button } from '../shared/Button';
-import { Globe, Check } from 'lucide-react';
+import { Globe, Check } from '../shared/icons';
 import { createWithAiCopy } from '../../lib/createWithAiCopy';
 import { prefillFromWebsite, type BusinessProfile } from '../../lib/createWithAiApi';
 import { extractApiError } from '../../lib/apiClient';
@@ -371,7 +371,7 @@ export default function ProfileForm({
                   isActive
                     ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)]'
                     : isDone
-                    ? 'bg-green-500/15 border border-green-500/30 text-green-400'
+                    ? 'bg-[var(--ds-success-bg)] border border-[var(--ds-success-bg)] text-[var(--ds-success)]'
                     : 'bg-surface border border-border text-text-muted'
                 }`}
               >
@@ -442,7 +442,7 @@ export default function ProfileForm({
                     <Button
                       type="button"
                       onClick={applySuggestions}
-                      className="px-3 py-1 bg-green-500/15 border border-green-500/30 text-green-400 hover:bg-green-500/25 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-1 bg-[var(--ds-success-bg)] border border-[var(--ds-success-bg)] text-[var(--ds-success)] hover:bg-[var(--ds-success-bg)] rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
                       <span>Apply All Suggestions</span>
                     </Button>

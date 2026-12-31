@@ -8,7 +8,7 @@
 
 import React, { useState } from 'react';
 import { Button } from '../shared/Button';
-import { MoreHorizontal } from 'lucide-react';
+import { MoreHorizontal } from '../shared/icons';
 
 export type OverflowMenuItem = {
   label: string;

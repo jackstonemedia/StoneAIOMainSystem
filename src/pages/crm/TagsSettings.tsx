@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Tag, Edit2, Trash2, Check, X, Plus } from 'lucide-react';
+import { Tag, Edit2, Trash2, Check, X, Plus } from '../../components/shared/icons';
 import { useToast } from '../../components/ui/Toast';
 import { apiFetch } from '../../lib/apiClient';
 
@@ -85,7 +85,7 @@ export function TagsSettings() {
             createTag.mutate({ name: newTagName });
             setNewTagName('');
           }}
-          className="px-4 py-2 bg-primary text-white text-[13px] font-semibold rounded-[8px] disabled:opacity-50 flex items-center gap-2"
+          className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-[13px] font-semibold rounded-[8px] disabled:opacity-50 flex items-center gap-2"
         >
           <Plus className="w-4 h-4" /> Add
         </button>

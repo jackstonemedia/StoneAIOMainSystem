@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, CreditCard, Download, Zap, Clock, ExternalLink, Loader2, Sparkles, ShieldCheck } from 'lucide-react';
+import { Check, CreditCard, Download, Zap, Clock, ExternalLink, Loader2, Sparkles, ShieldCheck } from '../components/shared/icons';
 import { apiClient } from '../lib/apiClient';
 import {
   accessFetch,

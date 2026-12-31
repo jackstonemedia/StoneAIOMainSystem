@@ -1,5 +1,5 @@
 import { useLocation, Link } from 'react-router-dom';
-import { Search, Bell, Command } from 'lucide-react';
+import { Search, Bell, Command } from '../shared/icons';
 import { useUnreadNotificationsCount } from '../../hooks/useUnreadNotificationsCount';
 
 interface TopBarProps {
@@ -57,7 +57,7 @@ export default function TopBar({ onOpenCommandPalette, onOpenNotifications }: To
         >
           <Bell className="w-5 h-5" />
           {unreadCount > 0 && (
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 ring-2 ring-surface" />
+            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[var(--ds-danger)] ring-2 ring-surface" />
           )}
         </button>
 

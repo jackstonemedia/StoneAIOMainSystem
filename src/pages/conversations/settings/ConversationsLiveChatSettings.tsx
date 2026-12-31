@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { MessageSquare, CheckCircle2, AlertCircle, Copy, Check, Loader2 } from 'lucide-react';
+import { MessageSquare, CheckCircle2, AlertCircle, Copy, Check, Loader2 } from '../../../components/shared/icons';
 import { inboxApi } from '../../../lib/api/inbox';
 import type { InboxChannel } from '../../../lib/api/inbox';
 import { useToast } from '../../../components/ui/Toast';

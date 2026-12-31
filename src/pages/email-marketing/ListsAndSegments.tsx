@@ -20,7 +20,7 @@ import Pagination from '../../components/ui/Pagination';
 import { paginate, totalPagesFor } from '../../lib/pagination';
 
 const PAGE_SIZE = 20;
-import { Plus, Trash2, X, Check, Shield, Loader2, RefreshCw, Send, Globe, Copy } from 'lucide-react';
+import { Plus, Trash2, X, Check, Shield, Loader2, RefreshCw, Send, Globe, Copy } from '../../components/shared/icons';
 
 const api = {
   getLists: () => apiClient.get('/email-marketing/lists').then(r => r.data),

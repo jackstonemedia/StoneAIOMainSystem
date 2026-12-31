@@ -4,7 +4,7 @@ import {
   Plus, Layers, FileText, Table, Mail,
   Sparkles, Download, Copy, Check, Trash2, Edit3,
   X
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import { MarkdownRenderer } from '../../components/assistant/MarkdownRenderer';
 import { PageFrame, Button, SearchInput, Tag } from '../../components/shared';
 
@@ -251,7 +251,7 @@ export default function AssistantArtifactsPage() {
         {selectedArtifact && (
           <div className="flex-1 flex flex-col h-full bg-bg overflow-hidden animate-in fade-in slide-in-from-right-4">
             {/* Viewer Top Bar */}
-            <div className="h-[var(--ds-topbar-h)] border-b border-[var(--border)] px-3 sm:px-4 flex items-center justify-between shrink-0 bg-[var(--sidebar-bg)]">
+            <div className="h-[var(--ds-topbar-h)] border-b border-[var(--border)] px-3 sm:px-4 flex items-center justify-between shrink-0 bg-[var(--ds-app)]">
               <div className="flex items-center gap-2 min-w-0">
                 <span className={`px-2 py-0.5 rounded text-caption font-medium border ${TYPE_CONFIG[selectedArtifact.type].color}`}>
                   {TYPE_CONFIG[selectedArtifact.type].label}

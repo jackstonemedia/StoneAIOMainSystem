@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, List, Filter, ChevronDown, Search, Plus, Settings, Check } from 'lucide-react';
+import { AlertTriangle, List, Filter, ChevronDown, Search, Plus, Settings, Check } from '../../components/shared/icons';
 import { useAdCampaigns, usePauseCampaign, useResumeCampaign, useDuplicateCampaign, useDeleteCampaign, useBulkCampaignAction } from '../../hooks/useAdCampaigns';
 import { useAdAccounts } from '../../hooks/useAdAccounts';
 import CampaignTable, { ALL_COLUMNS, DEFAULT_VISIBLE, type SortKey, type SortDir } from '../../components/ads/CampaignTable';
@@ -189,8 +189,8 @@ export default function AdsCampaigns() {
 
       {/* ── No accounts banner ───────────────────────────────────────────── */}
       {neitherConnected && (
-        <div className="shrink-0 mx-8 mt-6 flex items-start gap-3 p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl shadow-sm backdrop-blur-md relative z-10">
-          <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+        <div className="shrink-0 mx-8 mt-6 flex items-start gap-3 p-4 bg-[var(--ds-warning-bg)] border border-[var(--ds-warning-bg)] rounded-xl shadow-sm backdrop-blur-md relative z-10">
+          <AlertTriangle className="w-5 h-5 text-[var(--ds-warning)] shrink-0 mt-0.5" />
           <div>
             <p className="text-[13px] font-semibold text-text-main">No ad accounts connected</p>
             <p className="text-[12px] text-text-muted mt-0.5">

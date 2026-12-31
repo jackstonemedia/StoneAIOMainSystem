@@ -15,7 +15,7 @@ import { PageFrame } from '../../components/shared/PageFrame';
 import { Button } from '../../components/shared/Button';
 import { SearchInput, TextField, TextAreaField } from '../../components/shared/fields';
 import { EmptyState, Tag } from '../../components/shared/panels';
-import { Plus, Trash2, Loader2, X, Edit3, Send, AlertCircle } from 'lucide-react';
+import { Plus, Trash2, Loader2, X, Edit3, Send, AlertCircle } from '../../components/shared/icons';
 
 const STARTER_TEMPLATES = [
   // Service-business starters (Phase 6): plain, text-first, honest
@@ -430,7 +430,7 @@ export default function TemplatesList() {
             /* ── TABLE VIEW ── */
             <div className="bg-transparent border-t border-[var(--border)] flex flex-col">
               <table className="w-full text-left">
-                <thead className="sticky top-0 z-10 bg-[var(--sidebar-bg)] text-[var(--sidebar-text-muted)]">
+                <thead className="sticky top-0 z-10 bg-[var(--ds-app)] text-[var(--sidebar-text-muted)]">
                   <tr>
                     <th className="w-12 p-3 text-center">
                       <span className="w-4 h-4 border border-border bg-bg rounded flex items-center justify-center text-text-muted text-caption font-semibold">

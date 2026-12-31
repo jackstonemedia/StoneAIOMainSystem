@@ -24,7 +24,7 @@ import {
   Clock, Plus, Trash2, Sliders, Smartphone, Monitor, Mail, Layers,
   Flame, Rocket, Check, ArrowRight, ShieldCheck, HelpCircle, MousePointer,
   Split, GitCompare, Crown, Zap, BarChart2, MoreHorizontal
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import { ABTestConfig } from '../../types/emailCampaign';
 import {
   analyzeEmailDeliverability,
@@ -1384,7 +1384,7 @@ export default function CampaignBuilder() {
 
                       <Button
                         onClick={handleAddDripStep}
-                        className="flex items-center gap-1.5 text-caption font-semibold text-[var(--text-main)] hover:text-white bg-[var(--surface-hover)] hover:bg-[var(--ds-button-bg)] border border-transparent px-3 py-1.5 rounded-xl transition-all cursor-pointer"
+                        className="flex items-center gap-1.5 text-caption font-semibold text-[var(--text-main)] hover:text-white bg-[var(--surface-hover)] hover:bg-[var(--ds-button-bg)] border border-transparent px-3 py-1.5 rounded-lg transition-all cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Add Email Step</span>
@@ -1886,7 +1886,7 @@ export default function CampaignBuilder() {
                     setShowABSettingsModal(false);
                     toast('success', 'A/B Config Saved', 'A/B Split Testing settings updated.');
                   }}
-                  className="px-5 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-xl text-xs font-semibold transition-all"
+                  className="px-5 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-lg text-xs font-semibold transition-all"
                 >
                   Apply Settings
                 </Button>
@@ -2126,7 +2126,7 @@ export default function CampaignBuilder() {
                     setShowSettingsDrawer(false);
                     toast('success', 'Settings Applied', 'Sender, drip feeding, and tracking preferences configured.');
                   }}
-                  className="w-full py-2.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-xl text-body font-semibold transition-all"
+                  className="w-full py-2.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-lg text-body font-semibold transition-all"
                 >
                   Save Settings
                 </Button>
@@ -2403,7 +2403,7 @@ export default function CampaignBuilder() {
                   onClick={handleConfirmSendOrSchedule}
                   disabled={isSendingOrScheduling || (!outreachCapacity || outreachCapacity.activeMailboxes === 0) || targetRecipientCount === 0}
                   title={targetRecipientCount === 0 ? 'This audience is empty — nobody would receive it. Choose an audience with contacts.' : (!outreachCapacity || outreachCapacity.activeMailboxes === 0) ? 'Connect a Gmail inbox first.' : undefined}
-                  className="px-5 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] disabled:opacity-40 text-white rounded-xl text-xs font-semibold flex items-center gap-2 transition-all"
+                  className="px-5 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] disabled:opacity-40 text-white rounded-lg text-xs font-semibold flex items-center gap-2 transition-all"
                 >
                   {isSendingOrScheduling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Rocket className="w-3.5 h-3.5" />}
                   {sendTiming === 'now' ? 'Confirm & Send Now' : 'Confirm Schedule'}
@@ -2627,7 +2627,7 @@ export default function CampaignBuilder() {
               <div className="p-4 border-t border-[var(--border)] bg-[var(--surface)] flex justify-end">
                 <Button
                   onClick={() => setShowDeliverabilityModal(false)}
-                  className="px-5 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-xl text-xs font-semibold shadow-md transition-all"
+                  className="px-5 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-lg text-xs font-semibold shadow-md transition-all"
                 >
                   Done
                 </Button>

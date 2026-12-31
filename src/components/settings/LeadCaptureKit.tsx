@@ -10,7 +10,7 @@
 import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import QRCode from 'qrcode';
-import { Copy, Download, Loader2, Plus, QrCode, RefreshCw, Trash2 } from 'lucide-react';
+import { Copy, Download, Loader2, Plus, QrCode, RefreshCw, Trash2 } from '../shared/icons';
 import { apiFetch } from '../../lib/apiClient';
 import { useToast } from '../ui/Toast';
 import { useWorkspaceConfig } from '../../hooks/useWorkspaceConfig';

@@ -15,7 +15,7 @@ import {
   Upload,
   Users,
   X,
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {

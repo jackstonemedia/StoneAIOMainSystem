@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { motion } from 'motion/react';
-import { Upload, X, Check, FileText, AlertCircle, ArrowRight } from 'lucide-react';
+import { Upload, X, Check, FileText, AlertCircle, ArrowRight } from '../../../components/shared/icons';
 import { opportunitiesApi } from '../../../lib/api/opportunities';
 import { useToast } from '../../../components/ui/Toast';
 import type { Pipeline } from '../../../types/opportunities';
@@ -232,16 +232,16 @@ export function ImportOpportunitiesModal({
 
           {step === 'summary' && importResult && (
             <div className="space-y-4 text-center py-4">
-              <div className="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-400 mx-auto flex items-center justify-center">
+              <div className="w-12 h-12 rounded-full bg-[var(--ds-success-bg)] text-[var(--ds-success)] mx-auto flex items-center justify-center">
                 <Check className="w-6 h-6" />
               </div>
               <div>
                 <h3 className="text-[18px] font-bold text-text-main">Import Completed</h3>
                 <p className="text-[13px] text-text-muted mt-1">
-                  Successfully imported <strong className="text-emerald-400">{importResult.imported}</strong> opportunities.
+                  Successfully imported <strong className="text-[var(--ds-success)]">{importResult.imported}</strong> opportunities.
                 </p>
                 {importResult.skipped > 0 && (
-                  <p className="text-[12px] text-amber-400 mt-1">Skipped {importResult.skipped} rows.</p>
+                  <p className="text-[12px] text-[var(--ds-warning)] mt-1">Skipped {importResult.skipped} rows.</p>
                 )}
               </div>
             </div>
@@ -273,7 +273,7 @@ export function ImportOpportunitiesModal({
                 type="button"
                 onClick={handleExecuteImport}
                 disabled={isProcessing || !columnMap.title}
-                className="px-5 py-2 rounded-xl text-[13px] font-semibold bg-primary hover:bg-primary-hover text-white flex items-center gap-2 shadow-sm disabled:opacity-50"
+                className="px-5 py-2 rounded-xl text-[13px] font-semibold bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] flex items-center gap-2 shadow-sm disabled:opacity-50"
               >
                 {isProcessing ? 'Importing...' : 'Start Import'}
               </button>
@@ -284,7 +284,7 @@ export function ImportOpportunitiesModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2 rounded-xl text-[13px] font-semibold bg-primary text-white"
+              className="px-5 py-2 rounded-xl text-[13px] font-semibold bg-[var(--ds-button-bg)] text-[var(--ds-button-text)]"
             >
               Done
             </button>

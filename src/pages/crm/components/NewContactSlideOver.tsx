@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { X, ChevronDown, Plus, Check } from 'lucide-react';
+import { X, ChevronDown, Plus, Check } from '../../../components/shared/icons';
 import { apiFetch } from '../../../lib/apiClient';
 import { Button, Field, SelectField, SidePanel, Tag, TextField } from '../../../components/shared';
 

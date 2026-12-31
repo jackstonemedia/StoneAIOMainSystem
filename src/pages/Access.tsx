@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useUser } from '@clerk/react';
-import { Check, Loader2 } from 'lucide-react';
+import { Check, Loader2 } from '../components/shared/icons';
 import { Button, Radio, TextField } from '../components/shared';
 import { PublicBrand, PublicHeading, PublicShell, PublicSub, publicBtnClass, publicLinkClass } from './public/publicUi';
 import { IS_DEV_AUTH_BYPASS } from '../lib/clerkConfig';

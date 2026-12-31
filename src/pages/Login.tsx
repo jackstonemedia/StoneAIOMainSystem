@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth, useSignIn } from '@clerk/react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Loader2, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { Loader2, Eye, EyeOff, AlertCircle } from '../components/shared/icons';
 import EnterpriseAuthLayout from '../components/layout/EnterpriseAuthLayout';
 import { Button, TextField } from '../components/shared';
 import { postAuthDestination } from '../lib/accessApi';
@@ -129,7 +129,7 @@ export default function Login() {
 
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-page font-semibold tracking-tight text-[var(--text-main)] mb-1.5">Log in</h1>
+          <h1 className="font-display text-page font-semibold tracking-tight text-[var(--text-main)] mb-1.5">Log in</h1>
           <p className="text-body-lg text-[var(--text-muted)]">Access your Stone AIO workspace.</p>
         </div>
 

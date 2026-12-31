@@ -4,7 +4,7 @@ import {
   CalendarClock, Plus, Play, Trash2, Edit3,
   X, Check, Loader2, Clock,
   ChevronRight, Shield, RefreshCw
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import {
   assistantApi,
   type AssistantScheduledTask,

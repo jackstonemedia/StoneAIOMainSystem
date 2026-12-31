@@ -13,7 +13,7 @@ import { useNavigate } from 'react-router-dom';
 import { apiClient, extractApiError } from '../../lib/apiClient';
 import { crmApi } from '../../lib/api/crm';
 import { useToast } from '../../components/ui/Toast';
-import { Zap, Play, Pause, Eye, X, AlertCircle, CheckCircle2, Users } from 'lucide-react';
+import { Zap, Play, Pause, Eye, X, AlertCircle, CheckCircle2, Users } from '../../components/shared/icons';
 
 interface RecipeField {
   key: string; label: string; type: 'text' | 'url' | 'number' | 'stage';

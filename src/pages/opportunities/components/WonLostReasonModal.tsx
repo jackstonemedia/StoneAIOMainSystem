@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Trophy, XCircle, X, Check } from 'lucide-react';
+import { Trophy, XCircle, X, Check } from '../../../components/shared/icons';
 import type { WonLostReason } from '../../../types/opportunities';
 
 interface WonLostReasonModalProps {
@@ -45,7 +45,7 @@ export function WonLostReasonModal({
         <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-surface-hover/30">
           <div className="flex items-center gap-2.5">
             <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-              isWon ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'
+              isWon ? 'bg-[var(--ds-success-bg)] text-[var(--ds-success)]' : 'bg-[var(--ds-danger-bg)] text-[var(--ds-danger)]'
             }`}>
               {isWon ? <Trophy className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
             </div>
@@ -119,7 +119,7 @@ export function WonLostReasonModal({
             type="button"
             onClick={handleSubmit}
             className={`px-5 py-2 rounded-xl text-[13px] font-semibold text-white flex items-center gap-2 shadow-sm transition-all ${
-              isWon ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-red-600 hover:bg-red-500'
+              isWon ? 'bg-[var(--ds-success)] hover:bg-[var(--ds-success)]' : 'bg-[var(--ds-danger)] hover:bg-[var(--ds-danger)]'
             }`}
           >
             <Check className="w-4 h-4" /> {isWon ? 'Confirm Won' : 'Confirm Lost'}

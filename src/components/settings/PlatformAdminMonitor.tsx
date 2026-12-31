@@ -2,7 +2,7 @@
  *  aggregate counts only — no customer message/feedback content. */
 import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Search } from 'lucide-react';
+import { Loader2, Search } from '../shared/icons';
 import { useToast } from '../ui/Toast';
 import { accessFetch } from '../../lib/accessApi';
 

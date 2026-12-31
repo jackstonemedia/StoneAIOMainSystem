@@ -11,7 +11,7 @@
  *   instead of being deleted. The server reports exactly what happened.
  */
 import { useState } from 'react';
-import { Download, Trash2, Loader2 } from 'lucide-react';
+import { Download, Trash2, Loader2 } from '../../components/shared/icons';
 import { apiFetch } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
 import { IS_DEV_AUTH_BYPASS } from '../../lib/clerkConfig';

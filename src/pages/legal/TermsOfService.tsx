@@ -17,7 +17,7 @@ export function LegalLayout({ title, updated, children }: {
           </a>
           <a href="/" className="text-body-lg font-semibold underline-offset-4 hover:underline">Back to Stone AIO</a>
         </div>
-        <h1 className="text-page font-semibold tracking-tight mt-8 mb-1.5">{title}</h1>
+        <h1 className="font-display text-page font-semibold tracking-tight mt-8 mb-1.5">{title}</h1>
         <p className="text-body text-[var(--text-muted)] mb-8">Last updated: {updated}</p>
         <div className="space-y-5 text-body-lg leading-relaxed">
           {children}
@@ -33,7 +33,7 @@ export function LegalLayout({ title, updated, children }: {
 }
 
 function H({ children }: { children: React.ReactNode }) {
-  return <h2 className="text-title font-semibold pt-2">{children}</h2>;
+  return <h2 className="font-display text-title font-semibold pt-2">{children}</h2>;
 }
 
 function P({ children }: { children: React.ReactNode }) {

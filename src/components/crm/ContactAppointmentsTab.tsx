@@ -11,7 +11,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Search, Calendar as CalIcon, Plus, Video, Phone, Users, Clock, Globe,
   X, Check, Trash2, RefreshCw, AlertCircle, Sparkles
-} from 'lucide-react';
+} from '../shared/icons';
 import * as Dialog from '@radix-ui/react-dialog';
 import { apiClient } from '../../lib/apiClient';
 import { useToast } from '../ui/Toast';
@@ -199,7 +199,7 @@ export default function ContactAppointmentsTab({ contactId, createRequestKey = 0
 
           <button
             onClick={() => setIsAddOpen(true)}
-            className="px-3.5 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-bold rounded-xl hover:bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent/90 flex items-center gap-1.5 shadow-sm shrink-0 cursor-pointer"
+            className="px-3.5 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-bold rounded-lg hover:bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent/90 flex items-center gap-1.5 shadow-sm shrink-0 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" /> Book Session
           </button>
@@ -241,7 +241,7 @@ export default function ContactAppointmentsTab({ contactId, createRequestKey = 0
           {activeTab === 'Upcoming' && (
             <button
               onClick={() => setIsAddOpen(true)}
-              className="px-4 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-xl text-xs font-bold hover:bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent/90 transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+              className="px-4 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded-lg text-xs font-bold hover:bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent/90 transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
             >
               <Plus className="w-3.5 h-3.5" /> Book Appointment
             </button>
@@ -288,7 +288,7 @@ export default function ContactAppointmentsTab({ contactId, createRequestKey = 0
                           href={apt.location.startsWith('http') ? apt.location : `https://${apt.location}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] text-teal-400 hover:underline"
+                          className="inline-flex items-center gap-1 text-[11px] text-[var(--ds-accent)] hover:underline"
                         >
                           <Globe className="w-3 h-3" /> {apt.location.replace(/^https?:\/\//, '').slice(0, 32)}
                         </a>
@@ -466,7 +466,7 @@ export default function ContactAppointmentsTab({ contactId, createRequestKey = 0
                 <button
                   type="submit"
                   disabled={createMutation.isPending}
-                  className="px-5 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent hover:bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent/90 text-[var(--text-main)] font-bold rounded-xl text-xs shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent hover:bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent/90 text-[var(--text-main)] font-bold rounded-lg text-xs shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   {createMutation.isPending && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                   Confirm Appointment

@@ -220,9 +220,9 @@ describe('DataTable', () => {
         selectAllState="some"
       />,
     );
-    // Header strip = top bar/sidebar color (Jack correction 5).
+    // Header strip = top bar color (Jack correction 5; rollout: --ds-app #121212, same as PageFrame).
     const thead = document.querySelector('thead');
-    expect(thead?.className).toContain('bg-[var(--sidebar-bg)]');
+    expect(thead?.className).toContain('bg-[var(--ds-app)]');
     expect(thead?.className).not.toContain('bg-[var(--surface)]');
     // No line under the column headers (Jack correction 9): the
     // strip/backdrop color difference separates it from the rows.

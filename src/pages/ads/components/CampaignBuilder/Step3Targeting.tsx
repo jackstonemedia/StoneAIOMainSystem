@@ -1,4 +1,4 @@
-import { Info } from 'lucide-react';
+import { Info } from '../../../../components/shared/icons';
 import type { CampaignDraft, AdTargeting } from '../../../../types/ads';
 import { SectionCard, Label, Textarea, Select, OptionPill, LocationAutocomplete, TagInput } from './shared';
 import KeywordGenerator from '../../../../components/ads/KeywordGenerator';

@@ -6,7 +6,7 @@ import {
   MessageSquare, Upload, X, Check, AlertTriangle,
   Loader2, ExternalLink, Eye, Search,
   Building, User, DollarSign
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import {
   assistantApi,
   type AssistantProject,
@@ -332,7 +332,7 @@ export default function AssistantProjectDetailPage() {
       )}
 
       {/* Header Bar */}
-      <header className="h-[var(--ds-topbar-h)] border-b border-[var(--border)] px-3 sm:px-4 flex items-center justify-between shrink-0 bg-[var(--sidebar-bg)] relative z-20">
+      <header className="h-[var(--ds-topbar-h)] border-b border-[var(--border)] px-3 sm:px-4 flex items-center justify-between shrink-0 bg-[var(--ds-app)] relative z-20">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"

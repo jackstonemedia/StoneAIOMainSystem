@@ -3,7 +3,7 @@ import {
   Search, Zap, GitBranch, Database,
   MessageSquare, Bot, ChevronDown, ChevronRight,
   LayoutGrid, Box, Plus,
-} from 'lucide-react';
+} from '../../shared/icons';
 import { apiClient } from '../../../lib/apiClient';
 
 const CATEGORY_COLORS: Record<string, string> = {

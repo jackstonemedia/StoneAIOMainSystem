@@ -1,4 +1,4 @@
-import { Info } from 'lucide-react';
+import { Info } from '../../../../components/shared/icons';
 import type { CampaignDraft } from '../../../../types/ads';
 import { SectionCard, OBJECTIVE_MAP } from './shared';
 
@@ -38,12 +38,12 @@ export function Step5Review({
   return (
     <div className="space-y-5">
       {warnings.length > 0 && (
-        <div className="p-4 rounded-xl border border-amber-400/30 bg-amber-400/8 flex items-start gap-3">
-          <svg className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <div className="p-4 rounded-xl border border-[var(--ds-warning-bg)] bg-[var(--ds-warning-bg)] flex items-start gap-3">
+          <svg className="w-5 h-5 text-[var(--ds-warning)] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
           </svg>
           <div>
-            <p className="text-[13px] font-bold text-amber-400 mb-1">Before you launch</p>
+            <p className="text-[13px] font-bold text-[var(--ds-warning)] mb-1">Before you launch</p>
             <ul className="space-y-0.5">
               {warnings.map(w => (
                 <li key={w} className="text-[12px] text-text-muted">· {w}</li>
@@ -69,9 +69,9 @@ export function Step5Review({
           <div className="p-4 rounded-xl border border-border bg-background font-['Arial',sans-serif] max-w-lg">
             <div className="flex items-center gap-1.5 mb-1">
               <span className="text-[10px] bg-border/80 text-text-muted px-1.5 py-0.5 rounded font-semibold">Ad</span>
-              <span className="text-[12px] text-green-600">{(draft.creative?.finalUrl || 'yourwebsite.com').replace(/^https?:\/\//, '').split('/')[0]}</span>
+              <span className="text-[12px] text-[var(--ds-success)]">{(draft.creative?.finalUrl || 'yourwebsite.com').replace(/^https?:\/\//, '').split('/')[0]}</span>
             </div>
-            <div className="text-[18px] text-blue-600 font-medium leading-snug mb-1">
+            <div className="text-[18px] text-[var(--ds-accent)] font-medium leading-snug mb-1">
               {(draft.creative?.headlines || []).slice(0, 3).filter(Boolean).join(' | ') || 'Your Ad Headline'}
             </div>
             <div className="text-[13px] text-text-main">

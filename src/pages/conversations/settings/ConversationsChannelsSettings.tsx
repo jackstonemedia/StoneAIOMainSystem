@@ -5,7 +5,7 @@ import { queryKeys } from '../../../lib/queryKeys';
 import {
   Mail, Plus, Loader2, CheckCircle2, AlertCircle,
   RefreshCw, Trash2, ChevronDown, ChevronUp,
-} from 'lucide-react';
+} from '../../../components/shared/icons';
 import type { ChannelConnection } from '../../../types/conversation';
 import { useToast } from '../../../components/ui/Toast';
 

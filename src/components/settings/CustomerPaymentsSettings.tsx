@@ -8,7 +8,7 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { CreditCard, CheckCircle2, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
+import { CreditCard, CheckCircle2, ExternalLink, Loader2, RefreshCw } from '../shared/icons';
 import { useToast } from '../ui/Toast';
 import { apiFetch } from '../../lib/apiClient';
 

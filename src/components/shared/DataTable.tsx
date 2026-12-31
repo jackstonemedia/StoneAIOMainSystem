@@ -58,7 +58,7 @@ export function DataTable<Row>({
   return (
     <div className="flex-1 overflow-auto min-h-0">
       <table aria-label={ariaLabel} className="w-full border-collapse text-left">
-        <thead className="sticky top-0 z-10 bg-[var(--sidebar-bg)]">
+        <thead className="sticky top-0 z-10 bg-[var(--ds-app)]">
           <tr>
             {selectable && (
               <th scope="col" className="w-11 pl-4 pr-1 py-2.5">

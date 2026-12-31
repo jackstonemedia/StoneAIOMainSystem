@@ -177,7 +177,7 @@ export default function SequenceReview({
                       <p key={i} className="text-xs text-[var(--ds-warning)]">Warning: {w}</p>
                     ))}
                     {c.blocking.length === 0 && c.warnings.length === 0 && (
-                      <p className="text-xs text-green-400">Checks pass.</p>
+                      <p className="text-xs text-[var(--ds-success)]">Checks pass.</p>
                     )}
                   </div>
                 )}

@@ -4,7 +4,7 @@ import React from 'react';
 import { LegalLayout } from './TermsOfService';
 
 function H({ children }: { children: React.ReactNode }) {
-  return <h2 className="text-title font-semibold pt-2">{children}</h2>;
+  return <h2 className="font-display text-title font-semibold pt-2">{children}</h2>;
 }
 
 function P({ children }: { children: React.ReactNode }) {

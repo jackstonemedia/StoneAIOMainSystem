@@ -12,7 +12,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Mail, Phone, CalendarDays, FileText, CircleDollarSign, MessageSquare,
   Sparkles, CheckSquare, Megaphone, Inbox, Zap, Activity, Receipt, Wrench, ClipboardList,
-} from 'lucide-react';
+} from '../shared/icons';
 import { apiFetch } from '../../lib/apiClient';
 
 export interface TimelineItem {

@@ -44,7 +44,7 @@ export default function Pagination({ page, totalPages, onPageChange, label = 'Pa
             aria-current={p === page ? 'page' : undefined}
             className={`min-w-[28px] h-7 px-2 rounded-[6px] text-[12px] font-bold transition-colors ${
               p === page
-                ? 'bg-primary text-white shadow-sm'
+                ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] shadow-sm'
                 : 'border border-border text-text-muted hover:text-text-main hover:bg-surface-hover'
             }`}
           >

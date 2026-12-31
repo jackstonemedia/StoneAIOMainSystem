@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Save, RefreshCw } from 'lucide-react';
+import { Save, RefreshCw } from '../shared/icons';
 import { apiFetch } from '../../lib/apiClient';
 import { useToast } from '../ui/Toast';
 import { useWorkspaceConfig, type WorkspaceConfig } from '../../hooks/useWorkspaceConfig';

@@ -5,7 +5,7 @@ import {
   ArrowRight, ArrowLeft, ChevronDown, Play, Star, Check, Inbox, BellRing,
   CalendarClock, FileText, Receipt, Workflow, Sparkles, Megaphone, Wallet,
   LayoutGrid, ShieldCheck, Menu,
-} from 'lucide-react';
+} from '../components/shared/icons';
 import { SUPPORT_URL } from '../lib/community';
 
 /**

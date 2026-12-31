@@ -5,7 +5,7 @@ import {
   Play, RefreshCw, X, Check, Loader2,
   ExternalLink, MessageSquare, Mic, CalendarClock,
   AlertCircle
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import {
   assistantApi,
   type AssistantToolCall

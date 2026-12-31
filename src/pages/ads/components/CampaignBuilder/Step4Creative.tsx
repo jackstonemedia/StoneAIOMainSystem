@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Sparkles, RefreshCw } from 'lucide-react';
+import { Sparkles, RefreshCw } from '../../../../components/shared/icons';
 import type { CampaignDraft } from '../../../../types/ads';
 import { SectionCard, Label, Input, Textarea, Select, HeadlineList } from './shared';
 import { useGenerateAdCopy } from '../../../../hooks/useAdAI';

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from '../../components/shared/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import ProfileForm, { profileToFormValues, type ProfileFormValues } from '../../components/email-marketing/ProfileForm';
 import InterviewFlow from '../../components/email-marketing/InterviewFlow';

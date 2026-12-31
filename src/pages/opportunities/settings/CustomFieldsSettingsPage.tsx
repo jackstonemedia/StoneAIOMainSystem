@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import {
   ChevronLeft, Plus, Edit2, Trash2, Check, X,
   Layers, AlertCircle, ArrowUpDown, ChevronUp, ChevronDown
-} from 'lucide-react';
+} from '../../../components/shared/icons';
 import { motion, AnimatePresence } from 'motion/react';
 import { opportunitiesApi } from '../../../lib/api/opportunities';
 import { useToast } from '../../../components/ui/Toast';
@@ -141,7 +141,7 @@ export default function CustomFieldsSettingsPage() {
             resetForm();
             setShowModal(true);
           }}
-          className="px-4 py-2 bg-primary hover:bg-primary-hover text-white text-[13px] font-semibold rounded-xl flex items-center gap-2 shadow-sm transition-all"
+          className="px-4 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] text-[13px] font-semibold rounded-lg flex items-center gap-2 shadow-sm transition-all"
         >
           <Plus className="w-4 h-4" /> New Field
         </button>
@@ -187,7 +187,7 @@ export default function CustomFieldsSettingsPage() {
                   resetForm();
                   setShowModal(true);
                 }}
-                className="px-4 py-2 bg-primary text-white text-xs font-semibold rounded-xl inline-flex items-center gap-2 mt-2"
+                className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs font-semibold rounded-lg inline-flex items-center gap-2 mt-2"
               >
                 <Plus className="w-4 h-4" /> Add First Field
               </button>
@@ -195,7 +195,7 @@ export default function CustomFieldsSettingsPage() {
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-border bg-surface-hover/30 text-[11px] font-bold text-slate-200 uppercase tracking-wider">
+                <tr className="border-b border-border bg-surface-hover/30 text-[11px] font-bold text-[var(--ds-text)] uppercase tracking-wider">
                   <th className="py-3 px-4 w-12 text-center">Order</th>
                   <th className="py-3 px-4">Field Label</th>
                   <th className="py-3 px-4">Type</th>
@@ -242,7 +242,7 @@ export default function CustomFieldsSettingsPage() {
                       </td>
                       <td className="py-3.5 px-4">
                         {cf.required ? (
-                          <span className="text-xs text-amber-400 font-semibold">Yes</span>
+                          <span className="text-xs text-[var(--ds-warning)] font-semibold">Yes</span>
                         ) : (
                           <span className="text-xs text-text-muted">Optional</span>
                         )}
@@ -257,7 +257,7 @@ export default function CustomFieldsSettingsPage() {
                           </button>
                           <button
                             onClick={() => deleteFieldMut.mutate(cf.id)}
-                            className="p-1.5 rounded-lg text-text-muted hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                            className="p-1.5 rounded-lg text-text-muted hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] transition-colors"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -336,7 +336,7 @@ export default function CustomFieldsSettingsPage() {
                           <button
                             type="button"
                             onClick={() => setOptionsList(optionsList.filter((_, idx) => idx !== i))}
-                            className="text-text-muted hover:text-red-400 p-1"
+                            className="text-text-muted hover:text-[var(--ds-danger)] p-1"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -382,7 +382,7 @@ export default function CustomFieldsSettingsPage() {
                       type="button"
                       onClick={() => setScope('all')}
                       className={`py-2 rounded-xl text-xs font-semibold border ${
-                        scope === 'all' ? 'bg-primary text-white border-primary' : 'bg-surface-hover/40 text-text-muted border-border'
+                        scope === 'all' ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-primary' : 'bg-surface-hover/40 text-text-muted border-border'
                       }`}
                     >
                       All Pipelines
@@ -391,7 +391,7 @@ export default function CustomFieldsSettingsPage() {
                       type="button"
                       onClick={() => setScope('pipeline')}
                       className={`py-2 rounded-xl text-xs font-semibold border ${
-                        scope === 'pipeline' ? 'bg-primary text-white border-primary' : 'bg-surface-hover/40 text-text-muted border-border'
+                        scope === 'pipeline' ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-primary' : 'bg-surface-hover/40 text-text-muted border-border'
                       }`}
                     >
                       Specific Pipeline
@@ -440,7 +440,7 @@ export default function CustomFieldsSettingsPage() {
                   type="button"
                   onClick={() => saveFieldMut.mutate()}
                   disabled={!label.trim() || saveFieldMut.isPending}
-                  className="px-5 py-2 bg-primary text-white text-xs font-semibold rounded-xl disabled:opacity-50"
+                  className="px-5 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs font-semibold rounded-lg disabled:opacity-50"
                 >
                   {editingFieldId ? 'Save Changes' : 'Create Field'}
                 </button>

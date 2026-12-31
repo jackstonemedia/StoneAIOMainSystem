@@ -6,7 +6,7 @@ import {
   Upload, Download, Sliders, Layers, Tag as TagIcon,
   Bookmark, ArrowUpDown, Trash2, Edit2, User, Building2, Clock, AlertTriangle,
   X, Trophy, XCircle, ArrowRight, GripVertical
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import { motion, AnimatePresence } from 'motion/react';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
 
@@ -685,7 +685,7 @@ export default function OpportunitiesPage() {
       menuGroups={menuGroups}
       banner={
         selectedIds.length > 0 ? (
-          <div className="shrink-0 flex flex-wrap items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--sidebar-bg)] border-b border-[var(--border)] text-body text-[var(--text-main)]">
+          <div className="shrink-0 flex flex-wrap items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--ds-app)] border-b border-[var(--border)] text-body text-[var(--text-main)]">
             <span className="font-semibold tabular-nums">{selectedIds.length.toLocaleString()} selected</span>
             {selectedIds.length < totalCount && (
               <Button variant="quiet" loading={selectingAll} onClick={selectAllMatching}>
@@ -1165,7 +1165,7 @@ export default function OpportunitiesPage() {
                       {!isCollapsed && (
                         <div className="bg-transparent border border-transparent rounded-[var(--radius-panel)] overflow-hidden">
                           <table className="w-full text-left border-collapse text-body">
-                            <thead className="bg-[var(--sidebar-bg)] text-caption font-semibold text-[var(--sidebar-text-muted)] uppercase tracking-[0.06em]">
+                            <thead className="bg-[var(--ds-app)] text-caption font-semibold text-[var(--sidebar-text-muted)] uppercase tracking-[0.06em]">
                               <tr>
                                 <th className="py-2.5 px-3 w-8 text-center relative">
                                   <div
@@ -1351,7 +1351,7 @@ export default function OpportunitiesPage() {
                           </table>
 
                           {/* Group Summary Footer Row */}
-                          <div className="bg-[var(--sidebar-bg)] px-4 py-2.5 flex items-center justify-between text-caption">
+                          <div className="bg-[var(--ds-app)] px-4 py-2.5 flex items-center justify-between text-caption">
                             <div className="flex items-center gap-3">
                               <div
                                 className="h-2 w-28 rounded-full"

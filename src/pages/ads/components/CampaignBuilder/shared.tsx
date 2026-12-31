@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { Plus, X, ChevronDown, MapPin } from 'lucide-react';
+import { Plus, X, ChevronDown, MapPin } from '../../../../components/shared/icons';
 import type { AdType } from '../../../../types/ads';
 
 // ── Platform logos ─────────────────────────────────────────────────────────────
@@ -55,7 +55,7 @@ export const STEPS = [
 export function Label({ children, required }: { children: React.ReactNode; required?: boolean }) {
   return (
     <label className="block text-[12px] font-semibold text-text-muted uppercase tracking-wide mb-1.5">
-      {children}{required && <span className="ml-1 text-red-400">*</span>}
+      {children}{required && <span className="ml-1 text-[var(--ds-danger)]">*</span>}
     </label>
   );
 }
@@ -393,18 +393,18 @@ export function HeadlineList({
                 maxLength={maxChars}
                 className={`w-full px-3 py-2 pr-14 rounded-lg text-[13px] border bg-background transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary ${
                   h.length > maxChars * 0.9
-                    ? 'border-amber-400/60 text-text-main'
+                    ? 'border-[var(--ds-warning-bg)] text-text-main'
                     : 'border-border text-text-main'
                 }`}
               />
               <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold tabular-nums ${
-                h.length >= maxChars ? 'text-red-400' : h.length > maxChars * 0.8 ? 'text-amber-400' : 'text-text-muted'
+                h.length >= maxChars ? 'text-[var(--ds-danger)]' : h.length > maxChars * 0.8 ? 'text-[var(--ds-warning)]' : 'text-text-muted'
               }`}>
                 {h.length}/{maxChars}
               </span>
             </div>
             {list.length > minItems && (
-              <button type="button" onClick={() => removeRow(i)} className="shrink-0 text-text-muted hover:text-red-400 transition-colors">
+              <button type="button" onClick={() => removeRow(i)} className="shrink-0 text-text-muted hover:text-[var(--ds-danger)] transition-colors">
                 <X className="w-4 h-4" />
               </button>
             )}

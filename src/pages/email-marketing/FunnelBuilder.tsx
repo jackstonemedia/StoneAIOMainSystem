@@ -14,7 +14,7 @@ import { funnelsApi, publicFunnelUrl, type Funnel, type FunnelStepInput } from '
 import { landingPagesApi } from '../../lib/api/landingPages';
 import { apiClient } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
-import { ArrowLeft, ArrowUp, ArrowDown, Trash2, Plus, GripVertical, Loader2, ExternalLink } from 'lucide-react';
+import { ArrowLeft, ArrowUp, ArrowDown, Trash2, Plus, GripVertical, Loader2, ExternalLink } from '../../components/shared/icons';
 
 interface LocalStep {
   /** React key — stable across reorders; NOT sent to the server. */
@@ -220,7 +220,7 @@ export default function FunnelBuilder() {
   if (error || !funnel) {
     return (
       <div className="p-6">
-        <p className="text-red-500 mb-4">
+        <p className="text-[var(--ds-danger)] mb-4">
           Could not load this funnel: {error instanceof Error ? error.message : 'Unknown error'}
         </p>
         <button className="btn-secondary" onClick={() => navigate('/email-marketing/funnels')}>
@@ -251,7 +251,7 @@ export default function FunnelBuilder() {
           placeholder="Funnel name"
         />
         {funnel.status === 'published' ? (
-          <span className="text-green-500 shrink-0">Published</span>
+          <span className="text-[var(--ds-success)] shrink-0">Published</span>
         ) : (
           <span className="text-text-muted shrink-0">Draft</span>
         )}
@@ -259,7 +259,7 @@ export default function FunnelBuilder() {
           {funnel.totals.views} views · {funnel.totals.submissions} submissions ·{' '}
           {funnel.totals.conversion === null ? '—' : `${funnel.totals.conversion}%`} conversion
         </span>
-        {dirty && <span className="text-amber-500 shrink-0">Unsaved changes</span>}
+        {dirty && <span className="text-[var(--ds-warning)] shrink-0">Unsaved changes</span>}
         <button
           className="btn-primary shrink-0"
           disabled={!dirty || saveMutation.isPending}
@@ -283,7 +283,7 @@ export default function FunnelBuilder() {
           </>
         ) : (
           <button
-            className="px-3 py-1.5 rounded bg-primary text-white shrink-0 disabled:opacity-50"
+            className="px-3 py-1.5 rounded bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] shrink-0 disabled:opacity-50"
             disabled={publishMutation.isPending}
             onClick={() => publishMutation.mutate()}
           >
@@ -327,7 +327,7 @@ export default function FunnelBuilder() {
                       <span className="font-medium">Step {i + 1}</span>
                       {page ? ` — ${page.name}` : step.landingPageId ? ' — page missing' : ' — no page yet'}
                       {(broken || draftPage) && (
-                        <span className="block text-amber-500 text-xs">
+                        <span className="block text-[var(--ds-warning)] text-xs">
                           {broken
                             ? 'Linked page was deleted — pick a different page.'
                             : 'Page is still a draft — publish it before publishing this funnel.'}
@@ -363,7 +363,7 @@ export default function FunnelBuilder() {
                       <ArrowDown className="w-3.5 h-3.5" />
                     </button>
                     <button
-                      className="p-0.5 rounded hover:bg-surface-hover text-red-500"
+                      className="p-0.5 rounded hover:bg-surface-hover text-[var(--ds-danger)]"
                       title="Remove step"
                       onClick={(e) => {
                         e.stopPropagation();
