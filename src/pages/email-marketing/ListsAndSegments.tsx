@@ -259,7 +259,7 @@ export default function ListsAndSegments() {
       activeTab={tab === 'domains' ? 'lists' : tab}
       onTabChange={(id) => setTab(id as Tab)}
       count={tab === 'domains' ? `${domains.length} sending domains` : `${footer.totalItems} ${footer.noun.toLowerCase()}`}
-      search={<SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search audience" className="w-36 sm:w-52" />}
+      search={<SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search audience" className="w-[118px] sm:w-[220px]" />}
       mainAction={tab === 'domains'
         ? <Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => setShowNewDomainModal(true)}>Add domain</Button>
         : <Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => setShowNewListModal(true)}>New list</Button>}
@@ -358,20 +358,20 @@ export default function ListsAndSegments() {
       {/* Create List Modal */}
       {showNewListModal && (
         <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4">
-          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-panel)] w-full max-w-md p-6 space-y-4">
-            <h3 className="font-semibold text-text-main text-base">Create New Contact List</h3>
+          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-modal)] w-full max-w-md p-4 space-y-4">
+            <h3 className="text-body-lg font-semibold text-text-main">Create New Contact List</h3>
             <TextField
               value={newListName}
               onChange={e => setNewListName(e.target.value)}
               placeholder="e.g. Q3 VIP Prospects"
-              className="w-full bg-surface border border-[var(--border)] rounded-xl px-4 py-2 text-sm text-text-main focus:outline-none focus:border-[var(--text-muted)]"
+              className="w-full"
             />
-            <div className="flex justify-end gap-3 pt-2">
-              <Button onClick={() => setShowNewListModal(false)} className="btn-secondary">Cancel</Button>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button onClick={() => setShowNewListModal(false)} >Cancel</Button>
               <Button
                 onClick={() => createListMutation.mutate()}
                 disabled={!newListName || createListMutation.isPending}
-                className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-xs font-semibold"
+                variant="primary"
               >
                 Create List
               </Button>
@@ -383,34 +383,32 @@ export default function ListsAndSegments() {
       {/* Create Sending Domain Modal */}
       {showNewDomainModal && (
         <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4">
-          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-panel)] w-full max-w-md p-6 space-y-4">
+          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-modal)] w-full max-w-md p-4 space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
               <div className="flex items-center gap-2">
                 <Globe className="w-5 h-5 text-[var(--text-main)]" />
-                <h3 className="font-semibold text-text-main text-base">Add Sending Domain</h3>
+                <h3 className="text-body-lg font-semibold text-text-main">Add Sending Domain</h3>
               </div>
-              <Button onClick={() => setShowNewDomainModal(false)} className="text-text-muted hover:text-text-main">
-                <X className="w-4 h-4" />
-              </Button>
+              <Button onClick={() => setShowNewDomainModal(false)} iconOnly aria-label="Close" title="Close" icon={<X className="w-4 h-4" aria-hidden />} />
             </div>
-            <p className="text-xs text-text-muted leading-relaxed">
+            <p className="text-body text-text-muted">
               Connect your company domain (e.g. <span className="font-mono text-[var(--text-main)] font-semibold">mybrand.com</span>) to send marketing emails with verified DKIM and SPF protection.
             </p>
             <div>
-              <label className="block text-caption font-semibold text-text-muted uppercase mb-1">Domain Name</label>
+              <label className="block text-caption font-medium text-text-muted mb-1.5">Domain name</label>
               <TextField
                 value={newDomainName}
                 onChange={e => setNewDomainName(e.target.value)}
                 placeholder="acme.com"
-                className="w-full bg-surface border border-[var(--border)] rounded-xl px-4 py-2.5 text-sm text-text-main focus:outline-none focus:border-[var(--text-muted)] font-mono"
+                className="w-full"
               />
             </div>
-            <div className="flex justify-end gap-3 pt-2">
-              <Button onClick={() => setShowNewDomainModal(false)} className="btn-secondary">Cancel</Button>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button onClick={() => setShowNewDomainModal(false)} >Cancel</Button>
               <Button
                 onClick={() => createDomainMutation.mutate()}
                 disabled={!newDomainName.trim() || createDomainMutation.isPending}
-                className="px-4 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all"
+                variant="primary"
               >
                 {createDomainMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
                 Add Domain
@@ -423,12 +421,12 @@ export default function ListsAndSegments() {
       {/* View DNS Records Modal */}
       {viewingDomainDns && (
         <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4">
-          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-panel)] w-full max-w-2xl p-6 space-y-4 max-h-[85vh] flex flex-col">
+          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-modal)] w-full max-w-2xl p-4 space-y-4 max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3 shrink-0">
               <div className="flex items-center gap-2">
                 <Globe className="w-5 h-5 text-[var(--text-main)]" />
                 <div>
-                  <h3 className="font-semibold text-text-main text-base flex items-center gap-2">
+                  <h3 className="text-body-lg font-semibold text-text-main flex items-center gap-2">
                     <span>DNS Configuration for</span>
                     <span className="font-mono text-[var(--text-main)]">{viewingDomainDns.domain}</span>
                   </h3>
@@ -437,9 +435,7 @@ export default function ListsAndSegments() {
                   </p>
                 </div>
               </div>
-              <Button onClick={() => setViewingDomainDns(null)} className="text-text-muted hover:text-text-main">
-                <X className="w-4 h-4" />
-              </Button>
+              <Button onClick={() => setViewingDomainDns(null)} iconOnly aria-label="Close" title="Close" icon={<X className="w-4 h-4" aria-hidden />} />
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-3 pr-1">
@@ -450,26 +446,26 @@ export default function ListsAndSegments() {
                   const recordValue = rec.value || '';
                   const isCopied = copiedValue === `${i}-${recordValue}`;
                   return (
-                    <div key={i} className="bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl p-3.5 space-y-2">
+                    <div key={i} className="bg-[var(--surface-hover)] border border-[var(--border)] rounded-[var(--radius-control)] p-3 space-y-2">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <span className="px-2 py-0.5 rounded font-mono text-caption font-semibold bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent">
                             {recordType}
                           </span>
-                          <span className="text-xs font-semibold text-text-main">{rec.record || 'DNS Record'}</span>
+                          <span className="text-body font-medium text-text-main">{rec.record || 'DNS Record'}</span>
                         </div>
                         <span className="text-caption text-text-muted capitalize">Status: {rec.status || 'pending'}</span>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
-                        <div className="bg-bg/60 p-2 rounded-lg border border-[var(--border)]">
-                          <div className="text-caption uppercase font-semibold text-text-muted mb-0.5">Host / Name</div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <div className="bg-[var(--bg)] p-2 rounded-[var(--radius-control)] border border-[var(--border)]">
+                          <div className="text-caption font-medium text-text-muted mb-0.5">Host / Name</div>
                           <div className="font-mono text-caption text-text-main truncate select-all">{recordName}</div>
                         </div>
 
-                        <div className="bg-bg/60 p-2 rounded-lg border border-[var(--border)] flex items-center justify-between gap-2">
+                        <div className="bg-[var(--bg)] p-2 rounded-[var(--radius-control)] border border-[var(--border)] flex items-center justify-between gap-2">
                           <div className="min-w-0 flex-1">
-                            <div className="text-caption uppercase font-semibold text-text-muted mb-0.5">Value / Target</div>
+                            <div className="text-caption font-medium text-text-muted mb-0.5">Value / Target</div>
                             <div className="font-mono text-caption text-text-main truncate select-all">{recordValue}</div>
                           </div>
                           <Button
@@ -490,7 +486,7 @@ export default function ListsAndSegments() {
                   );
                 })
               ) : (
-                <div className="text-center py-8 text-text-muted text-xs">
+                <div className="text-center py-8 text-text-muted text-body">
                   No DNS records found. Click Check DNS to re-check DNS records.
                 </div>
               )}
@@ -500,12 +496,12 @@ export default function ListsAndSegments() {
               <Button
                 onClick={() => verifyDomainMutation.mutate(viewingDomainDns.id)}
                 disabled={verifyDomainMutation.isPending}
-                className="px-4 py-2 bg-[var(--surface-hover)] hover:bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                
               >
                 {verifyDomainMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
                 Check DNS Verification
               </Button>
-              <Button onClick={() => setViewingDomainDns(null)} className="btn-secondary">
+              <Button onClick={() => setViewingDomainDns(null)} >
                 Done
               </Button>
             </div>

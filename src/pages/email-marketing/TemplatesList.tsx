@@ -319,7 +319,7 @@ export default function TemplatesList() {
       activeTab={activeFilter}
       onTabChange={(id) => setActiveFilter(id as typeof activeFilter)}
       count={`${processedTemplates.length} templates`}
-      search={<SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search templates" className="w-36 sm:w-52" />}
+      search={<SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search templates" className="w-[118px] sm:w-[220px]" />}
       mainAction={<Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={openNewTemplateModal}>Create template</Button>}
       menuGroups={[
         { label: 'View', items: [
@@ -334,7 +334,7 @@ export default function TemplatesList() {
     >
       {/* Error state */}
       {error && (
-        <div className="mx-6 mt-6 p-4 rounded-xl bg-[var(--ds-danger-bg)] border border-transparent text-[var(--ds-danger)] flex items-center gap-3 text-body">
+        <div className="mx-4 mt-4 px-4 py-3 rounded-[var(--radius-card)] bg-[var(--ds-danger-bg)] border border-transparent text-[var(--ds-danger)] flex items-center gap-3 text-body">
           <AlertCircle className="w-5 h-5 shrink-0" />
           Failed to load templates. Please refresh or try again.
         </div>
@@ -347,11 +347,11 @@ export default function TemplatesList() {
             <EmptyState title="No templates match" description="Try a different search or category." />
           ) : viewMode === 'grid' ? (
             /* ── GRID CARD GALLERY ── */
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 px-4 py-4 max-w-[1600px] mx-auto w-full">
               {processedTemplates.map(tpl => (
                 <div
                   key={tpl.id}
-                  className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] p-5 hover:border-[var(--text-muted)] transition-all group flex flex-col justify-between"
+                  className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 transition-colors duration-100 group flex flex-col justify-between"
                 >
                   <div>
                     {/* Header */}
@@ -359,7 +359,7 @@ export default function TemplatesList() {
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="min-w-0">
                           <h4
-                            className="text-sm font-semibold text-text-main truncate  transition-colors"
+                            className="text-body-lg font-semibold text-text-main truncate"
                             title={tpl.name}
                           >
                             {tpl.name}
@@ -374,24 +374,24 @@ export default function TemplatesList() {
                     </div>
 
                     {/* Picture preview: the actual email, scaled down */}
-                    <div className="mb-4 h-40 overflow-hidden rounded-[var(--radius-panel)] border border-[var(--border)] bg-white" aria-hidden>
+                    <div className="mb-4 h-40 overflow-hidden rounded-[var(--radius-control)] border border-[var(--border)] bg-white" aria-hidden>
                       <iframe title="" sandbox="" srcDoc={tpl.html || '<p style="font-family:Arial;padding:16px;color:#555">No content yet</p>'}
                         className="w-[200%] h-[200%] origin-top-left scale-50 border-0 pointer-events-none" />
                     </div>
                     <div className="mb-3 flex items-center gap-2 flex-wrap"><Tag>{tpl.category}</Tag></div>
                     {/* Subject */}
-                    <div className="bg-bg/60 border border-[var(--border)] rounded-xl p-3 mb-4 text-xs">
-                      <span className="text-caption font-semibold text-text-muted uppercase tracking-wider block mb-1">
+                    <div className="bg-[var(--bg)] border border-[var(--border)] rounded-[var(--radius-control)] px-3 py-2.5 mb-4">
+                      <span className="text-caption font-medium text-text-muted block mb-1">
                         Default Subject
                       </span>
-                      <p className="text-text-main font-medium truncate" title={tpl.subject || '(No default subject)'}>
+                      <p className="text-body text-text-main font-medium truncate" title={tpl.subject || '(No default subject)'}>
                         {tpl.subject || '(No default subject)'}
                       </p>
                     </div>
 
                     {/* Miniature Body Snapshot */}
                     {tpl.description && (
-                      <p className="text-xs text-text-muted leading-relaxed line-clamp-2 mb-4">
+                      <p className="text-caption text-text-muted line-clamp-2 mb-4">
                         {tpl.description}
                       </p>
                     )}
@@ -401,14 +401,14 @@ export default function TemplatesList() {
                   <div className="flex items-center justify-between gap-2 pt-3 border-t border-[var(--border)]">
                     <Button
                       onClick={() => openEditModal(tpl.raw)}
-                      className="flex-1 py-1.5 px-3 rounded-lg border border-[var(--border)] bg-surface-hover hover:bg-surface text-text-main text-xs font-semibold flex items-center justify-center gap-1.5 transition-all"
+                      className="flex-1"
                     >
                       <Edit3 className="w-3 h-3" /> Customize
                     </Button>
 
                     <Button
                       onClick={() => handleUseTemplate(tpl.raw)}
-                      className="flex-1 py-1.5 px-3 rounded-lg bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] text-xs font-semibold flex items-center justify-center gap-1.5 transition-all"
+                      variant="primary" className="flex-1"
                     >
                       <Send className="w-3 h-3" /> Use in Campaign
                     </Button>
@@ -416,11 +416,7 @@ export default function TemplatesList() {
                     {!tpl.isStarter && (
                       <Button
                         onClick={() => deleteMutation.mutate(tpl.id)}
-                        className="p-1.5 text-text-muted hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] rounded-lg transition-colors"
-                        title="Delete Template"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
+                        iconOnly aria-label="Delete template" title="Delete template" icon={<Trash2 className="w-4 h-4" aria-hidden />} />
                     )}
                   </div>
                 </div>
@@ -428,28 +424,28 @@ export default function TemplatesList() {
             </div>
           ) : (
             /* ── TABLE VIEW ── */
-            <div className="bg-transparent border-t border-[var(--border)] flex flex-col">
+            <div className="flex flex-col">
               <table className="w-full text-left">
                 <thead className="sticky top-0 z-10 bg-[var(--ds-app)] text-[var(--sidebar-text-muted)]">
                   <tr>
-                    <th className="w-12 p-3 text-center">
+                    <th className="w-11 pl-4 pr-1 py-2.5 text-center">
                       <span className="w-4 h-4 border border-border bg-bg rounded flex items-center justify-center text-text-muted text-caption font-semibold">
                         #
                       </span>
                     </th>
-                    <th className="p-3 text-body font-semibold whitespace-nowrap text-text-muted">
+                    <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-[var(--sidebar-text-muted)]">
                       Template name
                     </th>
-                    <th className="p-3 text-body font-semibold whitespace-nowrap text-text-muted">
+                    <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-[var(--sidebar-text-muted)]">
                       Default subject line
                     </th>
-                    <th className="p-3 text-body font-semibold whitespace-nowrap text-text-muted">
+                    <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-[var(--sidebar-text-muted)]">
                       Category / Source
                     </th>
-                    <th className="p-3 text-body font-semibold whitespace-nowrap text-text-muted">
+                    <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-[var(--sidebar-text-muted)]">
                       Last updated
                     </th>
-                    <th className="p-3 text-body font-semibold whitespace-nowrap text-text-muted text-right">
+                    <th className="px-3 pr-4 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-[var(--sidebar-text-muted)] text-right">
                       Actions
                     </th>
                   </tr>
@@ -458,15 +454,15 @@ export default function TemplatesList() {
                   {processedTemplates.map((tpl, idx) => (
                     <tr 
                       key={tpl.id}
-                      className="border-b border-[var(--border)] transition-colors cursor-pointer hover:bg-[var(--surface-hover)]"
+                      className="border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)] transition-colors duration-100 cursor-pointer hover:bg-[var(--surface-hover)]"
                       onClick={() => openEditModal(tpl.raw)}
                     >
-                      <td className="p-3 text-center text-caption font-medium text-text-muted opacity-60">
+                      <td className="pl-4 pr-1 py-2.5 text-center text-caption text-text-muted tabular-nums align-middle">
                         {idx + 1}
                       </td>
 
                       {/* Template Name */}
-                      <td className="p-3">
+                      <td className="px-3 py-2.5 align-middle">
                         <div className="flex items-center gap-3">
                           <span className="text-body font-medium transition-colors text-text-main truncate hover:underline">
                             {tpl.name}
@@ -475,35 +471,35 @@ export default function TemplatesList() {
                       </td>
 
                       {/* Default Subject Line */}
-                      <td className="p-3">
+                      <td className="px-3 py-2.5 align-middle">
                         <span className="text-body font-medium text-text-muted truncate max-w-[280px] block">
                           {tpl.subject || '(No default subject)'}
                         </span>
                       </td>
 
                       {/* Category / Source Badge */}
-                      <td className="p-3">
+                      <td className="px-3 py-2.5 align-middle">
                         <Tag>{tpl.category}</Tag>
                       </td>
 
                       {/* Last Updated */}
-                      <td className="p-3 text-caption font-medium whitespace-nowrap text-text-muted opacity-60">
+                      <td className="px-3 py-2.5 text-caption whitespace-nowrap text-text-muted align-middle">
                         {tpl.updatedAt ? new Date(tpl.updatedAt).toLocaleDateString() : 'Starter Kit'}
                       </td>
 
                       {/* Actions */}
-                      <td className="p-3 text-right">
+                      <td className="px-3 pr-4 py-2.5 text-right align-middle">
                         <div className="flex items-center justify-end gap-2" onClick={e => e.stopPropagation()}>
                           <Button
                             onClick={() => openEditModal(tpl.raw)}
-                            className="flex items-center gap-1 px-2.5 py-1 border border-border bg-surface-hover hover:bg-surface text-text-main rounded-[6px] text-caption font-semibold transition-all"
+                            
                           >
                             <Edit3 className="w-3 h-3" /> Customize
                           </Button>
 
                           <Button
                             onClick={() => handleUseTemplate(tpl.raw)}
-                            className="flex items-center gap-1 px-3 py-1 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-[6px] text-caption font-semibold transition-all"
+                            variant="primary"
                           >
                             <Send className="w-3 h-3" /> Use Template
                           </Button>
@@ -511,11 +507,7 @@ export default function TemplatesList() {
                           {!tpl.isStarter && (
                             <Button
                               onClick={() => deleteMutation.mutate(tpl.id)}
-                              className="p-1 text-text-muted hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] rounded-[6px] transition-colors"
-                              title="Delete Template"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </Button>
+                              iconOnly aria-label="Delete template" title="Delete template" icon={<Trash2 className="w-4 h-4" aria-hidden />} />
                           )}
                         </div>
                       </td>
@@ -531,35 +523,31 @@ export default function TemplatesList() {
       {/* Template editor */}
       {editingTemplate && (
         <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4">
-          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-panel)] w-full max-w-3xl h-[85vh] flex flex-col overflow-hidden relative">
+          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-modal)] w-full max-w-3xl h-[85vh] flex flex-col overflow-hidden relative">
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)] bg-[var(--surface-hover)] shrink-0">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)] shrink-0">
               <div className="flex items-center gap-3">
                 
                 <TextField
                   value={editingTemplate.name}
                   onChange={e => setEditingTemplate({ ...editingTemplate, name: e.target.value })}
                   placeholder="Template Name"
-                  className="bg-transparent font-semibold text-text-main text-base border-b border-transparent hover:border-[var(--border)] focus:border-[var(--text-muted)] outline-none px-1 py-0.5"
+                  className="bg-transparent font-semibold text-text-main text-body-lg border-transparent shadow-none focus:shadow-none px-1"
                 />
               </div>
 
               <div className="flex items-center gap-3">
                 {/* Editor View Switcher */}
-                <div className="flex items-center gap-1 bg-surface-hover p-1 rounded-xl border border-[var(--border)] text-xs shadow-inner">
+                <div className="flex items-center gap-1 bg-[var(--surface-hover)] p-1 rounded-[var(--radius-control)]">
                   <Button
                     onClick={() => setEditorTab('edit')}
-                    className={`px-3 py-1 rounded-[6px] font-semibold text-caption transition-all ${
-                      editorTab === 'edit' ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)]' : 'text-text-muted hover:text-text-main'
-                    }`}
+                    className={editorTab === 'edit' ? 'bg-[var(--ds-selected)]' : 'bg-transparent hover:bg-[var(--ds-hover)]'}
                   >
                     Edit HTML
                   </Button>
                   <Button
                     onClick={() => setEditorTab('preview')}
-                    className={`px-3 py-1 rounded-[6px] font-semibold text-caption transition-all ${
-                      editorTab === 'preview' ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)]' : 'text-text-muted hover:text-text-main'
-                    }`}
+                    className={editorTab === 'edit' ? 'bg-[var(--ds-selected)]' : 'bg-transparent hover:bg-[var(--ds-hover)]'}
                   >
                     Live Preview
                   </Button>
@@ -567,33 +555,30 @@ export default function TemplatesList() {
 
                 <Button
                   onClick={() => setEditingTemplate(null)}
-                  className="text-text-muted hover:text-text-main p-1.5 rounded-lg hover:bg-surface-hover transition-colors"
-                >
-                  <X className="w-5 h-5" />
-                </Button>
+                  iconOnly aria-label="Close" title="Close" icon={<X className="w-4 h-4" aria-hidden />} />
               </div>
             </div>
 
             {/* Error banner */}
             {errorMsg && (
-              <div className="bg-[var(--ds-danger-bg)] border-b border-transparent px-6 py-2.5 text-xs font-medium text-[var(--ds-danger)] flex items-center gap-2 shrink-0">
+              <div className="bg-[var(--ds-danger-bg)] border-b border-transparent px-4 py-2.5 text-caption font-medium text-[var(--ds-danger)] flex items-center gap-2 shrink-0">
                 <AlertCircle className="w-4 h-4 text-[var(--ds-danger)]" />
                 <span>{errorMsg}</span>
               </div>
             )}
 
             {/* Modal Body */}
-            <div className="flex-1 overflow-hidden p-6 flex flex-col space-y-4">
+            <div className="flex-1 overflow-hidden p-4 flex flex-col space-y-4">
               {/* Subject Line */}
               <div>
-                <label className="text-caption font-semibold text-text-muted uppercase tracking-wider block mb-1.5">
+                <label className="text-caption font-medium text-text-muted block mb-1.5">
                   Default Email Subject Line
                 </label>
                 <TextField
                   value={editingTemplate.subject || ''}
                   onChange={e => setEditingTemplate({ ...editingTemplate, subject: e.target.value })}
                   placeholder={'e.g. Special offer for {{contact.first_name | fallback:"there"}}'}
-                  className="w-full bg-surface border border-[var(--border)] rounded-xl px-4 py-2.5 text-body text-text-main font-medium focus:outline-none focus:border-[var(--text-muted)] transition-all hover:border-border"
+                  className="w-full"
                 />
               </div>
 
@@ -614,13 +599,13 @@ export default function TemplatesList() {
                 </div>
               )}
               {/* Main Content Pane */}
-              <div className="flex-1 bg-[var(--surface)] border border-[var(--border)] rounded-xl overflow-hidden flex flex-col">
+              <div className="flex-1 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-control)] overflow-hidden flex flex-col">
                 {editorTab === 'edit' ? (
                   <TextAreaField
                     value={editingTemplate.html || ''}
                     onChange={e => setEditingTemplate({ ...editingTemplate, html: e.target.value })}
                     placeholder="Write HTML or plain text template body here…"
-                    className="w-full flex-1 bg-surface text-text-main font-mono text-body p-4 focus:outline-none resize-none leading-relaxed shadow-inner"
+                    className="w-full flex-1 bg-surface text-text-main font-mono text-body p-4 resize-none border-0 shadow-none focus:shadow-none"
                   />
                 ) : (
                   <iframe
@@ -633,10 +618,10 @@ export default function TemplatesList() {
             </div>
 
             {/* Modal Footer Actions */}
-            <div className="flex items-center justify-between px-6 py-4 border-t border-[var(--border)] bg-[var(--surface-hover)] shrink-0">
+            <div className="flex items-center justify-between px-4 py-3 border-t border-[var(--border)] shrink-0">
               <Button
                 onClick={() => setEditingTemplate(null)}
-                className="btn-secondary"
+                
               >
                 Cancel
               </Button>
@@ -645,7 +630,7 @@ export default function TemplatesList() {
                 <Button
                   onClick={() => saveTemplateMutation.mutate(editingTemplate)}
                   disabled={saveTemplateMutation.isPending}
-                  className="btn-secondary flex items-center gap-2"
+                  
                 >
                   {saveTemplateMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
                   Save Template
@@ -653,7 +638,7 @@ export default function TemplatesList() {
 
                 <Button
                   onClick={() => handleUseTemplate(editingTemplate)}
-                  className="px-5 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-lg text-body font-semibold transition-all flex items-center gap-2"
+                  variant="primary"
                 >
                   <Send className="w-3.5 h-3.5" /> Use in Campaign
                 </Button>

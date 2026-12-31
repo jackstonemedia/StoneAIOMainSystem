@@ -6,6 +6,7 @@ import {
   BarChart3, Plus, MessageSquare, ChevronRight, Star, AlertTriangle
 } from '../../components/shared/icons';
 import { MetricCard } from '../../components/ui/MetricCard';
+import { Button, PageFrame } from '../../components/shared';
 import { FEATURES } from '../../config/features';
 import { useDashboardMetrics } from '../../hooks/useDashboardMetrics';
 import type { DateRange } from '../../types/dashboard';
@@ -160,30 +161,21 @@ export default function BusinessDashboard() {
   }
 
   return (
-    <div className="flex-1 overflow-y-auto bg-bg">
-      <div className="max-w-[1400px] mx-auto p-8 space-y-8">
-
-        {/* Header */}
-        <div className="flex items-start justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-text-main tracking-tight">Business Overview</h1>
-            <p className="text-sm text-text-muted mt-1.5">{greeting} — here&apos;s your business at a glance.</p>
-          </div>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => navigate('/email-marketing/campaigns')}
-              className="btn-secondary text-sm py-2 px-4"
-            >
-              <Mail className="w-4 h-4" /> New Campaign
-            </button>
-            <button
-              onClick={() => navigate('/crm/contacts')}
-              className="btn-primary text-sm py-2 px-4"
-            >
-              <Plus className="w-4 h-4" /> Add Contact
-            </button>
-          </div>
-        </div>
+    <PageFrame
+      title="Business Overview"
+      count={`${greeting} — here's your business at a glance.`}
+      mainAction={(
+        <>
+          <Button icon={<Mail className="w-4 h-4" aria-hidden />} onClick={() => navigate('/email-marketing/campaigns')}>
+            New Campaign
+          </Button>
+          <Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => navigate('/crm/contacts')}>
+            Add Contact
+          </Button>
+        </>
+      )}
+    >
+      <div className="px-4 py-4 space-y-4 max-w-[1600px] mx-auto w-full">
 
         {/* Metric Cards — real values; a real 0 shows as 0, never an invented number */}
         <div className="grid grid-cols-3 gap-4 stagger-children">
@@ -373,6 +365,6 @@ export default function BusinessDashboard() {
           </div>
         </div>
       </div>
-    </div>
+    </PageFrame>
   );
 }

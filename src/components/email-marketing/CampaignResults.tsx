@@ -54,7 +54,7 @@ export default function CampaignResults({
     return (
       <div className="border border-border rounded-lg p-3">
         <p className="text-sm text-[var(--ds-danger)]">{error}</p>
-        <Button type="button" onClick={load} className="btn-secondary text-xs mt-2">
+        <Button type="button" onClick={load} className="mt-2">
           Retry
         </Button>
       </div>
@@ -84,7 +84,7 @@ export default function CampaignResults({
         <p className="text-text-muted">Unsubscribes: <span className="text-text-main">{results.unsubscribes}</span></p>
         <p className="text-text-muted">
           Complaints: <span className="text-text-main">{results.complaints}</span>
-          {results.complaintsUnavailable && <span className="text-xs"> (unavailable under Gmail-only — Gmail does not notify senders of spam complaints)</span>}
+          {results.complaintsUnavailable && <span className="text-caption"> (unavailable under Gmail-only — Gmail does not notify senders of spam complaints)</span>}
         </p>
         <p className="text-text-muted">Approximate opens: <span className="text-text-main">{results.approximateOpens}</span></p>
       </div>
@@ -104,7 +104,7 @@ export default function CampaignResults({
           {results.ab?.testing && (
             <Button
               type="button"
-              className="btn-secondary text-xs mt-2"
+              className="mt-2"
               onClick={async () => {
                 await evaluateWinner(campaignId);
                 await load();
@@ -128,17 +128,17 @@ export default function CampaignResults({
         <div className="text-sm">
           <p className="font-semibold text-text-main">Summary</p>
           <p className="text-text-muted">{summary.summary}</p>
-          {summary.source === 'template' && <p className="text-xs text-text-muted">Template summary (AI unavailable) — numbers only, from this campaign's real data.</p>}
+          {summary.source === 'template' && <p className="text-caption text-text-muted">Template summary (AI unavailable) — numbers only, from this campaign's real data.</p>}
         </div>
       )}
       <div className="flex gap-2">
-        <Button type="button" onClick={load} className="btn-secondary text-xs">
+        <Button type="button" onClick={load} >
           Refresh results
         </Button>
         {sampleContent && (
           <Button
             type="button"
-            className="btn-secondary text-xs"
+            
             disabled={saving || saved}
             onClick={async () => {
               setSaving(true);

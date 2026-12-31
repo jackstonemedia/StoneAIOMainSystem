@@ -80,7 +80,7 @@ export function Step4Creative({
               onChange={e => update({ facebookPageId: e.target.value })}
               placeholder="e.g. 1029384756"
             />
-            <p className="text-[11px] text-text-muted mt-1">Enter the ID of the Facebook Page (you can find this in your Page's About section).</p>
+            <p className="text-caption text-text-muted mt-1">Enter the ID of the Facebook Page (you can find this in your Page's About section).</p>
           </div>
         </SectionCard>
       )}
@@ -96,7 +96,7 @@ export function Step4Creative({
               type="button"
               onClick={handleAiCopy}
               disabled={isGeneratingCopy}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 border border-primary/20 text-primary rounded-lg text-xs font-semibold hover:bg-primary/20 transition-colors disabled:opacity-50"
+              className="flex items-center gap-2 h-[var(--ds-control-h)] px-3 bg-[var(--ds-button-bg)] text-text-main rounded-[var(--radius-control)] text-body font-medium hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer disabled:opacity-45"
             >
               <Sparkles className={`w-3.5 h-3.5 ${isGeneratingCopy ? 'animate-spin' : ''}`} />
               <span>{isGeneratingCopy ? 'Generating Copy...' : 'AI Generate Copy'}</span>
@@ -132,7 +132,7 @@ export function Step4Creative({
               type="button"
               onClick={handleAiCopy}
               disabled={isGeneratingCopy}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 border border-primary/20 text-primary rounded-lg text-xs font-semibold hover:bg-primary/20 transition-colors disabled:opacity-50"
+              className="flex items-center gap-2 h-[var(--ds-control-h)] px-3 bg-[var(--ds-button-bg)] text-text-main rounded-[var(--radius-control)] text-body font-medium hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer disabled:opacity-45"
             >
               <Sparkles className={`w-3.5 h-3.5 ${isGeneratingCopy ? 'animate-spin' : ''}`} />
               <span>{isGeneratingCopy ? 'Generating Copy...' : 'AI Generate Copy'}</span>
@@ -142,25 +142,25 @@ export function Step4Creative({
           <div>
             <Label>Marketing images</Label>
             {creative.imageUrls?.[0] ? (
-              <div className="relative group rounded-xl overflow-hidden border border-border aspect-video">
+              <div className="relative group rounded-[var(--radius-card)] overflow-hidden border border-[var(--border)] aspect-video">
                 <img src={creative.imageUrls[0]} alt="Creative" className="w-full h-full object-cover" />
-                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                <div className="absolute inset-0 bg-[var(--ds-overlay)] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                   <button
                     type="button"
                     onClick={() => setShowMediaModal(true)}
-                    className="px-4 py-2 bg-white text-black rounded-lg text-sm font-semibold shadow-sm"
+                    className="h-[var(--ds-control-h)] px-3 bg-[var(--ds-button-bg)] text-text-main rounded-[var(--radius-control)] text-body font-medium hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer"
                   >
                     Change Image
                   </button>
                 </div>
               </div>
             ) : (
-              <div onClick={() => setShowMediaModal(true)} className="border-2 border-dashed border-border rounded-xl p-8 text-center hover:border-primary/40 hover:bg-surface-hover transition-colors cursor-pointer">
+              <div onClick={() => setShowMediaModal(true)} className="border border-dashed border-[var(--border)] rounded-[var(--radius-card)] px-4 py-10 text-center hover:bg-[var(--surface-hover)] transition-colors duration-100 cursor-pointer">
                 <svg className="w-8 h-8 text-text-muted mx-auto mb-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8.5 10a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"/><path d="M21 15l-5-5L5 21"/>
                 </svg>
-                <p className="text-[13px] font-medium text-text-muted">Click to open Media Library</p>
-                <p className="text-[11px] text-text-muted mt-1">Select from library, upload file, or generate with AI.</p>
+                <p className="text-body font-medium text-text-muted">Click to open media library</p>
+                <p className="text-caption text-text-muted mt-1">Select from library, upload file, or generate with AI.</p>
               </div>
             )}
           </div>
@@ -194,7 +194,7 @@ export function Step4Creative({
                 type="button"
                 onClick={handleAiCopy}
                 disabled={isGeneratingCopy}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 border border-primary/20 text-primary rounded-lg text-xs font-semibold hover:bg-primary/20 transition-colors disabled:opacity-50"
+                className="flex items-center gap-2 h-[var(--ds-control-h)] px-3 bg-[var(--ds-button-bg)] text-text-main rounded-[var(--radius-control)] text-body font-medium hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer disabled:opacity-45"
               >
                 <Sparkles className={`w-3.5 h-3.5 ${isGeneratingCopy ? 'animate-spin' : ''}`} />
                 <span>{isGeneratingCopy ? 'Generating Copy...' : 'AI Generate Copy'}</span>
@@ -209,7 +209,7 @@ export function Step4Creative({
                 onChange={e => update({ primaryText: e.target.value })}
                 placeholder="Write the main body text for your ad. Keep it concise and focus on your unique value..."
               />
-              <p className="text-[11px] text-text-muted mt-1.5">
+              <p className="text-caption text-text-muted mt-1.5">
                 {(creative.primaryText || '').length}/125 recommended
               </p>
             </div>
@@ -222,7 +222,7 @@ export function Step4Creative({
                 placeholder="Bold headline under your image"
                 maxLength={40}
               />
-              <p className="text-[11px] text-text-muted mt-1">{(creative.headlines?.[0] || '').length}/40</p>
+              <p className="text-caption text-text-muted mt-1">{(creative.headlines?.[0] || '').length}/40</p>
             </div>
 
             <div>
@@ -264,13 +264,13 @@ export function Step4Creative({
             <div>
               <Label>Ad image or video</Label>
               {creative.imageUrls?.[0] ? (
-                <div className="relative group rounded-xl overflow-hidden border border-border aspect-square w-64 max-w-full">
+                <div className="relative group rounded-[var(--radius-card)] overflow-hidden border border-[var(--border)] aspect-square w-64 max-w-full">
                   <img src={creative.imageUrls[0]} alt="Creative" className="w-full h-full object-cover" />
-                  <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <div className="absolute inset-0 bg-[var(--ds-overlay)] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                     <button
                       type="button"
                       onClick={() => setShowMediaModal(true)}
-                      className="px-4 py-2 bg-white text-black rounded-lg text-sm font-semibold shadow-sm"
+                      className="h-[var(--ds-control-h)] px-3 bg-[var(--ds-button-bg)] text-text-main rounded-[var(--radius-control)] text-body font-medium hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer"
                     >
                       Change Media
                     </button>
@@ -282,12 +282,12 @@ export function Step4Creative({
                     <div
                       key={format}
                       onClick={() => setShowMediaModal(true)}
-                      className="border-2 border-dashed border-border rounded-xl p-6 text-center hover:border-primary/40 hover:bg-surface-hover transition-colors cursor-pointer"
+                      className="border border-dashed border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 text-center hover:bg-[var(--surface-hover)] transition-colors duration-100 cursor-pointer"
                     >
                       <svg className="w-6 h-6 text-text-muted mx-auto mb-1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8.5 10a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"/><path d="M21 15l-5-5L5 21"/>
                       </svg>
-                      <p className="text-[11px] font-medium text-text-muted">{format}</p>
+                      <p className="text-caption font-medium text-text-muted">{format}</p>
                     </div>
                   ))}
                 </div>
@@ -311,7 +311,7 @@ export function Step4Creative({
                   { id: 'COMPANY', label: 'Company Name', required: false },
                   { id: 'ADDRESS', label: 'Street Address', required: false },
                 ].map(field => (
-                  <label key={field.id} className="flex items-center gap-3 p-3 rounded-lg border border-border hover:bg-surface-hover transition-colors cursor-pointer">
+                  <label key={field.id} className="flex items-center gap-3 px-3 py-2.5 rounded-[var(--radius-row)] hover:bg-[var(--ds-hover)] transition-colors duration-100 cursor-pointer">
                     <input
                       type="checkbox"
                       defaultChecked={field.required}
@@ -319,8 +319,8 @@ export function Step4Creative({
                       className="accent-primary"
                     />
                     <div className="flex-1">
-                      <span className="text-[13px] font-medium text-text-main">{field.label}</span>
-                      {field.required && <span className="ml-2 text-[10px] text-primary font-bold uppercase">Required</span>}
+                      <span className="text-body font-medium text-text-main">{field.label}</span>
+                      {field.required && <span className="ml-2 text-caption text-text-muted font-medium">Required</span>}
                     </div>
                   </label>
                 ))}

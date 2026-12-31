@@ -932,22 +932,14 @@ export default function CampaignBuilder() {
 
         {/* ── Top Header Bar ─────────────────────────────────────────────── */}
         <div
-          className="flex flex-wrap items-center justify-between px-3 sm:px-4 min-h-[var(--ds-topbar-h)] py-1.5 border-b border-[var(--border)] shrink-0 gap-x-3 gap-y-2 sticky top-0 z-20"
+          className="flex flex-wrap items-center justify-between px-4 min-h-[var(--ds-topbar-h)] border-b border-[var(--border)] shrink-0 gap-x-3 gap-y-2 sticky top-0 z-20"
           style={{
-            background: 'var(--sidebar-bg)',
-            borderColor: 'var(--sidebar-border)',
-            color: 'var(--sidebar-text-main)',
+            background: 'var(--topbar-bg)',
           } as React.CSSProperties}
         >
           {/* Left: Back Arrow + Editable Title + Mode Segmented Control */}
           <div className="flex items-center gap-3 min-w-0 shrink-0">
-            <Button
-              onClick={() => navigate('/email-marketing/campaigns')}
-              className="text-text-muted hover:text-text-main p-1.5 rounded-xl hover:bg-surface-hover transition-colors shrink-0"
-              title="Back to Campaigns"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </Button>
+            <Button onClick={() => navigate('/email-marketing/campaigns')} iconOnly aria-label="Back to campaigns" title="Back to campaigns" icon={<ChevronLeft className="w-4 h-4" aria-hidden />} />
 
             <div className="flex items-center gap-2 min-w-0 max-w-[180px] sm:max-w-[240px]">
               <input
@@ -956,9 +948,9 @@ export default function CampaignBuilder() {
                 placeholder="Campaign Name"
                 aria-label="Campaign name (internal only)"
                 title="Internal name — recipients never see this"
-                className="bg-transparent text-text-main font-semibold text-sm border-b border-transparent hover:border-[var(--border)] focus:border-[var(--text-muted)] outline-none px-1.5 py-0.5 transition-all truncate w-full"
+                className="bg-transparent text-text-main font-semibold text-body-lg leading-5 h-[var(--ds-control-h)] border-b border-transparent hover:border-[var(--border)] focus:border-[var(--text-muted)] outline-none px-1.5 transition-colors duration-100 truncate w-full"
               />
-              <span className="hidden sm:inline px-2 py-0.5 rounded-full text-caption font-semibold uppercase tracking-wider bg-surface-hover border border-[var(--border)] text-text-muted shrink-0">
+              <span className="hidden sm:inline-flex items-center h-6 px-2.5 rounded-[var(--radius-pill)] text-caption font-medium bg-[var(--ds-raised)] text-[var(--ds-text-secondary)] shrink-0">
                 {isNew ? 'New Draft' : 'Draft'}
               </span>
             </div>
@@ -968,7 +960,7 @@ export default function CampaignBuilder() {
               {([1, 2, 3] as const).map((step) => (
                 <Button key={step} aria-current={flowStep === step ? 'step' : undefined}
                   onClick={() => setFlowStep(step)}
-                  className={flowStep === step ? 'font-semibold underline underline-offset-4' : 'opacity-70'}>
+                  className={flowStep === step ? 'font-semibold bg-[var(--ds-selected)]' : 'bg-transparent text-[var(--text-muted)] hover:bg-[var(--ds-hover)] hover:text-[var(--text-main)]'}>
                   {step}. {step === 1 ? 'Audience' : step === 2 ? 'Design' : 'Review and send'}
                 </Button>
               ))}
@@ -982,11 +974,7 @@ export default function CampaignBuilder() {
             <div className="relative shrink-0">
               <Button
                 onClick={() => setAdvancedMenuOpen(!advancedMenuOpen)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all whitespace-nowrap ${
-                  campaignType === 'drip' || abTestEnabled
-                    ? 'border-transparent text-[var(--text-main)] bg-[var(--surface-hover)]'
-                    : 'border-border/70 bg-surface hover:bg-surface-hover text-text-main'
-                }`}
+                className={campaignType === 'drip' || abTestEnabled ? 'bg-[var(--ds-selected)]' : ''}
                 title="Advanced options: drip sequence, A/B test"
               >
                 <Sliders className="w-3.5 h-3.5 shrink-0" />
@@ -1001,10 +989,10 @@ export default function CampaignBuilder() {
               {advancedMenuOpen && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setAdvancedMenuOpen(false)} />
-                  <div className="absolute left-0 top-full mt-2 w-[280px] bg-surface border border-[var(--border)] rounded-xl overflow-hidden py-1 z-50 ring-1 ring-white/5">
+                  <div className="absolute left-0 top-full mt-1.5 w-[280px] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-menu)] shadow-[var(--shadow-luxury)] animate-menu-in p-1.5 z-50">
                     <Button
                       onClick={() => { setCampaignType(campaignType === 'drip' ? 'broadcast' : 'drip'); setAdvancedMenuOpen(false); }}
-                      className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-hover transition-colors"
+                      className="w-full flex items-center gap-3 px-2.5 py-2 h-auto min-h-[var(--ds-row-h-lg)] justify-start whitespace-normal bg-transparent hover:bg-[var(--ds-hover)] rounded-[var(--radius-row)] text-left"
                     >
                       <Flame className="w-4 h-4 text-[var(--ds-warning)] shrink-0" />
                       <span className="flex-1 min-w-0">
@@ -1028,7 +1016,7 @@ export default function CampaignBuilder() {
                         );
                         setAdvancedMenuOpen(false);
                       }}
-                      className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-hover transition-colors"
+                      className="w-full flex items-center gap-3 px-2.5 py-2 h-auto min-h-[var(--ds-row-h-lg)] justify-start whitespace-normal bg-transparent hover:bg-[var(--ds-hover)] rounded-[var(--radius-row)] text-left"
                     >
                       <Split className="w-4 h-4 text-text-main shrink-0" />
                       <span className="flex-1 min-w-0">
@@ -1051,7 +1039,7 @@ export default function CampaignBuilder() {
             <div className="relative shrink-0">
               <Button
                 onClick={() => setMoreMenuOpen(!moreMenuOpen)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/70 bg-surface hover:bg-surface-hover text-text-main text-xs font-semibold transition-all shrink-0 whitespace-nowrap"
+                
                 title="More actions"
               >
                 <MoreHorizontal className="w-4 h-4 shrink-0" />
@@ -1061,10 +1049,10 @@ export default function CampaignBuilder() {
               {moreMenuOpen && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setMoreMenuOpen(false)} />
-                  <div className="absolute right-0 top-full mt-2 w-[280px] bg-surface border border-[var(--border)] rounded-xl overflow-hidden py-1 z-50 ring-1 ring-white/5">
+                  <div className="absolute right-0 top-full mt-1.5 w-[280px] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-menu)] shadow-[var(--shadow-luxury)] animate-menu-in p-1.5 z-50">
                     <Button
                       onClick={() => { setShowDeliverabilityModal(true); setMoreMenuOpen(false); }}
-                      className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-hover transition-colors"
+                      className="w-full flex items-center gap-3 px-2.5 py-2 h-auto min-h-[var(--ds-row-h-lg)] justify-start whitespace-normal bg-transparent hover:bg-[var(--ds-hover)] rounded-[var(--radius-row)] text-left"
                     >
                       <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: spamReport.badgeColor }} />
                       <span className="flex-1 min-w-0">
@@ -1078,7 +1066,7 @@ export default function CampaignBuilder() {
                     </Button>
                     <Button
                       onClick={() => { setShowTemplateModal(true); setMoreMenuOpen(false); }}
-                      className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-hover transition-colors"
+                      className="w-full flex items-center gap-3 px-2.5 py-2 h-auto min-h-[var(--ds-row-h-lg)] justify-start whitespace-normal bg-transparent hover:bg-[var(--ds-hover)] rounded-[var(--radius-row)] text-left"
                     >
                       <Layers className="w-4 h-4 text-[var(--text-main)] shrink-0" />
                       <span className="flex-1 min-w-0">
@@ -1088,7 +1076,7 @@ export default function CampaignBuilder() {
                     </Button>
                     <Button
                       onClick={() => { setShowSettingsDrawer(!showSettingsDrawer); setMoreMenuOpen(false); }}
-                      className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-hover transition-colors"
+                      className="w-full flex items-center gap-3 px-2.5 py-2 h-auto min-h-[var(--ds-row-h-lg)] justify-start whitespace-normal bg-transparent hover:bg-[var(--ds-hover)] rounded-[var(--radius-row)] text-left"
                     >
                       <Sliders className="w-4 h-4 shrink-0" />
                       <span className="flex-1 min-w-0">
@@ -1098,7 +1086,7 @@ export default function CampaignBuilder() {
                     </Button>
                     <Button
                       onClick={() => { setShowTestEmailModal(true); setMoreMenuOpen(false); }}
-                      className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-hover transition-colors"
+                      className="w-full flex items-center gap-3 px-2.5 py-2 h-auto min-h-[var(--ds-row-h-lg)] justify-start whitespace-normal bg-transparent hover:bg-[var(--ds-hover)] rounded-[var(--radius-row)] text-left"
                     >
                       <Send className="w-4 h-4 text-[var(--ds-success)] shrink-0" />
                       <span className="flex-1 min-w-0">
@@ -1115,7 +1103,7 @@ export default function CampaignBuilder() {
             <Button
               onClick={() => saveMutation.mutate()}
               disabled={saveMutation.isPending}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/70 bg-surface hover:bg-surface-hover text-text-main text-xs font-semibold transition-all shrink-0 whitespace-nowrap"
+              
               title="Save Campaign Draft"
             >
               {saveMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : <Save className="w-3.5 h-3.5 text-text-muted shrink-0" />}
@@ -1144,29 +1132,29 @@ export default function CampaignBuilder() {
 
         {/* Error banner */}
         {businessProfileData && !postalAddress && (
-          <div className="bg-[var(--ds-warning-bg)] border-b border-transparent px-6 py-2.5 text-xs font-medium text-[var(--ds-warning)] flex items-center gap-2 shrink-0">
+          <div className="bg-[var(--ds-warning-bg)] border-b border-transparent px-4 py-2.5 text-body font-medium text-[var(--ds-warning)] flex items-center gap-2 shrink-0">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>
               No business postal address on file — campaigns and test emails cannot send without it.{' '}
-              <Button onClick={() => navigate('/email-marketing/profile')} className="underline font-semibold">
+              <Button variant="link" onClick={() => navigate('/email-marketing/profile')} className="h-auto px-0 underline">
                 Add it in Email Marketing → Profile
               </Button>
             </span>
           </div>
         )}
         {errorMsg && (
-          <div className="bg-[var(--ds-danger-bg)] border-b border-transparent px-6 py-2.5 text-xs font-medium text-[var(--ds-danger)] flex items-center justify-between shrink-0">
+          <div className="bg-[var(--ds-danger-bg)] border-b border-transparent px-4 py-2.5 text-body font-medium text-[var(--ds-danger)] flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-[var(--ds-danger)]" />
               <span>{errorMsg}</span>
             </div>
-            <Button onClick={() => setErrorMsg('')} className="text-[var(--ds-danger)] hover:text-text-main">✕</Button>
+            <Button variant="link" onClick={() => setErrorMsg('')} aria-label="Dismiss" className="h-auto px-1">✕</Button>
           </div>
         )}
 
         {/* Send Success banner */}
         {sendSuccess && (
-          <div className="bg-[var(--ds-success-bg)] border-b border-transparent px-6 py-3 text-xs font-semibold text-[var(--ds-success)] flex items-center gap-2 shrink-0">
+          <div className="bg-[var(--ds-success-bg)] border-b border-transparent px-4 py-2.5 text-body font-medium text-[var(--ds-success)] flex items-center gap-2 shrink-0">
             <CheckCircle2 className="w-5 h-5 text-[var(--ds-success)]" />
             <span>Campaign launched successfully! Redirecting to campaigns dashboard…</span>
           </div>
@@ -1174,9 +1162,9 @@ export default function CampaignBuilder() {
 
         {/* ── A/B Split Testing Variant Switcher Bar ──────────────────────── */}
         {abTestEnabled && (
-          <div className="bg-[var(--surface-hover)] border-b border-transparent px-6 py-2.5 flex items-center justify-between shrink-0 flex-wrap gap-3">
+          <div className="bg-[var(--surface-hover)] border-b border-transparent px-4 py-2 flex items-center justify-between shrink-0 flex-wrap gap-3">
             <div className="flex items-center gap-3">
-              <span className="text-xs font-semibold text-text-main flex items-center gap-1.5">
+              <span className="text-caption font-semibold text-text-main flex items-center gap-1.5">
                 <Split className="w-4 h-4 text-text-main" /> A/B Split Variants:
               </span>
 
@@ -1186,9 +1174,9 @@ export default function CampaignBuilder() {
                   setActiveVariant('A');
                   setPreviewVariant('A');
                 }}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all border ${
+                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-[var(--radius-card)] text-caption font-semibold transition-colors duration-100 border ${
                   activeVariant === 'A'
-                    ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent shadow-md'
+                    ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent '
                     : 'bg-[var(--surface)] border-[var(--border)] text-text-muted hover:text-text-main hover:border-border'
                 }`}
               >
@@ -1202,9 +1190,9 @@ export default function CampaignBuilder() {
                   setActiveVariant('B');
                   setPreviewVariant('B');
                 }}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all border ${
+                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-[var(--radius-card)] text-caption font-semibold transition-colors duration-100 border ${
                   activeVariant === 'B'
-                    ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent shadow-md'
+                    ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent '
                     : 'bg-[var(--surface)] border-[var(--border)] text-text-muted hover:text-text-main hover:border-border'
                 }`}
               >
@@ -1218,7 +1206,7 @@ export default function CampaignBuilder() {
               <Button
                 onClick={handleDuplicateVariantB}
                 disabled={isGeneratingAIVariant}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--surface-hover)] hover:bg-[var(--surface-hover)] border border-transparent text-text-main text-xs font-semibold transition-all"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-card)] bg-[var(--surface-hover)] hover:bg-[var(--surface-hover)] border border-transparent text-text-main text-caption font-semibold transition-colors duration-100"
               >
                 {isGeneratingAIVariant ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-text-main" />
@@ -1230,17 +1218,17 @@ export default function CampaignBuilder() {
 
               <Button
                 onClick={() => setShowABSettingsModal(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-transparent bg-[var(--surface-hover)] hover:bg-[var(--surface-hover)] text-text-main text-xs font-semibold transition-all"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-card)] border border-transparent bg-[var(--surface-hover)] hover:bg-[var(--surface-hover)] text-text-main text-caption font-semibold transition-colors duration-100"
                 title="Configure A/B Split Ratio, Winner Metric, and Rollout Timers"
               >
                 <Sliders className="w-3.5 h-3.5 text-text-main" />
                 <span>Split Settings</span>
               </Button>
 
-              <div className="hidden lg:flex items-center gap-2 text-caption text-text-muted bg-[var(--surface)] border border-[var(--border)] px-3 py-1.5 rounded-xl font-medium">
+              <div className="hidden lg:flex items-center gap-2 text-caption text-text-muted bg-[var(--surface)] border border-[var(--border)] px-3 py-1.5 rounded-[var(--radius-card)] font-medium">
                 <span>Split: <strong className="text-text-main">{abSplitPct}% ({Math.round(abSplitPct/2)}% A / {Math.round(abSplitPct/2)}% B)</strong></span>
                 <span>·</span>
-                <span>Goal: <strong className="text-text-main uppercase">{abWinnerMetric === 'open_rate' ? 'Open Rate' : 'Click Rate'}</strong></span>
+                <span>Goal: <strong className="text-text-main font-semibold">{abWinnerMetric === 'open_rate' ? 'Open Rate' : 'Click Rate'}</strong></span>
                 <span>·</span>
                 <span>Window: <strong className="text-text-main">{abEvalHours}h</strong></span>
               </div>
@@ -1252,7 +1240,7 @@ export default function CampaignBuilder() {
         <div className="flex-1 flex overflow-hidden">
           {/* Left Column: Sequence / Content Composer */}
           {(viewMode === 'edit' || viewMode === 'split') && (
-            <div className={`${flowStep !== 1 && viewMode === 'split' ? 'w-1/2 border-r border-[var(--border)]' : 'w-full'} flex flex-col p-4 sm:p-6 overflow-y-auto space-y-4 min-w-0`}>
+            <div className={`${flowStep !== 1 && viewMode === 'split' ? 'w-1/2 border-r border-[var(--border)]' : 'w-full'} flex flex-col p-4 overflow-y-auto space-y-4 min-w-0`}>
               
               {/* Step 1 — Audience. No auto-selected audience; an empty
                   audience blocks sending, it never becomes everyone. */}
@@ -1322,19 +1310,19 @@ export default function CampaignBuilder() {
               <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] p-4 space-y-4">
                 <h2 className="text-body-lg font-semibold">Review and send</h2>
                 <dl className="space-y-3 text-body">
-                  <div><dt className="text-caption font-semibold uppercase tracking-wide text-[var(--text-muted)]">From</dt>
+                  <div><dt className="text-caption font-medium text-[var(--text-muted)]">From</dt>
                     <dd>{sender.fromName || profileBusinessName || 'Your business'}{senderMailbox ? ` <${senderMailbox}>` : ' — no Gmail inbox connected'}</dd></div>
-                  <div><dt className="text-caption font-semibold uppercase tracking-wide text-[var(--text-muted)]">To</dt>
+                  <div><dt className="text-caption font-medium text-[var(--text-muted)]">To</dt>
                     <dd>{audienceChosen
                       ? `${audienceName}${targetRecipientCount != null ? ` · ${targetRecipientCount.toLocaleString()} people` : ' · counted exactly at send'}`
                       : 'No audience chosen'}</dd></div>
-                  <div><dt className="text-caption font-semibold uppercase tracking-wide text-[var(--text-muted)]">Subject</dt>
+                  <div><dt className="text-caption font-medium text-[var(--text-muted)]">Subject</dt>
                     <dd>{activeSubjectA || '(no subject)'}</dd></div>
-                  <div><dt className="text-caption font-semibold uppercase tracking-wide text-[var(--text-muted)]">Gmail allowance</dt>
+                  <div><dt className="text-caption font-medium text-[var(--text-muted)]">Gmail allowance</dt>
                     <dd>{outreachCapacity
                       ? `${outreachCapacity.activeMailboxes} active inbox${outreachCapacity.activeMailboxes === 1 ? '' : 'es'} · Stone cap ${outreachCapacity.defaultDailySendLimit ?? 40}/day per inbox (${outreachCapacity.totalDailyLimit ?? 40}/day total). Larger audiences spread over business days. Google allows up to 2,000/day on paid Workspace, 500 on trial/personal.`
                       : 'Checking your mailbox…'}</dd></div>
-                  <div><dt className="text-caption font-semibold uppercase tracking-wide text-[var(--text-muted)]">Footer</dt>
+                  <div><dt className="text-caption font-medium text-[var(--text-muted)]">Footer</dt>
                     <dd>{postalAddress ? `${profileBusinessName ? `${profileBusinessName} · ` : ''}${postalAddress} · Unsubscribe link` : 'Postal address missing — add it in Profile before sending.'}</dd></div>
                 </dl>
                 {reviewBlockers.length > 0 ? (
@@ -1360,12 +1348,12 @@ export default function CampaignBuilder() {
                   {/* Sequence Header Bar */}
                   <div className="flex items-center justify-between flex-wrap gap-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-[var(--ds-warning-bg)] border border-transparent flex items-center justify-center text-[var(--ds-warning)]">
+                      <div className="w-8 h-8 rounded-[var(--radius-card)] bg-[var(--ds-warning-bg)] border border-transparent flex items-center justify-center text-[var(--ds-warning)]">
                         <Flame className="w-4 h-4" />
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-semibold text-text-main">
+                          <span className="text-body-lg font-semibold text-text-main">
                             Sequence Timeline & Roadmap
                           </span>
                           <span className="px-2 py-0.5 rounded-full text-caption font-semibold bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent">
@@ -1384,7 +1372,7 @@ export default function CampaignBuilder() {
 
                       <Button
                         onClick={handleAddDripStep}
-                        className="flex items-center gap-1.5 text-caption font-semibold text-[var(--text-main)] hover:text-white bg-[var(--surface-hover)] hover:bg-[var(--ds-button-bg)] border border-transparent px-3 py-1.5 rounded-lg transition-all cursor-pointer"
+                        className="flex items-center gap-1.5 text-caption font-semibold text-[var(--text-main)] hover:text-white bg-[var(--surface-hover)] hover:bg-[var(--ds-button-bg)] border border-transparent px-3 py-1.5 rounded-lg transition-colors duration-100 cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Add Email Step</span>
@@ -1412,9 +1400,9 @@ export default function CampaignBuilder() {
                           {/* Step card */}
                           <div
                             onClick={() => setActiveStepIndex(idx)}
-                            className={`flex flex-col justify-between p-3 rounded-xl cursor-pointer border transition-all shrink-0 w-48 min-w-[190px] group ${
+                            className={`flex flex-col justify-between p-3 rounded-[var(--radius-card)] cursor-pointer border transition-colors duration-100 shrink-0 w-48 min-w-[190px] group ${
                               isActive
-                                ? 'bg-[var(--surface-hover)] border-transparent shadow-md ring-2 ring-transparent'
+                                ? 'bg-[var(--surface-hover)] border-transparent  ring-2 ring-transparent'
                                 : 'bg-[var(--surface)] border-[var(--border)] hover:bg-surface-hover hover:border-border text-text-muted hover:text-text-main'
                             }`}
                           >
@@ -1438,7 +1426,7 @@ export default function CampaignBuilder() {
                                         e.stopPropagation();
                                         handleMoveStep(idx, idx - 1);
                                       }}
-                                      className="p-0.5 hover:text-[var(--text-main)] rounded text-xs"
+                                      className="p-0.5 hover:text-[var(--text-main)] rounded text-caption"
                                       title="Move earlier"
                                     >
                                       ←
@@ -1450,7 +1438,7 @@ export default function CampaignBuilder() {
                                         e.stopPropagation();
                                         handleMoveStep(idx, idx + 1);
                                       }}
-                                      className="p-0.5 hover:text-[var(--text-main)] rounded text-xs"
+                                      className="p-0.5 hover:text-[var(--text-main)] rounded text-caption"
                                       title="Move later"
                                     >
                                       →
@@ -1492,8 +1480,8 @@ export default function CampaignBuilder() {
 
                   {/* Active Step Timing & Reply Rules Configuration */}
                   {activeStepIndex > 0 && (
-                    <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-3.5 flex items-center justify-between flex-wrap gap-3">
-                      <div className="flex items-center gap-2.5 text-xs text-text-muted font-medium flex-wrap">
+                    <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-3.5 flex items-center justify-between flex-wrap gap-3">
+                      <div className="flex items-center gap-2.5 text-caption text-text-muted font-medium flex-wrap">
                         <div className="flex items-center gap-1.5 text-[var(--text-main)] font-semibold">
                           <Clock className="w-3.5 h-3.5" />
                           <span>Timing for Email #{activeStepIndex + 1}:</span>
@@ -1505,7 +1493,7 @@ export default function CampaignBuilder() {
                           max="90"
                           value={dripSteps[activeStepIndex]?.delayDays ?? 2}
                           onChange={e => updateActiveStep({ delayDays: parseInt(e.target.value) || 0 })}
-                          className="w-14 bg-surface border border-[var(--border)] rounded-lg px-2 py-1 text-center text-text-main font-semibold text-xs focus:border-[var(--text-muted)]"
+                          className="w-14 bg-surface border border-[var(--border)] rounded-lg px-2 py-1 text-center text-text-main font-semibold text-caption focus:border-[var(--text-muted)]"
                         />
                         <span>day(s) &</span>
                         <input
@@ -1514,12 +1502,12 @@ export default function CampaignBuilder() {
                           max="23"
                           value={dripSteps[activeStepIndex]?.delayHours ?? 0}
                           onChange={e => updateActiveStep({ delayHours: parseInt(e.target.value) || 0 })}
-                          className="w-14 bg-surface border border-[var(--border)] rounded-lg px-2 py-1 text-center text-text-main font-semibold text-xs focus:border-[var(--text-muted)]"
+                          className="w-14 bg-surface border border-[var(--border)] rounded-lg px-2 py-1 text-center text-text-main font-semibold text-caption focus:border-[var(--text-muted)]"
                         />
                         <span>hour(s) after previous email</span>
                       </div>
 
-                      <div className="flex items-center gap-4 text-xs font-medium">
+                      <div className="flex items-center gap-4 text-caption font-medium">
                         <label className="flex items-center gap-1.5 text-text-muted hover:text-text-main cursor-pointer">
                           <input
                             type="checkbox"
@@ -1546,10 +1534,10 @@ export default function CampaignBuilder() {
               )}
 
               {/* ── SUBJECT LINE & MERGE TAG CHIPS ───────────────────────── */}
-              <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+              <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-4 space-y-3">
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-caption font-semibold text-text-muted uppercase tracking-wider flex items-center gap-1.5">
+                    <label className="text-caption font-medium text-text-muted flex items-center gap-1.5">
                       {abTestEnabled ? (
                         <>
                           <span className={`px-1.5 py-0.2 rounded text-caption font-semibold ${activeVariant === 'A' ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)]' : 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)]'}`}>
@@ -1579,14 +1567,14 @@ export default function CampaignBuilder() {
                       }
                     }}
                     placeholder="e.g. Quick question about your quote"
-                    className="w-full bg-surface border border-[var(--border)] rounded-xl px-3.5 py-2 text-body text-text-main placeholder:text-text-muted/40 focus:outline-none focus:border-[var(--text-muted)] transition-all hover:border-border font-medium"
+                    className="w-full bg-surface border border-[var(--border)] rounded-[var(--radius-card)] px-3.5 py-2 text-body text-text-main placeholder:text-text-muted/40 focus:outline-none focus:border-[var(--text-muted)] transition-colors duration-100 hover:border-border font-medium"
                   />
                 </div>
 
                 {/* Optional Preview Preheader Text */}
                 {(
                   <div>
-                    <label className="block text-caption font-semibold text-text-muted uppercase mb-1">
+                    <label className="block text-caption font-medium text-text-muted mb-1">
                       Preview text (optional)
                     </label>
                     <input
@@ -1596,7 +1584,7 @@ export default function CampaignBuilder() {
                         else setPreviewTextB(e.target.value);
                       }}
                       placeholder="Brief teaser text shown in inbox inbox list..."
-                      className="w-full bg-surface border border-[var(--border)] rounded-xl px-3 py-1.5 text-xs text-text-main placeholder:text-text-muted/40 focus:outline-none focus:border-[var(--text-muted)]"
+                      className="w-full bg-surface border border-[var(--border)] rounded-[var(--radius-card)] px-3 py-1.5 text-caption text-text-main placeholder:text-text-muted/40 focus:outline-none focus:border-[var(--text-muted)]"
                     />
                   </div>
                 )}
@@ -1604,9 +1592,9 @@ export default function CampaignBuilder() {
               </div>
 
               {/* ── EMAIL BODY EDITOR ────────────────────────────────────── */}
-              <div className="flex-1 flex flex-col bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4 min-h-[360px]">
+              <div className="flex-1 flex flex-col bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-4 min-h-[360px]">
                 <div className="flex items-center justify-between mb-3">
-                  <label className="text-caption font-semibold text-text-muted uppercase tracking-wider flex items-center gap-1.5">
+                  <label className="text-caption font-medium text-text-muted flex items-center gap-1.5">
                     {abTestEnabled ? (
                       <>
                         <span className={`px-1.5 py-0.2 rounded text-caption font-semibold ${activeVariant === 'A' ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)]' : 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)]'}`}>
@@ -1660,7 +1648,7 @@ export default function CampaignBuilder() {
                   }}
                   rows={16}
                   placeholder={`Hi {{contact.first_name | fallback:"there"}},\n\nWrite your email message naturally here. Paragraphs and line breaks will format cleanly for your recipients.\n\nBest,\n[Your name]`}
-                  className="w-full flex-1 bg-surface border border-[var(--border)] rounded-xl p-4 text-[14px] text-text-main focus:outline-none focus:border-[var(--text-muted)] font-sans leading-relaxed resize-none shadow-inner"
+                  className="w-full flex-1 bg-surface border border-[var(--border)] rounded-[var(--radius-card)] p-4 text-body-lg text-text-main focus:outline-none focus:border-[var(--text-muted)] font-sans leading-relaxed resize-none "
                 />
               </div>
               </>)}
@@ -1669,7 +1657,7 @@ export default function CampaignBuilder() {
 
           {/* Right Column: Preview */}
           {flowStep !== 1 && (viewMode === 'preview' || viewMode === 'split') && (
-            <div className={`${viewMode === 'split' ? 'w-1/2 hidden md:flex' : 'w-full flex'} bg-[var(--bg)] flex-col p-4 sm:p-6 min-w-0`}>
+            <div className={`${viewMode === 'split' ? 'w-1/2 hidden md:flex' : 'w-full flex'} bg-[var(--bg)] flex-col p-4 min-w-0`}>
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2 text-body text-text-main font-semibold">
                   <Eye className="w-4 h-4 text-[var(--text-main)]" /> Preview
@@ -1682,7 +1670,7 @@ export default function CampaignBuilder() {
                     <div className="flex items-center bg-[var(--surface-hover)] border border-transparent rounded-lg p-0.5 ml-2">
                       <Button
                         onClick={() => setPreviewVariant('A')}
-                        className={`px-2 py-0.5 rounded text-caption font-semibold transition-all ${
+                        className={`px-2 py-0.5 rounded text-caption font-semibold transition-colors duration-100 ${
                           previewVariant === 'A' ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)]' : 'text-text-main hover:text-white'
                         }`}
                       >
@@ -1690,7 +1678,7 @@ export default function CampaignBuilder() {
                       </Button>
                       <Button
                         onClick={() => setPreviewVariant('B')}
-                        className={`px-2 py-0.5 rounded text-caption font-semibold transition-all ${
+                        className={`px-2 py-0.5 rounded text-caption font-semibold transition-colors duration-100 ${
                           previewVariant === 'B' ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)]' : 'text-text-main hover:text-white'
                         }`}
                       >
@@ -1704,7 +1692,7 @@ export default function CampaignBuilder() {
                 <div className="flex items-center bg-surface border border-[var(--border)] rounded-lg p-0.5">
                   <Button
                     onClick={() => setPreviewDevice('desktop')}
-                    className={`p-1.5 rounded text-xs transition-all ${
+                    className={`p-1.5 rounded text-caption transition-colors duration-100 ${
                       previewDevice === 'desktop' ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)]' : 'text-text-muted hover:text-text-main'
                     }`}
                     title="Desktop Preview"
@@ -1713,7 +1701,7 @@ export default function CampaignBuilder() {
                   </Button>
                   <Button
                     onClick={() => setPreviewDevice('mobile')}
-                    className={`p-1.5 rounded text-xs transition-all ${
+                    className={`p-1.5 rounded text-caption transition-colors duration-100 ${
                       previewDevice === 'mobile' ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)]' : 'text-text-muted hover:text-text-main'
                     }`}
                     title="Mobile Preview"
@@ -1726,7 +1714,7 @@ export default function CampaignBuilder() {
               {/* Email Frame Container */}
               <div className="flex-1 flex justify-center items-stretch overflow-hidden">
                 <div
-                  className={`bg-surface rounded-[var(--radius-panel)] border border-[var(--border)] overflow-hidden flex flex-col transition-all duration-300 ${
+                  className={`bg-surface rounded-[var(--radius-panel)] border border-[var(--border)] overflow-hidden flex flex-col transition-colors duration-100 duration-300 ${
                     previewDevice === 'mobile' ? 'w-[375px] max-h-[640px]' : 'w-full'
                   }`}
                 >
@@ -1765,7 +1753,7 @@ export default function CampaignBuilder() {
         {/* ── A/B SPLIT SETTINGS MODAL ─────────────────────────────────────── */}
         {showABSettingsModal && (
           <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4">
-            <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-panel)] w-full max-w-lg p-6 space-y-5">
+            <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-modal)] w-full max-w-lg p-4 space-y-4">
               <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-lg bg-[var(--surface-hover)] border border-transparent flex items-center justify-center text-text-main">
@@ -1782,10 +1770,10 @@ export default function CampaignBuilder() {
               </div>
 
               {/* Audience Distribution Slider */}
-              <div className="space-y-3 bg-surface-hover/40 border border-[var(--border)] rounded-xl p-4">
+              <div className="space-y-3 bg-surface-hover/40 border border-[var(--border)] rounded-[var(--radius-card)] p-4">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-text-main">Audience Split Distribution</label>
-                  <span className="text-xs font-semibold text-text-main bg-[var(--surface-hover)] border border-transparent px-2 py-0.5 rounded-full">
+                  <label className="text-caption font-semibold text-text-main">Audience Split Distribution</label>
+                  <span className="text-caption font-semibold text-text-main bg-[var(--surface-hover)] border border-transparent px-2 py-0.5 rounded-full">
                     {abSplitPct >= 100 ? '50% / 50% (Full Audience)' : `${abSplitPct}% Test Sample (${Math.round(abSplitPct/2)}% A / ${Math.round(abSplitPct/2)}% B)`}
                   </span>
                 </div>
@@ -1815,17 +1803,17 @@ export default function CampaignBuilder() {
 
               {/* Winning Metric Selection */}
               <div className="space-y-2">
-                <label className="block text-xs font-semibold text-text-main">Winning Criteria Metric</label>
+                <label className="block text-caption font-semibold text-text-main">Winning Criteria Metric</label>
                 <div className="grid grid-cols-2 gap-3">
                   <div
                     onClick={() => setAbWinnerMetric('open_rate')}
-                    className={`p-3 rounded-xl border cursor-pointer transition-all ${
+                    className={`p-3 rounded-[var(--radius-card)] border cursor-pointer transition-colors duration-100 ${
                       abWinnerMetric === 'open_rate'
                         ? 'border-transparent bg-[var(--surface-hover)]'
                         : 'border-[var(--border)] bg-surface hover:border-border'
                     }`}
                   >
-                    <div className="flex items-center gap-2 font-semibold text-xs text-text-main mb-1">
+                    <div className="flex items-center gap-2 font-semibold text-caption text-text-main mb-1">
                       <Eye className="w-4 h-4 text-text-main" />
                       <span>Highest Open Rate</span>
                     </div>
@@ -1834,13 +1822,13 @@ export default function CampaignBuilder() {
 
                   <div
                     onClick={() => setAbWinnerMetric('click_rate')}
-                    className={`p-3 rounded-xl border cursor-pointer transition-all ${
+                    className={`p-3 rounded-[var(--radius-card)] border cursor-pointer transition-colors duration-100 ${
                       abWinnerMetric === 'click_rate'
                         ? 'border-transparent bg-[var(--surface-hover)]'
                         : 'border-[var(--border)] bg-surface hover:border-border'
                     }`}
                   >
-                    <div className="flex items-center gap-2 font-semibold text-xs text-text-main mb-1">
+                    <div className="flex items-center gap-2 font-semibold text-caption text-text-main mb-1">
                       <MousePointer className="w-4 h-4 text-text-main" />
                       <span>Highest Click Rate</span>
                     </div>
@@ -1852,11 +1840,11 @@ export default function CampaignBuilder() {
               {/* Evaluation Window & Auto-Rollout */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-caption font-semibold text-text-muted uppercase mb-1">Evaluation Window</label>
+                  <label className="block text-caption font-medium text-text-muted mb-1">Evaluation Window</label>
                   <select
                     value={abEvalHours}
                     onChange={e => setAbEvalHours(parseInt(e.target.value) || 24)}
-                    className="w-full bg-surface border border-[var(--border)] rounded-xl px-3 py-2 text-xs font-semibold text-text-main"
+                    className="w-full bg-surface border border-[var(--border)] rounded-[var(--radius-card)] px-3 py-2 text-caption font-semibold text-text-main"
                   >
                     <option value={1}>1 Hour</option>
                     <option value={4}>4 Hours</option>
@@ -1867,8 +1855,8 @@ export default function CampaignBuilder() {
                 </div>
 
                 <div>
-                  <label className="block text-caption font-semibold text-text-muted uppercase mb-1">Winner Auto-Rollout</label>
-                  <label className="flex items-center gap-2 mt-2 cursor-pointer text-xs font-medium text-text-main">
+                  <label className="block text-caption font-medium text-text-muted mb-1">Winner Auto-Rollout</label>
+                  <label className="flex items-center gap-2 mt-2 cursor-pointer text-caption font-medium text-text-main">
                     <input
                       type="checkbox"
                       checked={abAutoRollout}
@@ -1886,7 +1874,7 @@ export default function CampaignBuilder() {
                     setShowABSettingsModal(false);
                     toast('success', 'A/B Config Saved', 'A/B Split Testing settings updated.');
                   }}
-                  className="px-5 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-lg text-xs font-semibold transition-all"
+                  className="px-5 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-lg text-caption font-semibold transition-colors duration-100"
                 >
                   Apply Settings
                 </Button>
@@ -1898,7 +1886,7 @@ export default function CampaignBuilder() {
         {/* ── SENDER & DRIP FEED SETTINGS DRAWER ───────────────────────────── */}
         {showSettingsDrawer && (
           <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-end">
-            <div className="w-full max-w-md h-full bg-surface border-l border-[var(--border)] shadow-2xl flex flex-col p-6 space-y-6 overflow-y-auto">
+            <div className="w-full max-w-md h-full bg-surface border-l border-[var(--border)] shadow-2xl flex flex-col p-4 space-y-4 overflow-y-auto">
               <div className="flex items-center justify-between border-b border-[var(--border)] pb-4">
                 <div className="flex items-center gap-2">
                   <Sliders className="w-5 h-5 text-[var(--text-main)]" />
@@ -1916,36 +1904,36 @@ export default function CampaignBuilder() {
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
                   <Mail className="w-4 h-4 text-[var(--text-main)]" />
-                  <span className="text-caption font-semibold text-text-main uppercase tracking-wider">Sender Profile</span>
+                  <span className="text-body-lg font-semibold text-text-main">Sender Profile</span>
                 </div>
 
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-caption font-semibold text-text-muted uppercase mb-1">From Name (Variant A)</label>
+                    <label className="block text-caption font-medium text-text-muted mb-1">From Name (Variant A)</label>
                     <input
                       value={sender.fromName}
                       onChange={e => setSender({ ...sender, fromName: e.target.value })}
                       placeholder="e.g. Jack from Stone AIO"
-                      className="w-full bg-surface-hover border border-[var(--border)] rounded-xl px-3.5 py-2 text-xs text-text-main focus:outline-none focus:border-[var(--text-muted)]"
+                      className="w-full bg-surface-hover border border-[var(--border)] rounded-[var(--radius-card)] px-3.5 py-2 text-caption text-text-main focus:outline-none focus:border-[var(--text-muted)]"
                     />
                   </div>
                   {abTestEnabled && (
                     <div>
-                      <label className="block text-caption font-semibold text-text-main uppercase mb-1">From Name (Variant B)</label>
+                      <label className="block text-caption font-medium text-text-muted mb-1">From Name (Variant B)</label>
                       <input
                         value={fromNameB}
                         onChange={e => setFromNameB(e.target.value)}
                         placeholder="e.g. Jack Stone | Growth Partner"
-                        className="w-full bg-surface-hover border border-transparent rounded-xl px-3.5 py-2 text-xs text-text-main focus:outline-none focus:border-[var(--text-muted)]"
+                        className="w-full bg-surface-hover border border-transparent rounded-[var(--radius-card)] px-3.5 py-2 text-caption text-text-main focus:outline-none focus:border-[var(--text-muted)]"
                       />
                     </div>
                   )}
                   {/* Native Outreach Mailbox Pool Status */}
-                  <div className="p-3.5 rounded-xl border border-border/70 bg-[var(--surface-hover)] space-y-2.5">
+                  <div className="p-3.5 rounded-[var(--radius-card)] border border-border/70 bg-[var(--surface-hover)] space-y-2.5">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5">
                         <Mail className="w-4 h-4 text-[var(--text-main)]" />
-                        <span className="text-caption font-semibold text-text-main uppercase tracking-wider">Outreach Mailbox Pool</span>
+                        <span className="text-body-lg font-semibold text-text-main">Outreach Mailbox Pool</span>
                       </div>
                       <Button
                         type="button"
@@ -1959,7 +1947,7 @@ export default function CampaignBuilder() {
                     {outreachCapacity && outreachCapacity.activeMailboxes > 0 ? (
                       <div className="space-y-2">
                         <div className="p-2.5 rounded-lg bg-surface border border-[var(--border)] space-y-1">
-                          <div className="flex items-center justify-between text-xs">
+                          <div className="flex items-center justify-between text-caption">
                             <span className="font-semibold text-text-main flex items-center gap-1.5">
                               <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ds-success)]" />
                               {outreachCapacity.activeMailboxes} Connected {outreachCapacity.activeMailboxes === 1 ? 'Inbox' : 'Inboxes'}
@@ -1983,7 +1971,7 @@ export default function CampaignBuilder() {
                       </div>
                     ) : (
                       <div className="p-3 rounded-lg bg-[var(--ds-warning-bg)] border border-transparent space-y-2">
-                        <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ds-warning)]">
+                        <div className="flex items-center gap-1.5 text-caption font-semibold text-[var(--ds-warning)]">
                           <AlertCircle className="w-3.5 h-3.5" /> No Connected Mailboxes
                         </div>
                         <p className="text-caption text-text-muted leading-relaxed">
@@ -2001,12 +1989,12 @@ export default function CampaignBuilder() {
                   </div>
 
                   <div>
-                    <label className="block text-caption font-semibold text-text-muted uppercase mb-1">Reply-To Address (Optional)</label>
+                    <label className="block text-caption font-medium text-text-muted mb-1">Reply-To Address (Optional)</label>
                     <input
                       value={sender.replyTo}
                       onChange={e => setSender({ ...sender, replyTo: e.target.value })}
                       placeholder="e.g. replies@yourcompany.com"
-                      className="w-full bg-surface-hover border border-[var(--border)] rounded-xl px-3.5 py-2 text-xs text-text-main focus:outline-none focus:border-[var(--text-muted)]"
+                      className="w-full bg-surface-hover border border-[var(--border)] rounded-[var(--radius-card)] px-3.5 py-2 text-caption text-text-main focus:outline-none focus:border-[var(--text-muted)]"
                     />
                   </div>
                 </div>
@@ -2017,7 +2005,7 @@ export default function CampaignBuilder() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Flame className="w-4 h-4 text-[var(--ds-warning)]" />
-                    <span className="text-caption font-semibold text-text-main uppercase tracking-wider">
+                    <span className="text-body-lg font-semibold text-text-main">
                       Drip Feed / Rate Limit
                     </span>
                   </div>
@@ -2033,8 +2021,8 @@ export default function CampaignBuilder() {
                 </p>
 
                 {throttle.enabled && (
-                  <div className="bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl p-4 space-y-4">
-                    <div className="flex items-center gap-2 text-xs text-text-main">
+                  <div className="bg-[var(--surface-hover)] border border-[var(--border)] rounded-[var(--radius-card)] p-4 space-y-4">
+                    <div className="flex items-center gap-2 text-caption text-text-main">
                       <span>Send max</span>
                       <input
                         type="number"
@@ -2056,8 +2044,8 @@ export default function CampaignBuilder() {
                     </div>
 
                     <div>
-                      <label className="block text-caption font-semibold text-text-muted uppercase mb-1.5">Sending Window</label>
-                      <div className="flex items-center gap-2 text-xs">
+                      <label className="block text-caption font-medium text-text-muted mb-1.5">Sending Window</label>
+                      <div className="flex items-center gap-2 text-caption">
                         <input
                           type="time"
                           value={throttle.startHour}
@@ -2081,7 +2069,7 @@ export default function CampaignBuilder() {
               <div className="space-y-4 pt-4 border-t border-[var(--border)]">
                 <div className="flex items-center gap-2">
                   <MousePointer className="w-4 h-4 text-[var(--text-main)]" />
-                  <span className="text-caption font-semibold text-text-main uppercase tracking-wider">
+                  <span className="text-body-lg font-semibold text-text-main">
                     Engagement & Tracking
                   </span>
                 </div>
@@ -2089,10 +2077,10 @@ export default function CampaignBuilder() {
                   Track opens and link clicks to view conversion metrics in Campaign Analytics and trigger automated CRM workflows.
                 </p>
 
-                <div className="bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+                <div className="bg-[var(--surface-hover)] border border-[var(--border)] rounded-[var(--radius-card)] p-4 space-y-3">
                   <label className="flex items-center justify-between cursor-pointer">
                     <div>
-                      <div className="text-xs font-semibold text-text-main">Track Link Clicks</div>
+                      <div className="text-caption font-semibold text-text-main">Track Link Clicks</div>
                       <div className="text-caption text-text-muted">Record every URL click and update contact engagement score</div>
                     </div>
                     <input
@@ -2107,7 +2095,7 @@ export default function CampaignBuilder() {
 
                   <label className="flex items-center justify-between cursor-pointer">
                     <div>
-                      <div className="text-xs font-semibold text-text-main">Track Email Opens</div>
+                      <div className="text-caption font-semibold text-text-main">Track Email Opens</div>
                       <div className="text-caption text-text-muted">Embed invisible 1x1 pixel to measure open rates</div>
                     </div>
                     <input
@@ -2126,7 +2114,7 @@ export default function CampaignBuilder() {
                     setShowSettingsDrawer(false);
                     toast('success', 'Settings Applied', 'Sender, drip feeding, and tracking preferences configured.');
                   }}
-                  className="w-full py-2.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-lg text-body font-semibold transition-all"
+                  className="w-full py-2.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-lg text-body font-semibold transition-colors duration-100"
                 >
                   Save Settings
                 </Button>
@@ -2138,8 +2126,8 @@ export default function CampaignBuilder() {
         {/* ── SEQUENCE TEMPLATES MODAL ────────────────────────────────────── */}
         {showTemplateModal && (
           <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4">
-            <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-panel)] w-full max-w-2xl overflow-hidden flex flex-col max-h-[85vh]">
-              <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)] bg-[var(--surface-hover)]">
+            <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-modal)] w-full max-w-2xl overflow-hidden flex flex-col max-h-[85vh]">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-lg bg-[var(--surface-hover)] flex items-center justify-center text-[var(--text-main)] border border-transparent">
                     <Layers className="w-4 h-4" />
@@ -2154,16 +2142,16 @@ export default function CampaignBuilder() {
                 </Button>
               </div>
 
-              <div className="p-6 overflow-y-auto space-y-3">
+              <div className="p-4 overflow-y-auto space-y-3">
                 {SEQUENCE_TEMPLATES.map(tpl => (
                   <div
                     key={tpl.id}
                     onClick={() => applyTemplate(tpl)}
-                    className="p-4 rounded-xl border border-[var(--border)] hover:border-[var(--text-muted)] bg-[var(--surface-hover)] hover:bg-[var(--surface-hover)] cursor-pointer transition-all space-y-2 group"
+                    className="p-4 rounded-[var(--radius-card)] border border-[var(--border)] hover:border-[var(--text-muted)] bg-[var(--surface-hover)] hover:bg-[var(--surface-hover)] cursor-pointer transition-colors duration-100 space-y-2 group"
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-text-main text-[14px]  transition-colors">
+                        <span className="font-semibold text-text-main text-body-lg  transition-colors">
                           {tpl.title}
                         </span>
                         <span className="text-caption font-semibold px-2 py-0.5 rounded-full bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent">
@@ -2185,7 +2173,7 @@ export default function CampaignBuilder() {
         {/* ── TEST EMAIL MODAL ────────────────────────────────────────────── */}
         {showTestEmailModal && (
           <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4">
-            <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-panel)] w-full max-w-md p-6 space-y-4">
+            <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-modal)] w-full max-w-md p-4 space-y-4">
               <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
                 <div className="flex items-center gap-2">
                   <Send className="w-4 h-4 text-[var(--ds-success)]" />
@@ -2201,12 +2189,12 @@ export default function CampaignBuilder() {
               </p>
 
               {abTestEnabled && (
-                <div className="space-y-2 bg-[var(--surface-hover)] p-3 rounded-xl border border-[var(--border)]">
-                  <label className="block text-caption font-semibold text-text-muted uppercase">Which variant to test?</label>
+                <div className="space-y-2 bg-[var(--surface-hover)] p-3 rounded-[var(--radius-card)] border border-[var(--border)]">
+                  <label className="block text-caption font-medium text-text-muted">Which variant to test?</label>
                   <div className="grid grid-cols-3 gap-2">
                     <Button
                       onClick={() => setTestEmailVariant('A')}
-                      className={`py-1.5 px-2 rounded-lg text-xs font-semibold border transition-all ${
+                      className={`py-1.5 px-2 rounded-lg text-caption font-semibold border transition-colors duration-100 ${
                         testEmailVariant === 'A' ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent' : 'bg-surface border-border text-text-muted'
                       }`}
                     >
@@ -2214,7 +2202,7 @@ export default function CampaignBuilder() {
                     </Button>
                     <Button
                       onClick={() => setTestEmailVariant('B')}
-                      className={`py-1.5 px-2 rounded-lg text-xs font-semibold border transition-all ${
+                      className={`py-1.5 px-2 rounded-lg text-caption font-semibold border transition-colors duration-100 ${
                         testEmailVariant === 'B' ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent' : 'bg-surface border-border text-text-muted'
                       }`}
                     >
@@ -2222,7 +2210,7 @@ export default function CampaignBuilder() {
                     </Button>
                     <Button
                       onClick={() => setTestEmailVariant('both')}
-                      className={`py-1.5 px-2 rounded-lg text-xs font-semibold border transition-all ${
+                      className={`py-1.5 px-2 rounded-lg text-caption font-semibold border transition-colors duration-100 ${
                         testEmailVariant === 'both' ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent' : 'bg-surface border-border text-text-muted'
                       }`}
                     >
@@ -2233,24 +2221,24 @@ export default function CampaignBuilder() {
               )}
 
               <div>
-                <label className="block text-caption font-semibold text-text-muted uppercase mb-1">Recipient Email</label>
+                <label className="block text-caption font-medium text-text-muted mb-1">Recipient Email</label>
                 <input
                   type="email"
                   value={testEmailAddress}
                   onChange={e => setTestEmailAddress(e.target.value)}
                   placeholder="your.email@example.com"
-                  className="w-full bg-surface border border-[var(--border)] rounded-xl px-3.5 py-2 text-xs text-text-main focus:outline-none focus:border-[var(--text-muted)]"
+                  className="w-full bg-surface border border-[var(--border)] rounded-[var(--radius-card)] px-3.5 py-2 text-caption text-text-main focus:outline-none focus:border-[var(--text-muted)]"
                 />
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2">
-                <Button onClick={() => setShowTestEmailModal(false)} className="btn-secondary text-xs">
+                <Button onClick={() => setShowTestEmailModal(false)} >
                   Cancel
                 </Button>
                 <Button
                   onClick={handleSendTestEmail}
                   disabled={isSendingTest || !testEmailAddress}
-                  className="px-4 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] disabled:opacity-40 text-white rounded-lg text-xs font-semibold flex items-center gap-2 transition-all"
+                  className="px-4 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] disabled:opacity-40 text-white rounded-lg text-caption font-semibold flex items-center gap-2 transition-colors duration-100"
                 >
                   {isSendingTest ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
                   Send Test
@@ -2263,7 +2251,7 @@ export default function CampaignBuilder() {
         {/* ── SEND & SCHEDULE MODAL ───────────────────────────────────────── */}
         {showSendModal && (
           <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4">
-            <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-panel)] w-full max-w-md p-6 space-y-5 relative">
+            <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-modal)] w-full max-w-md p-4 space-y-4 relative">
               <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
                 <h3 className="font-semibold text-text-main text-base flex items-center gap-2">
                   <Rocket className="w-4 h-4 text-[var(--text-main)]" /> {abTestEnabled ? 'Launch A/B Split Test' : (campaignType === 'drip' ? 'Launch Drip Sequence' : 'Launch Campaign')}
@@ -2274,7 +2262,7 @@ export default function CampaignBuilder() {
               </div>
 
               <div className="space-y-3">
-                <div className="bg-[var(--surface-hover)] border border-[var(--border)] rounded-xl p-3 text-xs space-y-1">
+                <div className="bg-[var(--surface-hover)] border border-[var(--border)] rounded-[var(--radius-card)] p-3 text-caption space-y-1">
                   <div className="flex justify-between text-text-muted">
                     <span>Target Audience:</span>
                     <strong className="text-text-main">{hasDirectAudience ? 'Direct recipients' : (selectedSmartList?.name || 'CRM Smart List')}</strong>
@@ -2303,7 +2291,7 @@ export default function CampaignBuilder() {
                   return (
                     <div className="space-y-2">
                       {activeMailboxes === 0 ? (
-                        <div className="p-3 rounded-xl bg-[var(--ds-warning-bg)] border border-transparent text-xs space-y-2">
+                        <div className="p-3 rounded-[var(--radius-card)] bg-[var(--ds-warning-bg)] border border-transparent text-caption space-y-2">
                           <div className="flex items-center gap-1.5 font-semibold text-[var(--ds-warning)]">
                             <AlertCircle className="w-3.5 h-3.5" /> No Active Outreach Mailbox
                           </div>
@@ -2322,8 +2310,8 @@ export default function CampaignBuilder() {
                           </Button>
                         </div>
                       ) : (
-                        <div className="p-3.5 rounded-xl bg-[var(--surface-hover)] border border-transparent space-y-2">
-                          <div className="flex items-center justify-between text-xs font-semibold text-text-main">
+                        <div className="p-3.5 rounded-[var(--radius-card)] bg-[var(--surface-hover)] border border-transparent space-y-2">
+                          <div className="flex items-center justify-between text-caption font-semibold text-text-main">
                             <span className="flex items-center gap-1.5">
                               <Clock className="w-3.5 h-3.5 text-[var(--text-main)]" /> Multi-Day Schedule Projection
                             </span>
@@ -2354,15 +2342,15 @@ export default function CampaignBuilder() {
                 })()}
 
                 <div className="space-y-2">
-                  <label className="block text-caption font-semibold text-text-muted uppercase">Sending Schedule</label>
+                  <label className="block text-caption font-medium text-text-muted">Sending Schedule</label>
                   <div className="grid grid-cols-2 gap-2">
                     <Button
                       onClick={() => setSendTiming('now')}
-                      className={`p-3 rounded-xl border text-left transition-all ${
+                      className={`p-3 rounded-[var(--radius-card)] border text-left transition-colors duration-100 ${
                         sendTiming === 'now' ? 'border-transparent bg-[var(--surface-hover)]' : 'border-[var(--border)] bg-surface'
                       }`}
                     >
-                      <div className="font-semibold text-xs text-text-main flex items-center gap-1.5">
+                      <div className="font-semibold text-caption text-text-main flex items-center gap-1.5">
                         <Rocket className="w-3.5 h-3.5 text-[var(--text-main)]" /> Send Immediately
                       </div>
                       <p className="text-caption text-text-muted mt-1">Start dispatching right now</p>
@@ -2370,11 +2358,11 @@ export default function CampaignBuilder() {
 
                     <Button
                       onClick={() => setSendTiming('schedule')}
-                      className={`p-3 rounded-xl border text-left transition-all ${
+                      className={`p-3 rounded-[var(--radius-card)] border text-left transition-colors duration-100 ${
                         sendTiming === 'schedule' ? 'border-transparent bg-[var(--surface-hover)]' : 'border-[var(--border)] bg-surface'
                       }`}
                     >
-                      <div className="font-semibold text-xs text-text-main flex items-center gap-1.5">
+                      <div className="font-semibold text-caption text-text-main flex items-center gap-1.5">
                         <Calendar className="w-3.5 h-3.5 text-[var(--ds-warning)]" /> Schedule for Later
                       </div>
                       <p className="text-caption text-text-muted mt-1">Pick future date and time</p>
@@ -2384,26 +2372,26 @@ export default function CampaignBuilder() {
 
                 {sendTiming === 'schedule' && (
                   <div>
-                    <label className="block text-caption font-semibold text-text-muted uppercase mb-1">Target Date & Time (UTC)</label>
+                    <label className="block text-caption font-medium text-text-muted mb-1">Target Date & Time (UTC)</label>
                     <input
                       type="datetime-local"
                       value={scheduledDateTime}
                       onChange={e => setScheduledDateTime(e.target.value)}
-                      className="w-full bg-surface border border-[var(--border)] rounded-xl px-3.5 py-2 text-xs text-text-main focus:outline-none focus:border-[var(--text-muted)]"
+                      className="w-full bg-surface border border-[var(--border)] rounded-[var(--radius-card)] px-3.5 py-2 text-caption text-text-main focus:outline-none focus:border-[var(--text-muted)]"
                     />
                   </div>
                 )}
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border)]">
-                <Button onClick={() => setShowSendModal(false)} className="btn-secondary text-xs">
+                <Button onClick={() => setShowSendModal(false)} >
                   Cancel
                 </Button>
                 <Button
                   onClick={handleConfirmSendOrSchedule}
                   disabled={isSendingOrScheduling || (!outreachCapacity || outreachCapacity.activeMailboxes === 0) || targetRecipientCount === 0}
                   title={targetRecipientCount === 0 ? 'This audience is empty — nobody would receive it. Choose an audience with contacts.' : (!outreachCapacity || outreachCapacity.activeMailboxes === 0) ? 'Connect a Gmail inbox first.' : undefined}
-                  className="px-5 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] disabled:opacity-40 text-white rounded-lg text-xs font-semibold flex items-center gap-2 transition-all"
+                  className="px-5 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] disabled:opacity-40 text-white rounded-lg text-caption font-semibold flex items-center gap-2 transition-colors duration-100"
                 >
                   {isSendingOrScheduling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Rocket className="w-3.5 h-3.5" />}
                   {sendTiming === 'now' ? 'Confirm & Send Now' : 'Confirm Schedule'}
@@ -2416,12 +2404,12 @@ export default function CampaignBuilder() {
         {/* ── DELIVERABILITY & ANTI-SPAM PRE-FLIGHT AUDIT MODAL ──────────── */}
         {showDeliverabilityModal && (
           <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4">
-            <div className="bg-surface border border-border/70 rounded-[var(--radius-panel)] w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden animate-scale-in">
+            <div className="bg-surface border border-border/70 rounded-[var(--radius-modal)] w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden animate-scale-in">
               {/* Header */}
-              <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)] bg-[var(--surface)]">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
                 <div className="flex items-center gap-3">
                   <div
-                    className="w-10 h-10 rounded-xl flex items-center justify-center font-semibold text-base"
+                    className="w-10 h-10 rounded-[var(--radius-card)] flex items-center justify-center font-semibold text-base"
                     style={{
                       backgroundColor: `${spamReport.badgeColor}20`,
                       color: spamReport.badgeColor,
@@ -2434,7 +2422,7 @@ export default function CampaignBuilder() {
                     <h3 className="font-semibold text-text-main text-base flex items-center gap-2">
                       Deliverability & Anti-Spam Pre-Flight Audit
                     </h3>
-                    <p className="text-xs text-text-muted">
+                    <p className="text-caption text-text-muted">
                       Real-time inbox placement scorecard & spam filter diagnostic
                     </p>
                   </div>
@@ -2445,10 +2433,10 @@ export default function CampaignBuilder() {
               </div>
 
               {/* Body */}
-              <div className="flex-1 overflow-y-auto p-6 space-y-6">
+              <div className="flex-1 overflow-y-auto p-4 space-y-4">
                 {/* Score Status Banner */}
                 <div
-                  className="p-4 rounded-xl border flex items-center justify-between"
+                  className="p-4 rounded-[var(--radius-card)] border flex items-center justify-between"
                   style={{
                     backgroundColor: `${spamReport.badgeColor}10`,
                     borderColor: `${spamReport.badgeColor}30`,
@@ -2457,10 +2445,10 @@ export default function CampaignBuilder() {
                   <div className="flex items-center gap-3">
                     <ShieldCheck className="w-6 h-6" style={{ color: spamReport.badgeColor }} />
                     <div>
-                      <div className="text-sm font-semibold text-text-main">
+                      <div className="text-body-lg font-semibold text-text-main">
                         Inbox Placement: <span style={{ color: spamReport.badgeColor }}>{spamReport.grade}</span>
                       </div>
-                      <p className="text-xs text-text-muted">
+                      <p className="text-caption text-text-muted">
                         {spamReport.score >= 85
                           ? 'This email complies with 2024+ Gmail, Yahoo & Outlook delivery standards.'
                           : 'Fix the items below to avoid spam filters and improve inbox landing rates.'}
@@ -2468,7 +2456,7 @@ export default function CampaignBuilder() {
                     </div>
                   </div>
                   <span
-                    className="px-3 py-1 rounded-full text-xs font-semibold"
+                    className="px-3 py-1 rounded-full text-caption font-semibold"
                     style={{
                       backgroundColor: `${spamReport.badgeColor}25`,
                       color: spamReport.badgeColor,
@@ -2480,32 +2468,32 @@ export default function CampaignBuilder() {
 
                 {/* Metrics Grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="p-3 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)] space-y-1">
-                    <span className="text-caption font-semibold uppercase text-text-muted">Spam Words</span>
+                  <div className="p-3 rounded-[var(--radius-card)] bg-[var(--surface-hover)] border border-[var(--border)] space-y-1">
+                    <span className="text-caption font-medium text-text-muted">Spam Words</span>
                     <div className="text-lg font-semibold text-text-main">{spamReport.metrics.spamKeywordCount}</div>
                     <div className="text-caption text-text-muted">
                       {spamReport.metrics.spamKeywordCount === 0 ? '✓ None found' : '⚠️ Flagged phrases'}
                     </div>
                   </div>
 
-                  <div className="p-3 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)] space-y-1">
-                    <span className="text-caption font-semibold uppercase text-text-muted">Caps Ratio</span>
+                  <div className="p-3 rounded-[var(--radius-card)] bg-[var(--surface-hover)] border border-[var(--border)] space-y-1">
+                    <span className="text-caption font-medium text-text-muted">Caps Ratio</span>
                     <div className="text-lg font-semibold text-text-main">{Math.round(spamReport.metrics.capsRatio * 100)}%</div>
                     <div className="text-caption text-text-muted">
                       {spamReport.metrics.capsRatio < 0.2 ? '✓ Clean case' : '⚠️ Heavy caps'}
                     </div>
                   </div>
 
-                  <div className="p-3 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)] space-y-1">
-                    <span className="text-caption font-semibold uppercase text-text-muted">Exclamations</span>
+                  <div className="p-3 rounded-[var(--radius-card)] bg-[var(--surface-hover)] border border-[var(--border)] space-y-1">
+                    <span className="text-caption font-medium text-text-muted">Exclamations</span>
                     <div className="text-lg font-semibold text-text-main">{spamReport.metrics.exclamationCount}</div>
                     <div className="text-caption text-text-muted">
                       {spamReport.metrics.exclamationCount <= 2 ? '✓ Normal density' : '⚠️ High density'}
                     </div>
                   </div>
 
-                  <div className="p-3 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)] space-y-1">
-                    <span className="text-caption font-semibold uppercase text-text-muted">Unsubscribe</span>
+                  <div className="p-3 rounded-[var(--radius-card)] bg-[var(--surface-hover)] border border-[var(--border)] space-y-1">
+                    <span className="text-caption font-medium text-text-muted">Unsubscribe</span>
                     <div className="text-lg font-semibold text-text-main">
                       {spamReport.metrics.hasUnsubscribe ? 'Included' : 'Missing'}
                     </div>
@@ -2517,12 +2505,12 @@ export default function CampaignBuilder() {
 
                 {/* Issues List */}
                 <div className="space-y-3">
-                  <h4 className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+                  <h4 className="text-body-lg font-semibold text-text-main">
                     Diagnostic Items ({spamReport.issues.length})
                   </h4>
 
                   {spamReport.issues.length === 0 ? (
-                    <div className="p-4 rounded-xl bg-[var(--ds-success-bg)] border border-transparent text-[var(--ds-success)] text-xs font-semibold flex items-center gap-2">
+                    <div className="p-4 rounded-[var(--radius-card)] bg-[var(--ds-success-bg)] border border-transparent text-[var(--ds-success)] text-caption font-semibold flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4" /> No deliverability warnings found! Your email is clean.
                     </div>
                   ) : (
@@ -2530,10 +2518,10 @@ export default function CampaignBuilder() {
                       {spamReport.issues.map((issue) => (
                         <div
                           key={issue.id}
-                          className="p-3 rounded-xl bg-surface-hover/40 border border-[var(--border)] flex items-start gap-3 text-xs"
+                          className="p-3 rounded-[var(--radius-card)] bg-surface-hover/40 border border-[var(--border)] flex items-start gap-3 text-caption"
                         >
                           <span
-                            className={`px-2 py-0.5 rounded text-caption font-semibold uppercase tracking-wider shrink-0 mt-0.5 ${
+                            className={`px-2 py-0.5 rounded text-caption font-medium shrink-0 mt-0.5 ${
                               issue.type === 'critical'
                                 ? 'bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] border border-transparent'
                                 : issue.type === 'warning'
@@ -2555,15 +2543,15 @@ export default function CampaignBuilder() {
 
                 {/* Delivery Settings Tab */}
                 <div className="space-y-4 pt-4 border-t border-[var(--border)]">
-                  <h4 className="text-xs font-semibold text-text-muted uppercase tracking-wider flex items-center gap-1.5">
+                  <h4 className="text-body-lg font-semibold text-text-main flex items-center gap-1.5">
                     <Sliders className="w-3.5 h-3.5 text-[var(--text-main)]" /> Anti-Spam Drip & Pacing Protections
                   </h4>
 
                   <div className="space-y-3">
                     {/* Human Jitter Toggle */}
-                    <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)]">
+                    <div className="flex items-center justify-between p-3 rounded-[var(--radius-card)] bg-[var(--surface-hover)] border border-[var(--border)]">
                       <div>
-                        <div className="text-xs font-semibold text-text-main flex items-center gap-1.5">
+                        <div className="text-caption font-semibold text-text-main flex items-center gap-1.5">
                           <Zap className="w-3.5 h-3.5 text-[var(--ds-warning)]" /> Randomized Human Jitter
                         </div>
                         <p className="text-caption text-text-muted">
@@ -2581,9 +2569,9 @@ export default function CampaignBuilder() {
                     </div>
 
                     {/* Sending Window Toggle */}
-                    <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)]">
+                    <div className="flex items-center justify-between p-3 rounded-[var(--radius-card)] bg-[var(--surface-hover)] border border-[var(--border)]">
                       <div>
-                        <div className="text-xs font-semibold text-text-main flex items-center gap-1.5">
+                        <div className="text-caption font-semibold text-text-main flex items-center gap-1.5">
                           <Clock className="w-3.5 h-3.5 text-[var(--text-main)]" /> Business Hours Sending Window
                         </div>
                         <p className="text-caption text-text-muted">
@@ -2601,9 +2589,9 @@ export default function CampaignBuilder() {
                     </div>
 
                     {/* Domain Throttling */}
-                    <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)]">
+                    <div className="flex items-center justify-between p-3 rounded-[var(--radius-card)] bg-[var(--surface-hover)] border border-[var(--border)]">
                       <div>
-                        <div className="text-xs font-semibold text-text-main flex items-center gap-1.5">
+                        <div className="text-caption font-semibold text-text-main flex items-center gap-1.5">
                           <ShieldCheck className="w-3.5 h-3.5 text-[var(--ds-success)]" /> Domain Throttling
                         </div>
                         <p className="text-caption text-text-muted">
@@ -2627,7 +2615,7 @@ export default function CampaignBuilder() {
               <div className="p-4 border-t border-[var(--border)] bg-[var(--surface)] flex justify-end">
                 <Button
                   onClick={() => setShowDeliverabilityModal(false)}
-                  className="px-5 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-lg text-xs font-semibold shadow-md transition-all"
+                  className="px-5 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-lg text-caption font-semibold  transition-colors duration-100"
                 >
                   Done
                 </Button>

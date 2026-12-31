@@ -15,8 +15,8 @@ import {
   WAIT_UNITS,
 } from '../../lib/automationCanvas';
 
-const inputCls = 'w-full bg-bg border border-border rounded px-3 py-2 text-sm text-text-main';
-const labelCls = 'block text-xs font-semibold text-text-muted mb-1';
+const inputCls = 'w-full min-h-[var(--ds-control-h)] px-3 py-[5px] rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-[var(--ds-text)] text-body-lg leading-5 placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]';
+const labelCls = 'block text-caption font-medium text-[var(--text-muted)] mb-1.5';
 
 interface Option {
   id: string;
@@ -121,7 +121,7 @@ export default function AutomationConfigPanel({
 }: Props) {
   if (!node) {
     return (
-      <div className="absolute right-5 top-5 w-80 bg-surface/90 border border-border/60 rounded-2xl shadow-luxury backdrop-blur-md p-4 z-30 text-xs text-text-muted leading-relaxed">
+      <div className="absolute right-4 top-4 w-80 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-4 z-30 text-body text-text-muted">
         Select a step on the canvas to configure it — or the Trigger node to set when this automation fires.
       </div>
     );
@@ -135,24 +135,22 @@ export default function AutomationConfigPanel({
   const updateCfg = (patch: Record<string, unknown>) => onNodeDataChange({ config: { ...cfg, ...patch } });
 
   return (
-    <div className="absolute right-5 top-5 bottom-5 w-80 overflow-y-auto bg-surface/95 border border-border/60 rounded-2xl shadow-luxury backdrop-blur-md p-4 z-30">
+    <div className="absolute right-4 top-4 bottom-4 w-80 overflow-y-auto bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-4 z-30">
       <div className="flex items-start justify-between mb-4">
         <div>
-          <div className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
+          <div className="text-caption font-medium text-text-muted">
             {isTrigger ? 'Trigger' : 'Step'}
           </div>
-          <div className="text-text-main font-bold">
+          <div className="text-body-lg text-text-main font-semibold">
             {isTrigger ? 'When this runs' : String((node.data as any)?.label || stepType)}
           </div>
         </div>
-        <Button onClick={onClose} className="px-2 py-1 rounded-lg border border-border/60 text-text-muted hover:text-text-main" title="Close panel">
-          ✕
-        </Button>
+        <Button onClick={onClose} iconOnly aria-label="Close panel" title="Close panel" icon={<span aria-hidden>✕</span>} />
       </div>
 
       {isTrigger ? (
         <>
-          <p className="text-xs text-text-muted mb-4 leading-relaxed">
+          <p className="text-body text-text-muted mb-4">
             Trigger: <span className="text-text-main font-semibold">{triggerType.replace(/_/g, ' ')}</span>
             {triggerType === 'MANUAL_ENROLLMENT' && ' — this automation only runs for contacts you enroll by hand.'}
             {triggerType === 'CONTACT_CREATED' && ' — fires for every new contact.'}
@@ -242,7 +240,7 @@ export default function AutomationConfigPanel({
             </Field>
           )}
           {triggerType === 'APPOINTMENT_NO_SHOW' && (
-            <p className="text-xs text-text-muted mb-4 leading-relaxed">
+            <p className="text-body text-text-muted mb-4">
               Fires when an appointment is marked no-show.
             </p>
           )}
@@ -255,7 +253,7 @@ export default function AutomationConfigPanel({
             TASK_COMPLETED: 'Fires when a task linked to a contact is completed.',
             CONVERSATION_REPLY: 'Fires when a contact replies in a conversation. Stop on reply defaults off for this trigger, since the reply is what starts it.',
           }[triggerType] && (
-            <p className="text-xs text-text-muted mb-4 leading-relaxed">
+            <p className="text-body text-text-muted mb-4">
               {{
                 APPOINTMENT_BOOKED: 'Fires when an appointment is booked for a contact (manual or public booking).',
                 APPOINTMENT_CANCELLED: 'Fires when an appointment is cancelled.',
@@ -274,12 +272,12 @@ export default function AutomationConfigPanel({
               checked={triggerConfig.stopOnReply !== false}
               onChange={(e) => onTriggerConfigChange({ stopOnReply: e.target.checked })}
             />
-            <span className="text-xs text-text-muted leading-relaxed">
+            <span className="text-body text-text-muted">
               <span className="text-text-main font-semibold">Stop on reply</span> — a reply exits this
               automation for that contact. Turn off only if it must keep running after replies.
             </span>
           </label>
-          <p className="text-[11px] text-text-muted leading-relaxed">
+          <p className="text-caption text-text-muted">
             Trigger settings save with the automation. Change the trigger type itself only when creating a new automation.
           </p>
         </>
@@ -328,7 +326,7 @@ export default function AutomationConfigPanel({
                   placeholder="Your business name"
                 />
               </Field>
-              <p className="text-[11px] text-text-muted leading-relaxed">
+              <p className="text-caption text-text-muted">
                 Sent to the enrolled contact from a connected mailbox. Use {'{{firstName}}'}, {'{{email}}'} and other contact fields in the subject and body.
               </p>
             </>
@@ -367,7 +365,7 @@ export default function AutomationConfigPanel({
             <>
               <ConditionFields cfg={cfg} onChange={updateCfg} />
               {stepType === 'GOAL_CHECK' && (
-                <p className="text-[11px] text-text-muted leading-relaxed">
+                <p className="text-caption text-text-muted">
                   When the condition is met the contact exits the automation (goal met). Otherwise they continue to the next step.
                 </p>
               )}
@@ -434,7 +432,7 @@ export default function AutomationConfigPanel({
                 ))}
               </select>
               {listOptions.length === 0 && (
-                <p className="text-[11px] text-text-muted mt-1">No email lists yet — create one under Email Marketing → Audience first.</p>
+                <p className="text-caption text-text-muted mt-1">No email lists yet — create one under Email Marketing → Audience first.</p>
               )}
             </Field>
           )}
@@ -494,7 +492,7 @@ export default function AutomationConfigPanel({
                   ))}
                 </select>
               </Field>
-              <p className="text-[11px] text-text-muted leading-relaxed">
+              <p className="text-caption text-text-muted">
                 Creates a task on the enrolled contact. {'{{firstName}}'} and other contact fields work in the title and details.
               </p>
             </>
@@ -536,7 +534,7 @@ export default function AutomationConfigPanel({
                   onChange={(e) => updateCfg({ body: e.target.value })}
                 />
               </Field>
-              <p className="text-[11px] text-text-muted leading-relaxed">
+              <p className="text-caption text-text-muted">
                 Shows in the workspace notification bell, linked to the contact. Nothing is emailed.
               </p>
             </>
@@ -566,14 +564,14 @@ export default function AutomationConfigPanel({
           )}
 
           {stepType === 'EXIT_AUTOMATION' && (
-            <p className="text-xs text-text-muted leading-relaxed">
+            <p className="text-body text-text-muted">
               Exits the automation for this contact. No further steps run for them.
             </p>
           )}
 
           <Button
             onClick={onDeleteNode}
-            className="mt-2 px-3 py-2 rounded-lg border border-[var(--ds-danger-bg)] text-[var(--ds-danger)] text-xs font-semibold hover:bg-[var(--ds-danger-bg)]"
+            variant="danger" className="mt-2"
           >
             Delete this step
           </Button>

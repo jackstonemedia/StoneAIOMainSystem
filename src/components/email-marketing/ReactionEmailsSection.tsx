@@ -67,7 +67,7 @@ export default function ReactionEmailsSection({
         </p>
       )}
       {scheduledReady && reactionEmails.length === 0 && (
-        <Button type="button" onClick={handleGenerate} className="btn-primary text-sm" disabled={generating}>
+        <Button type="button" onClick={handleGenerate} variant="primary" className="" disabled={generating}>
           {generating ? 'Generating…' : 'Generate reaction emails'}
         </Button>
       )}
@@ -94,7 +94,7 @@ export default function ReactionEmailsSection({
           )}
         </>
       )}
-      <p className="text-xs text-text-muted">
+      <p className="text-caption text-text-muted">
         Reaction emails send only when their rule fires. A reply, booking, unsubscribe, bounce, or complaint stops the
         campaign for that contact immediately. Opens are approximate — plans lean on clicks, and machine opens never
         count as a person reading.

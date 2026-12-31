@@ -126,7 +126,7 @@ export default function DraftReviewFlow({
   if (loading)
     return (
       <div className="space-y-4" data-testid="artifact-loading">
-        <p className="text-xs text-[var(--text-muted)]">Loading your email…</p>
+        <p className="text-caption text-[var(--text-muted)]">Loading your email…</p>
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4 animate-pulse" aria-hidden="true">
           <div className="h-4 w-2/3 rounded bg-[var(--border)]" />
           <div className="h-3 w-1/2 rounded bg-[var(--border)]" />
@@ -190,7 +190,7 @@ export default function DraftReviewFlow({
               {spanDays > 0 ? ` over ${spanDays} day${spanDays === 1 ? '' : 's'}` : ''}
             </p>
             <p className="text-sm text-text-muted">{chainSummary}</p>
-            <Button type="button" onClick={() => onEnterSequence?.()} className="btn-secondary text-sm">
+            <Button type="button" onClick={() => onEnterSequence?.()} className="">
               View sequence
             </Button>
           </div>
@@ -204,7 +204,7 @@ export default function DraftReviewFlow({
               3 subject options, preview text, HTML + plain-text bodies, and a fact map validated by code. Later emails
               build on the earlier ones so the series reads as one story.
             </p>
-            <Button type="button" onClick={handleGenerateSequence} className="btn-primary text-sm" disabled={generating}>
+            <Button type="button" onClick={handleGenerateSequence} variant="primary" className="" disabled={generating}>
               {generating ? createWithAiCopy.draft.generating : `Generate all ${Number(sequence.count)} emails`}
             </Button>
           </div>
@@ -242,7 +242,7 @@ export default function DraftReviewFlow({
               profile={profile}
               onGenerated={load}
             />
-            <Button type="button" onClick={() => setView('review')} className="btn-primary text-sm">
+            <Button type="button" onClick={() => setView('review')} variant="primary" className="">
               Continue to Review and Send
             </Button>
           </>
@@ -271,7 +271,7 @@ export default function DraftReviewFlow({
             Your Brief is confirmed. Generate the single email for this campaign — 3 subject options, preview text, HTML + plain-text
             bodies, and a fact map validated by code.
           </p>
-          <Button type="button" onClick={handleGenerate} className="btn-primary text-sm" disabled={generating}>
+          <Button type="button" onClick={handleGenerate} variant="primary" className="" disabled={generating}>
             {generating ? createWithAiCopy.draft.generating : createWithAiCopy.draft.generate}
           </Button>
         </div>

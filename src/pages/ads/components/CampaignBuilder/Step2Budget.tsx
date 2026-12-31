@@ -32,7 +32,7 @@ export function Step2Budget({
               </OptionPill>
             ))}
           </div>
-          <p className="text-[11px] text-text-muted mt-2">
+          <p className="text-caption text-text-muted mt-2">
             {draft.budgetType === 'DAILY'
               ? 'You\'ll be charged up to your daily limit. Spend may vary day-to-day but will average your daily budget over a month.'
               : 'You set a total budget for the full campaign duration. Delivery is automatically paced.'}
@@ -42,7 +42,7 @@ export function Step2Budget({
         <div>
           <Label required>{draft.budgetType === 'DAILY' ? 'Daily budget' : 'Total budget'}</Label>
           <div className="relative max-w-xs">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-[13px] font-semibold">$</span>
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-body-lg">$</span>
             <Input
               type="number"
               value={dailyBudget || ''}
@@ -54,7 +54,7 @@ export function Step2Budget({
             />
           </div>
           {dailyBudget > 0 && (
-            <p className="text-[11px] text-text-muted mt-1.5">
+            <p className="text-caption text-text-muted mt-1.5">
               Estimated {draft.budgetType === 'DAILY'
                 ? `$${(dailyBudget * 30.4).toFixed(0)}/month maximum`
                 : 'flat total spend'}
@@ -69,10 +69,10 @@ export function Step2Budget({
             {BID_STRATEGIES_GOOGLE.map(bs => (
               <label
                 key={bs.value}
-                className={`flex items-start gap-3 p-3.5 rounded-lg border cursor-pointer transition-all ${
+                className={`flex items-start gap-3 px-4 py-3.5 rounded-[var(--radius-card)] border cursor-pointer transition-colors duration-100 ${
                   draft.bidStrategy === bs.value
                     ? 'border-primary bg-primary/8'
-                    : 'border-border hover:border-border hover:bg-surface-hover'
+                    : 'border-[var(--border)] hover:border-[var(--border)] hover:bg-surface-hover'
                 }`}
               >
                 <input
@@ -84,8 +84,8 @@ export function Step2Budget({
                   className="mt-0.5 accent-primary shrink-0"
                 />
                 <div>
-                  <p className="text-[13px] font-semibold text-text-main">{bs.label}</p>
-                  <p className="text-[12px] text-text-muted mt-0.5">{bs.desc}</p>
+                  <p className="text-body font-medium text-text-main">{bs.label}</p>
+                  <p className="text-body text-text-muted mt-0.5">{bs.desc}</p>
                 </div>
               </label>
             ))}
@@ -95,7 +95,7 @@ export function Step2Budget({
             <div className="pt-2">
               <Label>Target CPA</Label>
               <div className="relative max-w-xs">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-[13px] font-semibold">$</span>
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-body-lg">$</span>
                 <Input
                   type="number"
                   className="pl-7"

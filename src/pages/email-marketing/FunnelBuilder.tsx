@@ -14,6 +14,7 @@ import { funnelsApi, publicFunnelUrl, type Funnel, type FunnelStepInput } from '
 import { landingPagesApi } from '../../lib/api/landingPages';
 import { apiClient } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
+import { Button } from '../../components/shared/Button';
 import { ArrowLeft, ArrowUp, ArrowDown, Trash2, Plus, GripVertical, Loader2, ExternalLink } from '../../components/shared/icons';
 
 interface LocalStep {
@@ -212,20 +213,18 @@ export default function FunnelBuilder() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 p-6 text-text-muted">
+      <p className="px-4 py-10 text-body text-[var(--text-muted)] flex items-center gap-2">
         <Loader2 className="w-4 h-4 animate-spin" /> Loading funnel…
-      </div>
+      </p>
     );
   }
   if (error || !funnel) {
     return (
-      <div className="p-6">
+      <div className="p-4">
         <p className="text-[var(--ds-danger)] mb-4">
           Could not load this funnel: {error instanceof Error ? error.message : 'Unknown error'}
         </p>
-        <button className="btn-secondary" onClick={() => navigate('/email-marketing/funnels')}>
-          Back to funnels
-        </button>
+        <Button onClick={() => navigate('/email-marketing/funnels')}>Back to funnels</Button>
       </div>
     );
   }
@@ -234,39 +233,32 @@ export default function FunnelBuilder() {
   const serverStepById = new Map(funnel.steps.map((s) => [s.id, s]));
 
   return (
-    <div className="flex flex-col h-full w-full text-sm font-sans bg-bg text-text-main">
+    <div className="flex flex-col h-full w-full bg-bg text-text-main">
       {/* Top bar */}
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
-        <button
-          className="p-1.5 rounded hover:bg-surface-hover"
-          title="Back to funnels"
-          onClick={() => navigate('/email-marketing/funnels')}
-        >
-          <ArrowLeft className="w-4 h-4" />
-        </button>
+      <div className="flex items-center gap-3 px-4 min-h-[var(--ds-topbar-h)] bg-[var(--topbar-bg)] border-b border-[var(--border)] shrink-0">
+        <Button iconOnly aria-label="Back to funnels" title="Back to funnels" onClick={() => navigate('/email-marketing/funnels')} icon={<ArrowLeft className="w-4 h-4" aria-hidden />} />
         <input
-          className="bg-transparent font-semibold text-base flex-1 min-w-0 outline-none"
+          className="bg-transparent font-semibold text-body-lg leading-5 h-[var(--ds-control-h)] flex-1 min-w-0 outline-none px-1.5 border-b border-transparent hover:border-[var(--border)] focus:border-[var(--text-muted)] transition-colors duration-100"
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Funnel name"
         />
         {funnel.status === 'published' ? (
-          <span className="text-[var(--ds-success)] shrink-0">Published</span>
+          <span className="text-body text-[var(--ds-success)] shrink-0">Published</span>
         ) : (
-          <span className="text-text-muted shrink-0">Draft</span>
+          <span className="text-body text-text-muted shrink-0">Draft</span>
         )}
-        <span className="text-text-muted shrink-0 hidden md:inline">
+        <span className="text-caption text-text-muted shrink-0 hidden md:inline tabular-nums">
           {funnel.totals.views} views · {funnel.totals.submissions} submissions ·{' '}
           {funnel.totals.conversion === null ? '—' : `${funnel.totals.conversion}%`} conversion
         </span>
-        {dirty && <span className="text-[var(--ds-warning)] shrink-0">Unsaved changes</span>}
-        <button
-          className="btn-primary shrink-0"
+        {dirty && <span className="text-body text-[var(--ds-warning)] shrink-0">Unsaved changes</span>}
+        <Button variant="primary" className="shrink-0"
           disabled={!dirty || saveMutation.isPending}
           onClick={() => saveMutation.mutate()}
         >
           {saveMutation.isPending ? 'Saving…' : 'Save'}
-        </button>
+        </Button>
         {funnel.status === 'published' ? (
           <>
             <a
@@ -277,26 +269,23 @@ export default function FunnelBuilder() {
             >
               <ExternalLink className="w-4 h-4" /> View live
             </a>
-            <button className="btn-secondary shrink-0" onClick={() => unpublishMutation.mutate()}>
-              Unpublish
-            </button>
+            <Button className="shrink-0" onClick={() => unpublishMutation.mutate()}>Unpublish</Button>
           </>
         ) : (
-          <button
-            className="px-3 py-1.5 rounded bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] shrink-0 disabled:opacity-50"
+          <Button className="shrink-0"
             disabled={publishMutation.isPending}
             onClick={() => publishMutation.mutate()}
           >
             Publish
-          </button>
+          </Button>
         )}
       </div>
 
       <div className="flex flex-1 min-h-0">
         {/* Left: steps + editor + settings + submissions */}
-        <div className="w-80 shrink-0 border-r border-border overflow-y-auto p-4 flex flex-col gap-5">
+        <div className="w-80 shrink-0 border-r border-[var(--border)] overflow-y-auto p-4 flex flex-col gap-4 bg-[var(--surface)]">
           <div>
-            <h2 className="font-semibold mb-2">Steps</h2>
+            <h2 className="text-body-lg font-semibold text-text-main mb-2">Steps</h2>
             {steps.length === 0 && (
               <p className="text-text-muted mb-2">
                 No steps yet — a funnel needs at least 2 to publish. Add one below.
@@ -316,7 +305,7 @@ export default function FunnelBuilder() {
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={() => dropOn(step.key)}
                     onClick={() => setSelectedKey(step.key)}
-                    className={`flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer border ${
+                    className={`flex items-center gap-2 px-2.5 py-2 rounded-[var(--radius-row)] cursor-pointer border ${
                       selectedKey === step.key
                         ? 'border-primary bg-surface'
                         : 'border-transparent hover:bg-surface-hover'
@@ -327,14 +316,14 @@ export default function FunnelBuilder() {
                       <span className="font-medium">Step {i + 1}</span>
                       {page ? ` — ${page.name}` : step.landingPageId ? ' — page missing' : ' — no page yet'}
                       {(broken || draftPage) && (
-                        <span className="block text-[var(--ds-warning)] text-xs">
+                        <span className="block text-[var(--ds-warning)] text-caption">
                           {broken
                             ? 'Linked page was deleted — pick a different page.'
                             : 'Page is still a draft — publish it before publishing this funnel.'}
                         </span>
                       )}
                       {serverStep && (
-                        <span className="block text-text-muted text-xs">
+                        <span className="block text-text-muted text-caption">
                           {serverStep.stats.views} views · {serverStep.stats.submissions} submissions ·{' '}
                           {serverStep.stats.conversion === null ? '—' : `${serverStep.stats.conversion}%`}
                         </span>
@@ -377,20 +366,18 @@ export default function FunnelBuilder() {
                 );
               })}
             </div>
-            <button className="btn-secondary text-xs mt-3" onClick={addStep}>
-              <Plus className="w-3.5 h-3.5" /> Add step
-            </button>
-            <p className="text-text-muted text-xs mt-2">Drag a step to reorder, or use the arrows.</p>
+            <Button className="mt-3" onClick={addStep}><Plus className="w-3.5 h-3.5" /> Add step</Button>
+            <p className="text-text-muted text-caption mt-2">Drag a step to reorder, or use the arrows.</p>
           </div>
 
           {selected && (
             <div>
-              <h2 className="font-semibold mb-2">Edit step {selectedIndex + 1}</h2>
+              <h2 className="text-body-lg font-semibold text-text-main mb-2">Edit step {selectedIndex + 1}</h2>
               <div className="flex flex-col gap-3">
                 <label className="block">
-                  <span className="text-xs text-text-muted">Landing page</span>
+                  <span className="text-caption text-text-muted">Landing page</span>
                   <select
-                    className="w-full bg-bg border border-border rounded px-3 py-2 mt-1"
+                    className="w-full min-h-[var(--ds-control-h)] px-3 py-[5px] mt-1.5 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-[var(--ds-text)] text-body-lg leading-5 placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                     value={selected.landingPageId}
                     onChange={(e) => updateStep(selected.key, { landingPageId: e.target.value })}
                   >
@@ -402,24 +389,24 @@ export default function FunnelBuilder() {
                     ))}
                   </select>
                   {pages.length === 0 && (
-                    <span className="text-xs text-text-muted">
+                    <span className="text-caption text-text-muted">
                       No landing pages yet — build one first under Landing Pages.
                     </span>
                   )}
                 </label>
                 <label className="block">
-                  <span className="text-xs text-text-muted">Offer title</span>
+                  <span className="text-caption text-text-muted">Offer title</span>
                   <input
-                    className="w-full bg-bg border border-border rounded px-3 py-2 mt-1"
+                    className="w-full min-h-[var(--ds-control-h)] px-3 py-[5px] mt-1.5 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-[var(--ds-text)] text-body-lg leading-5 placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                     value={selected.offerTitle}
                     onChange={(e) => updateStep(selected.key, { offerTitle: e.target.value })}
                     placeholder="e.g. Get the free guide"
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs text-text-muted">Offer details</span>
+                  <span className="text-caption text-text-muted">Offer details</span>
                   <textarea
-                    className="w-full bg-bg border border-border rounded px-3 py-2 mt-1"
+                    className="w-full min-h-[var(--ds-control-h)] px-3 py-[5px] mt-1.5 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-[var(--ds-text)] text-body-lg leading-5 placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                     rows={3}
                     value={selected.offerBody}
                     onChange={(e) => updateStep(selected.key, { offerBody: e.target.value })}
@@ -427,21 +414,21 @@ export default function FunnelBuilder() {
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs text-text-muted">Tag applied on submit</span>
+                  <span className="text-caption text-text-muted">Tag applied on submit</span>
                   <input
-                    className="w-full bg-bg border border-border rounded px-3 py-2 mt-1"
+                    className="w-full min-h-[var(--ds-control-h)] px-3 py-[5px] mt-1.5 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-[var(--ds-text)] text-body-lg leading-5 placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                     value={selected.tagOnSubmit}
                     onChange={(e) => updateStep(selected.key, { tagOnSubmit: e.target.value })}
                     placeholder="e.g. funnel:guide"
                   />
-                  <span className="text-xs text-text-muted">
+                  <span className="text-caption text-text-muted">
                     Added to the contact when they submit this step — a segment matching the tag picks them up.
                   </span>
                 </label>
                 <label className="block">
-                  <span className="text-xs text-text-muted">Enroll in campaign</span>
+                  <span className="text-caption text-text-muted">Enroll in campaign</span>
                   <select
-                    className="w-full bg-bg border border-border rounded px-3 py-2 mt-1"
+                    className="w-full min-h-[var(--ds-control-h)] px-3 py-[5px] mt-1.5 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-[var(--ds-text)] text-body-lg leading-5 placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                     value={selected.campaignId}
                     onChange={(e) => updateStep(selected.key, { campaignId: e.target.value })}
                   >
@@ -452,7 +439,7 @@ export default function FunnelBuilder() {
                       </option>
                     ))}
                   </select>
-                  <span className="text-xs text-text-muted">
+                  <span className="text-caption text-text-muted">
                     The contact is added as a recipient — they get the campaign when it sends. This is not a drip sequence.
                   </span>
                 </label>
@@ -461,11 +448,11 @@ export default function FunnelBuilder() {
           )}
 
           <div>
-            <h2 className="font-semibold mb-2">Funnel settings</h2>
+            <h2 className="text-body-lg font-semibold text-text-main mb-2">Funnel settings</h2>
             <label className="block mb-3">
-              <span className="text-xs text-text-muted">URL slug</span>
+              <span className="text-caption text-text-muted">URL slug</span>
               <input
-                className="w-full bg-bg border border-border rounded px-3 py-2 mt-1"
+                className="w-full min-h-[var(--ds-control-h)] px-3 py-[5px] mt-1.5 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-[var(--ds-text)] text-body-lg leading-5 placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
                 disabled={funnel.status === 'published'}
@@ -475,7 +462,7 @@ export default function FunnelBuilder() {
                     : 'Lowercase letters, numbers, and hyphens.'
                 }
               />
-              <span className="text-xs text-text-muted">
+              <span className="text-caption text-text-muted">
                 First step URL: {publicFunnelUrl(slug, 1)}
                 {funnel.status === 'published' ? '' : ' (draft — not live yet)'}
               </span>
@@ -483,7 +470,7 @@ export default function FunnelBuilder() {
           </div>
 
           <div>
-            <h2 className="font-semibold mb-2">Submissions ({submissions.length})</h2>
+            <h2 className="text-body-lg font-semibold text-text-main mb-2">Submissions ({submissions.length})</h2>
             {submissions.length === 0 ? (
               <p className="text-text-muted">
                 No submissions through this funnel yet — publish it and share the first step URL.
@@ -495,13 +482,13 @@ export default function FunnelBuilder() {
                     <div className="font-medium">
                       {r.contact ? `${r.contact.firstName} ${r.contact.lastName}`.trim() : 'Unknown'}
                     </div>
-                    <div className="text-text-muted text-xs">{r.contact?.email ?? 'No email'}</div>
-                    <div className="text-text-muted text-xs">
+                    <div className="text-text-muted text-caption">{r.contact?.email ?? 'No email'}</div>
+                    <div className="text-text-muted text-caption">
                       Step {r.stepId ? steps.findIndex((s) => s.id === r.stepId) + 1 || '?' : '?'} ·{' '}
                       {new Date(r.submittedAt).toLocaleString()}
                     </div>
                     {typeof r.answers.message === 'string' && r.answers.message && (
-                      <div className="text-xs mt-1 whitespace-pre-wrap">{r.answers.message}</div>
+                      <div className="text-caption mt-1 whitespace-pre-wrap">{r.answers.message}</div>
                     )}
                   </div>
                 ))}
@@ -511,7 +498,7 @@ export default function FunnelBuilder() {
         </div>
 
         {/* Right: step overview */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-4">
           {steps.length === 0 ? (
             <p className="text-center text-text-muted mt-12">
               Add a step to see it here. Each step links a landing page — the visitor moves from one to the next by submitting the form.
@@ -534,7 +521,7 @@ export default function FunnelBuilder() {
                         <span className="text-text-muted">
                           {page ? page.name : step.landingPageId ? 'Linked page missing' : 'No page yet'}
                         </span>
-                        <span className="ml-auto text-text-muted text-xs">
+                        <span className="ml-auto text-text-muted text-caption">
                           {serverStep
                             ? `${serverStep.stats.views} views · ${serverStep.stats.submissions} submissions`
                             : 'Not saved yet'}
@@ -542,7 +529,7 @@ export default function FunnelBuilder() {
                       </div>
                       {step.offerTitle && <div className="font-medium mt-2">{step.offerTitle}</div>}
                       {step.offerBody && <div className="text-text-muted mt-1 whitespace-pre-wrap">{step.offerBody}</div>}
-                      <div className="text-xs text-text-muted mt-2">
+                      <div className="text-caption text-text-muted mt-2">
                         {step.tagOnSubmit ? `Tag on submit: ${step.tagOnSubmit}` : 'No tag on submit'}
                         {' · '}
                         {step.campaignId

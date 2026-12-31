@@ -128,8 +128,8 @@ export default function InterviewChat({
         {/* AI Error & Retry */}
         {aiError && (
           <div className="max-w-3xl mx-auto w-full mt-6 p-4 rounded-[12px] bg-[var(--ds-danger-bg)] border border-transparent space-y-2">
-            <p className="text-xs text-[var(--ds-danger)] font-medium">{aiError}</p>
-            <Button type="button" onClick={onRetry} className="btn-secondary text-xs" disabled={sending}>
+            <p className="text-caption text-[var(--ds-danger)] font-medium">{aiError}</p>
+            <Button type="button" onClick={onRetry}  disabled={sending}>
               {copy.retry}
             </Button>
           </div>
@@ -183,7 +183,7 @@ export default function InterviewChat({
                 <Button
                   type="button"
                   onClick={onMic}
-                  className="btn-secondary text-xs h-10 px-3 shrink-0"
+                  className=" h-10 px-3 shrink-0"
                   title={copy.micHint}
                 >
                   {listening ? 'Listening…' : copy.micLabel}
@@ -197,18 +197,18 @@ export default function InterviewChat({
                 <Button
                   type="button"
                   onClick={send}
-                  className="btn-primary text-xs"
+                  variant="primary"
                   disabled={!input.trim() || sending}
                 >
                   {sending ? copy.sending : copy.send}
                 </Button>
                 {finishedPhases.length > 0 && (
-                  <Button type="button" onClick={onBack} className="btn-secondary text-xs" disabled={sending}>
+                  <Button type="button" onClick={onBack}  disabled={sending}>
                     {copy.back}
                   </Button>
                 )}
                 {currentPhase && userAnswersInPhase >= 1 && (
-                  <Button type="button" onClick={onEscapeHatch} className="btn-secondary text-xs" disabled={sending}>
+                  <Button type="button" onClick={onEscapeHatch}  disabled={sending}>
                     {copy.escapeHatch}
                   </Button>
                 )}
@@ -226,11 +226,11 @@ export default function InterviewChat({
       {briefConfirmed && (
         <div className="p-4 border-t border-[var(--border)] bg-[var(--bg)] shrink-0 space-y-2">
           <div className="max-w-3xl mx-auto w-full space-y-2">
-            <p className="text-xs font-semibold text-[var(--text-main)]">{copy.briefConfirmed}</p>
-            <p className="text-xs text-[var(--text-muted)]">{createWithAiCopy.flow.comingNext}</p>
+            <p className="text-caption font-semibold text-[var(--text-main)]">{copy.briefConfirmed}</p>
+            <p className="text-caption text-[var(--text-muted)]">{createWithAiCopy.flow.comingNext}</p>
             <div
               onClick={onStartNew}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] rounded-lg text-xs font-semibold text-[var(--text-main)] cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] rounded-lg text-caption font-semibold text-[var(--text-main)] cursor-pointer transition-colors"
             >
               <span>{createWithAiCopy.flow.startNew}</span>
             </div>

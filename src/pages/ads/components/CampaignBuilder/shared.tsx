@@ -45,7 +45,7 @@ export const META_AD_FORMATS = ['Single Image/Video', 'Carousel', 'Collection', 
 // ── Steps ─────────────────────────────────────────────────────────────────────
 export const STEPS = [
   { id: 1, label: 'Campaign' },
-  { id: 2, label: 'Budget & Schedule' },
+  { id: 2, label: 'Budget and schedule' },
   { id: 3, label: 'Targeting' },
   { id: 4, label: 'Creative' },
   { id: 5, label: 'Review' },
@@ -54,7 +54,7 @@ export const STEPS = [
 // ── Shared form controls ───────────────────────────────────────────────────────
 export function Label({ children, required }: { children: React.ReactNode; required?: boolean }) {
   return (
-    <label className="block text-[12px] font-semibold text-text-muted uppercase tracking-wide mb-1.5">
+    <label className="block text-caption font-medium text-[var(--text-muted)] mb-1.5">
       {children}{required && <span className="ml-1 text-[var(--ds-danger)]">*</span>}
     </label>
   );
@@ -64,7 +64,7 @@ export function Input({ ...props }: React.InputHTMLAttributes<HTMLInputElement>)
   return (
     <input
       {...props}
-      className={`w-full px-3 py-2.5 rounded-lg text-[13px] text-text-main border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors ${props.className ?? ''}`}
+      className={`w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] ${props.className ?? ''}`}
     />
   );
 }
@@ -73,7 +73,7 @@ export function Textarea({ ...props }: React.TextareaHTMLAttributes<HTMLTextArea
   return (
     <textarea
       {...props}
-      className={`w-full px-3 py-2.5 rounded-lg text-[13px] text-text-main border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors resize-none ${props.className ?? ''}`}
+      className={`w-full min-h-[var(--ds-control-h)] px-3 py-[5px] rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] resize-none ${props.className ?? ''}`}
     />
   );
 }
@@ -83,7 +83,7 @@ export function Select({ children, ...props }: React.SelectHTMLAttributes<HTMLSe
     <div className="relative">
       <select
         {...props}
-        className={`w-full appearance-none px-3 py-2.5 pr-9 rounded-lg text-[13px] text-text-main border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors [&>option]:bg-surface [&>option]:text-text-main ${props.className ?? ''}`}
+        className={`w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] appearance-none pr-9 cursor-pointer [&>option]:bg-[var(--surface)] [&>option]:text-text-main ${props.className ?? ''}`}
       >
         {children}
       </select>
@@ -94,12 +94,12 @@ export function Select({ children, ...props }: React.SelectHTMLAttributes<HTMLSe
 
 export function SectionCard({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-border bg-surface overflow-hidden">
-      <div className="px-5 py-4 border-b border-border">
-        <h3 className="text-[14px] font-bold text-text-main">{title}</h3>
-        {description && <p className="text-[12px] text-text-muted mt-0.5">{description}</p>}
+    <div className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
+      <div className="px-4 py-3.5 border-b border-[var(--border)]">
+        <h3 className="text-body-lg font-semibold text-text-main">{title}</h3>
+        {description && <p className="text-body text-text-muted mt-0.5">{description}</p>}
       </div>
-      <div className="p-5 space-y-4">{children}</div>
+      <div className="px-4 py-3.5 space-y-4">{children}</div>
     </div>
   );
 }
@@ -117,7 +117,7 @@ export function OptionPill({
     <button
       type="button"
       onClick={onClick}
-      className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold border transition-all ${
+      className={`h-[var(--ds-control-h)] px-3 rounded-[var(--radius-control)] text-body font-medium transition-colors duration-100 cursor-pointer ${
         selected
           ? 'border-primary bg-primary/15 text-primary'
           : 'border-border bg-background text-text-muted hover:border-border hover:text-text-main hover:bg-surface-hover'
@@ -163,7 +163,7 @@ export function TagInput({
         <button
           type="button"
           onClick={add}
-          className="shrink-0 px-3 py-2 rounded-lg border border-border bg-surface text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
+          className="shrink-0 w-8 h-8 inline-flex items-center justify-center rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-text-muted hover:text-text-main hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
         </button>
@@ -171,10 +171,10 @@ export function TagInput({
       {values.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mt-2">
           {values.map(v => (
-            <span key={v} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 border border-primary/25 text-primary text-[12px] font-semibold">
+            <span key={v} className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-[var(--ds-raised)] text-text-main text-caption font-medium">
               {v}
-              <button type="button" onClick={() => onChange(values.filter(x => x !== v))} className="text-primary/70 hover:text-primary">
-                <X className="w-3 h-3" />
+              <button type="button" onClick={() => onChange(values.filter(x => x !== v))} className="text-text-muted hover:text-text-main cursor-pointer">
+                <X className="w-3.5 h-3.5" aria-hidden />
               </button>
             </span>
           ))}
@@ -306,21 +306,21 @@ export function LocationAutocomplete({
             onBlur={() => setTimeout(() => { setSuggestions([]); setFocused(false); }, 150)}
             onKeyDown={handleKeyDown}
             placeholder="Search city, state, or country..."
-            className="w-full pl-9 pr-3 py-2.5 rounded-lg text-[13px] text-text-main border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+            className="w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] pl-9"
           />
         </div>
         {suggestions.length > 0 && (
-          <div className="absolute z-50 top-full mt-1 w-full rounded-xl border border-border bg-surface shadow-luxury overflow-hidden">
+          <div className="absolute z-50 top-full mt-1.5 w-full rounded-[var(--radius-menu)] border border-[var(--ds-border)] bg-[var(--ds-panel)] shadow-[var(--shadow-luxury)] animate-menu-in p-1.5">
             {suggestions.map((s, i) => (
               <button
                 key={s}
                 type="button"
                 onMouseDown={() => add(s)}
-                className={`w-full text-left px-4 py-2.5 text-[13px] flex items-center gap-2.5 transition-colors ${
+                className={`w-full text-left px-2.5 h-[var(--ds-row-h)] rounded-[var(--radius-row)] text-body font-medium flex items-center gap-2.5 transition-colors duration-100 cursor-pointer ${
                   i === highlightIndex ? 'bg-primary/10 text-primary' : 'text-text-main hover:bg-surface-hover'
                 }`}
               >
-                <MapPin className="w-3.5 h-3.5 shrink-0 text-text-muted" />
+                <MapPin className="w-4 h-4 shrink-0 text-text-muted" aria-hidden />
                 {s}
               </button>
             ))}
@@ -330,11 +330,11 @@ export function LocationAutocomplete({
       {values.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mt-3">
           {values.map(v => (
-            <span key={v} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 border border-primary/25 text-primary text-[12px] font-semibold">
+            <span key={v} className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-[var(--ds-raised)] text-text-main text-caption font-medium">
               <MapPin className="w-3 h-3" />
               {v}
-              <button type="button" onClick={() => onChange(values.filter(x => x !== v))} className="text-primary/70 hover:text-primary">
-                <X className="w-3 h-3" />
+              <button type="button" onClick={() => onChange(values.filter(x => x !== v))} className="text-text-muted hover:text-text-main cursor-pointer">
+                <X className="w-3.5 h-3.5" aria-hidden />
               </button>
             </span>
           ))}
@@ -378,12 +378,12 @@ export function HeadlineList({
     <div>
       <div className="flex items-center justify-between mb-2">
         <Label>{label}</Label>
-        <span className="text-[11px] text-text-muted">{list.filter(Boolean).length}/{maxItems}</span>
+        <span className="text-caption text-text-muted tabular-nums">{list.filter(Boolean).length}/{maxItems}</span>
       </div>
       <div className="space-y-2">
         {list.map((h, i) => (
           <div key={i} className="flex items-center gap-2">
-            <span className="text-[10px] font-bold text-text-muted w-5 shrink-0 text-right">{i + 1}</span>
+            <span className="text-caption font-medium text-text-muted w-5 shrink-0 text-right tabular-nums">{i + 1}</span>
             <div className="relative flex-1">
               <input
                 type="text"
@@ -391,13 +391,13 @@ export function HeadlineList({
                 onChange={e => update(i, e.target.value)}
                 placeholder={placeholder || `${label} ${i + 1}`}
                 maxLength={maxChars}
-                className={`w-full px-3 py-2 pr-14 rounded-lg text-[13px] border bg-background transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary ${
+                className={`w-full h-[var(--ds-control-h)] px-3 pr-14 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] ${
                   h.length > maxChars * 0.9
                     ? 'border-[var(--ds-warning-bg)] text-text-main'
                     : 'border-border text-text-main'
                 }`}
               />
-              <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold tabular-nums ${
+              <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-caption font-medium tabular-nums ${
                 h.length >= maxChars ? 'text-[var(--ds-danger)]' : h.length > maxChars * 0.8 ? 'text-[var(--ds-warning)]' : 'text-text-muted'
               }`}>
                 {h.length}/{maxChars}
@@ -415,7 +415,7 @@ export function HeadlineList({
         <button
           type="button"
           onClick={addRow}
-          className="mt-2 flex items-center gap-1.5 text-[12px] text-text-muted hover:text-text-main transition-colors"
+          className="mt-2 flex items-center gap-1.5 text-caption text-text-muted hover:text-text-main transition-colors"
         >
           <Plus className="w-3.5 h-3.5" /> Add {label.toLowerCase()}
         </button>

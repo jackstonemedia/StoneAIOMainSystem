@@ -170,7 +170,7 @@ export default function AutomationsList() {
       activeTab={statusFilter}
       onTabChange={setStatusFilter}
       count={`${processedAutomations.length} of ${automations.length} automations`}
-      search={<SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search automations" className="w-36 sm:w-52" />}
+      search={<SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search automations" className="w-[118px] sm:w-[220px]" />}
       mainAction={<Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => navigate('/email-marketing/automations/new')}>New automation</Button>}
     >
       <div className="flex-1 overflow-auto min-h-0 flex flex-col">
@@ -247,13 +247,13 @@ export default function AutomationsList() {
         <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4" onClick={() => setEnrollTarget(null)}>
           <div className="absolute inset-0 bg-[var(--ds-overlay)]" />
           <div
-            className="relative w-full max-w-md rounded-xl border border-border bg-surface shadow-2xl p-5"
+            className="relative w-full max-w-md rounded-[var(--radius-modal)] border border-border bg-surface shadow-2xl p-4"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-[15px] font-semibold text-text-main">Enroll a contact</h3>
-                <p className="text-[12px] text-text-muted mt-0.5">
+                <h3 className="text-body-lg font-semibold text-text-main">Enroll a contact</h3>
+                <p className="text-caption text-text-muted mt-0.5">
                   {enrollTarget.name} — the contact enters the automation now.
                 </p>
               </div>
@@ -262,21 +262,21 @@ export default function AutomationsList() {
             <div className="mt-4"><SearchInput value={enrollSearch} onChange={setEnrollSearch} placeholder="Search contacts by name or email" className="w-full" /></div>
             <div className="mt-3 max-h-64 overflow-y-auto">
               {enrollSearching ? (
-                <p className="text-[13px] text-text-muted py-3 text-center">Searching…</p>
+                <p className="text-body text-text-muted py-3 text-center">Searching…</p>
               ) : enrollResults.length === 0 ? (
-                <p className="text-[13px] text-text-muted py-3 text-center">No contacts found.</p>
+                <p className="text-body text-text-muted py-3 text-center">No contacts found.</p>
               ) : (
                 enrollResults.map((c: any) => (
                   <Button
                     key={c.id}
                     disabled={enrollMutation.isPending}
                     onClick={() => enrollMutation.mutate({ automationId: enrollTarget.id, contactId: c.id })}
-                    className="w-full justify-start whitespace-normal h-auto min-h-[var(--ds-control-h)] px-3 py-2"
+                    className="w-full justify-start whitespace-normal h-auto min-h-[var(--ds-control-h)] px-3 py-2 bg-transparent hover:bg-[var(--surface-hover)]"
                   >
-                    <span className="block text-[13px] font-medium text-text-main">
+                    <span className="block text-body font-medium text-text-main">
                       {c.firstName} {c.lastName}
                     </span>
-                    <span className="block text-[12px] text-text-muted">{c.email ?? c.phone ?? 'No contact details'}</span>
+                    <span className="block text-caption text-text-muted">{c.email ?? c.phone ?? 'No contact details'}</span>
                   </Button>
                 ))
               )}

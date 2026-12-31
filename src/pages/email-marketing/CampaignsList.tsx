@@ -145,7 +145,7 @@ export default function CampaignsList() {
       activeTab={statusFilter}
       onTabChange={setStatusFilter}
       count={`${processedCampaigns.length} of ${campaigns.length} campaigns`}
-      search={<SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search campaigns" className="w-36 sm:w-52" />}
+      search={<SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search campaigns" className="w-[118px] sm:w-[220px]" />}
       mainAction={
         <Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => navigate('/email-marketing/campaigns/new')}>
           Create campaign

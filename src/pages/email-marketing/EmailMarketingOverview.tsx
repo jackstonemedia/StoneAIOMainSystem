@@ -103,17 +103,17 @@ export default function EmailMarketingOverview() {
         { id: 'ai', label: 'Create with AI', onSelect: () => navigate('/email-marketing/create-with-ai') },
       ]}]}
     >
-      <div className="flex-1 overflow-auto w-full bg-bg px-6 py-6 space-y-6 relative z-10">
+      <div className="flex-1 overflow-auto w-full bg-bg relative z-10"><div className="px-3 sm:px-4 py-4 space-y-4 max-w-[1600px] mx-auto w-full">
         {/* Next step — the one thing to do next */}
         {nextStep && (
-          <div className="flex items-center justify-between gap-4 px-4 py-3 bg-[var(--surface-hover)] border border-transparent rounded-xl">
+          <div className="flex items-center justify-between gap-4 px-4 py-3 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)]">
             <div className="flex items-center gap-3">
               <Mail className="w-4 h-4 shrink-0" />
               <span className="text-body font-medium text-text-main">{nextStep.text}</span>
             </div>
             <Button
               onClick={() => navigate(nextStep.to)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-lg text-xs font-semibold shrink-0 transition-colors"
+              variant="primary" className="shrink-0"
             >
               {nextStep.cta} <ArrowRight className="w-3.5 h-3.5" />
             </Button>
@@ -122,14 +122,14 @@ export default function EmailMarketingOverview() {
 
         {/* Needs attention — only when something is actually incomplete. */}
         {attention.map((a) => (
-          <div key={a.text} className="flex items-center justify-between gap-4 px-4 py-3 bg-[var(--ds-warning-bg)] border border-transparent rounded-xl">
+          <div key={a.text} className="flex items-center justify-between gap-4 px-4 py-3 bg-[var(--ds-warning-bg)] border border-transparent rounded-[var(--radius-card)]">
             <div className="flex items-center gap-3">
               <AlertTriangle className="w-4 h-4 text-[var(--ds-warning)] shrink-0" />
               <span className="text-body font-medium text-text-main">{a.text}</span>
             </div>
             <Button
               onClick={() => navigate(a.to)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--ds-warning-bg)] hover:bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] rounded-lg text-xs font-semibold shrink-0 transition-colors"
+              className="shrink-0"
             >
               {a.cta} <ArrowRight className="w-3.5 h-3.5" />
             </Button>
@@ -137,9 +137,9 @@ export default function EmailMarketingOverview() {
         ))}
 
         {/* Quick actions + Recent campaigns */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4">
-            <h2 className="text-body font-medium text-[var(--ds-text-secondary)] mb-3">Quick actions</h2>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5">
+            <h2 className="text-body-lg font-semibold text-[var(--text-main)] mb-3">Quick actions</h2>
             <div className="space-y-2">
               {[
                 { label: 'New campaign', desc: 'One email to your audience', icon: Mail, to: '/email-marketing/campaigns/new' },
@@ -149,11 +149,11 @@ export default function EmailMarketingOverview() {
                 <Button
                   key={a.label}
                   onClick={() => navigate(a.to)}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-surface-hover transition-colors text-left"
+                  className="w-full flex items-center gap-3 px-3 py-2.5 h-auto min-h-[var(--ds-control-h)] justify-start whitespace-normal bg-transparent hover:bg-[var(--surface-hover)] rounded-[var(--radius-control)] transition-colors text-left"
                 >
                   <a.icon className="w-4 h-4 text-[var(--text-main)] shrink-0" />
                   <span className="flex-1 min-w-0">
-                    <span className="block text-body font-semibold text-text-main">{a.label}</span>
+                    <span className="block text-body font-medium text-text-main">{a.label}</span>
                     <span className="block text-caption text-text-muted truncate">{a.desc}</span>
                   </span>
                   <ArrowRight className="w-4 h-4 text-text-muted shrink-0" />
@@ -162,18 +162,18 @@ export default function EmailMarketingOverview() {
             </div>
           </div>
 
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4">
-            <h2 className="text-body font-medium text-[var(--ds-text-secondary)] mb-3">Recent campaigns</h2>
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5">
+            <h2 className="text-body-lg font-semibold text-[var(--text-main)] mb-3">Recent campaigns</h2>
             {campaignsLoading ? (
               <p className="text-body text-text-muted">Loading…</p>
             ) : recentCampaigns.length === 0 ? (
               <div className="text-center py-6">
                 <Mail className="w-8 h-8 text-text-muted mx-auto mb-2" />
-                <p className="text-body font-semibold text-text-main">No campaigns yet</p>
+                <p className="text-body font-medium text-text-main">No campaigns yet</p>
                 <p className="text-caption text-text-muted mt-1 mb-4">Your first campaign will show up here.</p>
                 <Button
                   onClick={() => navigate('/email-marketing/campaigns/new')}
-                  className="px-4 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-lg text-xs font-semibold transition-colors"
+                  variant="primary"
                 >
                   Create your first campaign
                 </Button>
@@ -184,10 +184,10 @@ export default function EmailMarketingOverview() {
                   <Button
                     key={c.id}
                     onClick={() => navigate(`/email-marketing/campaigns/${c.id}`)}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-surface-hover transition-colors text-left"
+                    className="w-full flex items-center gap-3 px-3 py-2.5 h-auto min-h-[var(--ds-control-h)] justify-start whitespace-normal bg-transparent hover:bg-[var(--surface-hover)] rounded-[var(--radius-control)] transition-colors text-left"
                   >
                     <span className="flex-1 min-w-0">
-                      <span className="block text-body font-semibold text-text-main truncate">{c.name}</span>
+                      <span className="block text-body font-medium text-text-main truncate">{c.name}</span>
                       <span className="block text-caption text-text-muted truncate">{c.subject || '(No subject)'}</span>
                     </span>
                     <Tag>{c.status.charAt(0) + c.status.slice(1).toLowerCase()}</Tag>
@@ -195,7 +195,7 @@ export default function EmailMarketingOverview() {
                 ))}
                 <Button
                   onClick={() => navigate('/email-marketing/campaigns')}
-                  className="flex items-center gap-1.5 text-caption font-semibold text-[var(--text-main)] hover:underline px-3 pt-1"
+                  variant="link" className="px-3"
                 >
                   View all campaigns <ArrowRight className="w-3.5 h-3.5" />
                 </Button>
@@ -203,7 +203,7 @@ export default function EmailMarketingOverview() {
             )}
           </div>
         </div>
-      </div>
+      </div></div>
     </PageFrame>
   );
 }

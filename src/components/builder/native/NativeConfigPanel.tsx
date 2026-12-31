@@ -73,8 +73,8 @@ function VarInput({
   }, [value, onChange, onSave]);
 
   const baseClass = className ?? (multiline
-    ? 'w-full pl-3 pr-10 py-2 bg-bg border border-border rounded-lg text-xs text-text-main focus:outline-none focus:border-primary font-mono min-h-[80px] resize-y transition-colors'
-    : 'w-full pl-3 pr-10 py-2 bg-bg border border-border rounded-lg text-sm text-text-main focus:outline-none focus:border-primary font-mono transition-colors');
+    ? 'w-full pl-3 pr-10 py-2 bg-bg border border-border rounded-lg text-caption text-text-main focus:outline-none focus:border-[var(--ds-accent)] font-mono min-h-[80px] resize-y transition-colors'
+    : 'w-full pl-3 pr-10 py-2 bg-bg border border-border rounded-lg text-sm text-text-main focus:outline-none focus:border-[var(--ds-accent)] font-mono transition-colors');
 
   return (
     <div ref={wrapRef} className="relative group">
@@ -115,10 +115,10 @@ function VarInput({
       </button>
 
       {showDropdown && (
-        <div className="absolute right-0 top-full mt-1 z-[200] w-64 bg-surface border border-border rounded-xl shadow-2xl overflow-hidden">
+        <div className="absolute right-0 top-full mt-1.5 z-[200] w-64 bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-menu)] shadow-[var(--shadow-luxury)] animate-menu-in p-1.5">
           <div className="px-3 py-2 border-b border-border flex items-center gap-2 bg-bg/50">
             <Braces className="w-3.5 h-3.5 text-accent" />
-            <span className="text-[11px] font-semibold text-text-main uppercase tracking-wider">Insert Variable</span>
+            <span className="text-body-lg font-semibold text-text-main">Insert variable</span>
           </div>
           <div className="max-h-56 overflow-y-auto p-1">
             {STANDARD_VARS.map((m, i) => (
@@ -128,8 +128,8 @@ function VarInput({
                 onClick={() => insertVar(m.path)}
                 className="w-full flex flex-col items-start px-3 py-2 hover:bg-bg rounded-lg transition-colors text-left group/btn"
               >
-                <span className="text-xs font-medium text-text-main group-hover/btn:text-primary">{m.label}</span>
-                <span className="text-[10px] font-mono text-text-muted truncate w-full">{`{{${m.path}}}`}</span>
+                <span className="text-caption font-medium text-text-main group-hover/btn:text-primary">{m.label}</span>
+                <span className="text-caption font-mono text-text-muted truncate w-full">{`{{${m.path}}}`}</span>
               </button>
             ))}
           </div>
@@ -266,18 +266,18 @@ export function NativeConfigPanel({
     if (fieldType === 'select' && Array.isArray(field.options)) {
       return (
         <div key={key} className="space-y-1.5">
-          <label className="text-xs font-medium text-text-main">{label}</label>
+          <label className="text-caption font-medium text-text-main">{label}</label>
           <select
             value={value}
             onChange={(e) => handleInstantChange(key, e.target.value)}
-            className="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text-main focus:outline-none focus:border-primary"
+            className="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text-main focus:outline-none focus:border-[var(--ds-accent)]"
           >
             <option value="">Select option...</option>
             {field.options.map((opt: any) => (
               <option key={String(opt.value)} value={opt.value}>{opt.label}</option>
             ))}
           </select>
-          {field.description && <p className="text-[10px] text-text-muted">{field.description}</p>}
+          {field.description && <p className="text-caption text-text-muted">{field.description}</p>}
         </div>
       );
     }
@@ -293,7 +293,7 @@ export function NativeConfigPanel({
             onChange={(e) => handleInstantChange(key, e.target.checked)}
             className="rounded border-border text-primary focus:ring-primary bg-bg"
           />
-          <label htmlFor={key} className="text-xs font-medium text-text-main">{label}</label>
+          <label htmlFor={key} className="text-caption font-medium text-text-main">{label}</label>
         </div>
       );
     }
@@ -304,9 +304,9 @@ export function NativeConfigPanel({
     return (
       <div key={key} className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
-          <label className="text-xs font-medium text-text-main">{label}</label>
+          <label className="text-caption font-medium text-text-main">{label}</label>
           {supportsVariables && (
-            <span className="text-[10px] text-text-muted font-mono opacity-60">
+            <span className="text-caption text-text-muted font-mono opacity-60">
               type {'{{'}
             </span>
           )}
@@ -328,7 +328,7 @@ export function NativeConfigPanel({
             onChange={(e) => handleChange(key, e.target.value)}
             onBlur={handleSave}
             placeholder={field.placeholder}
-            className="w-full px-3 py-2 bg-bg border border-border rounded-lg text-xs text-text-main focus:outline-none focus:border-primary font-mono min-h-[80px] resize-y"
+            className="w-full px-3 py-2 bg-bg border border-border rounded-lg text-caption text-text-main focus:outline-none focus:border-[var(--ds-accent)] font-mono min-h-[80px] resize-y"
           />
         ) : (
           <input
@@ -337,11 +337,11 @@ export function NativeConfigPanel({
             onChange={(e) => handleChange(key, fieldType === 'number' ? Number(e.target.value) : e.target.value)}
             onBlur={handleSave}
             placeholder={field.placeholder}
-            className="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text-main focus:outline-none focus:border-primary"
+            className="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text-main focus:outline-none focus:border-[var(--ds-accent)]"
           />
         )}
 
-        {field.description && <p className="text-[10px] text-text-muted">{field.description}</p>}
+        {field.description && <p className="text-caption text-text-muted">{field.description}</p>}
       </div>
     );
   };
@@ -361,7 +361,7 @@ export function NativeConfigPanel({
             <h3 className="text-sm font-semibold text-text-main truncate w-40">
               {localNode.label || localNode.type || 'Node'}
             </h3>
-            <p className="text-xs text-text-muted">{nodeImpl?.displayName || 'Unknown'}</p>
+            <p className="text-caption text-text-muted">{nodeImpl?.displayName || 'Unknown'}</p>
           </div>
         </div>
         <button
@@ -375,15 +375,15 @@ export function NativeConfigPanel({
       {/* Scrollable Content */}
       <div className="flex-1 overflow-y-auto">
         {localNode.type === 'communication.send_email' && !hasGmail && (
-          <div className="m-4 p-3 bg-[var(--ds-warning-bg)] border border-[var(--ds-warning-bg)] rounded-xl flex items-start gap-3">
+          <div className="m-4 p-3 bg-[var(--ds-warning-bg)] border border-[var(--ds-warning-bg)] rounded-[var(--radius-card)] flex items-start gap-3">
             <AlertTriangle className="w-4 h-4 text-[var(--ds-warning)] shrink-0 mt-0.5" />
             <div className="flex-1 min-w-0 space-y-2">
-              <p className="text-xs text-[var(--ds-warning)]">
+              <p className="text-caption text-[var(--ds-warning)]">
                 You haven't connected an email provider yet. Emails will fail to send.
               </p>
               <button
                 onClick={() => channelConnectionsApi.connectGmail()}
-                className="text-[11px] font-medium text-[var(--ds-warning)] hover:text-[var(--ds-warning)] bg-[var(--ds-warning-bg)] hover:bg-[var(--ds-warning-bg)] px-2 py-1 rounded transition-colors"
+                className="text-caption font-medium text-[var(--ds-warning)] hover:text-[var(--ds-warning)] bg-[var(--ds-warning-bg)] hover:bg-[var(--ds-warning-bg)] px-2 py-1 rounded transition-colors"
               >
                 Connect Gmail Provider
               </button>
@@ -394,31 +394,31 @@ export function NativeConfigPanel({
         <div className="p-4 space-y-5">
           {/* Node Name */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-text-main uppercase tracking-wider">Node Name</label>
+            <label className="text-body-lg font-semibold text-text-main">Node Name</label>
             <input
               type="text"
               value={localNode.label ?? ''}
               onChange={(e) => setLocalNode({ ...localNode, label: e.target.value })}
               onBlur={handleSave}
-              className="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text-main focus:outline-none focus:border-primary transition-colors"
+              className="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text-main focus:outline-none focus:border-[var(--ds-accent)] transition-colors"
             />
           </div>
 
           {/* Config Fields */}
           <div className="space-y-4">
-            <h4 className="text-xs font-semibold text-text-main uppercase tracking-wider border-b border-border pb-1">
+            <h4 className="text-body-lg font-semibold text-text-main border-b border-border pb-1">
               Configuration
             </h4>
 
             {configFields.length === 0 ? (
-              <p className="text-xs text-text-muted">No configuration required for this node.</p>
+              <p className="text-caption text-text-muted">No configuration required for this node.</p>
             ) : (
               <>
                 {basicFields.map(renderField)}
                 
                 {advancedFields.length > 0 && (
                   <details className="group border border-border rounded-lg bg-surface/50 overflow-hidden mt-4">
-                    <summary className="text-xs font-semibold text-text-main uppercase tracking-wider p-3 cursor-pointer select-none hover:bg-bg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary flex items-center justify-between">
+                    <summary className="text-body-lg font-semibold text-text-main p-3 cursor-pointer select-none hover:bg-bg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary flex items-center justify-between">
                       Advanced Settings
                       <span className="text-text-muted group-open:rotate-180 transition-transform">▼</span>
                     </summary>
@@ -433,7 +433,7 @@ export function NativeConfigPanel({
 
           {/* Node Settings */}
           <div className="space-y-2.5 pt-2 border-t border-border">
-            <h4 className="text-xs font-semibold text-text-muted uppercase tracking-wider">Node Settings</h4>
+            <h4 className="text-body-lg font-semibold text-text-main">Node Settings</h4>
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
@@ -445,7 +445,7 @@ export function NativeConfigPanel({
                 }}
                 className="rounded border-border text-primary focus:ring-primary bg-bg"
               />
-              <span className="text-xs text-text-main">Continue on failure</span>
+              <span className="text-caption text-text-main">Continue on failure</span>
             </label>
             <label className="flex items-center gap-2 cursor-pointer">
               <input
@@ -458,7 +458,7 @@ export function NativeConfigPanel({
                 }}
                 className="rounded border-border text-primary focus:ring-primary bg-bg"
               />
-              <span className="text-xs text-text-muted">Disable this node</span>
+              <span className="text-caption text-text-muted">Disable this node</span>
             </label>
           </div>
           
@@ -469,13 +469,13 @@ export function NativeConfigPanel({
         {lastRunData && !isTesting && !testOutput && !testError && (
           <div className="border-t border-border mt-4">
             <div className="p-4 bg-surface/50 border-b border-border flex items-center justify-between">
-              <h4 className="text-xs font-semibold text-text-main flex items-center gap-2">
+              <h4 className="text-caption font-semibold text-text-main flex items-center gap-2">
                 <History className="w-3.5 h-3.5 text-accent" />
                 Last Run Data
               </h4>
             </div>
             <div className="p-4 bg-[var(--ds-rail)] overflow-x-auto max-h-[300px]">
-              <pre className="text-[11px] text-[var(--ds-success)] font-mono">
+              <pre className="text-caption text-[var(--ds-success)] font-mono">
                 {JSON.stringify(lastRunData, null, 2)}
               </pre>
             </div>
@@ -486,7 +486,7 @@ export function NativeConfigPanel({
         {(testOutput || testError || isTesting) && (
           <div className="mx-4 mb-3">
             {testError && (
-              <div className="p-2.5 bg-[var(--ds-danger-bg)] border border-[var(--ds-danger-bg)] rounded-lg text-xs text-[var(--ds-danger)]">
+              <div className="p-2.5 bg-[var(--ds-danger-bg)] border border-[var(--ds-danger-bg)] rounded-lg text-caption text-[var(--ds-danger)]">
                 <p className="font-semibold mb-1">Test failed</p>
                 <p className="font-mono">{testError}</p>
               </div>
@@ -494,12 +494,12 @@ export function NativeConfigPanel({
             {testOutput && (
               <div className="p-2.5 bg-[var(--ds-success-bg)] border border-[var(--ds-success-bg)] rounded-lg">
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-semibold text-[var(--ds-success)]">Test passed</span>
+                  <span className="text-caption font-semibold text-[var(--ds-success)]">Test passed</span>
                   {testDuration !== null && (
-                    <span className="text-[10px] text-text-muted">{testDuration}ms</span>
+                    <span className="text-caption text-text-muted">{testDuration}ms</span>
                   )}
                 </div>
-                <pre className="text-[10px] font-mono text-text-main overflow-auto max-h-32 whitespace-pre-wrap">
+                <pre className="text-caption font-mono text-text-main overflow-auto max-h-32 whitespace-pre-wrap">
                   {JSON.stringify(testOutput, null, 2)}
                 </pre>
               </div>
@@ -514,7 +514,7 @@ export function NativeConfigPanel({
           <button
             onClick={handleTestClick}
             disabled={isTesting || localNode.type?.startsWith('trigger.') || !onTestNode}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-text-muted hover:text-text-main bg-surface border border-border rounded-md hover:bg-bg transition-colors disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-caption font-medium text-text-muted hover:text-text-main bg-surface border border-border rounded-md hover:bg-bg transition-colors disabled:opacity-50"
             title="Test this node with dummy data"
           >
             <TestTube2 className="w-3.5 h-3.5" />

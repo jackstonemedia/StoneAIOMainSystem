@@ -99,11 +99,11 @@ export default function MyBestEmails({
         <div>
           <h3 className="text-base font-semibold text-text-main">{copy.title}</h3>
           <p className="text-sm text-text-muted mt-0.5">{copy.hint}</p>
-          <p className="text-xs text-text-muted mt-1">
+          <p className="text-caption text-text-muted mt-1">
             {samples.length} of 10 samples · {copy.limit}
           </p>
         </div>
-        <Button type="button" onClick={() => setShowAdd(!showAdd)} className="btn-secondary whitespace-nowrap">
+        <Button type="button" onClick={() => setShowAdd(!showAdd)} className="whitespace-nowrap">
           {copy.link}
         </Button>
       </div>
@@ -113,10 +113,10 @@ export default function MyBestEmails({
       {showAdd && (
         <div className="border border-border rounded-lg p-3 space-y-3 bg-bg">
           <div className="flex gap-2">
-            <Button type="button" onClick={() => setAddMode('paste')} className={addMode === 'paste' ? 'btn-primary text-xs' : 'btn-secondary text-xs'}>
+            <Button type="button" onClick={() => setAddMode('paste')} className={addMode === 'paste' ? 'bg-[var(--ds-selected)] font-semibold' : 'bg-transparent text-[var(--text-muted)] hover:bg-[var(--ds-hover)] hover:text-[var(--text-main)]'}>
               {copy.addPaste}
             </Button>
-            <Button type="button" onClick={() => setAddMode('upload')} className={addMode === 'upload' ? 'btn-primary text-xs' : 'btn-secondary text-xs'}>
+            <Button type="button" onClick={() => setAddMode('upload')} className={addMode === 'upload' ? 'bg-[var(--ds-selected)] font-semibold' : 'bg-transparent text-[var(--text-muted)] hover:bg-[var(--ds-hover)] hover:text-[var(--text-main)]'}>
               {copy.addUpload}
             </Button>
           </div>
@@ -135,7 +135,7 @@ export default function MyBestEmails({
                 rows={6}
                 className="w-full border border-border bg-surface text-text-main rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[var(--text-muted)] placeholder:text-text-muted"
               />
-              <p className="text-xs text-text-muted mt-1">{pasteText.length.toLocaleString()} / 10,000 characters</p>
+              <p className="text-caption text-text-muted mt-1">{pasteText.length.toLocaleString()} / 10,000 characters</p>
             </div>
           ) : (
             <input
@@ -145,7 +145,7 @@ export default function MyBestEmails({
               className="w-full text-sm text-text-muted"
             />
           )}
-          <Button type="button" onClick={add} disabled={busy} className="btn-primary text-sm">
+          <Button type="button" onClick={add} disabled={busy} variant="primary" className="">
             {busy ? 'Adding…' : 'Add sample'}
           </Button>
         </div>
@@ -161,7 +161,7 @@ export default function MyBestEmails({
                 <Button type="button" onClick={() => setExpanded(expanded === s.id ? null : s.id)} className="text-sm font-medium text-text-main text-left">
                   {s.title} <span className="text-text-muted font-normal">({s.source} · {s.content.length.toLocaleString()} chars)</span>
                 </Button>
-                <span className={`text-xs px-2 py-0.5 rounded-full ${s.approved ? 'bg-[var(--ds-success-bg)] text-[var(--ds-success)]' : 'bg-[var(--ds-warning-bg)] text-[var(--ds-warning)]'}`}>
+                <span className={`text-caption px-2 py-0.5 rounded-full ${s.approved ? 'bg-[var(--ds-success-bg)] text-[var(--ds-success)]' : 'bg-[var(--ds-warning-bg)] text-[var(--ds-warning)]'}`}>
                   {s.approved ? copy.approved : copy.pending}
                 </span>
               </div>
@@ -171,14 +171,14 @@ export default function MyBestEmails({
                   <p className="text-sm text-text-muted whitespace-pre-line max-h-48 overflow-auto border border-border rounded p-2">{s.content}</p>
                   {s.styleSummary ? (
                     <div className="space-y-1">
-                      <p className="text-xs font-semibold text-text-main">Style summary</p>
+                      <p className="text-caption font-semibold text-text-main">Style summary</p>
                       {editingSummary === s.id ? (
                         <div className="space-y-2">
                           <textarea
                             value={summaryDraft}
                             onChange={(e) => setSummaryDraft(e.target.value)}
                             rows={6}
-                            className="w-full border border-border bg-surface text-text-main rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[var(--text-muted)]"
+                            className="w-full border border-border bg-surface text-text-main rounded-lg px-3 py-2 text-caption focus:outline-none focus:border-[var(--text-muted)]"
                           />
                           <div className="flex gap-2">
                             <Button
@@ -191,18 +191,18 @@ export default function MyBestEmails({
                                   setEditingSummary(null);
                                 }, 'Summary updated and approved')
                               }
-                              className="btn-primary text-xs"
+                              variant="primary"
                             >
                               Save + approve
                             </Button>
-                            <Button type="button" onClick={() => setEditingSummary(null)} className="btn-secondary text-xs">
+                            <Button type="button" onClick={() => setEditingSummary(null)} >
                               Cancel
                             </Button>
                           </div>
                         </div>
                       ) : (
                         <>
-                          <dl className="text-xs space-y-1">
+                          <dl className="text-caption space-y-1">
                             {summaryLines(s.styleSummary).map(([k, v]) => (
                               <div key={k}>
                                 <dt className="font-medium text-text-main inline">{k}: </dt>
@@ -212,7 +212,7 @@ export default function MyBestEmails({
                           </dl>
                           <div className="flex gap-2 pt-1">
                             {!s.approved && (
-                              <Button type="button" disabled={busy} onClick={() => act(() => updateSample(s.id, { approved: true }), 'Sample approved')} className="btn-primary text-xs">
+                              <Button type="button" disabled={busy} onClick={() => act(() => updateSample(s.id, { approved: true }), 'Sample approved')} variant="primary">
                                 {copy.approve}
                               </Button>
                             )}
@@ -222,7 +222,7 @@ export default function MyBestEmails({
                                 setSummaryDraft(JSON.stringify(s.styleSummary, null, 2));
                                 setEditingSummary(s.id);
                               }}
-                              className="btn-secondary text-xs"
+                              
                             >
                               {copy.editSummary}
                             </Button>
@@ -235,7 +235,7 @@ export default function MyBestEmails({
                       type="button"
                       disabled={busy}
                       onClick={() => act(() => generateStyleSummary(s.id), 'Style summary generated — approve it to use it')}
-                      className="btn-secondary text-xs"
+                      
                     >
                       {copy.generate}
                     </Button>
@@ -248,7 +248,7 @@ export default function MyBestEmails({
                         const next = window.prompt('New title', s.title);
                         if (next !== null) act(() => updateSample(s.id, { title: next }), 'Sample updated');
                       }}
-                      className="btn-secondary text-xs"
+                      
                     >
                       Rename
                     </Button>
@@ -258,7 +258,7 @@ export default function MyBestEmails({
                       onClick={() => {
                         if (window.confirm(copy.deleteConfirm)) act(() => deleteSample(s.id), 'Sample deleted');
                       }}
-                      className="btn-secondary text-xs"
+                      
                     >
                       Delete
                     </Button>

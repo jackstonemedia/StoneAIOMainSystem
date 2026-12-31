@@ -93,18 +93,18 @@ export default function MediaLibraryModal({ onClose, onSelect, initialPrompt = '
   };
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-surface border border-border rounded-2xl shadow-2xl w-full max-w-4xl max-h-[85vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[100] bg-[var(--ds-overlay)] flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-modal)] shadow-[var(--shadow-luxury)] animate-modal-in w-full max-w-4xl max-h-[85vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-          <div className="flex items-center gap-4">
-            <h2 className="text-lg font-bold text-text-main">Media Library</h2>
-            <div className="flex items-center bg-background border border-border rounded-lg p-0.5">
+        <div className="flex items-center justify-between gap-4 px-4 py-3 border-b border-[var(--border)]">
+          <div className="flex items-center gap-3 min-w-0">
+            <h2 className="text-body-lg font-semibold text-text-main">Media library</h2>
+            <div className="flex items-center gap-0.5 bg-[var(--surface-hover)] rounded-[var(--radius-control)] p-0.5">
               <button
                 type="button"
                 onClick={() => setActiveTab('library')}
-                className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
-                  activeTab === 'library' ? 'bg-surface text-text-main shadow-xs' : 'text-text-muted hover:text-text-main'
+                className={`h-7 px-2.5 text-body font-medium rounded-[6px] transition-colors duration-100 cursor-pointer ${
+                  activeTab === 'library' ? 'bg-surface text-text-main' : 'text-text-muted hover:text-text-main'
                 }`}
               >
                 Media Assets
@@ -112,23 +112,23 @@ export default function MediaLibraryModal({ onClose, onSelect, initialPrompt = '
               <button
                 type="button"
                 onClick={() => setActiveTab('ai')}
-                className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
-                  activeTab === 'ai' ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] shadow-xs' : 'text-text-muted hover:text-text-main'
+                className={`h-7 px-2.5 text-body font-medium rounded-[6px] transition-colors duration-100 cursor-pointer flex items-center gap-1.5 ${
+                  activeTab === 'ai' ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)]' : 'text-text-muted hover:text-text-main'
                 }`}
               >
-                <Sparkles className="w-3.5 h-3.5" /> AI Generator
+                <Sparkles className="w-4 h-4" aria-hidden /> AI generator
               </button>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 text-text-muted hover:text-text-main hover:bg-surface-hover rounded-lg transition-colors">
-            <X className="w-5 h-5" />
+          <button onClick={onClose} aria-label="Close" className="w-8 h-8 inline-flex items-center justify-center text-text-muted hover:text-text-main bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-bg-hover)] rounded-[var(--radius-control)] transition-colors duration-100 cursor-pointer">
+            <X className="w-4 h-4" aria-hidden />
           </button>
         </div>
 
         {activeTab === 'library' ? (
           <>
             {/* Toolbar */}
-            <div className="flex items-center justify-between px-6 py-3 border-b border-border/50 bg-background/50 flex-wrap gap-2">
+            <div className="flex items-center justify-between px-4 py-2.5 border-b border-[var(--border)] flex-wrap gap-2">
               <div className="relative w-64">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
                 <input
@@ -136,7 +136,7 @@ export default function MediaLibraryModal({ onClose, onSelect, initialPrompt = '
                   placeholder="Search media..."
                   value={search}
                   onChange={e => setSearch(e.target.value)}
-                  className="w-full pl-9 pr-4 py-1.5 bg-background border border-border rounded-lg text-sm text-text-main focus:outline-none focus:ring-1 focus:ring-primary transition-colors"
+                  className="w-full h-[var(--ds-control-h)] pl-9 pr-3 bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] transition-colors duration-100"
                 />
               </div>
 
@@ -151,36 +151,36 @@ export default function MediaLibraryModal({ onClose, onSelect, initialPrompt = '
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-semibold text-text-main hover:bg-surface-hover transition-colors shadow-xs"
+                  className="flex items-center gap-2 h-[var(--ds-control-h)] px-3 bg-[var(--ds-button-bg)] rounded-[var(--radius-control)] text-body font-medium text-text-main hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer"
                 >
-                  <Upload className="w-3.5 h-3.5" /> Upload File
+                  <Upload className="w-4 h-4" aria-hidden /> Upload file
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowUrlForm(!showUrlForm)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-semibold text-text-main hover:bg-surface-hover transition-colors shadow-xs"
+                  className="flex items-center gap-2 h-[var(--ds-control-h)] px-3 bg-[var(--ds-button-bg)] rounded-[var(--radius-control)] text-body font-medium text-text-main hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer"
                 >
-                  <LinkIcon className="w-3.5 h-3.5" /> Image URL
+                  <LinkIcon className="w-4 h-4" aria-hidden /> Image URL
                 </button>
               </div>
             </div>
 
             {/* URL Input sub-bar */}
             {showUrlForm && (
-              <div className="px-6 py-2.5 bg-surface border-b border-border flex items-center gap-2">
+              <div className="px-4 py-2.5 border-b border-[var(--border)] flex items-center gap-2">
                 <input
                   type="url"
                   placeholder="Paste image URL (e.g. https://images.unsplash.com/...)"
                   value={urlInput}
                   onChange={e => setUrlInput(e.target.value)}
-                  className="flex-1 px-3 py-1.5 bg-background border border-border rounded-lg text-xs text-text-main focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="flex-1 h-[var(--ds-control-h)] px-3 bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] transition-colors duration-100"
                   onKeyDown={e => e.key === 'Enter' && handleAddByUrl()}
                 />
                 <button
                   type="button"
                   onClick={handleAddByUrl}
                   disabled={!urlInput.trim()}
-                  className="px-3 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-xs font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors"
+                  className="h-[var(--ds-control-h)] px-3 bg-[var(--ds-primary)] text-white rounded-[var(--radius-control)] text-body font-semibold hover:bg-[var(--ds-primary-hover)] disabled:opacity-45 transition-colors duration-100 cursor-pointer"
                 >
                   Add Image
                 </button>
@@ -188,11 +188,11 @@ export default function MediaLibraryModal({ onClose, onSelect, initialPrompt = '
             )}
 
             {/* Grid */}
-            <div className="flex-1 overflow-y-auto p-6 bg-background">
+            <div className="flex-1 overflow-y-auto px-4 py-4">
               {filtered.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-text-muted py-12">
-                  <ImageIcon className="w-12 h-12 mb-3 opacity-20" />
-                  <p className="text-sm font-medium">No media found</p>
+                <div className="h-full flex flex-col items-center justify-center text-text-muted py-10">
+                  <ImageIcon className="w-8 h-8 mb-2 text-text-muted" aria-hidden />
+                  <p className="text-body font-medium text-text-main">No media found</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -202,16 +202,14 @@ export default function MediaLibraryModal({ onClose, onSelect, initialPrompt = '
                       <div
                         key={m.id}
                         onClick={() => setSelectedId(m.id)}
-                        className={`relative aspect-square rounded-xl overflow-hidden cursor-pointer group border-2 transition-all ${
-                          isSelected ? 'border-primary shadow-[0_0_0_4px_rgba(var(--primary-rgb),0.15)] ring-2 ring-primary' : 'border-transparent hover:border-primary/50'
-                        }`}
+                        className={`relative aspect-square rounded-[var(--radius-card)] overflow-hidden cursor-pointer group border transition-colors duration-100 ${isSelected ? 'border-[var(--text-main)] shadow-[inset_0_0_0_1px_var(--text-main)]' : 'border-[var(--border)] hover:border-[var(--text-muted)]'}`}
                       >
                         <img src={m.url} alt={m.name} className="w-full h-full object-cover" />
-                        <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/80 to-transparent">
-                          <p className="text-white text-xs font-medium truncate">{m.name}</p>
+                        <div className="absolute inset-x-0 bottom-0 px-2.5 py-2 bg-[var(--ds-overlay)]">
+                          <p className="text-white text-caption font-medium truncate">{m.name}</p>
                         </div>
                         {isSelected && (
-                          <div className="absolute top-2 right-2 bg-primary rounded-full p-0.5 text-white shadow-xs">
+                          <div className="absolute top-2 right-2 bg-[var(--ds-selected)] rounded-full p-0.5 text-text-main">
                             <CheckCircle2 className="w-4 h-4" />
                           </div>
                         )}
@@ -224,14 +222,14 @@ export default function MediaLibraryModal({ onClose, onSelect, initialPrompt = '
           </>
         ) : (
           /* AI Generator Tab */
-          <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-background">
+          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
             <div className="max-w-xl mx-auto space-y-4">
               <div className="text-center space-y-1">
-                <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto shadow-inner">
-                  <Sparkles className="w-6 h-6" />
+                <div className="w-10 h-10 rounded-[var(--radius-control)] bg-[var(--surface-hover)] text-text-muted flex items-center justify-center mx-auto">
+                  <Sparkles className="w-5 h-5" aria-hidden />
                 </div>
-                <h3 className="text-base font-bold text-text-main">Generate Ad Visuals with AI</h3>
-                <p className="text-xs text-text-muted">Describe the scene or product aesthetic and AI will create high-converting ad photography.</p>
+                <h3 className="text-body-lg font-semibold text-text-main">Generate ad visuals with AI</h3>
+                <p className="text-body text-text-muted">Describe the scene or product aesthetic and AI will create high-converting ad photography.</p>
               </div>
 
               <div className="space-y-3">
@@ -240,11 +238,11 @@ export default function MediaLibraryModal({ onClose, onSelect, initialPrompt = '
                   value={aiPrompt}
                   onChange={e => setAiPrompt(e.target.value)}
                   placeholder="e.g. Modern kitchen remodel with white marble countertops, warm natural sunlight, high-end residential interior photography, 8k resolution..."
-                  className="w-full p-3.5 bg-surface border border-border rounded-xl text-sm text-text-main focus:outline-none focus:ring-1 focus:ring-primary leading-relaxed"
+                  className="w-full px-3 py-[5px] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] transition-colors duration-100 resize-none"
                 />
 
                 {aiError && (
-                  <p className="text-xs text-[var(--ds-danger)] font-medium">
+                  <p className="text-caption text-[var(--ds-danger)] font-medium">
                     {(aiError as any)?.message || 'Failed to generate image. Please try another prompt.'}
                   </p>
                 )}
@@ -253,10 +251,10 @@ export default function MediaLibraryModal({ onClose, onSelect, initialPrompt = '
                   type="button"
                   onClick={handleGenerateAI}
                   disabled={isGenerating || !aiPrompt.trim()}
-                  className="w-full py-2.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center justify-center gap-2 shadow-sm"
+                  className="w-full h-[var(--ds-control-h)] bg-[var(--ds-primary)] text-white rounded-[var(--radius-control)] text-body font-semibold hover:bg-[var(--ds-primary-hover)] disabled:opacity-45 transition-colors duration-100 cursor-pointer flex items-center justify-center gap-2"
                 >
                   <Sparkles className={`w-4 h-4 ${isGenerating ? 'animate-spin' : ''}`} />
-                  <span>{isGenerating ? 'Generating High-Res Visual...' : 'Generate Image'}</span>
+                  <span>{isGenerating ? 'Generating…' : 'Generate image'}</span>
                 </button>
               </div>
             </div>
@@ -264,15 +262,15 @@ export default function MediaLibraryModal({ onClose, onSelect, initialPrompt = '
         )}
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-border flex items-center justify-between bg-surface">
-          <p className="text-sm text-text-muted">
+        <div className="px-4 py-3 border-t border-[var(--border)] flex items-center justify-between gap-4">
+          <p className="text-body text-text-muted">
             {selectedId ? '1 image selected' : 'No image selected'}
           </p>
-          <div className="flex gap-3">
+          <div className="flex gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-transparent text-text-main rounded-lg text-sm font-semibold hover:bg-surface-hover transition-colors"
+              className="h-[var(--ds-control-h)] px-3 bg-[var(--ds-button-bg)] text-text-main rounded-[var(--radius-control)] text-body font-medium hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer"
             >
               Cancel
             </button>
@@ -280,9 +278,9 @@ export default function MediaLibraryModal({ onClose, onSelect, initialPrompt = '
               type="button"
               onClick={handleConfirm}
               disabled={!selectedId}
-              className="px-5 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+              className="h-[var(--ds-control-h)] px-3 bg-[var(--ds-primary)] text-white rounded-[var(--radius-control)] text-body font-semibold hover:bg-[var(--ds-primary-hover)] disabled:opacity-45 disabled:cursor-not-allowed transition-colors duration-100 cursor-pointer"
             >
-              Select Image
+              Select image
             </button>
           </div>
         </div>

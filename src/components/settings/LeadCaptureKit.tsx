@@ -14,6 +14,8 @@ import { Copy, Download, Loader2, Plus, QrCode, RefreshCw, Trash2 } from '../sha
 import { apiFetch } from '../../lib/apiClient';
 import { useToast } from '../ui/Toast';
 import { useWorkspaceConfig } from '../../hooks/useWorkspaceConfig';
+import { Button } from '../shared/Button';
+import { SelectField } from '../shared/fields';
 
 interface CaptureSource {
   id: string;
@@ -185,7 +187,7 @@ export default function LeadCaptureKit() {
     onSuccess: () => {
       invalidate();
       qc.invalidateQueries({ queryKey: ['onboarding', 'checklist'] });
-      toast('success', 'Appointment type added', 'Edit its title, durations and hours below — nothing was sent to anyone.');
+      toast('success', 'Appointment type added', 'Edit its title, durations and hours below. Nothing was sent to anyone.');
     },
     onError: (e: any) => toast('error', 'Could not add appointment type', e?.message),
   });
@@ -208,7 +210,7 @@ export default function LeadCaptureKit() {
     onSuccess: (d: any, id: string) => {
       setRevealedSecret({ sourceId: id, secret: d.secret });
       invalidate();
-      toast('success', 'New secret created', 'Copy it now — it is shown only once.');
+      toast('success', 'New secret created', 'Copy it now. It is shown only once.');
     },
     onError: (e: any) => toast('error', 'Could not rotate secret', e?.message),
   });
@@ -247,32 +249,32 @@ export default function LeadCaptureKit() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 text-body text-text-muted py-8">
-        <Loader2 className="w-4 h-4 animate-spin" /> Loading capture sources…
+      <div className="flex items-center gap-2 text-body text-text-muted py-10">
+        <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Loading capture sources…
       </div>
     );
   }
   if (error) {
     return (
-      <div className="p-4 rounded-[var(--radius-panel)] border border-border bg-surface text-body text-text-main">
-        Could not load capture sources. {(error as Error).message}
-        <button onClick={() => invalidate()} className="ml-3 text-text-main font-semibold">Retry</button>
+      <div className="px-4 py-3.5 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] text-body text-text-main flex items-center gap-3 flex-wrap">
+        <span>Could not load capture sources. {(error as Error).message}</span>
+        <Button onClick={() => invalidate()}>Retry</Button>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
-        <h2 className="text-title font-semibold text-text-main mb-0.5">Lead Capture</h2>
+        <h2 className="text-body-lg font-semibold text-text-main">Lead capture</h2>
         <p className="text-body text-text-muted">
           Share a link, embed a form, or print a QR code. Every lead lands in Contacts with a
-          follow-up task — no duplicates, no spam triggers.
+          follow-up task, with duplicates and spam filtered out.
         </p>
         {analytics && (
-          <p className="text-caption text-text-muted mt-2">
-            Last 30 days: <strong className="text-text-main tabular-nums">{analytics.totals.accepted}</strong> leads captured
-            {' · '}<strong className="text-text-main tabular-nums">{analytics.totals.booked}</strong> booked
+          <p className="text-caption text-text-muted mt-1.5 tabular-nums">
+            Last 30 days: <span className="font-medium text-text-main">{analytics.totals.accepted}</span> leads captured
+            {' · '}<span className="font-medium text-text-main">{analytics.totals.booked}</span> booked
             {' · '}{analytics.totals.duplicate} duplicates filtered
             {' · '}{analytics.totals.spam} spam blocked
           </p>
@@ -281,86 +283,69 @@ export default function LeadCaptureKit() {
 
       {/* Appointment-type templates: preview, then add an editable
           booking link. Hours/time zone come from canonical config. */}
-      <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-6">
-        <h3 className="text-body font-semibold text-text-main">Appointment types</h3>
-        <p className="text-caption text-text-muted mt-0.5 mb-3">
-          Start from a template — preview shows exactly what customers will see.
+      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5">
+        <h3 className="text-body-lg font-semibold text-text-main">Appointment types</h3>
+        <p className="text-body text-text-muted mt-0.5 mb-3">
+          Start from a template. The preview shows exactly what customers will see.
           Adding one creates an editable booking link
           {workspaceConfig?.timezone
-            ? <> in <strong className="text-text-main">{workspaceConfig.timezone.replace(/_/g, ' ')}</strong> during your business hours</>
-            : <> — set your business hours &amp; time zone in Settings → General first for accurate slots</>}.
+            ? <> in <span className="font-medium text-text-main">{workspaceConfig.timezone.replace(/_/g, ' ')}</span> during your business hours</>
+            : <> . Set your business hours and time zone in Settings, then General, first for accurate slots</>}.
           Nothing is sent to anyone.
         </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {APPOINTMENT_TEMPLATES.map((t) => (
-            <div key={t.id} className="rounded-[var(--radius-control)] border border-border bg-bg p-3">
-              <p className="text-body font-semibold text-text-main">{t.bookingTitle}</p>
-              <p className="text-caption text-text-muted mt-0.5">{t.bookingDescription}</p>
-              <p className="text-caption text-text-muted mt-1.5">
+            <div key={t.id} className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--bg)] px-4 py-3.5">
+              <p className="text-body font-medium text-text-main">{t.bookingTitle}</p>
+              <p className="text-body text-text-muted mt-0.5">{t.bookingDescription}</p>
+              <p className="text-caption text-text-muted mt-1.5 tabular-nums">
                 Durations: {t.durations.map((d) => `${d} min`).join(' · ')}
               </p>
-              <button
-                type="button"
-                onClick={() => installAppointmentTemplate.mutate(t)}
-                disabled={installAppointmentTemplate.isPending}
-                className="inline-flex items-center justify-center mt-2 px-3 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 disabled:opacity-50"
-              >
-                Add this appointment type
-              </button>
+              <Button className="mt-3" onClick={() => installAppointmentTemplate.mutate(t)} disabled={installAppointmentTemplate.isPending}>Add this appointment type</Button>
             </div>
           ))}
         </div>
       </div>
 
       {/* Create a labeled source */}
-      <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-6 flex flex-col sm:flex-row gap-2">
+      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 flex flex-col sm:flex-row gap-2">
         <input
           value={newLabel}
           onChange={(e) => setNewLabel(e.target.value)}
-          placeholder="Label — e.g. Discord, Website, Truck QR, Beta booking"
-          className="flex-1 px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-body-lg leading-5 text-text-main outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
+          placeholder="Label, e.g. Discord, Website, Truck QR"
+          className="flex-1 min-w-0 h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
         />
-        <select
-          value={newKind}
-          onChange={(e) => setNewKind(e.target.value as any)}
-          className="px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-body-lg leading-5 text-text-main outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
-        >
+        <SelectField aria-label="Source kind" value={newKind} onChange={(e) => setNewKind(e.target.value as any)} className="sm:w-[180px]">
           <option value="form">Website form</option>
           <option value="booking">Booking link</option>
           <option value="qr">QR code</option>
-        </select>
-        <button
-          onClick={() => createSource.mutate()}
-          disabled={createSource.isPending}
-          className="flex items-center justify-center gap-1.5 px-4 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 disabled:opacity-50"
-        >
-          <Plus className="w-4 h-4" /> Add source
-        </button>
+        </SelectField>
+        <Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => createSource.mutate()} disabled={createSource.isPending}>Add source</Button>
       </div>
 
       {sources.map((source) => {
         const stats = statsFor(source.id);
         const link = sourceLink(source);
         return (
-          <div key={source.id} className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
-            <div className="px-6 py-4 flex items-start justify-between gap-4">
+          <div key={source.id} className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] overflow-hidden">
+            <div className="px-4 pt-3.5 pb-3 flex items-start justify-between gap-4">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-body-lg font-semibold text-text-main">{source.label}</h3>
-                  <span className="inline-flex items-center text-caption font-medium bg-[var(--ds-selected)] text-text-main rounded-full px-2 py-0.5">
+                  <span className="inline-flex items-center h-6 px-2.5 rounded-full text-caption font-medium bg-[var(--ds-raised)] text-text-muted">
                     {KIND_LABELS[source.kind] || source.kind}
                   </span>
                   {!source.enabled && (
-                    <span className="block mb-1.5 text-caption font-medium text-text-muted">Off</span>
+                    <span className="inline-flex items-center h-6 px-2.5 rounded-full text-caption font-medium bg-[var(--ds-raised)] text-text-muted">Off</span>
                   )}
                 </div>
-                <p className="text-caption text-text-muted mt-1">
+                <p className="text-caption text-text-muted mt-0.5 tabular-nums">
                   {stats
                     ? `${stats.accepted} leads · ${stats.booked} booked · ${stats.duplicate} duplicates · ${stats.spam} spam (30 days)`
                     : 'No captures yet in the last 30 days.'}
                 </p>
               </div>
-              <label className="flex items-center gap-2 text-caption text-text-muted shrink-0 cursor-pointer">
+              <label className="flex items-center gap-2 text-body text-text-muted shrink-0 cursor-pointer">
                 {source.enabled ? 'On' : 'Off'}
                 <input
                   type="checkbox"
@@ -368,51 +353,35 @@ export default function LeadCaptureKit() {
                   onChange={(e) => patchSource.mutate({ id: source.id, patch: { enabled: e.target.checked } })}
                   className="sr-only peer"
                 />
-                <span className="w-11 h-6 bg-surface-hover border border-border rounded-full peer-checked:bg-[var(--ds-success)] relative after:content-[''] after:absolute after:top-[1px] after:left-[1px] after:bg-[var(--ds-button-bg)] after:border after:border-border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5 inline-block" />
+                <span className="w-11 h-6 bg-[var(--ds-selected)] rounded-full peer-checked:bg-[var(--ds-primary)] relative after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-transform after:duration-100 peer-checked:after:translate-x-full inline-block" />
               </label>
             </div>
 
-            <div className="px-6 pb-6 space-y-4">
-              <div className="flex items-center gap-2">
+            <div className="px-4 pb-3.5 space-y-3">
+              <div className="flex items-center gap-2 flex-wrap">
                 <input
                   readOnly
                   value={link}
-                  className="flex-1 px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-caption text-text-main font-mono outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
+                  className="flex-1 min-w-[200px] h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] font-mono text-body"
                 />
-                <button
-                  onClick={() => copy(link, source.kind === 'booking' ? 'Booking link' : 'Form link')}
-                  className="flex items-center gap-1.5 px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold hover:text-text-main shrink-0"
-                >
-                  <Copy className="w-3.5 h-3.5" /> Copy link
-                </button>
-                <button
-                  onClick={() => copy(embedSnippet(source), 'Embed code')}
-                  className="flex items-center gap-1.5 px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold hover:text-text-main shrink-0"
-                >
-                  <Copy className="w-3.5 h-3.5" /> Embed
-                </button>
+                <Button icon={<Copy className="w-4 h-4" aria-hidden />} onClick={() => copy(link, source.kind === 'booking' ? 'Booking link' : 'Form link')}>Copy link</Button>
+                <Button icon={<Copy className="w-4 h-4" aria-hidden />} onClick={() => copy(embedSnippet(source), 'Embed code')}>Embed</Button>
                 {qrBySource[source.id] && (
                   <a
                     href={qrBySource[source.id]}
                     download={`${source.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-qr.png`}
-                    className="flex items-center gap-1.5 px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold hover:text-text-main shrink-0"
+                    className="flex items-center gap-2 h-[var(--ds-control-h)] px-3 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-body font-medium text-text-main hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 shrink-0"
                   >
-                    <QrCode className="w-3.5 h-3.5" /> QR
-                    <Download className="w-3 h-3" />
+                    <QrCode className="w-4 h-4" aria-hidden /> QR
+                    <Download className="w-3.5 h-3.5" aria-hidden />
                   </a>
                 )}
-                <button
-                  onClick={() => testCapture.mutate(source.id)}
-                  disabled={testCapture.isPending}
-                  className="inline-flex items-center justify-center px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold hover:text-text-main shrink-0 disabled:opacity-50"
-                >
-                  Send test lead
-                </button>
+                <Button onClick={() => testCapture.mutate(source.id)} disabled={testCapture.isPending}>Send test lead</Button>
               </div>
 
               {/* UTM builder (tucked) */}
               <details>
-                <summary className="text-caption font-semibold text-text-muted cursor-pointer">Campaign link (UTM)</summary>
+                <summary className="text-body font-medium text-text-muted hover:text-text-main transition-colors duration-100 cursor-pointer">Campaign link (UTM)</summary>
                 <div className="flex flex-col sm:flex-row gap-2 mt-2">
                   {(['source', 'medium', 'campaign'] as const).map((field) => (
                     <input
@@ -420,25 +389,20 @@ export default function LeadCaptureKit() {
                       value={utm[field]}
                       onChange={(e) => setUtm((u) => ({ ...u, [field]: e.target.value }))}
                       placeholder={`utm_${field}`}
-                      className="flex-1 px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-caption text-text-main font-mono outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
+                      className="flex-1 min-w-[200px] h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] font-mono text-body"
                     />
                   ))}
-                  <button
-                    onClick={() => copy(utmLink(source), 'Campaign link')}
-                    className="flex items-center justify-center gap-1.5 px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold hover:text-text-main shrink-0"
-                  >
-                    <Copy className="w-3.5 h-3.5" /> Copy campaign link
-                  </button>
+                  <Button icon={<Copy className="w-4 h-4" aria-hidden />} onClick={() => copy(utmLink(source), 'Campaign link')}>Copy campaign link</Button>
                 </div>
               </details>
 
               {/* Advanced (tucked) */}
               <details>
-                <summary className="text-caption font-semibold text-text-muted cursor-pointer">Advanced</summary>
+                <summary className="text-body font-medium text-text-muted hover:text-text-main transition-colors duration-100 cursor-pointer">Advanced</summary>
                 <div className="mt-3 space-y-4 text-body">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <label className="block">
-                      <span className="block mb-1.5 text-caption font-medium text-text-muted">Tag new leads</span>
+                      <span className="text-caption font-medium text-[var(--text-muted)] mb-1.5 block">Tag new leads</span>
                       <input
                         defaultValue={source.tag || ''}
                         placeholder="e.g. discord"
@@ -447,20 +411,19 @@ export default function LeadCaptureKit() {
                             patchSource.mutate({ id: source.id, patch: { tag: e.target.value.trim() || null } });
                           }
                         }}
-                        className="w-full px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-text-main text-body-lg leading-5 outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
+                        className="w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                       />
                     </label>
-                    <label className="flex items-center gap-2 pt-5 cursor-pointer">
+                    <label className="flex items-center gap-2 pt-6 cursor-pointer text-body text-text-main">
                       <input
                         type="checkbox"
                         checked={source.createTask}
-                        className="w-4 h-4 shrink-0 cursor-pointer accent-[var(--primary)]"
                         onChange={(e) => patchSource.mutate({ id: source.id, patch: { createTask: e.target.checked } })}
                       />
                       Create follow-up task
                     </label>
                     <label className="block">
-                      <span className="block mb-1.5 text-caption font-medium text-text-muted">Task due (hours)</span>
+                      <span className="text-caption font-medium text-[var(--text-muted)] mb-1.5 block">Task due (hours)</span>
                       <input
                         type="number"
                         min={1}
@@ -472,7 +435,7 @@ export default function LeadCaptureKit() {
                             patchSource.mutate({ id: source.id, patch: { taskDueHours: v } });
                           }
                         }}
-                        className="w-full px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-text-main text-body-lg leading-5 outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
+                        className="w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                       />
                     </label>
                   </div>
@@ -480,7 +443,7 @@ export default function LeadCaptureKit() {
                   {source.kind !== 'booking' && (
                     <>
                       <label className="block">
-                        <span className="block mb-1.5 text-caption font-medium text-text-muted">
+                        <span className="text-caption font-medium text-[var(--text-muted)] mb-1.5 block">
                           Allowed website origins (one per line, blank = any)
                         </span>
                         <textarea
@@ -493,39 +456,24 @@ export default function LeadCaptureKit() {
                               patchSource.mutate({ id: source.id, patch: { allowedOrigins: origins } });
                             }
                           }}
-                          className="w-full px-3 py-2 bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-text-main font-mono text-caption outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
+                          className="w-full min-h-[var(--ds-control-h)] px-3 py-[5px] rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] font-mono text-body resize-none"
                         />
                       </label>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-text-muted">
                           {source.hasSecret
-                            ? 'A secret is set — submissions must send it (x-capture-secret header).'
-                            : 'No secret set — anyone with the link can submit (rate-limited + spam-filtered).'}
+                            ? 'A secret is set. Submissions must send it (x-capture-secret header).'
+                            : 'No secret set. Anyone with the link can submit (rate-limited and spam-filtered).'}
                         </span>
-                        <button
-                          onClick={() => rotateSecret.mutate(source.id)}
-                          className="flex items-center gap-1.5 px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold hover:text-text-main"
-                        >
-                          <RefreshCw className="w-3.5 h-3.5" /> {source.hasSecret ? 'Rotate secret' : 'Add secret'}
-                        </button>
+                        <Button icon={<RefreshCw className="w-4 h-4" aria-hidden />} onClick={() => rotateSecret.mutate(source.id)}>{source.hasSecret ? 'Rotate secret' : 'Add secret'}</Button>
                         {source.hasSecret && (
-                          <button
-                            onClick={() => clearSecret.mutate(source.id)}
-                            className="inline-flex items-center justify-center px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold hover:text-text-main"
-                          >
-                            Remove secret
-                          </button>
+                          <Button onClick={() => clearSecret.mutate(source.id)}>Remove secret</Button>
                         )}
                       </div>
                       {revealedSecret?.sourceId === source.id && (
-                        <div className="flex items-center gap-2 p-3 rounded-[var(--radius-control)] border border-border bg-bg">
-                          <code className="flex-1 text-caption font-mono text-text-main break-all">{revealedSecret.secret}</code>
-                          <button
-                            onClick={() => copy(revealedSecret.secret, 'Secret')}
-                            className="flex items-center gap-1.5 px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold hover:text-text-main shrink-0"
-                          >
-                            <Copy className="w-3.5 h-3.5" /> Copy
-                          </button>
+                        <div className="flex items-center gap-2 px-3 py-2.5 rounded-[var(--radius-control)] bg-[var(--bg)]">
+                          <code className="flex-1 text-body font-mono text-text-main break-all">{revealedSecret.secret}</code>
+                          <Button icon={<Copy className="w-4 h-4" aria-hidden />} onClick={() => copy(revealedSecret.secret, 'Secret')}>Copy</Button>
                         </div>
                       )}
                     </>
@@ -533,9 +481,9 @@ export default function LeadCaptureKit() {
 
                   {source.kind === 'booking' && (
                     <div className="space-y-3">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <label className="block">
-                          <span className="block mb-1.5 text-caption font-medium text-text-muted">Booking title</span>
+                          <span className="text-caption font-medium text-[var(--text-muted)] mb-1.5 block">Booking title</span>
                           <input
                             defaultValue={source.bookingTitle || ''}
                             placeholder="Book a time with us"
@@ -544,30 +492,25 @@ export default function LeadCaptureKit() {
                                 patchSource.mutate({ id: source.id, patch: { bookingTitle: e.target.value.trim() || null } });
                               }
                             }}
-                            className="w-full px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-text-main text-body-lg leading-5 outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
+                            className="w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                           />
                         </label>
                         <label className="block">
-                          <span className="block mb-1.5 text-caption font-medium text-text-muted">Timezone</span>
-                          <select
-                            value={source.timezone}
-                            onChange={(e) => patchSource.mutate({ id: source.id, patch: { timezone: e.target.value } })}
-                            className="w-full px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-text-main text-body-lg leading-5 outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
-                          >
+                          <span className="text-caption font-medium text-[var(--text-muted)] mb-1.5 block">Timezone</span>
+                          <SelectField aria-label="Timezone" value={source.timezone} onChange={(e) => patchSource.mutate({ id: source.id, patch: { timezone: e.target.value } })}>
                             {[...new Set([source.timezone, ...TIMEZONES])].map((tz) => (
                               <option key={tz} value={tz}>{tz.replace(/_/g, ' ')}</option>
                             ))}
-                          </select>
+                          </SelectField>
                         </label>
                       </div>
                       <div className="flex flex-wrap items-center gap-3">
-                        <span className="block mb-1.5 text-caption font-medium text-text-muted">Days</span>
+                        <span className="text-caption font-medium text-[var(--text-muted)] mb-1.5 block">Days</span>
                         {DAY_NAMES.map((name, day) => (
                           <label key={day} className="flex items-center gap-1 cursor-pointer">
                             <input
                               type="checkbox"
                               checked={source.hours.days.includes(day)}
-                              className="w-4 h-4 shrink-0 cursor-pointer accent-[var(--primary)]"
                               onChange={(e) => {
                                 const days = e.target.checked
                                   ? [...source.hours.days, day].sort()
@@ -578,7 +521,7 @@ export default function LeadCaptureKit() {
                             {name}
                           </label>
                         ))}
-                        <label className="flex items-center gap-1">
+                        <label className="flex items-center gap-1.5 text-body text-text-main">
                           From
                           <input
                             type="number" min={0} max={23} defaultValue={source.hours.startHour}
@@ -588,10 +531,10 @@ export default function LeadCaptureKit() {
                                 patchSource.mutate({ id: source.id, patch: { hours: { ...source.hours, startHour: v } } });
                               }
                             }}
-                            className="w-16 px-2 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-text-main text-body-lg leading-5 outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
+                            className="w-16 h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] tabular-nums"
                           />
                         </label>
-                        <label className="flex items-center gap-1">
+                        <label className="flex items-center gap-1.5 text-body text-text-main">
                           To
                           <input
                             type="number" min={1} max={24} defaultValue={source.hours.endHour}
@@ -601,18 +544,17 @@ export default function LeadCaptureKit() {
                                 patchSource.mutate({ id: source.id, patch: { hours: { ...source.hours, endHour: v } } });
                               }
                             }}
-                            className="w-16 px-2 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-text-main text-body-lg leading-5 outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
+                            className="w-16 h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] tabular-nums"
                           />
                         </label>
                       </div>
                       <div className="flex flex-wrap items-center gap-3">
-                        <span className="block mb-1.5 text-caption font-medium text-text-muted">Lengths</span>
+                        <span className="text-caption font-medium text-[var(--text-muted)] mb-1.5 block">Lengths</span>
                         {[15, 30, 45, 60].map((dur) => (
                           <label key={dur} className="flex items-center gap-1 cursor-pointer">
                             <input
                               type="checkbox"
                               checked={source.durations.includes(dur)}
-                              className="w-4 h-4 shrink-0 cursor-pointer accent-[var(--primary)]"
                               onChange={(e) => {
                                 const durations = e.target.checked
                                   ? [...source.durations, dur].sort((a, b) => a - b)
@@ -628,12 +570,7 @@ export default function LeadCaptureKit() {
                   )}
 
                   {!source.isDefault && (
-                    <button
-                      onClick={() => deleteSource.mutate(source.id)}
-                      className="flex items-center gap-1.5 px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold hover:text-[var(--ds-danger)]"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" /> Delete source
-                    </button>
+                    <Button variant="danger" icon={<Trash2 className="w-4 h-4" aria-hidden />} onClick={() => deleteSource.mutate(source.id)}>Delete source</Button>
                   )}
                 </div>
               </details>

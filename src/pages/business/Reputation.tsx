@@ -25,6 +25,8 @@ import {
 import { apiClient } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
 import { SlideOverPanel } from '../../components/ui/SlideOverPanel';
+import { Button } from '../../components/shared/Button';
+import { SearchInput, SelectField } from '../../components/shared/fields';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -53,12 +55,14 @@ interface ReputationStats {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function StarRow({ rating, size = 4 }: { rating: number; size?: number }) {
+  const cls = size <= 3 ? 'w-3.5 h-3.5' : 'w-4 h-4';
   return (
-    <div className="flex items-center gap-0.5">
+    <div className="flex items-center gap-0.5" aria-label={`${rating} of 5 stars`}>
       {[1, 2, 3, 4, 5].map(s => (
         <Star
           key={s}
-          className={`w-${size} h-${size} ${s <= Math.round(rating) ? 'text-[var(--ds-warning)] fill-[var(--ds-warning)]' : 'text-border'}`}
+          aria-hidden
+          className={`${cls} ${s <= Math.round(rating) ? 'text-[var(--ds-warning)] fill-[var(--ds-warning)]' : 'text-[var(--border)]'}`}
         />
       ))}
     </div>
@@ -66,15 +70,10 @@ function StarRow({ rating, size = 4 }: { rating: number; size?: number }) {
 }
 
 function PlatformBadge({ platform }: { platform: string }) {
-  const cfg: Record<string, { label: string; color: string; bg: string; border: string }> = {
-    google:   { label: 'Google',   color: 'text-[var(--ds-accent)]',   bg: 'bg-[var(--ds-accent-soft)]',   border: 'border-[var(--ds-accent-soft)]' },
-    facebook: { label: 'Facebook', color: 'text-[var(--ds-accent)]', bg: 'bg-[var(--ds-accent-soft)]', border: 'border-[var(--ds-accent-soft)]' },
-    manual:   { label: 'Manual',   color: 'text-text-muted', bg: 'bg-surface-hover',  border: 'border-border/50' },
-  };
-  const c = cfg[platform] || cfg.manual;
+  const label = platform === 'google' ? 'Google' : platform === 'facebook' ? 'Facebook' : 'Manual';
   return (
-    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${c.bg} ${c.border} ${c.color}`}>
-      {c.label}
+    <span className="inline-flex items-center h-6 px-2.5 rounded-full text-caption font-medium bg-[var(--ds-raised)] text-text-muted">
+      {label}
     </span>
   );
 }
@@ -91,7 +90,6 @@ export default function ReputationPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [replyTarget, setReplyTarget] = useState<Review | null>(null);
   const [replyText, setReplyText] = useState('');
-  const [requestPanelOpen, setRequestPanelOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'reviews' | 'request' | 'widget'>('reviews');
 
   // Request campaign form
@@ -152,8 +150,8 @@ export default function ReputationPage() {
       return data;
     },
     onSuccess: (data) => {
-      toast('success', 'Review request sent!', `Sent to ${data?.sent || 0} contacts.`);
-      setRequestPanelOpen(false);
+      toast('success', 'Review request sent', `Sent to ${data?.sent || 0} contacts.`);
+      setActiveTab('reviews');
     },
     onError: (err: any) => toast('error', 'Send failed', err?.response?.data?.error || err?.message),
   });
@@ -180,124 +178,101 @@ export default function ReputationPage() {
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex flex-col h-full w-full bg-bg text-text-main relative overflow-hidden">
-      <div className="absolute inset-0 bg-glass-bg backdrop-blur-[24px] pointer-events-none -z-10" />
-
-      {/* ── Header ── */}
-      <div className="h-[60px] px-6 border-b border-border/60 flex items-center justify-between shrink-0 bg-surface/60 backdrop-blur-md z-10">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center text-white shadow-sm shrink-0">
-            <Star className="w-4 h-4 fill-white" />
-          </div>
-          <div>
-            <span className="text-[15px] font-black text-text-main tracking-tight">Reputation</span>
-            <p className="text-[11px] text-text-muted">Review management & monitoring</p>
-          </div>
-        </div>
+    <div className="flex flex-col h-full w-full relative overflow-hidden">
+      {/* PageFrame header */}
+      <div className="h-[var(--ds-topbar-h)] px-4 border-b border-[var(--border)] bg-[var(--topbar-bg)] flex items-center gap-2 shrink-0 relative z-20">
+        <h1 className="font-display text-[17px] font-semibold text-text-main whitespace-nowrap">Reputation</h1>
+        <span className="text-caption text-text-muted tabular-nums whitespace-nowrap">· {reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}</span>
+        <div className="flex-1" />
         <div className="flex items-center gap-2">
-          <button onClick={() => refetch()} className="p-2 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-hover border border-border/50 transition-colors">
-            <RefreshCw className={`w-4 h-4 ${reviewsLoading ? 'animate-spin' : ''}`} />
-          </button>
-          <button
-            onClick={() => setRequestPanelOpen(true)}
-            className="btn-primary text-[12px]"
-          >
-            <Send className="w-3.5 h-3.5" /> Request Reviews
-          </button>
+          <Button iconOnly aria-label="Refresh" title="Refresh" icon={<RefreshCw className={`w-4 h-4 ${reviewsLoading ? 'animate-spin' : ''}`} aria-hidden />} onClick={() => refetch()} />
+          <Button variant="primary" icon={<Send className="w-4 h-4" aria-hidden />} onClick={() => setActiveTab('request')}>Request reviews</Button>
         </div>
       </div>
 
       {/* ── No review source connected ── */}
       {!statsLoading && statsError && (
-        <div className="mx-6 mt-4 rounded-xl border border-border bg-surface px-4 py-3 text-[13px] text-text-muted shrink-0">
-          <span className="font-bold text-text-main">No review source connected yet.</span>{' '}
-          Connect Google or Facebook in Settings → Integrations to pull in real reviews — no ratings are shown until then.
+        <div className="mx-4 mt-4 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-body text-text-muted shrink-0 max-w-[1600px] w-[calc(100%-2rem)] self-center">
+          <span className="font-medium text-text-main">No review source connected yet.</span>{' '}
+          Connect Google or Facebook in Settings, then Integrations, to pull in real reviews. No ratings are shown until then.
         </div>
       )}
 
       {/* ── KPI Strip ── */}
-      <div className="grid grid-cols-4 border-b border-border/40 shrink-0">
+      <div className="px-4 pt-4 shrink-0"><div className="grid grid-cols-2 lg:grid-cols-4 gap-4 max-w-[1600px] mx-auto w-full">
         {[
           {
-            label: 'Avg Rating',
+            label: 'Average rating',
             value: avgRating > 0 ? avgRating.toFixed(1) : '—',
             sub: `${stats?.totalReviews || 0} reviews`,
-            color: 'text-[var(--ds-warning)]',
             icon: Star,
           },
           {
             label: 'Google',
             value: stats?.googleAvg ? stats.googleAvg.toFixed(1) : '—',
             sub: 'Google rating',
-            color: 'text-[var(--ds-accent)]',
             icon: Globe,
           },
           {
             label: 'Facebook',
             value: stats?.facebookAvg ? stats.facebookAvg.toFixed(1) : '—',
             sub: 'Facebook rating',
-            color: 'text-[var(--ds-accent)]',
             icon: ThumbsUp,
           },
           {
-            label: 'Awaiting Reply',
+            label: 'Awaiting reply',
             value: pendingReplies,
             sub: pendingReplies > 0 ? 'needs attention' : 'all caught up',
-            color: pendingReplies > 0 ? 'text-[var(--ds-warning)]' : 'text-[var(--ds-success)]',
             icon: MessageSquare,
           },
         ].map((k, i) => (
-          <div key={i} className="p-3 border-r border-border/40 last:border-r-0 flex items-center gap-3">
-            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-surface-hover`}>
-              <k.icon className={`w-4 h-4 ${k.color}`} />
+          <div key={i} className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 flex items-center gap-3">
+            <div className="w-8 h-8 rounded-[var(--radius-control)] flex items-center justify-center shrink-0 bg-[var(--surface-hover)] text-text-muted">
+              <k.icon className="w-4 h-4" aria-hidden />
             </div>
             <div>
-              <div className={`text-[22px] font-black leading-none ${k.color}`}>{k.value}</div>
-              <div className="text-[10px] text-text-muted font-bold uppercase tracking-wide mt-0.5">{k.label}</div>
-              <div className="text-[10px] text-text-muted">{k.sub}</div>
+              <div className="text-page font-semibold text-text-main tabular-nums">{k.value}</div>
+              <div className="text-caption font-medium text-text-muted mt-0.5">{k.label}</div>
+              <div className="text-caption text-text-muted tabular-nums">{k.sub}</div>
             </div>
           </div>
         ))}
-      </div>
+      </div></div>
 
       {/* ── Tabs ── */}
-      <div className="flex items-center gap-1 px-6 py-2 border-b border-border/40 bg-surface/30 shrink-0">
+      <div className="px-4 pt-4 shrink-0"><div className="flex items-center gap-0.5 bg-[var(--surface-hover)] p-0.5 rounded-[var(--radius-control)] w-fit max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {[
           { id: 'reviews', label: `Reviews (${reviews.length})` },
-          { id: 'request', label: 'Request Reviews' },
-          { id: 'widget', label: 'Embed Widget' },
+          { id: 'request', label: 'Request reviews' },
+          { id: 'widget', label: 'Embed widget' },
         ].map(tab => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id as any)}
-            className={`px-3.5 py-1.5 rounded-lg text-[13px] font-semibold transition-all ${
-              activeTab === tab.id
-                ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] shadow-sm'
-                : 'text-text-muted hover:text-text-main hover:bg-surface-hover'
-            }`}
+            className={`h-7 px-2.5 rounded-[6px] text-body font-medium transition-colors duration-100 cursor-pointer whitespace-nowrap ${activeTab === tab.id ? 'bg-[var(--ds-selected)] text-text-main font-semibold' : 'text-text-muted hover:text-text-main'}`}
           >
             {tab.label}
           </button>
         ))}
-      </div>
+      </div></div>
 
       {/* ── Body ── */}
       <div className="flex-1 overflow-y-auto">
 
         {/* ══ Reviews Tab ══ */}
         {activeTab === 'reviews' && (
-          <div className="p-6 space-y-4">
+          <div className="px-4 py-4 space-y-4 max-w-[1600px] mx-auto w-full">
             {/* Rating distribution + search/filter bar */}
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               {/* Distribution */}
-              <div className="col-span-1 bg-surface/60 border border-border/50 rounded-2xl p-4 space-y-3">
+              <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-3">
                 <div className="flex items-center gap-2 mb-2">
-                  <div className={`text-[36px] font-black leading-none ${avgRating >= 4 ? 'text-[var(--ds-warning)]' : avgRating >= 3 ? 'text-[var(--ds-warning)]' : 'text-[var(--ds-danger)]'}`}>
+                  <div className="text-page font-semibold text-text-main tabular-nums">
                     {avgRating > 0 ? avgRating.toFixed(1) : '—'}
                   </div>
                   <div>
                     <StarRow rating={avgRating} size={4} />
-                    <p className="text-[11px] text-text-muted mt-0.5">{stats?.totalReviews || 0} total reviews</p>
+                    <p className="text-caption text-text-muted mt-0.5 tabular-nums">{stats?.totalReviews || 0} total reviews</p>
                   </div>
                 </div>
                 {(stats?.distribution || []).sort((a, b) => b.stars - a.stars).map(d => {
@@ -307,78 +282,61 @@ export default function ReputationPage() {
                     <button
                       key={d.stars}
                       onClick={() => setFilterRating(filterRating === d.stars ? null : d.stars)}
-                      className={`w-full flex items-center gap-2 group transition-all ${filterRating === d.stars ? 'opacity-100' : 'opacity-80 hover:opacity-100'}`}
+                      className={`w-full flex items-center gap-2 h-[var(--ds-row-h)] px-2.5 rounded-[var(--radius-row)] transition-colors duration-100 cursor-pointer ${filterRating === d.stars ? 'bg-[var(--ds-selected)]' : 'hover:bg-[var(--ds-hover)]'}`}
                     >
-                      <div className="flex items-center gap-1 shrink-0 w-16 text-[11px] font-bold text-text-muted">
-                        <Star className="w-3 h-3 text-[var(--ds-warning)] fill-[var(--ds-warning)]" /> {d.stars}
+                      <div className="flex items-center gap-1 shrink-0 w-10 text-caption font-medium text-text-muted tabular-nums">
+                        <Star className="w-3.5 h-3.5 text-[var(--ds-warning)] fill-[var(--ds-warning)]" aria-hidden /> {d.stars}
                       </div>
-                      <div className="flex-1 h-1.5 bg-border/50 rounded-full overflow-hidden">
+                      <div className="flex-1 h-1.5 bg-[var(--surface-hover)] rounded-full overflow-hidden">
                         <motion.div
                           initial={{ width: 0 }} animate={{ width: `${pct}%` }}
-                          className={`h-full rounded-full ${filterRating === d.stars ? 'bg-[var(--ds-warning)]' : 'bg-[var(--ds-warning-bg)]'}`}
+                          className="h-full rounded-full bg-[var(--text-muted)]"
                         />
                       </div>
-                      <span className="text-[10px] text-text-muted shrink-0 w-8 text-right">{d.count}</span>
+                      <span className="text-caption text-text-muted shrink-0 w-8 text-right tabular-nums">{d.count}</span>
                     </button>
                   );
                 })}
               </div>
 
               {/* Search + filter */}
-              <div className="col-span-2 space-y-3">
-                <div className="flex items-center gap-3">
-                  <div className="relative flex-1">
-                    <Search className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      placeholder="Search reviews..."
-                      value={searchQuery}
-                      onChange={e => setSearchQuery(e.target.value)}
-                      className="w-full pl-9 pr-4 py-2.5 bg-surface-hover border border-border/50 rounded-xl text-[13px] text-text-main focus:outline-none focus:border-primary"
-                    />
-                  </div>
-                  <select
-                    value={filterPlatform}
-                    onChange={e => setFilterPlatform(e.target.value)}
-                    className="bg-surface-hover border border-border/50 text-[12px] font-bold rounded-xl px-3 py-2.5 text-text-main focus:outline-none cursor-pointer"
-                  >
-                    <option value="all">All Platforms</option>
+              <div className="lg:col-span-2 space-y-3">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search reviews" className="w-[160px] sm:w-[220px]" />
+                  <SelectField aria-label="Platform" value={filterPlatform} onChange={e => setFilterPlatform(e.target.value)} className="w-auto">
+                    <option value="all">All platforms</option>
                     <option value="google">Google</option>
                     <option value="facebook">Facebook</option>
                     <option value="manual">Manual</option>
-                  </select>
-                  <select
-                    value={filterReplied}
-                    onChange={e => setFilterReplied(e.target.value as any)}
-                    className="bg-surface-hover border border-border/50 text-[12px] font-bold rounded-xl px-3 py-2.5 text-text-main focus:outline-none cursor-pointer"
-                  >
-                    <option value="all">All Reviews</option>
-                    <option value="pending">Needs Reply</option>
+                  </SelectField>
+                  <SelectField aria-label="Reply status" value={filterReplied} onChange={e => setFilterReplied(e.target.value as any)} className="w-auto">
+                    <option value="all">All reviews</option>
+                    <option value="pending">Needs reply</option>
                     <option value="replied">Replied</option>
-                  </select>
+                  </SelectField>
                 </div>
 
                 {/* Active filters */}
                 {(filterRating || filterPlatform !== 'all' || filterReplied !== 'all') && (
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[11px] text-text-muted">Filters:</span>
+                    <span className="text-caption font-medium text-text-muted">Filters</span>
                     {filterRating && (
-                      <span className="flex items-center gap-1 px-2 py-0.5 bg-[var(--ds-warning-bg)] border border-[var(--ds-warning-bg)] rounded-full text-[11px] font-bold text-[var(--ds-warning)]">
-                        {filterRating} stars <button onClick={() => setFilterRating(null)} className="ml-1"><X className="w-3 h-3" /></button>
+                      <span className="inline-flex items-center gap-1 h-6 px-2.5 bg-[var(--ds-raised)] rounded-full text-caption font-medium text-text-main tabular-nums">
+                        {filterRating} stars <button onClick={() => setFilterRating(null)} className="ml-0.5 cursor-pointer" aria-label="Clear filter"><X className="w-3.5 h-3.5" aria-hidden /></button>
                       </span>
                     )}
                     {filterPlatform !== 'all' && (
-                      <span className="flex items-center gap-1 px-2 py-0.5 bg-[var(--ds-accent-soft)] border border-[var(--ds-accent-soft)] rounded-full text-[11px] font-bold text-[var(--ds-accent)] capitalize">
-                        {filterPlatform} <button onClick={() => setFilterPlatform('all')} className="ml-1"><X className="w-3 h-3" /></button>
+                      <span className="inline-flex items-center gap-1 h-6 px-2.5 bg-[var(--ds-raised)] rounded-full text-caption font-medium text-text-main capitalize">
+                        {filterPlatform} <button onClick={() => setFilterPlatform('all')} className="ml-0.5 cursor-pointer" aria-label="Clear filter"><X className="w-3.5 h-3.5" aria-hidden /></button>
                       </span>
                     )}
                     {filterReplied !== 'all' && (
-                      <span className="flex items-center gap-1 px-2 py-0.5 bg-surface-hover border border-border/50 rounded-full text-[11px] font-bold text-text-muted">
-                        {filterReplied} <button onClick={() => setFilterReplied('all')} className="ml-1"><X className="w-3 h-3" /></button>
+                      <span className="inline-flex items-center gap-1 h-6 px-2.5 bg-[var(--ds-raised)] rounded-full text-caption font-medium text-text-main capitalize">
+                        {filterReplied} <button onClick={() => setFilterReplied('all')} className="ml-0.5 cursor-pointer" aria-label="Clear filter"><X className="w-3.5 h-3.5" aria-hidden /></button>
                       </span>
                     )}
                     <button onClick={() => { setFilterRating(null); setFilterPlatform('all'); setFilterReplied('all'); setSearchQuery(''); }}
-                      className="text-[11px] text-primary hover:underline">Clear all</button>
+                      className="text-body text-text-main font-medium hover:underline underline-offset-4 cursor-pointer">Clear all</button>
                   </div>
                 )}
               </div>
@@ -386,51 +344,45 @@ export default function ReputationPage() {
 
             {/* Reviews list */}
             {reviewsLoading ? (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {[1, 2, 3].map(i => (
-                  <div key={i} className="bg-surface/60 border border-border/50 rounded-2xl p-5 animate-pulse">
-                    <div className="flex gap-3">
-                      <div className="w-10 h-10 rounded-full bg-surface-hover" />
+                  <div key={i} className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 animate-pulse">
+                    <div className="flex gap-2">
+                      <div className="w-10 h-10 rounded-full bg-[var(--surface-hover)] shrink-0" />
                       <div className="flex-1 space-y-2">
-                        <div className="h-3 bg-surface-hover rounded w-32" />
-                        <div className="h-3 bg-surface-hover rounded w-24" />
-                        <div className="h-3 bg-surface-hover rounded w-full" />
+                        <div className="h-3 bg-[var(--surface-hover)] rounded-[var(--radius-row)] w-32" />
+                        <div className="h-3 bg-[var(--surface-hover)] rounded-[var(--radius-row)] w-24" />
+                        <div className="h-3 bg-[var(--surface-hover)] rounded-[var(--radius-row)] w-full" />
                       </div>
                     </div>
                   </div>
                 ))}
               </div>
             ) : filteredReviews.length === 0 ? (
-              <div className="p-12 text-center border border-dashed border-border/50 rounded-2xl bg-surface/20">
-                <Star className="w-10 h-10 text-text-muted/20 mx-auto mb-3" />
-                <p className="text-[15px] font-bold text-text-main mb-1">
+              <div className="px-4 py-10 text-center border border-dashed border-[var(--border)] rounded-[var(--radius-card)] bg-[var(--surface)]">
+                <Star className="w-8 h-8 text-text-muted mx-auto mb-2" aria-hidden />
+                <p className="text-body font-medium text-text-main">
                   {reviews.length === 0 ? 'No reviews yet' : 'No reviews match your filters'}
                 </p>
-                <p className="text-[13px] text-text-muted mb-4">
+                <p className="text-body text-text-muted mt-0.5 mb-3">
                   {reviews.length === 0
                     ? 'Connect your Google Business and Facebook profiles in Settings, or send your first review request.'
                     : 'Try adjusting or clearing your filters.'}
                 </p>
                 {reviews.length === 0 && (
-                  <button onClick={() => setRequestPanelOpen(true)} className="btn-primary text-[12px]">
-                    <Send className="w-3.5 h-3.5" /> Send First Review Request
-                  </button>
+                  <Button variant="primary" icon={<Send className="w-4 h-4" aria-hidden />} onClick={() => setActiveTab('request')}>Send first review request</Button>
                 )}
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {filteredReviews.map(review => (
-                  <motion.div
-                    key={review.id}
-                    initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-                    className="bg-surface/60 border border-border/50 rounded-2xl p-5 shadow-sm hover:border-border/80 transition-all"
-                  >
-                    <div className="flex items-start gap-4">
+                  <div key={review.id} className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5">
+                    <div className="flex items-start gap-3">
                       {/* Avatar */}
                       {review.authorAvatar ? (
                         <img src={review.authorAvatar} alt={review.authorName} className="w-10 h-10 rounded-full object-cover shrink-0" />
                       ) : (
-                        <div className="w-10 h-10 rounded-full bg-primary/10 text-primary font-bold text-[14px] flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-full bg-[var(--surface-hover)] text-text-main font-medium text-body-lg flex items-center justify-center shrink-0">
                           {review.authorName?.[0]?.toUpperCase() || 'U'}
                         </div>
                       )}
@@ -438,16 +390,16 @@ export default function ReputationPage() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2 flex-wrap mb-1.5">
                           <div className="flex items-center gap-2">
-                            <span className="text-[14px] font-bold text-text-main">{review.authorName}</span>
+                            <span className="text-body font-medium text-text-main">{review.authorName}</span>
                             <PlatformBadge platform={review.platform} />
                           </div>
                           <div className="flex items-center gap-2">
-                            <span className="text-[11px] text-text-muted">
+                            <span className="text-caption text-text-muted tabular-nums">
                               {new Date(review.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                             </span>
                             {review.url && (
-                              <a href={review.url} target="_blank" rel="noreferrer" className="text-text-muted hover:text-primary transition-colors">
-                                <ExternalLink className="w-3.5 h-3.5" />
+                              <a href={review.url} target="_blank" rel="noreferrer" className="text-text-muted hover:text-text-main transition-colors duration-100">
+                                <ExternalLink className="w-4 h-4" aria-hidden />
                               </a>
                             )}
                           </div>
@@ -455,16 +407,16 @@ export default function ReputationPage() {
 
                         <StarRow rating={review.rating} size={3} />
 
-                        <p className="text-[13px] text-text-main mt-2 leading-relaxed">{review.body}</p>
+                        <p className="text-body text-text-main mt-2">{review.body}</p>
 
                         {/* Reply */}
                         {review.reply ? (
-                          <div className="mt-3 ml-4 pl-3 border-l-2 border-primary/30">
-                            <p className="text-[11px] font-bold text-primary mb-1">Your response</p>
-                            <p className="text-[12px] text-text-muted">{review.reply}</p>
+                          <div className="mt-3 pl-3 border-l border-[var(--border)]">
+                            <p className="text-caption font-medium text-[var(--text-muted)] mb-0.5">Your response</p>
+                            <p className="text-body text-text-muted">{review.reply}</p>
                             <button
                               onClick={() => { setReplyTarget(review); setReplyText(review.reply || ''); }}
-                              className="mt-1 text-[11px] text-primary hover:underline"
+                              className="mt-1 text-body text-text-main font-medium hover:underline underline-offset-4 cursor-pointer"
                             >
                               Edit reply
                             </button>
@@ -472,14 +424,14 @@ export default function ReputationPage() {
                         ) : (
                           <button
                             onClick={() => { setReplyTarget(review); setReplyText(''); }}
-                            className="mt-3 text-[12px] font-bold text-primary hover:underline flex items-center gap-1"
+                            className="mt-3 text-body font-medium text-text-main hover:underline underline-offset-4 flex items-center gap-1.5 cursor-pointer"
                           >
-                            <MessageSquare className="w-3.5 h-3.5" /> Reply to this review
+                            <MessageSquare className="w-4 h-4" aria-hidden /> Reply to this review
                           </button>
                         )}
                       </div>
                     </div>
-                  </motion.div>
+                  </div>
                 ))}
               </div>
             )}
@@ -488,116 +440,105 @@ export default function ReputationPage() {
 
         {/* ══ Request Reviews Tab ══ */}
         {activeTab === 'request' && (
-          <div className="p-6 max-w-2xl">
-            <div className="bg-surface/60 border border-border/50 rounded-2xl p-6 space-y-5">
+          <div className="px-4 py-4 max-w-[1600px] mx-auto w-full"><div className="max-w-2xl">
+            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-4">
               <div>
-                <h2 className="text-[16px] font-bold text-text-main mb-0.5">Send Review Requests</h2>
-                <p className="text-[13px] text-text-muted">
+                <h2 className="text-body-lg font-semibold text-text-main">Send review requests</h2>
+                <p className="text-body text-text-muted mt-0.5">
                   Automatically send personalized review requests to your contacts via email.
                 </p>
               </div>
 
               {/* Channel */}
-              <div className="space-y-2">
-                <label className="text-[12px] font-bold text-text-main">Send via</label>
-                <div className="flex gap-3">
+              <div>
+                <label className="text-caption font-medium text-[var(--text-muted)] mb-1.5 block">Send via</label>
+                <div className="flex gap-2">
                   {(['email'] as const).map(ch => (
                     <button
                       key={ch}
                       onClick={() => setReqForm(p => ({ ...p, channel: ch }))}
-                      className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl border text-[13px] font-bold transition-all ${
-                        reqForm.channel === ch
-                          ? 'bg-primary/10 border-primary/40 text-primary'
-                          : 'bg-surface-hover border-border/50 text-text-muted hover:text-text-main'
-                      }`}
+                      className={`flex-1 flex items-center justify-center gap-2 h-[var(--ds-control-h)] rounded-[var(--radius-control)] text-body font-medium transition-colors duration-100 cursor-pointer ${reqForm.channel === ch ? 'bg-[var(--ds-selected)] text-text-main font-semibold' : 'bg-[var(--ds-button-bg)] text-text-muted hover:text-text-main'}`}
                     >
-                      <Mail className="w-4 h-4" />
-                      {ch.toUpperCase()}
+                      <Mail className="w-4 h-4" aria-hidden />
+                      Email
                     </button>
                   ))}
                 </div>
               </div>
 
               {/* Segment */}
-              <div className="space-y-2">
-                <label className="text-[12px] font-bold text-text-main">Contact segment</label>
-                <select
-                  value={reqForm.segmentFilter}
-                  onChange={e => setReqForm(p => ({ ...p, segmentFilter: e.target.value }))}
-                  className="w-full px-3.5 py-2.5 bg-surface-hover border border-border/50 rounded-xl text-[13px] text-text-main focus:outline-none focus:border-primary cursor-pointer"
-                >
-                  <option value="recent_customers">Recent Customers (last 30 days)</option>
-                  <option value="completed_appointments">Completed Appointments</option>
-                  <option value="won_deals">Won Deals</option>
-                  <option value="all_contacts">All Contacts</option>
-                </select>
+              <div>
+                <label className="text-caption font-medium text-[var(--text-muted)] mb-1.5 block">Contact segment</label>
+                <SelectField aria-label="Contact segment" value={reqForm.segmentFilter} onChange={e => setReqForm(p => ({ ...p, segmentFilter: e.target.value }))}>
+                  <option value="recent_customers">Recent customers (last 30 days)</option>
+                  <option value="completed_appointments">Completed appointments</option>
+                  <option value="won_deals">Won deals</option>
+                  <option value="all_contacts">All contacts</option>
+                </SelectField>
               </div>
 
               {/* Message template */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-[12px] font-bold text-text-main">Message</label>
-                  <span className="text-[10px] text-text-muted">Supports: {'{first_name}'}, {'{review_link}'}</span>
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-caption font-medium text-[var(--text-muted)]">Message</label>
+                  <span className="text-caption text-text-muted">Supports {'{first_name}'}, {'{review_link}'}</span>
                 </div>
                 <textarea
                   rows={4}
                   value={reqForm.message}
                   onChange={e => setReqForm(p => ({ ...p, message: e.target.value }))}
-                  className="w-full px-3.5 py-2.5 bg-surface-hover border border-border/50 rounded-xl text-[13px] text-text-main focus:outline-none focus:border-primary resize-none font-mono"
+                  className="w-full min-h-[var(--ds-control-h)] px-3 py-[5px] rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] resize-none"
                 />
-                <p className="text-[11px] text-text-muted">
+                <p className="text-caption text-text-muted mt-1.5">
                   {'{review_link}'} will be replaced with your unique review request link.
                 </p>
               </div>
 
               {/* Preview */}
-              <div className="p-4 bg-surface/40 border border-border/40 rounded-xl">
-                <p className="text-[11px] font-bold text-text-muted uppercase mb-2">Preview</p>
-                <p className="text-[13px] text-text-main leading-relaxed">
+              <div className="px-3 py-2.5 bg-[var(--bg)] rounded-[var(--radius-control)]">
+                <p className="text-caption font-medium text-[var(--text-muted)] mb-1">Preview</p>
+                <p className="text-body text-text-main">
                   {reqForm.message
                     .replace('{first_name}', 'Alex')
                     .replace('{review_link}', 'https://g.page/r/your-review-link')}
                 </p>
               </div>
 
-              <button
-                disabled={requestMutation.isPending}
-                onClick={() => requestMutation.mutate(reqForm)}
-                className="btn-primary w-full py-3 text-[14px] flex items-center justify-center gap-2"
-              >
-                {requestMutation.isPending ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                Send Review Request Campaign
-              </button>
+              <Button variant="primary" className="w-full" disabled={requestMutation.isPending}
+                icon={requestMutation.isPending ? <RefreshCw className="w-4 h-4 animate-spin" aria-hidden /> : <Send className="w-4 h-4" aria-hidden />}
+                onClick={() => requestMutation.mutate(reqForm)}>
+                Send review request campaign
+              </Button>
 
-              <div className="flex items-start gap-2 p-3 bg-[var(--ds-warning-bg)] border border-[var(--ds-warning-bg)] rounded-xl">
-                <AlertCircle className="w-4 h-4 text-[var(--ds-warning)] shrink-0 mt-0.5" />
-                <p className="text-[11px] text-[var(--ds-warning)] leading-relaxed">
+              <div className="flex items-start gap-2 px-3 py-2.5 bg-[var(--ds-warning-bg)] rounded-[var(--radius-control)]">
+                <AlertCircle className="w-4 h-4 text-[var(--ds-warning)] shrink-0 mt-0.5" aria-hidden />
+                <p className="text-body text-[var(--ds-warning)]">
                   Only contacts who haven't opted out of email communications will receive this message (CAN-SPAM compliant).
                 </p>
               </div>
             </div>
-          </div>
+          </div></div>
         )}
 
-        {/* ══ Widget Tab ══ */}
+        {/* ══ Widget tab ══ */}
         {activeTab === 'widget' && (
-          <div className="p-6 max-w-2xl space-y-5">
-            <div className="bg-surface/60 border border-border/50 rounded-2xl p-6 space-y-5">
+          <div className="px-4 py-4 max-w-[1600px] mx-auto w-full"><div className="max-w-2xl space-y-4">
+            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-4">
               <div>
-                <h2 className="text-[16px] font-bold text-text-main mb-0.5">Review Widget</h2>
-                <p className="text-[13px] text-text-muted">
+                <h2 className="text-body-lg font-semibold text-text-main">Review widget</h2>
+                <p className="text-body text-text-muted mt-0.5">
                   Embed your live reviews on any website to build trust with visitors.
                 </p>
               </div>
 
               {/* Live preview */}
-              <div className="bg-bg border border-border/50 rounded-2xl p-5">
-                <p className="text-[11px] font-bold text-text-muted uppercase mb-3">Widget Preview</p>
+              <div className="bg-[var(--bg)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5">
+                <p className="text-caption font-medium text-[var(--text-muted)] mb-3">Widget preview</p>
                 <div className="flex items-center gap-4 mb-4">
                   <div>
-                    <div className="text-[32px] font-black text-[var(--ds-warning)] leading-none">{avgRating > 0 ? avgRating.toFixed(1) : '—'}</div>
+                    <div className="text-page font-semibold text-text-main tabular-nums">{avgRating > 0 ? avgRating.toFixed(1) : '—'}</div>
                     <StarRow rating={avgRating} size={4} />
-                    <p className="text-[11px] text-text-muted mt-1">{stats?.totalReviews || 0} verified reviews</p>
+                    <p className="text-caption text-text-muted mt-1 tabular-nums">{stats?.totalReviews || 0} verified reviews</p>
                   </div>
                   <div className="flex-1 space-y-1.5">
                     {[5, 4, 3, 2, 1].map(s => {
@@ -605,8 +546,8 @@ export default function ReputationPage() {
                       const total = Math.max(stats?.totalReviews || 1, 1);
                       return (
                         <div key={s} className="flex items-center gap-2">
-                          <span className="text-[10px] text-text-muted w-4">{s}</span>
-                          <div className="flex-1 h-1.5 bg-border/50 rounded-full overflow-hidden">
+                          <span className="text-caption text-text-muted w-4 tabular-nums">{s}</span>
+                          <div className="flex-1 h-1.5 bg-[var(--surface-hover)] rounded-full overflow-hidden">
                             <div className="h-full bg-[var(--ds-warning-bg)] rounded-full" style={{ width: `${(count / total) * 100}%` }} />
                           </div>
                         </div>
@@ -616,60 +557,55 @@ export default function ReputationPage() {
                 </div>
                 <div className="flex gap-2">
                   {reviews.length === 0 ? (
-                    <p className="text-[12px] text-text-muted py-2">No reviews to preview yet — real reviews will appear here once a source is connected.</p>
+                    <p className="text-body text-text-muted py-2">No reviews to preview yet. Real reviews will appear here once a source is connected.</p>
                   ) : (
                     reviews.slice(0, 2).map((r) => (
-                      <div key={r.id} className="flex-1 bg-surface/60 border border-border/40 rounded-xl p-3">
+                      <div key={r.id} className="flex-1 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-3 py-2.5">
                         <StarRow rating={r.rating} size={3} />
-                        <p className="text-[11px] text-text-main mt-1.5 line-clamp-2">{r.body}</p>
-                        <p className="text-[10px] text-text-muted mt-1.5 font-bold">{r.authorName}</p>
+                        <p className="text-body text-text-main mt-1.5 line-clamp-2">{r.body}</p>
+                        <p className="text-caption text-text-muted mt-1.5 font-medium">{r.authorName}</p>
                       </div>
                     ))
                   )}
                 </div>
               </div>
             </div>
-          </div>
+          </div></div>
         )}
       </div>
 
-      {/* ── Reply SlideOver ── */}
+      {/* ── Reply panel ── */}
       {replyTarget && (
         <SlideOverPanel
           isOpen={true}
           onClose={() => setReplyTarget(null)}
-          title="Reply to Review"
+          title="Reply to review"
           width="w-[480px]"
           footer={
             <>
-              <button onClick={() => setReplyTarget(null)} className="px-4 py-2 rounded-lg text-[13px] font-semibold text-text-muted border border-border hover:bg-surface-hover">
-                Cancel
-              </button>
-              <button
-                disabled={replyMutation.isPending || !replyText.trim()}
-                onClick={() => replyMutation.mutate({ id: replyTarget.id, reply: replyText })}
-                className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-[13px] font-bold shadow-sm disabled:opacity-50 flex items-center gap-1.5"
-              >
-                {replyMutation.isPending && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-                Post Reply
-              </button>
+              <Button onClick={() => setReplyTarget(null)}>Cancel</Button>
+              <Button variant="primary" disabled={replyMutation.isPending || !replyText.trim()}
+                icon={replyMutation.isPending ? <RefreshCw className="w-4 h-4 animate-spin" aria-hidden /> : undefined}
+                onClick={() => replyMutation.mutate({ id: replyTarget.id, reply: replyText })}>
+                Post reply
+              </Button>
             </>
           }
         >
           <div className="space-y-4">
             {/* Original review */}
-            <div className="bg-surface-hover/50 border border-border/50 rounded-xl p-4">
+            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5">
               <div className="flex items-center gap-2 mb-2">
-                <span className="text-[13px] font-bold text-text-main">{replyTarget.authorName}</span>
+                <span className="text-body font-medium text-text-main">{replyTarget.authorName}</span>
                 <StarRow rating={replyTarget.rating} size={3} />
                 <PlatformBadge platform={replyTarget.platform} />
               </div>
-              <p className="text-[12px] text-text-muted leading-relaxed">{replyTarget.body}</p>
+              <p className="text-body text-text-muted">{replyTarget.body}</p>
             </div>
 
             {/* AI suggested replies */}
             <div className="space-y-2">
-              <p className="text-[11px] font-bold text-text-muted uppercase">Quick Replies</p>
+              <p className="text-caption font-medium text-[var(--text-muted)]">Quick replies</p>
               {[
                 replyTarget.rating >= 4
                   ? "Thank you so much for your kind words! We're thrilled you had a great experience and look forward to serving you again."
@@ -679,7 +615,7 @@ export default function ReputationPage() {
                 <button
                   key={i}
                   onClick={() => setReplyText(suggestion)}
-                  className="w-full text-left p-3 bg-surface/40 border border-border/40 rounded-xl text-[12px] text-text-muted hover:text-text-main hover:border-primary/30 transition-all"
+                  className="w-full text-left px-3 py-2.5 bg-transparent rounded-[var(--radius-row)] text-body text-text-muted hover:text-text-main hover:bg-[var(--ds-hover)] transition-colors duration-100 cursor-pointer"
                 >
                   {suggestion}
                 </button>
@@ -687,16 +623,16 @@ export default function ReputationPage() {
             </div>
 
             {/* Reply textarea */}
-            <div className="space-y-1.5">
-              <label className="text-[12px] font-bold text-text-main">Your Reply</label>
+            <div>
+              <label className="text-caption font-medium text-[var(--text-muted)] mb-1.5 block">Your reply</label>
               <textarea
                 rows={5}
                 value={replyText}
                 onChange={e => setReplyText(e.target.value)}
-                placeholder="Write your response..."
-                className="w-full px-3.5 py-2.5 bg-surface-hover border border-border/50 rounded-xl text-[13px] text-text-main focus:outline-none focus:border-primary resize-none"
+                placeholder="Write your response"
+                className="w-full min-h-[var(--ds-control-h)] px-3 py-[5px] rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] resize-none"
               />
-              <p className="text-[11px] text-text-muted text-right">{replyText.length} chars</p>
+              <p className="text-caption text-text-muted text-right mt-1.5 tabular-nums">{replyText.length} characters</p>
             </div>
           </div>
         </SlideOverPanel>

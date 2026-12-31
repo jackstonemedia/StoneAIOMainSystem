@@ -228,16 +228,16 @@ export default function ReviewSend({
               Events: {Object.entries(campaignState.counts).map(([k, v]) => `${k} ${v}`).join(', ') || 'none yet'}
             </p>
             <div className="flex gap-2">
-              <Button type="button" onClick={() => handleCampaignAction('pause')} className="btn-secondary text-xs" disabled={busy}>
+              <Button type="button" onClick={() => handleCampaignAction('pause')}  disabled={busy}>
                 {copy.pause}
               </Button>
-              <Button type="button" onClick={() => handleCampaignAction('resume')} className="btn-secondary text-xs" disabled={busy}>
+              <Button type="button" onClick={() => handleCampaignAction('resume')}  disabled={busy}>
                 {copy.resume}
               </Button>
-              <Button type="button" onClick={() => handleCampaignAction('cancel')} className="btn-secondary text-xs" disabled={busy}>
+              <Button type="button" onClick={() => handleCampaignAction('cancel')}  disabled={busy}>
                 {copy.cancel}
               </Button>
-              <Button type="button" onClick={refreshCampaign} className="btn-secondary text-xs" disabled={busy}>
+              <Button type="button" onClick={refreshCampaign}  disabled={busy}>
                 Refresh status
               </Button>
             </div>
@@ -256,7 +256,7 @@ export default function ReviewSend({
               <div className="text-sm text-text-muted">
                 <p>AI-suggested filter: {suggestion.suggestion}</p>
                 {suggestion.unmapped.map((u, i) => (
-                  <p key={i} className="text-xs">Note: {u}</p>
+                  <p key={i} className="text-caption">Note: {u}</p>
                 ))}
               </div>
             )}
@@ -270,7 +270,7 @@ export default function ReviewSend({
                     setSourceId('');
                     setResolution(null);
                   }}
-                  className={sourceType === t ? 'btn-primary text-xs' : 'btn-secondary text-xs'}
+                  className={sourceType === t ? 'bg-[var(--ds-selected)] font-semibold' : 'bg-transparent text-[var(--text-muted)] hover:bg-[var(--ds-hover)] hover:text-[var(--text-main)]'}
                 >
                   {SOURCE_LABELS[t]}
                 </Button>
@@ -286,7 +286,7 @@ export default function ReviewSend({
                   className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-bg text-text-main font-mono"
                   aria-label="CSV upload"
                 />
-                <p className="text-xs text-text-muted mt-1">{copy.csvHint}</p>
+                <p className="text-caption text-text-muted mt-1">{copy.csvHint}</p>
               </div>
             ) : (
               <select
@@ -306,7 +306,7 @@ export default function ReviewSend({
             <Button
               type="button"
               onClick={handleResolve}
-              className="btn-primary text-xs"
+              variant="primary"
               disabled={busy || (sourceType !== 'csv' && !sourceId) || (sourceType === 'csv' && !csvText.trim())}
             >
               Resolve recipients
@@ -324,12 +324,12 @@ export default function ReviewSend({
                 {resolution.excluded.map((g) => (
                   <li key={g.key}>
                     {g.label}: {g.count}
-                    {g.count > 0 && <span className="text-xs"> — {g.contacts.slice(0, 5).map((c) => c.email).join(', ')}{g.count > 5 ? `, +${g.count - 5} more` : ''}</span>}
+                    {g.count > 0 && <span className="text-caption"> — {g.contacts.slice(0, 5).map((c) => c.email).join(', ')}{g.count > 5 ? `, +${g.count - 5} more` : ''}</span>}
                   </li>
                 ))}
               </ul>
               {resolution.phase2ExclusionsNote && (
-                <p className="text-xs text-text-muted">You also said to exclude in Phase 2: {resolution.phase2ExclusionsNote}</p>
+                <p className="text-caption text-text-muted">You also said to exclude in Phase 2: {resolution.phase2ExclusionsNote}</p>
               )}
               {resolution.mismatch.applicable && (
                 <p className={resolution.mismatch.warned ? 'text-sm text-[var(--ds-warning)]' : 'text-sm text-text-muted'}>
@@ -357,7 +357,7 @@ export default function ReviewSend({
           {/* Automated checks */}
           <div className="border border-border rounded-lg p-3 space-y-2">
             <p className="text-sm font-semibold text-text-main">{copy.checksLabel}</p>
-            <Button type="button" onClick={handleChecks} className="btn-secondary text-xs" disabled={busy}>
+            <Button type="button" onClick={handleChecks}  disabled={busy}>
               Run checks
             </Button>
             {checks && (
@@ -375,20 +375,20 @@ export default function ReviewSend({
                   <p key={i} className="text-[var(--ds-warning)]">{w}</p>
                 ))}
                 {checks.abTest && checks.abTest.planned !== 'none' && (
-                  <p className="text-text-muted text-xs">
+                  <p className="text-text-muted text-caption">
                     A/B test on Email {checks.abTest.testEmailOrder} ({checks.abTest.variable === 'subject' ? 'subject line' : 'call-to-action wording'}): planned {checks.abTest.planned}, effective {checks.abTest.effective} after the Phase 8 re-check
                     {checks.abTest.reason ? ` — ${checks.abTest.reason}` : ''} (winner picked by clicks after {checks.abTest.waitHours} hours).
                   </p>
                 )}
                 {checks.abTest && checks.abTest.planned === 'none' && (
-                  <p className="text-text-muted text-xs">No A/B test for this campaign.</p>
+                  <p className="text-text-muted text-caption">No A/B test for this campaign.</p>
                 )}
                 {coldContacts && (
-                  <p className="text-text-muted text-xs">{copy.coldRampNote}</p>
+                  <p className="text-text-muted text-caption">{copy.coldRampNote}</p>
                 )}
-                <p className="text-text-muted text-xs">{checks.domainAuth.note}</p>
+                <p className="text-text-muted text-caption">{checks.domainAuth.note}</p>
                 {checks.links.map((l, i) => (
-                  <p key={i} className="text-text-muted text-xs">
+                  <p key={i} className="text-text-muted text-caption">
                     {l.url} — {l.ok ? `OK (${l.status})` : 'unreachable'}
                   </p>
                 ))}
@@ -407,7 +407,7 @@ export default function ReviewSend({
               className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-bg text-text-main"
               aria-label="Test send addresses"
             />
-            <Button type="button" onClick={handleTestSend} className="btn-secondary text-xs" disabled={busy || !testAddresses.trim()}>
+            <Button type="button" onClick={handleTestSend}  disabled={busy || !testAddresses.trim()}>
               {copy.testSend}
             </Button>
             {testResult && <p className="text-sm text-[var(--ds-success)]">{testResult}</p>}
@@ -422,7 +422,7 @@ export default function ReviewSend({
                   key={s}
                   type="button"
                   onClick={() => handleSimulate(s)}
-                  className={scenario === s ? 'btn-primary text-xs' : 'btn-secondary text-xs'}
+                  className={scenario === s ? 'bg-[var(--ds-selected)] font-semibold' : 'bg-transparent text-[var(--text-muted)] hover:bg-[var(--ds-hover)] hover:text-[var(--text-main)]'}
                 >
                   {s.replace(/_/g, ' ')}
                 </Button>
@@ -482,21 +482,21 @@ export default function ReviewSend({
                 <span>{copy.coldAck}</span>
               </label>
             )}
-            <p className="text-xs text-text-muted">{copy.idempotencyNote} Key: {idempotencyKey}</p>
+            <p className="text-caption text-text-muted">{copy.idempotencyNote} Key: {idempotencyKey}</p>
             <Button
               type="button"
               onClick={handleConfirm}
-              className="btn-primary text-sm"
+              variant="primary" className=""
               disabled={busy || !resolution || resolution.selected.length === 0 || (checks !== null && checks.blocking.length > 0) || (!sendNow && !sendAt) || (coldContacts && !coldAck)}
             >
               {sendNow ? copy.send : copy.schedule}
             </Button>
-            {checks === null && <p className="text-xs text-text-muted">Run the automated checks first to enable sending.</p>}
+            {checks === null && <p className="text-caption text-text-muted">Run the automated checks first to enable sending.</p>}
           </div>
         </>
       )}
 
-      <Button type="button" onClick={onBack} className="btn-secondary text-xs">
+      <Button type="button" onClick={onBack} >
         Back to draft
       </Button>
     </div>

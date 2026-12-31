@@ -44,7 +44,7 @@ export function Step1Campaign({
                 </OptionPill>
               ))}
             </div>
-            <p className="text-[11px] text-text-muted mt-2.5">
+            <p className="text-caption text-text-muted mt-2.5">
               {draft.objective === 'Search' && 'Text ads that appear in Google search results when people search for your products or services.'}
               {draft.objective === 'Display' && 'Image ads shown across 3 million+ websites and apps in the Google Display Network.'}
               {draft.objective === 'Shopping' && 'Product listings that appear in Google Search and Google Shopping.'}
@@ -78,11 +78,11 @@ export function Step1Campaign({
 
       {platform === 'META' && objectiveId === 'meta_leads' && (
         <SectionCard title="Lead form" description="Collect contact info directly in the app — no website needed.">
-          <div className="flex items-start gap-3 p-3.5 rounded-lg bg-[#1877F2]/8 border border-[#1877F2]/20">
+          <div className="flex items-start gap-3 px-4 py-3 rounded-[var(--radius-card)] bg-[var(--surface-hover)] border border-transparent">
             <MetaLogo size={18} />
             <div>
-              <p className="text-[13px] font-semibold text-text-main mb-0.5">Instant Forms enabled</p>
-              <p className="text-[12px] text-text-muted">Your lead form will be pre-filled with the user's Facebook profile data for higher conversion.</p>
+              <p className="text-body font-medium text-text-main mb-0.5">Instant forms enabled</p>
+              <p className="text-body text-text-muted">Your lead form will be pre-filled with the user's Facebook profile data for higher conversion.</p>
             </div>
           </div>
         </SectionCard>
@@ -90,11 +90,11 @@ export function Step1Campaign({
 
       {platform === 'META' && (
         <SectionCard title="Facebook Page" description="Required — your ad will run on behalf of your connected page.">
-          <div className="flex items-start gap-3 p-3.5 rounded-lg bg-primary/8 border border-primary/20">
+          <div className="flex items-start gap-3 px-4 py-3 rounded-[var(--radius-card)] bg-[var(--surface-hover)] border border-transparent">
             <MetaLogo size={18} />
             <div>
-              <p className="text-[13px] font-semibold text-text-main mb-0.5">Auto-connected</p>
-              <p className="text-[12px] text-text-muted">Your ad will automatically run on behalf of the primary Facebook Page tied to your connected account.</p>
+              <p className="text-body font-medium text-text-main mb-0.5">Auto-connected</p>
+              <p className="text-body text-text-muted">Your ad will automatically run on behalf of the primary Facebook Page tied to your connected account.</p>
             </div>
           </div>
         </SectionCard>

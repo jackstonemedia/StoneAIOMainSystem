@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Button } from '../../components/shared/Button';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { apiFetch } from '../../lib/apiClient';
@@ -21,7 +22,7 @@ function fmt(n: number): string {
   return `$${n.toLocaleString()}`;
 }
 
-function BarChart({ data, color = 'var(--ds-accent)' }: { data: { label: string; value: number }[]; color?: string }) {
+function BarChart({ data, color = 'var(--text-muted)' }: { data: { label: string; value: number }[]; color?: string }) {
   const max = Math.max(...data.map(d => d.value), 1);
   return (
     <div className="flex items-end gap-2 h-28">
@@ -32,9 +33,9 @@ function BarChart({ data, color = 'var(--ds-accent)' }: { data: { label: string;
             animate={{ scaleY: 1 }}
             transition={{ delay: i * 0.05, duration: 0.4 }}
             style={{ height: `${(d.value / max) * 100}%`, background: color, originY: 1 }}
-            className="w-full rounded-t-[3px] min-h-[4px]"
+            className="w-full rounded-t-[var(--radius-row)] min-h-[4px]"
           />
-          <span className="text-[9px] text-text-muted leading-none">{d.label}</span>
+          <span className="text-caption text-text-muted">{d.label}</span>
         </div>
       ))}
     </div>
@@ -75,32 +76,27 @@ interface KpiCardProps {
 
 const KpiCard: React.FC<KpiCardProps> = ({ label, value, sub, icon: Icon, color, bg, trend, trendPct, delay = 0 }) => {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay, duration: 0.3 }}
-      className="bg-surface border border-border rounded-[12px] p-5 hover:shadow-md hover:border-border/80 transition-all duration-200 group"
-    >
-      <div className="flex items-start justify-between mb-3">
-        <div className={`w-9 h-9 rounded-[8px] flex items-center justify-center ${bg}`}>
-          <Icon className={`w-4.5 h-4.5 ${color}`} />
+    <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5">
+      <div className="flex items-start justify-between mb-2">
+        <div className="w-8 h-8 rounded-[var(--radius-control)] bg-[var(--surface-hover)] text-text-muted flex items-center justify-center">
+          <Icon className="w-4 h-4" aria-hidden />
         </div>
         {trend && trendPct && (
-          <div className={`flex items-center gap-0.5 text-[11px] font-semibold ${trend === 'up' ? 'text-[var(--ds-success)]' : 'text-[var(--ds-danger)]'}`}>
-            {trend === 'up' ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+          <div className={`flex items-center gap-0.5 text-caption font-medium tabular-nums ${trend === 'up' ? 'text-[var(--ds-success)]' : 'text-[var(--ds-danger)]'}`}>
+            {trend === 'up' ? <TrendingUp className="w-3.5 h-3.5" aria-hidden /> : <TrendingDown className="w-3.5 h-3.5" aria-hidden />}
             {trendPct}
           </div>
         )}
       </div>
-      <div className="text-[22px] font-bold text-text-main tracking-tight">{value}</div>
-      <div className="text-[12px] text-text-muted mt-1">{label}</div>
-      {sub && <div className="text-[11px] text-text-muted/60 mt-0.5">{sub}</div>}
-    </motion.div>
+      <div className="text-page font-semibold text-text-main tabular-nums">{value}</div>
+      <div className="text-caption font-medium text-text-muted mt-0.5">{label}</div>
+      {sub && <div className="text-caption text-text-muted mt-0.5 tabular-nums">{sub}</div>}
+    </div>
   );
 }
 
 const STAGE_COLORS: Record<string, string> = {
-  Lead: '#64748b', Qualified: '#818cf8', Proposal: '#fbbf24', Negotiation: '#a78bfa', Won: '#34d399', Lost: '#ef4444',
+  Lead: 'var(--text-muted)', Qualified: 'var(--text-muted)', Proposal: 'var(--ds-warning)', Negotiation: 'var(--text-muted)', Won: 'var(--ds-success)', Lost: 'var(--ds-danger)',
 };
 
 export default function Analytics() {
@@ -122,12 +118,12 @@ export default function Analytics() {
     if (!overview) return;
     const rows = [
       ['Metric', 'Value'],
-      ['Total Contacts', overview.contacts?.total],
-      ['New Contacts', overview.contacts?.newThisPeriod],
-      ['Total Deals', overview.deals?.total],
-      ['Won Deals', overview.deals?.won],
-      ['Won Revenue', overview.deals?.wonValue],
-      ['Open Conversations', overview.conversations?.open],
+      ['Total contacts', overview.contacts?.total],
+      ['New contacts', overview.contacts?.newThisPeriod],
+      ['Total deals', overview.deals?.total],
+      ['Won deals', overview.deals?.won],
+      ['Won revenue', overview.deals?.wonValue],
+      ['Open conversations', overview.conversations?.open],
     ];
     const csv = rows.map(r => r.join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
@@ -139,14 +135,14 @@ export default function Analytics() {
     // No trend badges: the backend returns no prior-period comparison,
     // so a trend would be invented. (The old '+5.2%' / '+12.4%' were
     // hardcoded.) The badge in KpiCard stays for when a real trend exists.
-    { label: 'Total Contacts', value: (overview.contacts?.total || 0).toLocaleString(), sub: `+${overview.contacts?.newThisPeriod || 0} this period`, icon: Users, color: 'text-[var(--ds-accent)]', bg: 'bg-[var(--ds-accent-soft)]', trend: null, delay: 0 },
-    { label: 'Revenue (Won Deals)', value: fmt(overview.deals?.wonValue || 0), sub: `${overview.deals?.won || 0} deals closed`, icon: DollarSign, color: 'text-[var(--ds-success)]', bg: 'bg-[var(--ds-success-bg)]', trend: null, delay: 0.05 },
+    { label: 'Total contacts', value: (overview.contacts?.total || 0).toLocaleString(), sub: `+${overview.contacts?.newThisPeriod || 0} this period`, icon: Users, color: 'text-text-muted', bg: 'bg-[var(--surface-hover)]', trend: null, delay: 0 },
+    { label: 'Revenue (won deals)', value: fmt(overview.deals?.wonValue || 0), sub: `${overview.deals?.won || 0} deals closed`, icon: DollarSign, color: 'text-text-muted', bg: 'bg-[var(--surface-hover)]', trend: null, delay: 0.05 },
     // Pipeline value is the OPEN pipeline: total value minus won value,
     // over the open deals. (The old card showed every deal's value —
     // won included — and counted won deals as active.)
-    { label: 'Pipeline Value', value: fmt((overview.deals?.totalValue || 0) - (overview.deals?.wonValue || 0)), sub: `${(overview.deals?.total || 0) - (overview.deals?.won || 0)} open deals`, icon: Target, color: 'text-primary', bg: 'bg-primary/10', trend: null, delay: 0.1 },
-    { label: 'Open Conversations', value: overview.conversations?.open || 0, sub: 'Active threads', icon: MessageSquare, color: 'text-text-main', bg: 'bg-primary/10', trend: null, delay: 0.15 },
-    { label: 'Appointments', value: overview.appointments?.total || 0, sub: `${overview.appointments?.completed || 0} completed`, icon: Calendar, color: 'text-text-main', bg: 'bg-primary/10', trend: null, delay: 0.25 },
+    { label: 'Pipeline value', value: fmt((overview.deals?.totalValue || 0) - (overview.deals?.wonValue || 0)), sub: `${(overview.deals?.total || 0) - (overview.deals?.won || 0)} open deals`, icon: Target, color: 'text-text-muted', bg: 'bg-[var(--surface-hover)]', trend: null, delay: 0.1 },
+    { label: 'Open conversations', value: overview.conversations?.open || 0, sub: 'Active threads', icon: MessageSquare, color: 'text-text-muted', bg: 'bg-[var(--surface-hover)]', trend: null, delay: 0.15 },
+    { label: 'Appointments', value: overview.appointments?.total || 0, sub: `${overview.appointments?.completed || 0} completed`, icon: Calendar, color: 'text-text-muted', bg: 'bg-[var(--surface-hover)]', trend: null, delay: 0.25 },
   ] : [];
 
   const monthlyData = (overview?.monthlyRevenue || []).map((m: any) => ({ label: m.month, value: m.won || 0 }));
@@ -154,53 +150,43 @@ export default function Analytics() {
   const totalStageDeals = stageData.reduce((s: number, d: any) => s + d.count, 0);
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-hidden bg-bg">
+    <div className="flex-1 flex flex-col h-full overflow-hidden">
       {/* Header */}
-      <div className="px-8 border-b border-border bg-surface flex items-center justify-between shrink-0 h-[68px]">
-        <div>
-          <h1 className="font-display text-[17px] font-semibold text-text-main">Analytics</h1>
-          <p className="text-[12px] text-text-muted mt-0.5">Real-time performance across all modules</p>
-        </div>
-        <div className="flex items-center gap-3">
+      <div className="h-[var(--ds-topbar-h)] px-4 border-b border-[var(--border)] bg-[var(--topbar-bg)] flex items-center gap-2 shrink-0">
+        <h1 className="font-display text-[17px] font-semibold text-text-main whitespace-nowrap">Analytics</h1>
+        <span className="text-caption text-text-muted tabular-nums whitespace-nowrap">· Last {range} days</span>
+        <div className="flex-1" />
+        <div className="flex items-center gap-2 min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {/* Range selector */}
-          <div className="flex gap-0.5 bg-bg border border-border rounded-[8px] p-1">
+          <div className="flex gap-0.5 bg-[var(--surface-hover)] rounded-[var(--radius-control)] p-0.5">
             {RANGES.map(r => (
               <button key={r.days} onClick={() => setRange(r.days)}
-                className={`px-3 py-1 text-[12px] font-semibold rounded-[5px] transition-all ${range === r.days ? 'bg-surface text-primary border border-border shadow-sm' : 'text-text-muted hover:text-text-main'}`}>
+                className={`h-7 px-2.5 text-body font-medium rounded-[6px] transition-colors duration-100 cursor-pointer ${range === r.days ? 'bg-[var(--ds-selected)] text-text-main font-semibold' : 'text-text-muted hover:text-text-main'}`}>
                 {r.label}
               </button>
             ))}
           </div>
-          <button onClick={() => refetch()} className="w-8 h-8 flex items-center justify-center rounded-[8px] border border-border text-text-muted hover:text-text-main hover:border-primary/40 transition-colors">
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-          </button>
-          <button onClick={handleExport} className="flex items-center gap-2 px-4 py-2 border border-border rounded-[8px] text-[13px] font-semibold text-text-muted hover:text-text-main hover:border-primary/40 transition-colors">
-            <Download className="w-3.5 h-3.5" /> Export CSV
-          </button>
+          <Button iconOnly aria-label="Refresh" title="Refresh" icon={<RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} aria-hidden />} onClick={() => refetch()} />
+          <Button icon={<Download className="w-4 h-4" aria-hidden />} onClick={handleExport}>Export CSV</Button>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-8 space-y-8">
+      <div className="flex-1 overflow-y-auto"><div className="px-4 py-4 space-y-4 max-w-[1600px] mx-auto w-full">
         {isError ? (
-          <div className="rounded-[12px] border border-[var(--ds-danger-bg)] bg-[var(--ds-danger-bg)] p-8 text-center">
-            <p className="text-sm font-semibold text-text-main">Analytics could not be loaded</p>
-            <p className="text-[12px] text-text-muted mt-1">
+          <div className="rounded-[var(--radius-card)] border border-transparent bg-[var(--ds-danger-bg)] px-4 py-10 text-center">
+            <p className="text-body font-medium text-text-main">Analytics could not be loaded</p>
+            <p className="text-body text-text-muted mt-0.5">
               Your numbers are not zero — this request failed. Try again.
             </p>
-            <button
-              onClick={() => refetch()}
-              className="mt-4 px-4 py-2 rounded-lg bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs font-semibold"
-            >
-              Retry
-            </button>
+            <Button className="mt-3" onClick={() => refetch()}>Retry</Button>
           </div>
         ) : isLoading ? (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="bg-surface border border-border rounded-[12px] p-5 h-[120px] animate-pulse">
-                <div className="w-9 h-9 bg-surface-hover rounded-[8px] mb-3" />
-                <div className="h-6 bg-surface-hover rounded w-1/2 mb-2" />
-                <div className="h-3 bg-surface-hover rounded w-3/4" />
+              <div key={i} className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 h-[120px] animate-pulse">
+                <div className="w-8 h-8 bg-[var(--surface-hover)] rounded-[var(--radius-control)] mb-3" />
+                <div className="h-6 bg-[var(--surface-hover)] rounded-[var(--radius-row)] w-1/2 mb-2" />
+                <div className="h-3 bg-[var(--surface-hover)] rounded-[var(--radius-row)] w-3/4" />
               </div>
             ))}
           </div>
@@ -212,44 +198,44 @@ export default function Analytics() {
             </div>
 
             {/* Charts row */}
-            <div className="grid grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               {/* Monthly Revenue */}
-              <div className="col-span-2 bg-surface border border-border rounded-[12px] p-5">
-                <div className="flex items-center justify-between mb-4">
+              <div className="lg:col-span-2 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5">
+                <div className="flex items-center justify-between gap-4 mb-3">
                   <div>
-                    <h3 className="text-[14px] font-bold text-text-main">Revenue by Month</h3>
-                    <p className="text-[11px] text-text-muted mt-0.5">Won deals — past 6 months</p>
+                    <h3 className="text-body-lg font-semibold text-text-main">Revenue by month</h3>
+                    <p className="text-caption text-text-muted mt-0.5">Won deals · past 6 months</p>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--ds-success)]">
-                    <TrendingUp className="w-3.5 h-3.5" />
+                  <div className="flex items-center gap-1.5 text-body font-medium text-text-main tabular-nums">
+                    <TrendingUp className="w-4 h-4 text-text-muted" aria-hidden />
                     {overview?.deals?.wonValue ? fmt(overview.deals.wonValue) : '$0'}
                   </div>
                 </div>
                 {monthlyData.length > 0 ? (
-                  <BarChart data={monthlyData} color="var(--primary)" />
+                  <BarChart data={monthlyData} />
                 ) : (
                   <div className="h-28 flex items-center justify-center">
-                    <p className="text-[12px] text-text-muted">No revenue data for this period</p>
+                    <p className="text-body text-text-muted">No revenue data for this period.</p>
                   </div>
                 )}
               </div>
 
               {/* Pipeline Funnel */}
-              <div className="bg-surface border border-border rounded-[12px] p-5">
-                <h3 className="text-[14px] font-bold text-text-main mb-1">Pipeline Stages</h3>
-                <p className="text-[11px] text-text-muted mb-4">{totalStageDeals} total deals</p>
+              <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5">
+                <h3 className="text-body-lg font-semibold text-text-main">Pipeline stages</h3>
+                <p className="text-caption text-text-muted mb-3 tabular-nums">{totalStageDeals} total deals</p>
                 {stageData.length > 0 ? (
                   <div className="space-y-3">
                     {stageData.map((stage: any, i: number) => {
                       const pct = Math.round((stage.count / Math.max(totalStageDeals, 1)) * 100);
-                      const color = STAGE_COLORS[stage.name] || 'var(--primary)';
+                      const color = STAGE_COLORS[stage.name] || 'var(--text-muted)';
                       return (
                         <div key={i}>
                           <div className="flex items-center justify-between mb-1">
-                            <span className="text-[12px] font-medium text-text-main">{stage.name}</span>
-                            <span className="text-[11px] text-text-muted">{stage.count}</span>
+                            <span className="text-body font-medium text-text-main">{stage.name}</span>
+                            <span className="text-caption text-text-muted tabular-nums">{stage.count}</span>
                           </div>
-                          <div className="h-1.5 bg-border/50 rounded-full overflow-hidden">
+                          <div className="h-1.5 bg-[var(--surface-hover)] rounded-full overflow-hidden">
                             <motion.div initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ delay: i * 0.08 }}
                               className="h-full rounded-full" style={{ backgroundColor: color }} />
                           </div>
@@ -259,44 +245,40 @@ export default function Analytics() {
                   </div>
                 ) : (
                   <div className="flex items-center justify-center h-28">
-                    <p className="text-[12px] text-text-muted">No active pipeline data</p>
+                    <p className="text-body text-text-muted">No active pipeline data.</p>
                   </div>
                 )}
               </div>
             </div>
 
             {/* Metrics table */}
-            <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
-              <div className="px-6 py-4 border-b border-border bg-surface-hover/20 flex items-center justify-between">
-                <h3 className="text-[13px] font-bold text-text-main">Module Summary</h3>
-                <span className="text-[11px] text-text-muted">Last {range} days</span>
+            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] overflow-hidden">
+              <div className="px-4 py-3.5 border-b border-[var(--border)] flex items-center justify-between gap-4">
+                <h3 className="text-body-lg font-semibold text-text-main">Module summary</h3>
+                <span className="text-caption text-text-muted tabular-nums">Last {range} days</span>
               </div>
               <table className="w-full">
                 <thead>
-                  <tr className="border-b border-border">
-                    {['Module', 'Key Metric', 'Value', 'Status'].map(h => (
-                      <th key={h} className="px-6 py-3 text-left text-[11px] font-bold text-text-muted uppercase tracking-wider">{h}</th>
+                  <tr className="bg-[var(--ds-app)]">
+                    {['Module', 'Key metric', 'Value', 'Status'].map((h, i) => (
+                      <th key={h} className={`${i === 2 ? 'text-right' : 'text-left'} px-3 py-2.5 text-caption font-semibold uppercase tracking-[0.06em] text-[var(--sidebar-text-muted)]`}>{h}</th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border/40">
+                <tbody className="divide-y divide-[color-mix(in_srgb,var(--border)_55%,transparent)]">
                   {[
-                    { module: 'CRM Contacts', metric: 'Total Contacts', value: (overview?.contacts?.total || 0).toLocaleString(), status: 'active' },
-                    { module: 'Opportunities', metric: 'Pipeline Value', value: fmt((overview?.deals?.totalValue || 0) - (overview?.deals?.wonValue || 0)), status: 'active' },
-                    { module: 'Conversations', metric: 'Open Threads', value: overview?.conversations?.open || 0, status: overview?.conversations?.open > 10 ? 'attention' : 'active' },
+                    { module: 'CRM Contacts', metric: 'Total contacts', value: (overview?.contacts?.total || 0).toLocaleString(), status: 'active' },
+                    { module: 'Opportunities', metric: 'Pipeline value', value: fmt((overview?.deals?.totalValue || 0) - (overview?.deals?.wonValue || 0)), status: 'active' },
+                    { module: 'Conversations', metric: 'Open threads', value: overview?.conversations?.open || 0, status: overview?.conversations?.open > 10 ? 'attention' : 'active' },
                   ].map((row, i) => (
-                    <tr key={i} className="hover:bg-surface-hover/30 transition-colors">
-                      <td className="px-6 py-3.5 text-[13px] font-semibold text-text-main">{row.module}</td>
-                      <td className="px-6 py-3.5 text-[13px] text-text-muted">{row.metric}</td>
-                      <td className="px-6 py-3.5 text-[13px] font-bold text-text-main">{row.value}</td>
-                      <td className="px-6 py-3.5">
-                        <span className={`flex items-center gap-1 w-fit text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                          row.status === 'good' ? 'text-[var(--ds-success)] bg-[var(--ds-success-bg)]' :
-                          row.status === 'attention' ? 'text-[var(--ds-warning)] bg-[var(--ds-warning-bg)]' :
-                          'text-primary bg-primary/10'
-                        }`}>
-                          <CheckCircle2 className="w-2.5 h-2.5" />
-                          {row.status === 'good' ? 'Good' : row.status === 'attention' ? 'Needs Attention' : 'Active'}
+                    <tr key={i} className="hover:bg-[var(--surface-hover)] transition-colors duration-100">
+                      <td className="px-3 py-2.5 align-middle text-body font-medium text-text-main">{row.module}</td>
+                      <td className="px-3 py-2.5 align-middle text-body text-text-muted">{row.metric}</td>
+                      <td className="px-3 py-2.5 align-middle text-body font-medium text-text-main text-right tabular-nums">{row.value}</td>
+                      <td className="px-3 py-2.5 align-middle">
+                        <span className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-caption font-medium ${row.status === 'attention' ? 'text-[var(--ds-warning)] bg-[var(--ds-warning-bg)]' : 'text-[var(--ds-success)] bg-[var(--ds-success-bg)]'}`}>
+                          <CheckCircle2 className="w-3.5 h-3.5" aria-hidden />
+                          {row.status === 'good' ? 'Good' : row.status === 'attention' ? 'Needs attention' : 'Active'}
                         </span>
                       </td>
                     </tr>
@@ -306,7 +288,7 @@ export default function Analytics() {
             </div>
           </>
         )}
-      </div>
+      </div></div>
     </div>
   );
 }

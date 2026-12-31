@@ -46,14 +46,14 @@ export function Step3Targeting({
               }}
               placeholder={'roofing company near me\n"roof repair service"\n[roof installation]'}
             />
-            <div className="mt-2 flex items-start gap-2 text-[11px] text-text-muted">
-              <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-              <span>Use <code className="text-primary">[brackets]</code> for exact match, <code className="text-primary">"quotes"</code> for phrase match, or plain text for broad match.</span>
+            <div className="mt-2 flex items-start gap-2 text-caption text-text-muted">
+              <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
+              <span>Use <code className="text-text-main font-medium">[brackets]</code> for exact match, <code className="text-text-main font-medium">"quotes"</code> for phrase match, or plain text for broad match.</span>
             </div>
           </div>
 
           {/* AI Keyword Generator */}
-          <div className="mt-4 pt-4 border-t border-border/60">
+          <div className="mt-4 pt-4 border-t border-[var(--border)]">
             <KeywordGenerator
               description={draft.name || draft.objective || 'Search Campaign'}
               seedKeywords={(targeting.keywords || []).map((k: any) => typeof k === 'string' ? k : k.text)}
@@ -75,7 +75,7 @@ export function Step3Targeting({
               value={''}
               placeholder={'free\ncheap\nDIY'}
             />
-            <p className="text-[11px] text-text-muted mt-1">Prevent your ads from showing for these terms.</p>
+            <p className="text-caption text-text-muted mt-1">Prevent your ads from showing for these terms.</p>
           </div>
         </SectionCard>
       )}
@@ -123,14 +123,14 @@ export function Step3Targeting({
             />
             {(!targeting.interests || targeting.interests.length === 0) && (
               <div>
-                <p className="text-[11px] text-text-muted mb-2">Suggestions:</p>
+                <p className="text-caption font-medium text-[var(--text-muted)] mb-1.5">Suggestions</p>
                 <div className="flex flex-wrap gap-1.5">
                   {INTEREST_SUGGESTIONS.map(i => (
                     <button
                       key={i}
                       type="button"
                       onClick={() => update({ interests: [...(targeting.interests || []), i] })}
-                      className="px-2.5 py-1 rounded-md border border-border text-[11px] text-text-muted hover:text-text-main hover:border-primary/40 transition-colors"
+                      className="h-6 inline-flex items-center px-2.5 rounded-full bg-[var(--ds-raised)] text-caption font-medium text-text-muted hover:text-text-main transition-colors duration-100 cursor-pointer"
                     >
                       + {i}
                     </button>
@@ -154,7 +154,7 @@ export function Step3Targeting({
                   </OptionPill>
                 ))}
               </div>
-              <p className="text-[11px] text-text-muted mt-2">
+              <p className="text-caption text-text-muted mt-2">
                 Automatic placements deliver your ads across Facebook, Instagram, Messenger, and Audience Network for the best results.
               </p>
             </div>

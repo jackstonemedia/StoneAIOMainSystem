@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
-import { Search, Bell, Command, Bot } from '../../components/shared/icons';
-import { FEATURES } from '../../config/features';
-import { useUnreadNotificationsCount } from '../../hooks/useUnreadNotificationsCount';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Plus } from '../../components/shared/icons';
+import { Button } from '../../components/shared/Button';
 
 export type AdsPlatform = 'ALL' | 'GOOGLE' | 'FACEBOOK';
 export type AdsPreset = 'TODAY' | 'LAST_7' | 'LAST_30' | 'THIS_MONTH' | 'LAST_MONTH';
@@ -14,120 +13,99 @@ export interface AdsOutletContext {
 }
 
 const DATE_RANGES: { label: string; value: AdsPreset }[] = [
-  { label: 'Today',        value: 'TODAY' },
-  { label: 'Last 7 Days',  value: 'LAST_7' },
-  { label: 'Last 30 Days', value: 'LAST_30' },
-  { label: 'This Month',   value: 'THIS_MONTH' },
-  { label: 'Last Month',   value: 'LAST_MONTH' },
+  { label: 'Today', value: 'TODAY' },
+  { label: 'Last 7 days', value: 'LAST_7' },
+  { label: 'Last 30 days', value: 'LAST_30' },
+  { label: 'This month', value: 'THIS_MONTH' },
+  { label: 'Last month', value: 'LAST_MONTH' },
 ];
 
+const TITLES: Record<string, string> = {
+  '/ads': 'Overview',
+  '/ads/': 'Overview',
+  '/ads/overview': 'Overview',
+  '/ads/campaigns': 'Campaigns',
+  '/ads/reports': 'Reports',
+  '/ads/settings': 'Settings',
+};
+
+function Segmented<T extends string>({
+  options, value, onChange, label,
+}: {
+  options: { label: string; value: T }[];
+  value: T;
+  onChange: (v: T) => void;
+  label: string;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex items-center gap-0.5 bg-[var(--surface-hover)] rounded-[var(--radius-control)] p-0.5">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={`h-7 px-2.5 rounded-[6px] text-body font-medium whitespace-nowrap transition-colors duration-100 cursor-pointer ${
+            value === o.value
+              ? 'bg-[var(--ds-selected)] text-[var(--text-main)] font-semibold'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Ads shell — one 40px PageFrame header (title left at the header
+ * inset, platform/date controls + create right). The old bar carried
+ * a duplicate AI/bell/Search cluster and a stray divider; search and
+ * notifications live in the main sidebar, same as every other page.
+ */
 export default function AdsLayout() {
   const location = useLocation();
-  const { count: unreadCount } = useUnreadNotificationsCount();
-  const [platform, setPlatform]   = useState<AdsPlatform>('ALL');
-  const [preset, setPreset]       = useState<AdsPreset>('LAST_30');
+  const navigate = useNavigate();
+  const [platform, setPlatform] = useState<AdsPlatform>('ALL');
+  const [preset, setPreset] = useState<AdsPreset>('LAST_30');
 
   const isOverview = location.pathname === '/ads' || location.pathname === '/ads/overview' || location.pathname === '/ads/';
+  const title = TITLES[location.pathname] ?? 'Campaign';
 
   return (
-    <div className="flex flex-col h-full w-full text-sm font-sans relative z-0 bg-bg">
-      {/* Ads Nav Bar — standardized */}
-      {/* Rollout: one 40px in-page header on the app background, same as
-          PageFrame everywhere else — no second top bar, no local palette. */}
-      <div className="h-[var(--ds-topbar-h)] w-full flex items-center justify-between pr-4 pl-0 shrink-0 border-b border-[var(--ds-border)] bg-[var(--ds-app)] z-10 sticky top-0">
-        {/* Left — AI bot + Bell + Platform tabs */}
-        <div className="flex items-center gap-3 pl-4">
-          {FEATURES.assistant && (
-            <Link
-              to="/assistant"
-              className="flex items-center text-[var(--sidebar-text-muted)] hover:text-[var(--sidebar-text-main)] transition-colors"
-              title="AI Assistant"
-            >
-              <Bot className="w-[18px] h-[18px]" strokeWidth={2} />
-            </Link>
-          )}
-
-          <div className="h-5 w-[1px] bg-border" />
-
-          <button
-            onClick={() => document.dispatchEvent(new CustomEvent('open-notifications'))}
-            className="flex items-center text-[var(--sidebar-text-muted)] hover:text-[var(--text-main)] transition-colors relative"
-            title="Notifications"
-          >
-            <Bell className="w-[18px] h-[18px]" strokeWidth={2} />
-            {unreadCount > 0 && (
-              <span
-                className="absolute -top-1 -right-1.5 w-4 h-4 rounded-full text-[9px] font-black flex items-center justify-center border-2 border-[var(--sidebar-bg)]"
-                style={{ background: 'var(--ds-accent)', color: '#ffffff' }}
-              >{unreadCount}</span>
-            )}
-          </button>
-
+    <div className="flex flex-col h-full w-full relative z-0 bg-bg">
+      <div className="h-[var(--ds-topbar-h)] shrink-0 flex items-center gap-2 px-4 bg-[var(--topbar-bg)] border-b border-[var(--border)] relative z-20">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <h1 className="font-display text-[17px] font-semibold text-[var(--text-main)] whitespace-nowrap shrink-0">{title}</h1>
+        </div>
+        <div className="flex items-center gap-2 min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {isOverview && (
             <>
-              <div className="h-5 w-[1px] bg-border" />
-
-              {/* Platform tabs matching dashboard pipeline pills */}
-              <div className="flex items-center gap-0.5 bg-surface/40 border border-border/40 rounded-lg p-0.5">
-                {(['ALL', 'GOOGLE', 'FACEBOOK'] as const).map(p => (
-                  <button
-                    key={p}
-                    onClick={() => setPlatform(p)}
-                    className={`px-2.5 py-1 rounded-md text-[12px] font-semibold transition-colors ${
-                      platform === p
-                        ? 'bg-surface text-text-main shadow-xs'
-                        : 'text-text-muted hover:text-text-main'
-                    }`}
-                  >
-                    {p === 'ALL' ? 'All Platforms' : p === 'GOOGLE' ? 'Google' : 'Meta'}
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                label="Platform"
+                value={platform}
+                onChange={setPlatform}
+                options={[
+                  { label: 'All platforms', value: 'ALL' },
+                  { label: 'Google', value: 'GOOGLE' },
+                  { label: 'Meta', value: 'FACEBOOK' },
+                ]}
+              />
+              <span className="hidden md:contents"><Segmented label="Date range" value={preset} onChange={setPreset} options={DATE_RANGES} /></span>
             </>
           )}
-        </div>
-
-        {/* Right — Date range + Search */}
-        <div className="flex items-center gap-3">
-          {isOverview && (
-            <div className="flex items-center gap-0.5 bg-surface/40 border border-border/40 rounded-lg p-0.5">
-              {DATE_RANGES.map(dr => (
-                <button
-                  key={dr.value}
-                  onClick={() => setPreset(dr.value)}
-                  className={`px-2.5 py-1 rounded-md text-[12px] font-semibold transition-colors ${
-                    preset === dr.value
-                      ? 'bg-surface text-text-main shadow-xs'
-                      : 'text-text-muted hover:text-text-main'
-                  }`}
-                >
-                  {dr.label}
-                </button>
-              ))}
-            </div>
-          )}
-
-
-          <button
-            onClick={() => document.dispatchEvent(new CustomEvent('open-command-palette'))}
-            className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-colors hover:opacity-80"
-            style={{ background: 'var(--ds-panel)', borderColor: 'var(--ds-border)', color: 'var(--ds-text-muted)' }}
+          <Button
+            variant="primary"
+            icon={<Plus className="w-4 h-4" aria-hidden />}
+            onClick={() => navigate('/ads/campaigns/new')}
           >
-            <Search className="w-4 h-4" />
-            <span className="text-[13px]">Search</span>
-            <div
-              className="flex items-center gap-1 ml-3 px-1.5 py-0.5 rounded text-[10px] uppercase font-bold"
-              style={{ background: 'var(--ds-raised)', color: 'var(--ds-text-secondary)' }}
-            >
-              <Command className="w-3 h-3" />
-              <span>K</span>
-            </div>
-          </button>
+            New campaign
+          </Button>
         </div>
       </div>
 
-      {/* Page Content */}
-      <div className="flex-1 overflow-auto flex flex-col relative w-full bg-bg">
+      <div className="flex-1 overflow-auto flex flex-col relative w-full bg-bg min-h-0">
         <Outlet context={{ platform, preset } satisfies Omit<AdsOutletContext, 'refetchRef'>} />
       </div>
     </div>

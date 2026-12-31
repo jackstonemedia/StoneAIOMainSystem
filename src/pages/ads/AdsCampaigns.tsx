@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, List, Filter, ChevronDown, Search, Plus, Settings, Check } from '../../components/shared/icons';
+import { AlertTriangle, Filter, ChevronDown, Settings, Check } from '../../components/shared/icons';
 import { useAdCampaigns, usePauseCampaign, useResumeCampaign, useDuplicateCampaign, useDeleteCampaign, useBulkCampaignAction } from '../../hooks/useAdCampaigns';
 import { useAdAccounts } from '../../hooks/useAdAccounts';
 import CampaignTable, { ALL_COLUMNS, DEFAULT_VISIBLE, type SortKey, type SortDir } from '../../components/ads/CampaignTable';
+import { Button } from '../../components/shared/Button';
+import { SearchInput, SelectField } from '../../components/shared/fields';
 
 const SORT_OPTIONS: Array<{ label: string; key: SortKey; dir: SortDir }> = [
   { label: 'Amount spent (high to low)', key: 'cachedSpend30dCents', dir: 'desc' },
@@ -64,29 +66,21 @@ export default function AdsCampaigns() {
     <div className="flex flex-col h-full w-full relative bg-bg">
 
       {/* ── Unified Toolbar ────────────────────────────────────────────────── */}
-      <div className="px-8 flex items-center justify-between border-b border-border bg-surface relative shadow-[0_4px_16px_rgba(0,0,0,0.03)] h-[73px]">
+      <div className="px-4 py-2 flex items-center justify-between border-b border-[var(--border)] relative shrink-0">
         <div className="flex items-center justify-between w-full">
           <div className="flex items-center gap-2">
             {/* All tab */}
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg cursor-pointer border transition-colors text-[13px] font-medium text-text-main bg-surface-hover border-border">
-              <List className="w-3.5 h-3.5 text-primary" />
-              <span>All Campaigns</span>
-            </div>
-
-            <div className="w-[1px] h-5 bg-border mx-2"></div>
-
-            <button onClick={() => setFilterDropdownOpen(!filterDropdownOpen)} className="btn-secondary">
-              <Filter className="w-4 h-4" /> Advanced filters
-            </button>
+            <span className="text-caption text-[var(--text-muted)] whitespace-nowrap">All campaigns</span>
+            <Button icon={<Filter className="w-4 h-4" aria-hidden />} onClick={() => setFilterDropdownOpen(!filterDropdownOpen)} aria-haspopup="menu" aria-expanded={filterDropdownOpen}>
+              Filters
+            </Button>
             
             <div className="relative">
-              <button onClick={() => { setSortDropdownOpen(!sortDropdownOpen); setFieldsDropdownOpen(false); }} className="btn-secondary" aria-haspopup="menu" aria-expanded={sortDropdownOpen}>
-                <ChevronDown className="w-4 h-4" /> Sort
-              </button>
+              <Button icon={<ChevronDown className="w-4 h-4" aria-hidden />} onClick={() => { setSortDropdownOpen(!sortDropdownOpen); setFieldsDropdownOpen(false); }} aria-haspopup="menu" aria-expanded={sortDropdownOpen}>Sort</Button>
               {sortDropdownOpen && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setSortDropdownOpen(false)} />
-                  <div className="absolute left-0 top-full mt-2 w-[240px] bg-surface border border-border shadow-xl rounded-xl overflow-hidden py-1 z-50" role="menu">
+                  <div className="absolute left-0 top-full mt-1.5 w-[240px] bg-[var(--ds-panel)] border border-[var(--ds-border)] shadow-[var(--shadow-luxury)] rounded-[var(--radius-menu)] animate-menu-in p-1.5 z-50" role="menu">
                     {SORT_OPTIONS.map(opt => {
                       const active = sortKey === opt.key && sortDir === opt.dir;
                       return (
@@ -94,7 +88,7 @@ export default function AdsCampaigns() {
                           key={`${opt.key}-${opt.dir}`}
                           role="menuitem"
                           onClick={() => { setSortKey(opt.key); setSortDir(opt.dir); setSortDropdownOpen(false); }}
-                          className={`w-full flex items-center justify-between px-4 py-2 text-[13px] font-medium transition-colors ${active ? 'text-primary' : 'text-text-muted hover:text-text-main hover:bg-surface-hover'}`}
+                          className={`w-full flex items-center justify-between gap-2.5 px-2.5 h-[var(--ds-row-h)] rounded-[var(--radius-row)] text-body transition-colors duration-100 cursor-pointer ${active ? 'text-text-main font-semibold bg-[var(--ds-selected)]' : 'text-text-muted font-medium hover:text-text-main hover:bg-[var(--ds-hover)]'}`}
                         >
                           {opt.label}
                           {active && <Check className="w-3.5 h-3.5" />}
@@ -107,63 +101,41 @@ export default function AdsCampaigns() {
             </div>
             
             {filterDropdownOpen && (
-              <div className="absolute top-[60px] left-[150px] z-50 bg-surface border border-border shadow-xl rounded-xl p-4 w-[280px]">
-                <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider mb-3">Quick Filters</p>
+              <div className="absolute top-full left-4 mt-1.5 z-50 bg-[var(--ds-panel)] border border-[var(--ds-border)] shadow-[var(--shadow-luxury)] rounded-[var(--radius-menu)] animate-menu-in p-4 w-[280px]">
+                <p className="text-body-lg font-semibold text-text-main mb-3">Filters</p>
                 <div className="space-y-4">
                   <div>
-                    <label className="text-[12px] font-medium text-text-muted mb-1.5 block">Platform</label>
-                    <select value={platformFilter} onChange={e => setPlatformFilter(e.target.value as any)} className="w-full bg-background border border-border rounded-lg px-2.5 h-8 text-[12px] focus:outline-none focus:ring-1 focus:ring-primary">
-                      <option value="ALL">All Platforms</option>
+                    <label className="text-caption font-medium text-[var(--text-muted)] mb-1.5 block">Platform</label>
+                    <SelectField aria-label="Platform" value={platformFilter} onChange={e => setPlatformFilter(e.target.value as any)}>
+                      <option value="ALL">All platforms</option>
                       <option value="GOOGLE">Google Ads</option>
                       <option value="FACEBOOK">Meta Ads</option>
-                    </select>
+                    </SelectField>
                   </div>
                   <div>
-                    <label className="text-[12px] font-medium text-text-muted mb-1.5 block">Status</label>
-                    <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="w-full bg-background border border-border rounded-lg px-2.5 h-8 text-[12px] focus:outline-none focus:ring-1 focus:ring-primary">
-                      <option value="ALL">All Statuses</option>
+                    <label className="text-caption font-medium text-[var(--text-muted)] mb-1.5 block">Status</label>
+                    <SelectField aria-label="Status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+                      <option value="ALL">All statuses</option>
                       <option value="ACTIVE">Active</option>
                       <option value="PAUSED">Paused</option>
                       <option value="DRAFT">Draft</option>
-                    </select>
+                    </SelectField>
                   </div>
                 </div>
               </div>
             )}
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="relative shadow-sm rounded-full flex items-center mr-2">
-              <Search className="w-4 h-4 absolute left-3 text-text-muted" />
-              <input 
-                type="text" 
-                placeholder="Search Campaigns" 
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 pr-4 py-1.5 w-[200px] border border-border bg-surface-hover text-text-main rounded-full text-[13px] hover:border-primary/50 focus:outline-none focus:border-primary transition-all placeholder:text-text-muted"
-              />
-            </div>
-            
-            <div className="relative flex items-center gap-1">
-              <button
-                onClick={() => navigate('/ads/campaigns/new')}
-                className="btn-primary"
-              >
-                <Plus className="w-4 h-4" /> Add Campaign
-              </button>
-            </div>
-
-            <div className="w-[1px] h-5 bg-border mx-1"></div>
+          <div className="flex items-center gap-2">
+            <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search campaigns" className="w-[118px] sm:w-[220px]" />
 
             <div className="relative flex items-center gap-2">
-              <button onClick={() => { setFieldsDropdownOpen(!fieldsDropdownOpen); setSortDropdownOpen(false); }} className="btn-secondary" aria-haspopup="menu" aria-expanded={fieldsDropdownOpen}>
-                <Settings className="w-4 h-4" /> Manage fields
-              </button>
+              <Button icon={<Settings className="w-4 h-4" aria-hidden />} onClick={() => { setFieldsDropdownOpen(!fieldsDropdownOpen); setSortDropdownOpen(false); }} aria-haspopup="menu" aria-expanded={fieldsDropdownOpen}>Fields</Button>
               {fieldsDropdownOpen && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setFieldsDropdownOpen(false)} />
-                  <div className="absolute right-0 top-full mt-2 w-[220px] bg-surface border border-border shadow-xl rounded-xl overflow-hidden py-1 z-50" role="menu">
-                    <p className="px-4 pt-2 pb-1 text-[11px] font-bold text-text-muted uppercase tracking-wider">Visible columns</p>
+                  <div className="absolute right-0 top-full mt-1.5 w-[220px] bg-[var(--ds-panel)] border border-[var(--ds-border)] shadow-[var(--shadow-luxury)] rounded-[var(--radius-menu)] animate-menu-in p-1.5 z-50" role="menu">
+                    <p className="px-2.5 pt-1.5 pb-1 text-caption font-medium text-text-muted">Visible columns</p>
                     {ALL_COLUMNS.filter(c => c.label).map(col => {
                       const visible = visibleCols.has(col.key);
                       return (
@@ -172,10 +144,10 @@ export default function AdsCampaigns() {
                           role="menuitemcheckbox"
                           aria-checked={visible}
                           onClick={() => toggleColumn(col.key)}
-                          className="w-full flex items-center justify-between px-4 py-2 text-[13px] font-medium text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
+                          className="w-full flex items-center justify-between gap-2.5 px-2.5 h-[var(--ds-row-h)] rounded-[var(--radius-row)] text-body font-medium text-text-muted hover:text-text-main hover:bg-[var(--ds-hover)] transition-colors duration-100 cursor-pointer"
                         >
                           {col.label}
-                          {visible && <Check className="w-3.5 h-3.5 text-primary" />}
+                          {visible && <Check className="w-4 h-4 text-text-main" aria-hidden />}
                         </button>
                       );
                     })}
@@ -189,13 +161,13 @@ export default function AdsCampaigns() {
 
       {/* ── No accounts banner ───────────────────────────────────────────── */}
       {neitherConnected && (
-        <div className="shrink-0 mx-8 mt-6 flex items-start gap-3 p-4 bg-[var(--ds-warning-bg)] border border-[var(--ds-warning-bg)] rounded-xl shadow-sm backdrop-blur-md relative z-10">
+        <div className="shrink-0 mx-4 mt-4 flex items-start gap-3 px-4 py-3 bg-[var(--ds-warning-bg)] border border-transparent rounded-[var(--radius-card)] relative z-10">
           <AlertTriangle className="w-5 h-5 text-[var(--ds-warning)] shrink-0 mt-0.5" />
           <div>
-            <p className="text-[13px] font-semibold text-text-main">No ad accounts connected</p>
-            <p className="text-[12px] text-text-muted mt-0.5">
+            <p className="text-body font-medium text-text-main">No ad accounts connected</p>
+            <p className="text-body text-text-muted mt-0.5">
               Connect Google Ads or Meta Ads in{' '}
-              <button onClick={() => navigate('/ads/settings')} className="text-primary underline underline-offset-2 hover:text-primary/80">
+              <button onClick={() => navigate('/ads/settings')} className="text-text-main font-medium underline underline-offset-4 cursor-pointer">
                 Settings
               </button>{' '}
               to start creating and managing campaigns.
