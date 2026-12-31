@@ -334,6 +334,13 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
         `}
         style={{
           background: 'var(--sidebar-bg)',
+          // Jack (2026-12-31): in an AI thread the Agents panel is closed,
+          // so the folded rail sits directly against the same-color chat
+          // background — give it the brighter separating line. AI home
+          // keeps no line between main sidebar and Agents panel.
+          ...(isAssistantThread
+            ? { borderRight: '1px solid var(--ds-page-sidebar-border)' }
+            : {}),
         }}
       >
         {/* ── Header — same height + divider as PageFrame top bar, so

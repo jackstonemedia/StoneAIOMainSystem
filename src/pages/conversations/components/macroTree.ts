@@ -127,7 +127,7 @@ export const MC_VARS = {
   '--mc-raised': '#171717',
   '--mc-hover': '#1F1F1F',
   '--mc-border': '#262626',
-  '--mc-sidebar-border': '#262626',
+  '--mc-sidebar-border': '#383838',
   '--mc-text': '#FFFFFF',
   '--mc-secondary': '#E8E8E8',
   '--mc-muted': '#A3A3A3',

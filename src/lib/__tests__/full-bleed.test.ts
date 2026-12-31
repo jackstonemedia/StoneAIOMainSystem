@@ -46,18 +46,26 @@ describe('flush shell (Jack, 2026-12-31)', () => {
     expect(css).not.toMatch(/--ds-shell-inset|--radius-shell/);
   });
 
-  it('secondary sidebar divider is standard border tone, not near-invisible (Jack, 2026-12-31)', () => {
+  it('secondary sidebar divider is clearly visible vs same-color background (Jack, 2026-12-31)', () => {
     const css = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8');
-    // Dark themes: #262626 (was #1A1A1A — sidebar/chat read as merged);
-    // light theme matches --ds-border #E5E5E5.
-    expect(css.match(/--ds-page-sidebar-border: #262626;/g)).toHaveLength(2);
-    expect(css).toContain('--ds-page-sidebar-border: #E5E5E5;');
+    // Dark themes: #383838. #1A1A1A and then #262626 both read as merged
+    // against the #121212 sidebar/chat background (Jack, twice).
+    // Light theme proportionally darker: #D4D4D4.
+    expect(css.match(/--ds-page-sidebar-border: #383838;/g)).toHaveLength(2);
+    expect(css).toContain('--ds-page-sidebar-border: #D4D4D4;');
     expect(css).not.toContain('--ds-page-sidebar-border: #1A1A1A');
+    expect(css).not.toContain('--ds-page-sidebar-border: #262626');
     // AI Agents panel + Calendar sidebar draw from the same token.
     const agent = readFileSync(join(process.cwd(), 'src/components/assistant/macroAgent.css'), 'utf8');
-    expect(agent).toContain('.ma-agents-panel { background: var(--ds-page-sidebar, #121212); border-right: 1px solid var(--ds-page-sidebar-border, #262626); }');
+    expect(agent).toContain('.ma-agents-panel { background: var(--ds-page-sidebar, #121212); border-right: 1px solid var(--ds-page-sidebar-border, #383838); }');
     const calendar = readFileSync(join(process.cwd(), 'src/pages/business/calendar/CalendarSchedulePage.tsx'), 'utf8');
     expect(calendar).toContain('border-r border-[var(--ds-page-sidebar-border)]');
+    // AI thread: Agents panel closed, folded main rail sits directly
+    // against chat background — it carries the same separating line.
+    // AI home keeps no line between main sidebar and Agents panel.
+    const sidebar = readFileSync(join(process.cwd(), 'src/components/layout/Sidebar.tsx'), 'utf8');
+    expect(sidebar).toContain("...(isAssistantThread");
+    expect(sidebar).toContain("{ borderRight: '1px solid var(--ds-page-sidebar-border)' }");
   });
 });
 
