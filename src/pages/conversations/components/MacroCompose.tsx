@@ -15,8 +15,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeft, Bold, CalendarClock, Italic, Link2, List, Mail, MessageSquare,
-  Paperclip, Send, Smile, Sparkles, X,
+  ArrowLeft, ArrowUp, Bell, Bold, CalendarClock, Clock, Image as ImageIcon, Italic,
+  Link2, List, Mail, MessageSquare, Paperclip, Smile, Sparkles, Type, X,
 } from 'lucide-react';
 import { Button, HiddenFileInput, TextAreaField, TextField, useToast } from '../../../components/shared';
 import { conversationsApi } from '../../../lib/api/conversations';
@@ -40,12 +40,15 @@ export default function MacroCompose({
   onClose,
   onSent,
   onAiDraft,
+  fromAccount,
 }: {
   init: ComposeInit;
   onClose: () => void;
   onSent: (conversationId: string) => void;
   /** Real copilot draft from a source conversation; null = unavailable. */
   onAiDraft?: (() => Promise<string | null>) | null;
+  /** Connected mailbox shown in the From pill; null = none connected. */
+  fromAccount?: string | null;
 }) {
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -67,7 +70,7 @@ export default function MacroCompose({
   const [files, setFiles] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [failedId, setFailedId] = useState<string | null>(null);
-  const [pop, setPop] = useState<'emoji' | 'schedule' | null>(null);
+  const [pop, setPop] = useState<'emoji' | 'schedule' | 'format' | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -254,23 +257,27 @@ export default function MacroCompose({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3 sm:px-6 sm:py-5" aria-label="Compose">
-      <div className="mx-auto flex w-full max-w-[860px] flex-1 flex-col">
-        <div className="mb-3 flex items-center gap-2">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3 sm:px-6 sm:py-4" aria-label="Compose">
+      <div className="mx-auto flex w-full max-w-[920px] flex-1 flex-col">
+        <div className="mb-2 flex h-9 items-center gap-2">
           <Button className="mi-icon-btn" iconOnly aria-label="Back to inbox" onClick={onClose}
             icon={<ArrowLeft className="h-4 w-4" aria-hidden />} />
-          <h2 className="flex-1 text-[16px] font-semibold text-[var(--mi-text)]">
-            {init.contextLabel ?? 'New message'}
-          </h2>
-          {/* Channel toggle Email | Text (design/data-model only) */}
-          <div className="mi-segmented" role="group" aria-label="Channel">
-            <Button className="mi-segment" aria-pressed={channel === 'email'}
-              icon={<Mail className="h-3.5 w-3.5" aria-hidden />}
-              onClick={() => setChannel('email')}>Email</Button>
-            <Button className="mi-segment" aria-pressed={channel === 'texts'}
-              icon={<MessageSquare className="h-3.5 w-3.5" aria-hidden />}
-              onClick={() => setChannel('texts')}>Text</Button>
-          </div>
+          {init.contextLabel && (
+            <h2 className="truncate text-[14px] font-semibold text-[var(--mi-text)]">
+              {init.contextLabel}
+            </h2>
+          )}
+          <span className="flex-1" />
+          {channel === 'texts' && (
+            <div className="mi-segmented" role="group" aria-label="Channel">
+              <Button className="mi-segment" aria-pressed={false}
+                icon={<Mail className="h-3.5 w-3.5" aria-hidden />}
+                onClick={() => setChannel('email')}>Email</Button>
+              <Button className="mi-segment" aria-pressed
+                icon={<MessageSquare className="h-3.5 w-3.5" aria-hidden />}
+                onClick={() => setChannel('texts')}>Text</Button>
+            </div>
+          )}
         </div>
 
         {channel === 'texts' && (
@@ -281,9 +288,24 @@ export default function MacroCompose({
           </p>
         )}
 
-        <div className="mi-card flex flex-1 flex-col px-5 py-4 sm:px-7 sm:py-5">
+        <div className="mi-compose-card flex min-h-[520px] flex-col px-5 py-4 sm:px-7 sm:py-5">
           {channel === 'email' ? (
             <>
+              <div className="flex items-center gap-2 pb-1">
+                <span className="mi-field-label !pt-0">From</span>
+                {fromAccount ? (
+                  <span className="mi-from-pill" title={fromAccount}>
+                    <span aria-hidden className="mi-from-disc">
+                      {fromAccount.replace(/[^a-zA-Z]/g, '').slice(0, 2).toUpperCase() || 'S'}
+                    </span>
+                    <span className="max-w-[320px] truncate">{fromAccount}</span>
+                  </span>
+                ) : (
+                  <span className="text-[13px] text-[var(--mi-muted)]">
+                    No mailbox connected — connect Gmail to send
+                  </span>
+                )}
+              </div>
               <div className="flex items-start gap-2 border-b border-[var(--mi-border)]">
                 <span className="mi-field-label">To</span>
                 <div className="relative min-w-0 flex-1">
@@ -307,7 +329,7 @@ export default function MacroCompose({
                         }
                       }}
                       onBlur={() => addTypedRecipient()}
-                      placeholder={recipients.length ? 'Add another…' : 'Search contacts or type an email, press Enter'}
+                      placeholder={recipients.length ? 'Add another…' : 'Customers or email addresses'}
                       aria-label="Recipient"
                     />
                   </div>
@@ -328,9 +350,10 @@ export default function MacroCompose({
                   )}
                 </div>
                 {!showCc && (
-                  <Button className="mi-btn mi-btn-ghost mt-1" onClick={() => setShowCc(true)}>
-                    Cc/Bcc
-                  </Button>
+                  <span className="mt-1 flex shrink-0 items-center">
+                    <Button className="mi-btn mi-btn-ghost !px-2" onClick={() => setShowCc(true)}>Cc</Button>
+                    <Button className="mi-btn mi-btn-ghost !px-2" onClick={() => setShowCc(true)}>Bcc</Button>
+                  </span>
                 )}
               </div>
               {showCc && (
@@ -399,31 +422,16 @@ export default function MacroCompose({
             <p role="alert" className="mb-2 text-[13px] text-[var(--mi-secondary)]">{blockedReason}</p>
           )}
 
-          {/* Toolbar */}
-          <div className="relative flex items-center gap-1 border-t border-[var(--mi-border)] pt-3">
+          {/* Toolbar — bottom right, Jack's screenshot order:
+              attach / image / Aa format / schedule / draft / remind,
+              white circular ↑ send. AI draft stays visible left. */}
+          <div className="relative flex flex-wrap items-center gap-1 pt-3">
             <HiddenFileInput ref={fileRef} multiple aria-label="Attach files"
               onChange={(e) => {
                 const names = [...(e.target.files ?? [])].map((f) => f.name);
                 if (names.length) setFiles([...files, ...names]);
                 e.target.value = '';
               }} />
-            <Button className="mi-icon-btn" iconOnly aria-label="Attach file"
-              title="Attach file (cannot send yet)"
-              onClick={() => fileRef.current?.click()}
-              icon={<Paperclip className="h-4 w-4" aria-hidden />} />
-            <Button className="mi-icon-btn" iconOnly aria-label="Bold"
-              onClick={() => wrapSelection('**')} icon={<Bold className="h-4 w-4" aria-hidden />} />
-            <Button className="mi-icon-btn" iconOnly aria-label="Italic"
-              onClick={() => wrapSelection('*')} icon={<Italic className="h-4 w-4" aria-hidden />} />
-            <Button className="mi-icon-btn" iconOnly aria-label="List"
-              onClick={() => insertAtCursor('\n- ')} icon={<List className="h-4 w-4" aria-hidden />} />
-            <Button className="mi-icon-btn" iconOnly aria-label="Insert link"
-              onClick={() => wrapSelection('[', '](https://)')}
-              icon={<Link2 className="h-4 w-4" aria-hidden />} />
-            <Button className="mi-icon-btn" iconOnly aria-label="Emoji" aria-expanded={pop === 'emoji'}
-              onClick={() => setPop(pop === 'emoji' ? null : 'emoji')}
-              icon={<Smile className="h-4 w-4" aria-hidden />} />
-            <span className="mx-1 h-5 w-px bg-[var(--mi-border)]" aria-hidden />
             <Button className="mi-btn mi-btn-ghost" loading={aiLoading}
               disabled={!onAiDraft}
               title={onAiDraft ? 'Draft with AI from the source conversation' : 'AI draft works inside a conversation — open a thread and use Draft reply'}
@@ -431,33 +439,67 @@ export default function MacroCompose({
               onClick={runAiDraft}>
               AI draft
             </Button>
-            <Button className="mi-btn mi-btn-ghost" aria-expanded={pop === 'schedule'}
-              icon={<CalendarClock className="h-4 w-4" aria-hidden />}
-              onClick={() => setPop(pop === 'schedule' ? null : 'schedule')}>
-              Schedule
-            </Button>
-
-            <span className="flex-1" />
             {channel === 'texts' ? (
-              <span className="mr-3 text-[12px] tabular-nums text-[var(--mi-muted)]" aria-live="polite">
+              <span className="ml-2 text-[12px] tabular-nums text-[var(--mi-muted)]" aria-live="polite">
                 {segments.chars} chars · {segments.segments} segment{segments.segments === 1 ? '' : 's'}
                 {' '}({segments.encoding}, {segments.remainingInSegment} left)
               </span>
-            ) : (
-              <span className="mr-3 hidden text-[12px] text-[var(--mi-muted)] sm:inline">
-                {recipientEmail ? `To ${recipientEmail}` : 'Pick a customer or type an email'}
+            ) : autosavedAt ? (
+              <span className="ml-2 hidden text-[12px] text-[var(--mi-muted)] sm:inline">
+                Autosaved {autosavedAt} on this device
               </span>
-            )}
-            <Button className="mi-send" iconOnly
+            ) : null}
+            <span className="flex-1" />
+            <Button className="mi-icon-btn" iconOnly aria-label="Attach file"
+              title="Attach file (cannot send yet)"
+              onClick={() => fileRef.current?.click()}
+              icon={<Paperclip className="h-4 w-4" aria-hidden />} />
+            <Button className="mi-icon-btn" iconOnly aria-label="Attach image"
+              title="Attach image (cannot send yet)"
+              onClick={() => fileRef.current?.click()}
+              icon={<ImageIcon className="h-4 w-4" aria-hidden />} />
+            <Button className="mi-icon-btn" iconOnly aria-label="Formatting"
+              title="Formatting" aria-expanded={pop === 'format'}
+              onClick={() => setPop(pop === 'format' ? null : 'format')}
+              icon={<Type className="h-4 w-4" aria-hidden />} />
+            <Button className="mi-icon-btn" iconOnly aria-label="Emoji" aria-expanded={pop === 'emoji'}
+              onClick={() => setPop(pop === 'emoji' ? null : 'emoji')}
+              icon={<Smile className="h-4 w-4" aria-hidden />} />
+            <Button className="mi-icon-btn" iconOnly aria-label="Schedule send"
+              title="Schedule send" aria-expanded={pop === 'schedule'}
+              onClick={() => setPop(pop === 'schedule' ? null : 'schedule')}
+              icon={<CalendarClock className="h-4 w-4" aria-hidden />} />
+            <Button className="mi-icon-btn" iconOnly aria-label="Save draft"
+              title="Save draft on this device"
+              onClick={saveDraft}
+              icon={<Clock className="h-4 w-4" aria-hidden />} />
+            <Button className="mi-icon-btn" iconOnly aria-label="Remind me (not connected yet)"
+              title="Reminders for sent mail are not connected yet — snooze from the inbox instead"
+              disabled
+              icon={<Bell className="h-4 w-4" aria-hidden />} />
+            <Button className="mi-send ml-1" iconOnly
               aria-label={channel === 'texts' ? 'Send text (not connected)' : 'Send email'}
               title={blockedReason ?? 'Send'}
               disabled={!canSend}
               loading={create.isPending}
               onClick={startSend}
-              icon={<Send className="h-4 w-4" aria-hidden />} />
+              icon={<ArrowUp className="h-4 w-4" aria-hidden />} />
 
+            {pop === 'format' && (
+              <div className="mi-pop absolute bottom-full right-40 z-20 mb-2 flex gap-0.5 p-1.5" role="menu" aria-label="Formatting">
+                <Button className="mi-icon-btn" iconOnly aria-label="Bold"
+                  onClick={() => wrapSelection('**')} icon={<Bold className="h-4 w-4" aria-hidden />} />
+                <Button className="mi-icon-btn" iconOnly aria-label="Italic"
+                  onClick={() => wrapSelection('*')} icon={<Italic className="h-4 w-4" aria-hidden />} />
+                <Button className="mi-icon-btn" iconOnly aria-label="List"
+                  onClick={() => insertAtCursor('\n- ')} icon={<List className="h-4 w-4" aria-hidden />} />
+                <Button className="mi-icon-btn" iconOnly aria-label="Insert link"
+                  onClick={() => wrapSelection('[', '](https://)')}
+                  icon={<Link2 className="h-4 w-4" aria-hidden />} />
+              </div>
+            )}
             {pop === 'emoji' && (
-              <div className="mi-pop absolute bottom-full left-24 z-20 mb-2 grid grid-cols-8 gap-0.5 p-2" role="menu" aria-label="Emoji">
+              <div className="mi-pop absolute bottom-full right-24 z-20 mb-2 grid grid-cols-8 gap-0.5 p-2" role="menu" aria-label="Emoji">
                 {EMOJI.map((e) => (
                   <Button key={e} className="mi-icon-btn text-[16px]" iconOnly aria-label={`Insert ${e}`}
                     onClick={() => { insertAtCursor(e); setPop(null); }}>
@@ -467,7 +509,7 @@ export default function MacroCompose({
               </div>
             )}
             {pop === 'schedule' && (
-              <div className="mi-pop absolute bottom-full left-40 z-20 mb-2 w-[260px] p-1.5" role="menu" aria-label="Schedule send">
+              <div className="mi-pop absolute bottom-full right-16 z-20 mb-2 w-[260px] p-1.5" role="menu" aria-label="Schedule send">
                 <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--mi-muted)]">
                   Schedule send
                 </p>
@@ -494,8 +536,7 @@ export default function MacroCompose({
           </div>
         ) : (
           <p className="mt-3 text-center text-[12px] text-[var(--mi-muted)]">
-            Nothing sends until you press the white send button on the exact text above
-            {autosavedAt ? ` · Autosaved ${autosavedAt} on this device` : ' · Draft autosaves on this device'}.
+            Nothing sends until you press the white send button on the exact text above.
           </p>
         )}
       </div>

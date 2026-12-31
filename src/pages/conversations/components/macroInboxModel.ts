@@ -8,12 +8,16 @@
  */
 
 export type MacroFolder =
-  | 'inbox' | 'texts' | 'starred' | 'drafts' | 'scheduled' | 'sent' | 'spam' | 'trash';
+  | 'inbox' | 'favorites' | 'drafts' | 'sent' | 'scheduled' | 'reminders'
+  | 'all' | 'archived' | 'shared' | 'spam' | 'trash' | 'texts';
 
 export type ChannelChip = 'all' | 'email' | 'texts';
 
 /** Folders with no server store yet — shown honestly, never faked. */
-export const UNCONNECTED_FOLDERS: MacroFolder[] = ['scheduled', 'sent', 'spam', 'trash'];
+export const UNCONNECTED_FOLDERS: MacroFolder[] = ['scheduled', 'spam', 'trash'];
+
+/** Inbox segmented triage (Jack's screenshots: Focus / Signal / Noise). */
+export type InboxSegment = 'focus' | 'signal' | 'noise';
 
 export interface SavedView {
   id: string;
@@ -22,6 +26,13 @@ export interface SavedView {
   view: string;
   channel: ChannelChip;
   search: string;
+  /** Create-view modal fields (device-local until a server model exists). */
+  people: string;
+  matchFrom: string[];
+  subject: string;
+  tags: string;
+  unreadOnly: boolean;
+  linkedOnly: boolean;
 }
 
 export function threadKey(source: string, id: string): string {
@@ -56,42 +67,58 @@ export function parseSavedViews(raw: string | null): SavedView[] {
         typeof v.folder === 'string' && typeof v.view === 'string',
     ).map((v) => ({
       ...v,
+      // Migrate the pre-Jack-screenshots folder name.
+      folder: (v.folder as string) === 'starred' ? 'favorites' : v.folder,
       channel: v.channel === 'email' || v.channel === 'texts' ? v.channel : 'all',
       search: typeof v.search === 'string' ? v.search : '',
+      people: typeof v.people === 'string' ? v.people : '',
+      matchFrom: Array.isArray(v.matchFrom)
+        ? v.matchFrom.filter((x: unknown) => typeof x === 'string')
+        : ['From'],
+      subject: typeof v.subject === 'string' ? v.subject : '',
+      tags: typeof v.tags === 'string' ? v.tags : '',
+      unreadOnly: v.unreadOnly === true,
+      linkedOnly: v.linkedOnly === true,
     }));
   } catch {
     return [];
   }
 }
 
-/** Date-group header for the 42px row list. */
+/** Date-group header, Jack's screenshots: (today, no header) /
+ * Yesterday / Last 7 days / Earlier this month / Last month / Older. */
 export function dateGroupLabel(iso: string | null | undefined, now = new Date()): string {
-  if (!iso) return 'Earlier';
+  if (!iso) return 'Older';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return 'Earlier';
+  if (Number.isNaN(d.getTime())) return 'Older';
   const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diffDays = Math.round((startOf(now) - startOf(d)) / 86_400_000);
   if (diffDays <= 0) return 'Today';
   if (diffDays === 1) return 'Yesterday';
-  if (diffDays < 7) return 'This week';
-  if (diffDays < 30) return 'This month';
-  return 'Earlier';
+  if (diffDays < 7) return 'Last 7 days';
+  if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()) {
+    return 'Earlier this month';
+  }
+  const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  if (d.getFullYear() === lastMonth.getFullYear() && d.getMonth() === lastMonth.getMonth()) {
+    return 'Last month';
+  }
+  return 'Older';
 }
 
-/** Row date: time today, weekday this week, short date after. */
+/** Row date: time today, "Dec 29" this year, "7/23/25" before that. */
 export function rowDateLabel(iso: string | null | undefined, now = new Date()): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  const group = dateGroupLabel(iso, now);
-  if (group === 'Today') {
+  if (dateGroupLabel(iso, now) === 'Today') {
     return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   }
-  if (group === 'Yesterday') return 'Yesterday';
-  if (group === 'This week') return d.toLocaleDateString(undefined, { weekday: 'short' });
+  if (d.getFullYear() === now.getFullYear()) {
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  }
   return d.toLocaleDateString(undefined, {
-    month: 'short', day: 'numeric',
-    year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric',
+    month: 'numeric', day: 'numeric', year: '2-digit',
   });
 }
 
@@ -174,4 +201,103 @@ export function extractLibrary(bodies: string[]): LibraryItems {
 export function commandMatches(label: string, group: string, query: string): boolean {
   const hay = `${group} ${label}`.toLowerCase();
   return query.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
+}
+
+// ── Focus / Signal / Noise + folder + saved-view predicates ─────────
+// No server classifier exists, so the split is a stated rule over real
+// thread fields (shown in the filter menu), never an invented AI score:
+//   Focus  — waiting on a reply, or unread from a linked CRM customer
+//   Noise  — read, nobody waiting, no CRM link (bulk/notification-like)
+//   Signal — everything else: the working inbox
+export interface ClassifiableThread {
+  unreadCount: number;
+  waitingSince?: string | null;
+  contactId: string | null;
+  assignedUserId: string | null;
+  status: string;
+  subject: string | null;
+  preview: string | null;
+  contactLabel: string;
+  contactEmail: string | null;
+  channel: string;
+  tags?: string[];
+}
+
+export function classifyThread(t: ClassifiableThread): InboxSegment {
+  if (t.waitingSince || (t.unreadCount > 0 && t.contactId)) return 'focus';
+  if (t.unreadCount === 0 && !t.waitingSince && !t.contactId) return 'noise';
+  return 'signal';
+}
+
+/** Signal is the working inbox: Focus + Signal. Noise is its own tab. */
+export function inSegment(t: ClassifiableThread, segment: InboxSegment): boolean {
+  const c = classifyThread(t);
+  if (segment === 'focus') return c === 'focus';
+  if (segment === 'noise') return c === 'noise';
+  return c !== 'noise';
+}
+
+const ARCHIVED = new Set(['archived', 'resolved']);
+
+/**
+ * Which Jack-screenshot folder a thread belongs to, from real fields.
+ * Favorites/Drafts are device-local sets the caller passes in; Sent is
+ * "latest message is ours" (waitingSince is null only then, per the
+ * unified service); Reminders is the real snooze store; Shared is
+ * assigned to a teammate. Scheduled/Spam/Trash have no store.
+ */
+export function inFolder(
+  t: ClassifiableThread & { source: string; id: string },
+  folder: MacroFolder,
+  local: { starred: ReadonlySet<string>; draftKeys: ReadonlySet<string> },
+): boolean {
+  const key = threadKey(t.source, t.id);
+  switch (folder) {
+    case 'inbox':
+      return !ARCHIVED.has(t.status) && t.status !== 'snoozed';
+    case 'favorites':
+      return local.starred.has(key);
+    case 'drafts':
+      return local.draftKeys.has(key);
+    case 'sent':
+      return !t.waitingSince && !!t.preview && !ARCHIVED.has(t.status);
+    case 'reminders':
+      return t.status === 'snoozed';
+    case 'all':
+      return true;
+    case 'archived':
+      return ARCHIVED.has(t.status);
+    case 'shared':
+      return !!t.assignedUserId && !ARCHIVED.has(t.status);
+    default:
+      return false;
+  }
+}
+
+/** Saved-view match over real fields; empty fields match everything. */
+export function matchesSavedView(
+  t: ClassifiableThread,
+  v: Pick<SavedView, 'people' | 'subject' | 'tags' | 'unreadOnly' | 'linkedOnly' | 'channel'>,
+): boolean {
+  const terms = (raw: string) =>
+    raw.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const people = terms(v.people);
+  if (people.length) {
+    const hay = `${t.contactLabel} ${t.contactEmail ?? ''}`.toLowerCase();
+    if (!people.some((p) => hay.includes(p))) return false;
+  }
+  const subjects = terms(v.subject);
+  if (subjects.length) {
+    const hay = `${t.subject ?? ''} ${t.preview ?? ''}`.toLowerCase();
+    if (!subjects.some((p) => hay.includes(p))) return false;
+  }
+  const tags = terms(v.tags);
+  if (tags.length) {
+    const own = (t.tags ?? []).map((x) => x.toLowerCase());
+    if (!tags.some((p) => own.includes(p))) return false;
+  }
+  if (v.unreadOnly && t.unreadCount === 0) return false;
+  if (v.linkedOnly && !t.contactId) return false;
+  if (v.channel === 'email' && !['email', 'gmail', 'outlook'].includes(t.channel)) return false;
+  return true;
 }
