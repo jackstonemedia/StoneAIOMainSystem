@@ -109,7 +109,7 @@
 .macro-inbox .mi-folders {
   width: 292px;
   background: var(--ds-page-sidebar, #121212);
-  border-right: 1px solid var(--ds-page-sidebar-border, #383838);
+  border-right: 1px solid var(--ds-page-sidebar-border, #1a1a1a);
 }
 .macro-inbox .mi-title-btn {
   height: 32px; padding: 0 8px;
@@ -142,7 +142,7 @@
 .macro-inbox .mi-circle-btn[aria-pressed="true"]:hover:not(:disabled) { background: #262626; color: var(--mi-text); }
 .macro-inbox .mi-accounts {
   background: var(--ds-panel);
-  border: 1px solid var(--ds-page-sidebar-border, #383838);
+  border: 1px solid var(--ds-page-sidebar-border, #1a1a1a);
   border-radius: 10px;
 }
 .macro-inbox .mi-connect-link {
@@ -156,7 +156,7 @@
   /* ~18px narrower than the folder rows: 4px in from the left, 14px right,
      so the go-to copy wraps to two lines like the reference. */
   margin-left: 4px; margin-right: 14px;
-  border: 1px solid var(--ds-page-sidebar-border, #383838);
+  border: 1px solid var(--ds-page-sidebar-border, #1a1a1a);
   border-radius: 10px;
   background: transparent;
 }

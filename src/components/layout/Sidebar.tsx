@@ -339,7 +339,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
           // background — give it the brighter separating line. AI home
           // keeps no line between main sidebar and Agents panel.
           ...(isAssistantThread
-            ? { borderRight: '1px solid var(--ds-page-sidebar-border)' }
+            ? { borderRight: '1px solid var(--ds-ai-sidebar-border)' }
             : {}),
         }}
       >
