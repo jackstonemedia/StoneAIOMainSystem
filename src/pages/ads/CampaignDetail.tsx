@@ -624,7 +624,7 @@ export default function CampaignDetail() {
 
       {/* ── Tab content ───────────────────────────────────────────────── */}
       <div className="flex-1 overflow-y-auto">
-        <div className="px-4 py-4 space-y-4 max-w-[1600px] mx-auto w-full">
+        <div className="p-6 max-w-[1200px] mx-auto">
 
           {/* Overview tab */}
           {tab === 'overview' && (

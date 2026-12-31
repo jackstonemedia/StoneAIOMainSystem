@@ -112,7 +112,7 @@ export function NewSdrAgentModal({ isOpen, onClose, onSuccess }: NewSdrAgentModa
         </div>
 
         {/* Body Form */}
-        <div className="px-4 py-4 overflow-y-auto space-y-4 flex-1">
+        <div className="p-8 overflow-y-auto space-y-6 flex-1">
           {step === 1 && (
             <div className="space-y-4">
               <div>

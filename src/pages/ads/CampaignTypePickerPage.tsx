@@ -319,8 +319,8 @@ export default function CampaignTypePickerPage() {
       {/* Background ambient light */}
       
       {/* Sticky header */}
-      <header className="shrink-0 sticky top-0 z-30 h-[var(--ds-topbar-h)] bg-[var(--topbar-bg)] border-b border-[var(--border)]">
-        <div className="px-4 h-full flex items-center gap-2">
+      <header className="shrink-0 sticky top-0 z-30 bg-[var(--topbar-bg)] border-b border-[var(--border)]">
+        <div className="px-8 h-16 flex items-center gap-5">
           <button
             onClick={() => navigate('/ads/campaigns')}
             className="h-[var(--ds-control-h)] px-3 inline-flex items-center gap-2 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-text-main hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer text-body font-medium"
@@ -338,11 +338,11 @@ export default function CampaignTypePickerPage() {
       </header>
 
       {/* Content */}
-      <div className="flex-1 px-4 py-4">
-        <div className="max-w-[1600px] mx-auto w-full space-y-4">
+      <div className="flex-1 py-12 px-8">
+        <div className="max-w-5xl mx-auto space-y-8">
           {/* Page title */}
           <div className="max-w-2xl">
-            <h1 className="text-page font-semibold text-text-main mb-1">
+            <h1 className="font-display text-[28px] leading-tight font-semibold text-text-main tracking-tight mb-3">
               What do you want to achieve?
             </h1>
             <p className="text-body text-text-muted">
@@ -352,7 +352,7 @@ export default function CampaignTypePickerPage() {
           </div>
 
           {/* Two-column platform grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <PlatformSection
               platform="GOOGLE"
               objectives={GOOGLE_OBJECTIVES}

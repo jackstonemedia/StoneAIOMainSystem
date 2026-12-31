@@ -266,7 +266,7 @@ export default function LeadCaptureKit() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-body-lg font-semibold text-text-main">Lead capture</h2>
+        <h2 className="font-display text-[17px] font-semibold text-text-main mb-0.5">Lead capture</h2>
         <p className="text-body text-text-muted">
           Share a link, embed a form, or print a QR code. Every lead lands in Contacts with a
           follow-up task, with duplicates and spam filtered out.
@@ -283,7 +283,7 @@ export default function LeadCaptureKit() {
 
       {/* Appointment-type templates: preview, then add an editable
           booking link. Hours/time zone come from canonical config. */}
-      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5">
+      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-5 py-4">
         <h3 className="text-body-lg font-semibold text-text-main">Appointment types</h3>
         <p className="text-body text-text-muted mt-0.5 mb-3">
           Start from a template. The preview shows exactly what customers will see.
@@ -295,7 +295,7 @@ export default function LeadCaptureKit() {
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {APPOINTMENT_TEMPLATES.map((t) => (
-            <div key={t.id} className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--bg)] px-4 py-3.5">
+            <div key={t.id} className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--bg)] px-5 py-4">
               <p className="text-body font-medium text-text-main">{t.bookingTitle}</p>
               <p className="text-body text-text-muted mt-0.5">{t.bookingDescription}</p>
               <p className="text-caption text-text-muted mt-1.5 tabular-nums">
@@ -308,7 +308,7 @@ export default function LeadCaptureKit() {
       </div>
 
       {/* Create a labeled source */}
-      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 flex flex-col sm:flex-row gap-2">
+      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-5 py-4 flex flex-col sm:flex-row gap-2">
         <input
           value={newLabel}
           onChange={(e) => setNewLabel(e.target.value)}

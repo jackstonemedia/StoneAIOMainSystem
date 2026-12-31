@@ -1,9 +1,10 @@
 import { Outlet } from 'react-router-dom';
 
-// No layout-level top bar: every business page renders its own 40px
-// PageFrame-style header (Analytics, Reputation, Business Overview).
-// Search/notifications live in the main sidebar (precision sweep 2026-12-31;
-// the old Bot/Bell/Search bar duplicated page headers).
+// No layout-level top bar: every business page renders its own header
+// in its old arrangement (Analytics, Reputation, Business Overview),
+// styled with the new Macro colors/buttons/type. The old duplicate
+// Bot/Bell/Search bar stays removed — search and notifications live
+// in the main sidebar.
 export default function BusinessLayout() {
   return (
     <div className="flex flex-col h-full w-full text-sm font-sans relative z-0 bg-bg">

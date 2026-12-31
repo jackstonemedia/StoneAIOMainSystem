@@ -166,7 +166,7 @@ export function RecipesLibrary() {
   if (isLoading) return null;
   if (error) {
     return (
-      <div className="mx-4 mt-4 px-4 py-3 rounded-[var(--radius-card)] bg-[var(--ds-danger-bg)] border border-transparent text-[var(--ds-danger)] flex items-center gap-3 text-body relative z-10">
+      <div className="mx-6 mt-5 p-4 rounded-[var(--radius-card)] bg-[var(--ds-danger-bg)] border border-transparent text-[var(--ds-danger)] flex items-center gap-3 text-body relative z-10">
         <AlertCircle className="w-5 h-5 shrink-0" />
         Failed to load recipes. {extractApiError(error)}
       </div>
@@ -177,7 +177,7 @@ export function RecipesLibrary() {
   const preflight = data?.preflight;
 
   return (
-    <div className="px-4 pt-4 relative z-10">
+    <div className="px-6 pt-5 relative z-10">
       <div className="flex items-baseline justify-between gap-3 flex-wrap">
         <h2 className="text-body-lg font-semibold text-text-main">Recipes</h2>
         <p className="text-caption text-text-muted">
@@ -197,7 +197,7 @@ export function RecipesLibrary() {
 
       <div className="mt-3 grid gap-4 md:grid-cols-2 xl:grid-cols-3 pb-4">
         {recipes.map((recipe) => (
-          <div key={recipe.key} className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 flex flex-col">
+          <div key={recipe.key} className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col">
             <div className="flex items-start justify-between gap-2">
               <p className="text-body-lg font-semibold text-text-main">{recipe.name}</p>
               {recipe.installed && (

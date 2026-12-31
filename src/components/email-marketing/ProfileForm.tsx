@@ -319,14 +319,14 @@ export default function ProfileForm({
   }
 
   return (
-    <div className="w-full max-w-5xl mx-auto py-4 px-4 space-y-4">
+    <div className="w-full max-w-5xl mx-auto py-8 px-4 sm:px-6 space-y-8">
       {/* Top Banner / Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[var(--border)]">
         <div>
           <div className="inline-flex items-center gap-2 px-2.5 h-6 bg-[var(--ds-raised)] rounded-[var(--radius-pill)] text-[var(--ds-text-secondary)] text-caption font-medium mb-2">
             <span>AI Business Profile Setup</span>
           </div>
-          <h2 className="font-display text-[17px] font-semibold text-text-main">
+          <h2 className="font-display text-2xl sm:text-3xl font-semibold text-text-main tracking-tight">
             Configure your business profile
           </h2>
           <p className="text-body text-text-muted mt-1 max-w-2xl">
@@ -392,7 +392,7 @@ export default function ProfileForm({
       {screen === 1 && (
         <div className="space-y-4">
           {/* Smart Website Auto-Fill Hero Card */}
-          <div className="px-4 py-3.5 rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)]">
+          <div className="p-6 rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)]">
             <div className="space-y-4">
               <div className="flex items-center gap-2.5">
                 <div>

@@ -65,7 +65,7 @@ export default function BusinessProfilePage() {
         />
 
         {data?.profile && (
-          <div className="w-full max-w-5xl mx-auto px-4 mt-4 pt-4 border-t border-[var(--border)]">
+          <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-6">
             <MyBestEmails samples={data.samples} onRefresh={refresh} />
           </div>
         )}
