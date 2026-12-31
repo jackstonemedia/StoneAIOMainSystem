@@ -1,14 +1,14 @@
 {
-  "rawElements": 1150,
+  "rawElements": 1151,
   "hardcodedColors": 200,
-  "total": 1350,
+  "total": 1351,
   "filesWithViolations": 120,
-  "scannedFiles": 217,
+  "scannedFiles": 218,
   "precision": {
     "uppercase": 188,
     "offScaleText": 71,
     "offScaleRadius": 5,
     "lucideImports": 17
   },
-  "note": "May only go down. See scripts/design-lint-ratchet.mjs."
+  "note": "May only go down, except +1 raw 2026-12-31 hybrid restore (Jack: old page structure restored, e.g. Billing h1 header; new colors/buttons/typography kept). See scripts/design-lint-ratchet.mjs."
 }

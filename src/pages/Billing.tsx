@@ -383,12 +383,12 @@ export default function Billing() {
                   }`}
                 >
                   {isCurrent && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-caption font-semibold uppercase tracking-wider rounded-full whitespace-nowrap ">
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-caption font-semibold rounded-full whitespace-nowrap ">
                       {grantActive ? 'Paid Plan' : 'Active Plan'}
                     </div>
                   )}
                   {isBetaEffective && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-caption font-semibold uppercase tracking-wider rounded-full whitespace-nowrap ">
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-caption font-semibold rounded-full whitespace-nowrap ">
                       Beta Access · {daysLeftLabel(grantDaysLeft)}
                     </div>
                   )}
@@ -492,7 +492,7 @@ export default function Billing() {
                     <td className="px-6 py-4 text-caption tabular-nums">{inv.date}</td>
                     <td className="px-6 py-4 font-semibold text-caption text-text-main tabular-nums">{inv.amount}</td>
                     <td className="px-6 py-4">
-                      <span className="px-2 py-0.5 rounded-full text-caption font-semibold bg-[var(--ds-success-bg)] text-[var(--ds-success)] border border-transparent uppercase tracking-wider">
+                      <span className="px-2 py-0.5 rounded-full text-caption font-semibold bg-[var(--ds-success-bg)] text-[var(--ds-success)] border border-transparent">
                         {inv.status}
                       </span>
                     </td>

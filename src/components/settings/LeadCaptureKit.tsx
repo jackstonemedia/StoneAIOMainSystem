@@ -332,11 +332,11 @@ export default function LeadCaptureKit() {
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="text-body-lg font-semibold text-text-main">{source.label}</h3>
-                  <span className="text-caption font-semibold uppercase tracking-wider bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded px-1.5 py-0.5">
+                  <span className="text-caption font-semibold bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded px-1.5 py-0.5">
                     {KIND_LABELS[source.kind] || source.kind}
                   </span>
                   {!source.enabled && (
-                    <span className="text-caption font-semibold uppercase tracking-wider text-text-muted">Off</span>
+                    <span className="text-caption font-semibold text-text-muted">Off</span>
                   )}
                 </div>
                 <p className="text-caption text-text-muted mt-1 tabular-nums">

@@ -151,7 +151,7 @@ describe('PageFrame', () => {
     const topbar = document.querySelector('.bg-\\[var\\(--sidebar-bg\\)\\]');
     expect(topbar).toBeTruthy();
     expect(topbar?.className).toContain('h-[52px]');
-    expect(document.querySelector('.bg-\[var\(--topbar-bg\)\]')).toBeNull();
+    expect(document.querySelector('.bg-\\[var\\(--topbar-bg\\)\\]')).toBeNull();
     expect(screen.getByText(/12 contacts/)).toBeTruthy();
     vi.unstubAllGlobals();
   });
