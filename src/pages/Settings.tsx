@@ -16,6 +16,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../components/ui/Toast';
 import { apiFetch } from '../lib/apiClient';
 import { channelConnectionsApi } from '../lib/api/conversations';
+import { useConnectGmail } from '../hooks/useConnectGmail';
 import { OutreachMailboxesSettings } from '../components/settings/OutreachMailboxesSettings';
 import LeadCaptureKit from '../components/settings/LeadCaptureKit';
 import AdminAccessSettings from '../components/settings/AdminAccessSettings';
@@ -72,6 +73,7 @@ const NOTIF_PREFS = [
 export default function SettingsPage() {
   const { theme, setTheme, themes } = useTheme();
   const { toast } = useToast();
+  const { connectGmail, connectingGmail } = useConnectGmail();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -408,10 +410,11 @@ export default function SettingsPage() {
 
                                 <div className="pt-2">
                                   <button
-                                    onClick={() => channelConnectionsApi.connectGmail()}
+                                    onClick={connectGmail}
+                                    disabled={connectingGmail}
                                     className="flex items-center gap-2 px-4 h-[var(--ds-control-h)] bg-surface border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-text-main rounded-[var(--radius-control)] text-body font-semibold transition-all"
                                   >
-                                    <Plus className="w-3.5 h-3.5" /> Connect Another Gmail Account
+                                    <Plus className="w-3.5 h-3.5" /> {connectingGmail ? 'Connecting…' : 'Connect Another Gmail Account'}
                                   </button>
                                 </div>
                               </div>
@@ -427,10 +430,11 @@ export default function SettingsPage() {
                                   </div>
                                 </div>
                                 <button
-                                  onClick={() => channelConnectionsApi.connectGmail()}
+                                  onClick={connectGmail}
+                                  disabled={connectingGmail}
                                   className="flex items-center gap-2 px-5 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold transition-all shrink-0 cursor-pointer"
                                 >
-                                  <Mail className="w-4 h-4" /> Connect Gmail
+                                  <Mail className="w-4 h-4" /> {connectingGmail ? 'Connecting…' : 'Connect Gmail'}
                                 </button>
                               </div>
                             )}

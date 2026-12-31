@@ -147,7 +147,7 @@ describe('Gmail OAuth callback (channels router)', () => {
     upsertMock.mockResolvedValue({ id: 'conn_1' });
   });
 
-  it('callback with tampered state → 400 and no connection stored', async () => {
+  it('callback with tampered state → Settings error redirect, no connection stored', async () => {
     const app = mountChannels();
     const good = signOAuthState({ workspaceId: 'ws_1', userId: 'u_1', provider: 'gmail' });
     const [encoded, sig] = good.split('.');
@@ -156,8 +156,9 @@ describe('Gmail OAuth callback (channels router)', () => {
     const tampered = `${Buffer.from(JSON.stringify(body)).toString('base64url')}.${sig}`;
 
     const res = await request(app).get(`/api/channels/gmail/callback?code=authcode&state=${encodeURIComponent(tampered)}`);
-    expect(res.status).toBe(400);
-    expect(res.text).toMatch(/Invalid OAuth state/);
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toContain('/settings?tab=integrations&error=');
+    expect(decodeURIComponent(res.headers.location)).toContain('invalid or expired');
     expect(upsertMock).not.toHaveBeenCalled();
   });
 
@@ -174,11 +175,12 @@ describe('Gmail OAuth callback (channels router)', () => {
     expect(args.create.userId).toBe('u_state');
   });
 
-  it('callback with a state signed for another provider → 400', async () => {
+  it('callback with a state signed for another provider → Settings error redirect', async () => {
     const app = mountChannels();
     const state = signOAuthState({ workspaceId: 'ws_1', userId: 'u_1', provider: 'outlook' });
     const res = await request(app).get(`/api/channels/gmail/callback?code=authcode&state=${encodeURIComponent(state)}`);
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toContain('/settings?tab=integrations&error=');
     expect(upsertMock).not.toHaveBeenCalled();
   });
 

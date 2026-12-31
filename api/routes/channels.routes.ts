@@ -63,7 +63,13 @@ router.get('/gmail/connect', (req, res) => {
       provider: 'gmail',
     });
   } catch (e: any) {
-    return res.status(400).json({ error: e?.message ?? 'OAuth state signing is not configured.' });
+    // Never leak server env instructions to the UI; same honest code the
+    // frontend turns into a plain "not switched on yet" message.
+    console.error('[Gmail connect] state signing failed:', e?.message);
+    return res.status(400).json({
+      error: 'Gmail connect is not switched on yet. You can skip this and connect later in Settings.',
+      code: 'GMAIL_NOT_CONFIGURED',
+    });
   }
   try {
     res.json({ url: getGmailAuthUrl(state) });
@@ -75,10 +81,20 @@ router.get('/gmail/connect', (req, res) => {
 
 // ── Gmail OAuth — callback ────────────────────────────────────────────────────
 router.get('/gmail/callback', async (req, res) => {
+  // Every failure lands back in Settings → Integrations with a plain
+  // message the UI toasts — never a bare error page the user is stranded on.
+  const fail = (msg: string) =>
+    res.redirect(`/settings?tab=integrations&error=${encodeURIComponent(msg)}`);
   try {
     const { code, state: rawState, error } = req.query as Record<string, string>;
-    if (error) return res.status(400).send(`OAuth error: ${error}`);
-    if (!code || !rawState) return res.status(400).send('Missing code or state');
+    if (error) {
+      return fail(error === 'access_denied'
+        ? 'Gmail connection was cancelled on Google\'s screen. Nothing was connected — you can try again anytime.'
+        : 'Google could not complete the Gmail connection. Nothing was connected — please try again.');
+    }
+    if (!code || !rawState) {
+      return fail('That Gmail connection link was incomplete or expired. Nothing was connected — please try Connect Gmail again.');
+    }
 
     // Tier 2 Fix 1: verify signature + expiry + provider BEFORE trusting the
     // workspace id in the state. This callback has no JWT (browser redirect),
@@ -87,14 +103,30 @@ router.get('/gmail/callback', async (req, res) => {
     let state;
     try {
       state = verifyOAuthState(rawState);
-    } catch (e: any) {
-      return res.status(400).send(`Invalid OAuth state: ${e?.message ?? 'verification failed'}`);
+    } catch {
+      return fail('That Gmail connection link was invalid or expired. Nothing was connected — please try Connect Gmail again.');
     }
     if (state.provider !== 'gmail') {
-      return res.status(400).send('Invalid OAuth state: provider mismatch');
+      return fail('That Gmail connection link was invalid or expired. Nothing was connected — please try Connect Gmail again.');
     }
 
     const { credentials, email } = await exchangeGmailCode(code);
+
+    // Google only returns a refresh token on first consent (prompt=consent
+    // usually forces one, but never wipe a stored refresh token with an
+    // undefined one on reconnect — that silently breaks later refresh).
+    if (!credentials.refresh_token) {
+      const existing = await db.channelConnection.findUnique({
+        where: { workspaceId_provider_email: { workspaceId: state.workspaceId, provider: 'gmail', email } },
+        select: { credentialsJson: true },
+      }).catch(() => null);
+      if (existing?.credentialsJson) {
+        try {
+          const prev = decryptJson<{ refresh_token?: string }>(existing.credentialsJson);
+          if (prev.refresh_token) credentials.refresh_token = prev.refresh_token;
+        } catch { /* unreadable stored creds — store what Google gave us */ }
+      }
+    }
 
     await db.channelConnection.upsert({
       where: {

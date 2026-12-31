@@ -66,10 +66,12 @@ export async function apiFetch(url: string, options: RequestInit = {}): Promise<
 
   if (!response.ok) {
     let message = `Request failed (${response.status})`;
+    let code: string | undefined;
     try {
       const body = await response.clone().json() as Record<string, unknown>;
       if (typeof body['error'] === 'string') message = body['error'];
       else if (typeof body['message'] === 'string') message = body['message'];
+      if (typeof body['code'] === 'string') code = body['code'];
     } catch { /* body not JSON — keep status-based message */ }
     // 2FA gate (Tranche A fix 17): an unverified session gets 403s until the
     // TOTP challenge passes. Tell the TwoFactorGate to re-check and show
@@ -77,7 +79,10 @@ export async function apiFetch(url: string, options: RequestInit = {}): Promise<
     if (typeof window !== 'undefined' && (message === '2FA_REQUIRED' || message === '2FA_SETUP_REQUIRED')) {
       window.dispatchEvent(new CustomEvent('stone-2fa-required'));
     }
-    throw new Error(message);
+    const error = new Error(message) as Error & { code?: string; status?: number };
+    if (code) error.code = code;
+    error.status = response.status;
+    throw error;
   }
 
   return response;
@@ -119,6 +124,9 @@ apiClient.interceptors.response.use(
     if (typeof window !== 'undefined' && (message === '2FA_REQUIRED' || message === '2FA_SETUP_REQUIRED')) {
       window.dispatchEvent(new CustomEvent('stone-2fa-required'));
     }
-    return Promise.reject(new Error(message));
+    const error = new Error(message) as Error & { code?: string; status?: number };
+    if (typeof err.response?.data?.code === 'string') error.code = err.response.data.code;
+    if (typeof err.response?.status === 'number') error.status = err.response.status;
+    return Promise.reject(error);
   },
 );

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { X, Save, Copy, Trash2, TestTube2, Braces, Zap, History, AlertTriangle } from '../../shared/icons';
 import { useChannelConnections } from '../../../hooks/useConversations';
-import { channelConnectionsApi } from '../../../lib/api/conversations';
+import { useConnectGmail } from '../../../hooks/useConnectGmail';
 
 // ─── Inline Autocomplete ──────────────────────────────────────────────────────
 // Appears right below an input/textarea when the user types {{
@@ -167,6 +167,7 @@ export function NativeConfigPanel({
   const [testDuration, setTestDuration] = useState<number | null>(null);
 
   const { data: channels = [] } = useChannelConnections();
+  const { connectGmail, connectingGmail } = useConnectGmail();
   const hasGmail = channels.some((c) => c.provider === 'gmail' && c.isActive);
 
   // Track which field is focused
@@ -382,10 +383,11 @@ export function NativeConfigPanel({
                 You haven't connected an email provider yet. Emails will fail to send.
               </p>
               <button
-                onClick={() => channelConnectionsApi.connectGmail()}
+                onClick={connectGmail}
+                disabled={connectingGmail}
                 className="text-caption font-medium text-[var(--ds-warning)] hover:text-[var(--ds-warning)] bg-[var(--ds-warning-bg)] hover:bg-[var(--ds-warning-bg)] px-2 py-1 rounded transition-colors"
               >
-                Connect Gmail Provider
+                {connectingGmail ? 'Connecting…' : 'Connect Gmail Provider'}
               </button>
             </div>
           </div>

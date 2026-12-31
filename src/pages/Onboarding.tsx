@@ -193,8 +193,15 @@ export default function Onboarding() {
       await channelConnectionsApi.connectGmail();
     } catch (e: any) {
       // Plain language, always a way forward — never the raw server text.
-      setGmailConfigured(false);
-      setError(null);
+      // Only the server's GMAIL_NOT_CONFIGURED code means "not switched
+      // on yet"; any other failure (save, network, auth) is shown as an
+      // error with Skip still available, not mislabeled as unconfigured.
+      if (e?.code === 'GMAIL_NOT_CONFIGURED') {
+        setGmailConfigured(false);
+        setError(null);
+      } else {
+        setError('Gmail connect could not start. You can try again, or skip and connect later in Settings → Integrations.');
+      }
       setSaving(false);
     }
   };

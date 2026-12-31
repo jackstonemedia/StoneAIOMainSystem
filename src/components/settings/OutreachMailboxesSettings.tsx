@@ -8,11 +8,13 @@ import {
 import { channelConnectionsApi } from '../../lib/api/conversations';
 import { apiClient } from '../../lib/apiClient';
 import { useToast } from '../ui/Toast';
+import { useConnectGmail } from '../../hooks/useConnectGmail';
 import type { ChannelConnection } from '../../types/conversation';
 
 export function OutreachMailboxesSettings() {
   const qc = useQueryClient();
   const { toast } = useToast();
+  const { connectGmail, connectingGmail } = useConnectGmail();
 
   const [editingLimitId, setEditingLimitId] = useState<string | null>(null);
   const [editingLimitVal, setEditingLimitVal] = useState<number>(40);
@@ -184,10 +186,11 @@ export function OutreachMailboxesSettings() {
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => channelConnectionsApi.connectGmail()}
+              onClick={connectGmail}
+              disabled={connectingGmail}
               className="flex items-center gap-1.5 px-3 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 transition-opacity"
             >
-              <Plus className="w-3.5 h-3.5" /> Connect Gmail
+              <Plus className="w-3.5 h-3.5" /> {connectingGmail ? 'Connecting…' : 'Connect Gmail'}
             </button>
           </div>
         </div>
@@ -208,10 +211,11 @@ export function OutreachMailboxesSettings() {
               </p>
               <div className="pt-2 flex items-center justify-center gap-3">
                 <button
-                  onClick={() => channelConnectionsApi.connectGmail()}
+                  onClick={connectGmail}
+                  disabled={connectingGmail}
                   className="inline-flex items-center justify-center px-4 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-body font-semibold rounded-[var(--radius-control)] hover:opacity-90 transition-opacity"
                 >
-                  Connect Google Workspace / Gmail
+                  {connectingGmail ? 'Connecting…' : 'Connect Google Workspace / Gmail'}
                 </button>
               </div>
             </div>

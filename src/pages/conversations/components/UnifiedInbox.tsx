@@ -59,6 +59,7 @@ import { unifiedInboxApi, type UnifiedMessage, type UnifiedSource, type UnifiedT
 import { conversationsApi } from '../../../lib/api/conversations';
 import { crmApi } from '../../../lib/api/crm';
 import { useChannelConnections } from '../../../hooks/useConversations';
+import { useConnectGmail } from '../../../hooks/useConnectGmail';
 import { useConversationsCtx } from '../context/ConversationsContext';
 import InboxContextPanel, { type ContextAction } from './InboxContextPanel';
 import MacroCompose, { type ComposeInit } from './MacroCompose';
@@ -124,6 +125,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { connectGmail, connectingGmail } = useConnectGmail();
   const { view: ctxView, setView: setCtxView, search, setSearch } = useConversationsCtx();
   const view = (ctxView as View) || 'all';
 
@@ -1954,15 +1956,15 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
               <h2 className="text-[14px] font-semibold text-[var(--mi-text)]">Connect email</h2>
             </div>
             <div className="space-y-3 px-5 pb-6 pt-6">
-              <Button className="mi-connect-row"
-                onClick={() => { setConnectOpen(false); navigate('/conversations/settings/channels'); }}>
+              <Button className="mi-connect-row" disabled={connectingGmail}
+                onClick={() => { void connectGmail(); }}>
                 <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" className="shrink-0">
                   <path fill="#4285f4" d="M2 20h4V10L2 7v13z" />
                   <path fill="#34a853" d="M18 20h4V7l-4 3v10z" />
                   <path fill="#fbbc04" d="M18 4v6l-6-4.5L6 10V4l6 4.5L18 4z" />
                   <path fill="#ea4335" d="M6 10V4L2 7l4 3zM18 10l4-3-4-3v6z" />
                 </svg>
-                <span className="flex-1 text-left">Gmail</span>
+                <span className="flex-1 text-left">{connectingGmail ? 'Connecting to Google…' : 'Gmail'}</span>
                 <ChevronRight className="h-4 w-4 text-[var(--mi-muted)]" aria-hidden />
               </Button>
               <Button className="mi-connect-row" disabled

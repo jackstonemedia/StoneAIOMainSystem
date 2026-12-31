@@ -8,6 +8,7 @@ import {
 } from '../../../components/shared/icons';
 import type { ChannelConnection } from '../../../types/conversation';
 import { useToast } from '../../../components/ui/Toast';
+import { useConnectGmail } from '../../../hooks/useConnectGmail';
 
 // ── Gmail section ─────────────────────────────────────────────────────────────
 function GmailSection({ connections, onDisconnect, onReconnect }: {
@@ -18,6 +19,7 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const qc = useQueryClient();
   const { toast } = useToast();
+  const { connectGmail, connectingGmail } = useConnectGmail();
 
   // Channel toggles must never fail silently (Phase 2 Slice 5): a
   // failed save toasts and refetches so the toggle snaps back to truth.
@@ -38,10 +40,11 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
         <p className="text-[14px] font-semibold text-text-main mb-1">No Gmail accounts connected</p>
         <p className="text-[13px] text-text-muted mb-4">Connect a Gmail account to send and receive emails in Conversations.</p>
         <button
-          onClick={() => channelConnectionsApi.connectGmail()}
+          onClick={connectGmail}
+          disabled={connectingGmail}
           className="inline-flex items-center gap-2 px-4 btn-primary h-8 rounded-full text-[13px] font-semibold transition-colors"
         >
-          <Mail className="w-4 h-4" /> Connect Gmail
+          <Mail className="w-4 h-4" /> {connectingGmail ? 'Connecting…' : 'Connect Gmail'}
         </button>
       </div>
     );
@@ -165,6 +168,7 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
 export default function ConversationsChannelsSettings() {
   const qc = useQueryClient();
   const { toast } = useToast();
+  const { connectGmail, connectingGmail } = useConnectGmail();
   const { data: connections = [], isLoading } = useQuery({
     queryKey: queryKeys.conversations.channelConnections(),
     queryFn: channelConnectionsApi.list,
@@ -190,16 +194,17 @@ export default function ConversationsChannelsSettings() {
             <p className="text-[13px] text-text-muted mt-0.5">Connected Gmail and Outlook mailboxes.</p>
           </div>
           <button
-            onClick={() => channelConnectionsApi.connectGmail()}
+            onClick={connectGmail}
+            disabled={connectingGmail}
             className="flex items-center gap-2 px-4 btn-primary h-8 rounded-full text-[13px] font-semibold transition-colors"
           >
-            <Plus className="w-4 h-4" /> Connect Gmail
+            <Plus className="w-4 h-4" /> {connectingGmail ? 'Connecting…' : 'Connect Gmail'}
           </button>
         </div>
         <GmailSection
           connections={gmailConns}
           onDisconnect={id => { if (confirm('Disconnect this mailbox?')) disconnect.mutate(id); }}
-          onReconnect={() => channelConnectionsApi.connectGmail()}
+          onReconnect={() => { void connectGmail(); }}
         />
       </section>
 
