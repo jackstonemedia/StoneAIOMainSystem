@@ -1210,7 +1210,9 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                               : mailAccount?.provider === 'gmail' && mailAccount.gmailSyncStatus === 'error'
                                 ? emptyPanel('Gmail sync hit a problem', `Your mailbox is connected, but the last sync failed${mailAccount.gmailSyncError ? `: ${mailAccount.gmailSyncError}` : ''}. Try Sync now in Conversations settings.`)
                                 : mailAccount?.provider === 'gmail'
-                                  ? emptyPanel('No email to show yet', 'Gmail is connected and synced, but no recent inbox mail passed the filters (promotions, social, and automated mail are excluded). New customer email will land here.')
+                                  ? emptyPanel('No email to show yet', mailAccount.allowColdInbound === false
+                                      ? 'Gmail is connected and synced, but no recent inbox mail passed the filters for this account (promotions, social, and automated mail are excluded, and new senders are filtered). Turn on "Receive email from new senders" in Conversations settings to let all mail through.'
+                                      : 'Gmail is connected and synced, and all inbox mail comes through — there is just no recent email to show yet. New mail will land here.')
                                   : emptyPanel('No conversations yet', 'Customer email and live chat land here in one inbox.',
                                 <>
                                   <Button className="mi-btn" onClick={() => setCompose({})}>New email</Button>
