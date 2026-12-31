@@ -5,80 +5,55 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 vi.mock('../../../lib/apiClient', () => ({
-  apiFetch: vi.fn(async (url: string) => ({
-    ok: true,
-    json: async () =>
-      url.includes('unread-count')
-        ? { count: 3 }
-        : [
-            { id: 'ws_1', name: 'My Stone AIO Workspace', plan: 'free', effectivePlan: 'complete', entitlementSource: 'platform_admin', role: 'admin', isCurrent: true },
-          ],
+  apiFetch: vi.fn(async () => ({
+    json: async () => [
+      { id: 'ws_1', name: 'My Stone AIO Workspace', plan: 'free', effectivePlan: 'complete', entitlementSource: 'platform_admin', role: 'admin', isCurrent: true },
+    ],
   })),
 }));
 
 import Sidebar from '../Sidebar';
 
-function renderRail(route = '/conversations') {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[route]}>
-        <Sidebar />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
-}
-
-describe('Sidebar — 56px icon rail (Macro-audit foundation, Jack 2026-12-31)', () => {
-  it('rail order matches the refs, Stone destinations kept as labelled items', () => {
-    const { container } = renderRail();
-    const rail = container.querySelector('aside');
-    expect(rail?.className).toContain('w-[var(--ds-rail-w)]');
-    const labels = [...container.querySelectorAll('aside [aria-label]')]
-      .map((el) => el.getAttribute('aria-label'))
-      .filter((l) => l && !['Main', 'Workspace'].includes(l));
-    expect(labels.slice(0, 4)).toEqual(['New', 'Search (⌘K)', 'Dashboard', 'Notifications']);
-    expect(labels).toContain('CRM');
-    expect(labels).toContain('Conversations');
-    expect(labels).toContain('Sales');
-    expect(labels).toContain('Calendar');
-    expect(labels).toContain('Workflows');
-    expect(labels).toContain('Email Marketing');
-    expect(labels.slice(-4)).toEqual(['More', 'Export', 'Support', 'Settings and profile']);
+describe('Sidebar (Jack UX 2026-12-19)', () => {
+  it('has no Feedback or Discord buttons, and profile shows plan not workspace name', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <Sidebar />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('Complete Plan')).toBeTruthy());
     expect(screen.queryByText('Feedback')).toBeNull();
     expect(screen.queryByText('Discord')).toBeNull();
-    expect(screen.queryByText('Automation')).toBeNull();
-    expect(screen.queryByAltText('Profile')).toBeNull();
-  });
-
-  it('active item is current page; Inbox carries the unread dot count', async () => {
-    renderRail('/conversations');
-    const inbox = await screen.findByLabelText('Inbox, 3 unread');
-    expect(inbox.getAttribute('aria-current')).toBe('page');
-    expect(inbox.className).toContain('bg-[var(--ds-rail-active)]');
-    expect(screen.getByLabelText('Dashboard').getAttribute('aria-current')).toBeNull();
-  });
-
-  it('profile panel shows plan, workspace switcher, Support, Settings', async () => {
-    renderRail();
-    fireEvent.click(screen.getByLabelText('Settings and profile'));
-    await waitFor(() => expect(screen.getByText('Complete Plan')).toBeTruthy());
-    expect(screen.getByText('My Stone AIO Workspace')).toBeTruthy();
-    const support = screen.getByText('Support');
+    expect(screen.queryByText('My Stone AIO Workspace')).toBeNull();
+    // Support lives in the profile menu only (2026-12-23), not the sidebar.
+    expect(screen.queryByText('Support')).toBeNull();
+    fireEvent.click(screen.getByText('Complete Plan'));
+    const support = await screen.findByText('Support');
     expect(support.closest('a')?.getAttribute('href')).toBe('https://discord.gg/BWxRQEfFnd');
-    expect(screen.getByText('Settings')).toBeTruthy();
-    expect(screen.getByText('Sign out')).toBeTruthy();
+    expect(screen.queryByText('Feedback')).toBeNull();
+    expect(screen.queryByText('Discord')).toBeNull();
   });
 
-  it('Search rail item opens the command palette; New opens the create menu', () => {
-    renderRail();
-    const onOpen = vi.fn();
-    document.addEventListener('open-command-palette', onOpen);
-    fireEvent.click(screen.getByLabelText('Search (⌘K)'));
-    expect(onOpen).toHaveBeenCalledOnce();
-    document.removeEventListener('open-command-palette', onOpen);
-    fireEvent.click(screen.getByLabelText('New'));
-    expect(screen.getByRole('menuitem', { name: 'New contact' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: 'New invoice' })).toBeTruthy();
+  it('no AUTOMATION separator, Workflows in main nav, no profile picture', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <Sidebar />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('Complete Plan')).toBeTruthy());
+    expect(screen.queryByText('Automation')).toBeNull();
+    expect(screen.getByText('Workflows')).toBeTruthy();
+    expect(screen.getByText('Email Marketing')).toBeTruthy();
+    expect(screen.queryByAltText('Profile')).toBeNull();
+    // Profile row: name + plan, opens menu with copy ID / settings / support.
+    fireEvent.click(screen.getByText('Complete Plan'));
+    expect(await screen.findByText('Settings')).toBeTruthy();
+    expect(screen.getByText('Support')).toBeTruthy();
   });
 });
