@@ -93,6 +93,11 @@ export interface ChannelConnection {
   allowColdInbound?: boolean;
   filteredColdCount?: number;
   lastFilteredColdAt?: string | null;
+  lastPolledAt?: string | null;
+  gmailBackfillCompletedAt?: string | null;
+  gmailBackfillImported?: number;
+  gmailSyncStatus?: string | null;
+  gmailSyncError?: string | null;
 }
 
 export interface ConversationTemplate {

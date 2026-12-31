@@ -1205,7 +1205,13 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                           ? emptyPanel('Nothing needs you right now', 'Focus is mail waiting on your reply, plus unread mail from linked CRM customers.')
                           : folder === 'inbox' && segment === 'noise'
                             ? emptyPanel('No noise', 'Read mail with nobody waiting and no CRM link — bulk and notification-like — collects here, out of Signal.')
-                            : emptyPanel('No conversations yet', 'Customer email and live chat land here in one inbox.',
+                            : mailAccount?.provider === 'gmail' && (mailAccount.gmailSyncStatus === 'syncing' || !mailAccount.gmailBackfillCompletedAt)
+                              ? emptyPanel('Syncing your Gmail inbox…', 'Importing your recent email now. This usually takes under a minute — refresh in a moment, or use Sync now in Conversations settings.')
+                              : mailAccount?.provider === 'gmail' && mailAccount.gmailSyncStatus === 'error'
+                                ? emptyPanel('Gmail sync hit a problem', `Your mailbox is connected, but the last sync failed${mailAccount.gmailSyncError ? `: ${mailAccount.gmailSyncError}` : ''}. Try Sync now in Conversations settings.`)
+                                : mailAccount?.provider === 'gmail'
+                                  ? emptyPanel('No email to show yet', 'Gmail is connected and synced, but no recent inbox mail passed the filters (promotions, social, and automated mail are excluded). New customer email will land here.')
+                                  : emptyPanel('No conversations yet', 'Customer email and live chat land here in one inbox.',
                                 <>
                                   <Button className="mi-btn" onClick={() => setCompose({})}>New email</Button>
                                   <Button className="mi-btn" onClick={() => setConnectOpen(true)}>Connect Gmail</Button>

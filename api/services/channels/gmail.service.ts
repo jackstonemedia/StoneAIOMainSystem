@@ -308,18 +308,289 @@ export async function hasSentEmailToRecipient(
   return false;
 }
 
+export interface GmailSyncSummary {
+  imported: number;
+  duplicates: number;
+  filtered: number;
+  backfilled: boolean;
+}
+
+const GMAIL_SKIP_LABELS = [
+  'CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_UPDATES',
+  'CATEGORY_FORUMS', 'SPAM', 'TRASH',
+];
+
+export const GMAIL_BACKFILL_DAYS = 30;
+export const GMAIL_BACKFILL_CAP = 200;
+
+/**
+ * Shared ingestion for one Gmail message — used by BOTH the live poller
+ * (mode 'poll') and the one-time connect backfill (mode 'backfill') so
+ * dedupe, conversation/contact linking and storage can never drift.
+ *
+ * Filter distinction (deliberate, 2026-12-31): spam/trash/promo/social/
+ * updates/forums and list/automated mail are excluded in both modes.
+ * Cold human mail (sender never emailed first via Stone) is filtered in
+ * live polling unless allowColdInbound — but IS imported by backfill:
+ * the mailbox owner explicitly connected the account, and populating
+ * the inbox is the point. Backfill also skips live-only side effects
+ * (auto-reply, stop-on-reply, reply notifications) for old mail.
+ */
+export async function ingestGmailMessage(
+  gmail: any,
+  conn: any,
+  msgId: string,
+  mode: 'poll' | 'backfill',
+): Promise<'imported' | 'duplicate' | 'filtered' | 'skipped'> {
+  const alreadyStored = await db.conversationMessage.findFirst({
+    where: { externalId: msgId, conversation: { workspaceId: conn.workspaceId } },
+  });
+  if (alreadyStored) return 'duplicate';
+
+  let fullMsg: any;
+  try {
+    fullMsg = await gmail.users.messages.get({ userId: 'me', id: msgId, format: 'full' });
+  } catch (getErr: any) {
+    console.warn('[Gmail] Skipping unreadable message', msgId, getErr?.message);
+    return 'skipped';
+  }
+
+  const labelIds: string[] = fullMsg.data.labelIds ?? [];
+  if (labelIds.includes('SENT')) return 'skipped';
+  if (GMAIL_SKIP_LABELS.some(l => labelIds.includes(l))) return 'filtered';
+
+  const headers: Array<{ name: string; value: string }> = fullMsg.data.payload?.headers ?? [];
+  const hasListHeader = headers.some(h =>
+    ['list-unsubscribe', 'list-id', 'list-post', 'list-help', 'x-campaign', 'x-mailer'].includes(h.name.toLowerCase())
+  );
+  const precedence = headers.find(h => h.name.toLowerCase() === 'precedence')?.value?.toLowerCase();
+  const autoSubmitted = headers.find(h => h.name.toLowerCase() === 'auto-submitted')?.value?.toLowerCase();
+  const isListMail = hasListHeader || precedence === 'bulk' || precedence === 'list' || (autoSubmitted && autoSubmitted !== 'no');
+
+  const from = headers.find(h => h.name === 'From')?.value ?? '';
+  const subject = headers.find(h => h.name === 'Subject')?.value ?? '(no subject)';
+  const threadId = fullMsg.data.threadId!;
+  const senderEmail = from.match(/<([^>]+)>/)?.[1] ?? (from.includes('@') ? from.trim() : '');
+  const sentFirst = senderEmail ? await hasSentEmailToRecipient(conn.workspaceId, senderEmail, threadId) : false;
+
+  const isAutomatedSender = /(noreply|no-reply|notifications?|updates?|alerts?|billing|newsletters?|marketing|mailer-daemon|postmaster|donotreply|security|verify|digest|support@|accounts?@|info@|sales@|orders?@|receipts?@|bounce)/i.test(senderEmail);
+  const isKnownBotDomain = /(github\.com|xfinity\.com|render\.com|railway\.app|meta\.com|notion\.com|activecampaign\.com|mailchimp\.com|sendgrid\.net|hubspot\.com|slack\.com|intercom\.io)/i.test(senderEmail);
+  if (!sentFirst && (isListMail || isAutomatedSender || isKnownBotDomain)) {
+    if (mode === 'poll') await recordFilteredColdInbound(conn.id);
+    return 'filtered';
+  }
+
+  if (mode === 'poll' && shouldFilterColdInbound(sentFirst, conn.allowColdInbound ?? false)) {
+    await recordFilteredColdInbound(conn.id);
+    return 'filtered';
+  }
+
+  const { text: bodyText, html: bodyHtml } = extractGmailBody(fullMsg.data.payload);
+  const rawBody = bodyText || htmlToText(bodyHtml);
+  const bodyStr = stripQuotedReply(rawBody);
+  const cleanedHtml = bodyHtml ? stripQuotedReplyHtml(bodyHtml) : null;
+  const date = headers.find(h => h.name === 'Date')?.value ?? new Date().toISOString();
+  const messageDate = new Date(date);
+  const validDate = Number.isNaN(messageDate.getTime()) ? new Date() : messageDate;
+
+  let convo = await db.conversation.findFirst({
+    where: { workspaceId: conn.workspaceId, externalId: threadId },
+  });
+  let contact = senderEmail ? await db.contact.findFirst({
+    where: { workspaceId: conn.workspaceId, email: senderEmail },
+  }) : null;
+  if (!contact && senderEmail) {
+    const rawName = from.split('<')[0].trim().replace(/^"|"$/g, '');
+    const firstName = rawName.split(' ')[0] || senderEmail.split('@')[0];
+    const lastName = rawName.split(' ').slice(1).join(' ') || '';
+    contact = await db.contact.create({
+      data: { workspaceId: conn.workspaceId, email: senderEmail, firstName, lastName, status: 'Lead' },
+    }).catch(() => null);
+  }
+  if (!convo) {
+    convo = await db.conversation.create({
+      data: {
+        workspaceId: conn.workspaceId,
+        contactId: contact?.id ?? null,
+        channel: 'email',
+        status: 'open',
+        subject,
+        externalId: threadId,
+        channelConnectionId: conn.id,
+        lastMessageAt: validDate,
+        unreadCount: 0,
+      },
+    });
+  } else if (!convo.contactId && contact) {
+    await db.conversation.update({ where: { id: convo.id }, data: { contactId: contact.id } }).catch(() => null);
+  }
+
+  const msgMeta = JSON.stringify({ fromEmail: from, subject, date, htmlBody: cleanedHtml });
+  await db.conversationMessage.create({
+    data: {
+      conversationId: convo.id,
+      sender: from,
+      body: bodyStr,
+      direction: 'inbound',
+      externalId: msgId,
+      channel: 'email',
+      attachments: msgMeta,
+      createdAt: validDate,
+    },
+  });
+
+  // Backfill respects Gmail read state; live mail is new by definition.
+  const countUnread = mode === 'poll' || labelIds.includes('UNREAD');
+  await db.conversation.update({
+    where: { id: convo.id },
+    data: {
+      ...(countUnread ? { unreadCount: { increment: 1 } } : {}),
+      lastMessageAt: validDate,
+      updatedAt: new Date(),
+    },
+  });
+
+  try {
+    const { publishConversationEvent } = await import('./realtime.service.js');
+    await publishConversationEvent(conn.workspaceId, { type: 'message', conversationId: convo.id, channel: 'email' });
+  } catch { /* realtime is best-effort */ }
+
+  if (mode === 'poll') {
+    try {
+      const { notifyInboxReply } = await import('../notifications/producers.service.js');
+      const fromLabel = from.split('<')[0].trim().replace(/^"|"$/g, '') || senderEmail || 'a customer';
+      await notifyInboxReply(conn.workspaceId, convo.id, fromLabel, subject);
+    } catch (notifyErr) {
+      console.warn('[Gmail Poller] Inbox-reply notification failed (non-fatal):', notifyErr);
+    }
+    try {
+      const { handleInboundLeadReply } = await import('../email-marketing/stop-on-reply.service.js');
+      await handleInboundLeadReply({
+        workspaceId: conn.workspaceId, senderEmail, subject,
+        bodySnippet: bodyStr, messageId: msgId, threadId, receivedAt: validDate,
+      });
+    } catch (replyErr) {
+      console.warn('[Gmail Poller] Stop-on-reply handler error (non-fatal):', replyErr);
+    }
+    try {
+      const { maybeSendAutoReply } = await import('./auto-reply.service.js');
+      await maybeSendAutoReply({ connectionId: conn.id, conversationId: convo.id, senderEmail, subject, threadId });
+    } catch (autoErr) {
+      console.warn('[Gmail Poller] Auto-reply handler error (non-fatal):', autoErr);
+    }
+  }
+
+  return 'imported';
+}
+
+/**
+ * One-time backfill of recent existing INBOX mail (last 30 days, cap
+ * 200, paginated, oldest first). Runs on connect and — via the poller —
+ * for already-connected mailboxes that never got one (completedAt
+ * null). Idempotent: claim-guarded against concurrent runs, deduped by
+ * externalId, completedAt only set on success so failures retry.
+ * Baseline: historyId is captured BEFORE listing and stored after, so
+ * mail arriving during backfill is picked up by the next poll and
+ * nothing double-imports (dedupe covers overlap either way).
+ */
+export async function backfillGmailInbox(
+  connectionId: string,
+  opts: { force?: boolean } = {},
+): Promise<GmailSyncSummary> {
+  const summary: GmailSyncSummary = { imported: 0, duplicates: 0, filtered: 0, backfilled: false };
+  // Claim: only one backfill/sync at a time per connection.
+  const claim = await db.channelConnection.updateMany({
+    where: {
+      id: connectionId,
+      provider: 'gmail',
+      ...(opts.force ? {} : { gmailBackfillCompletedAt: null }),
+      OR: [{ gmailSyncStatus: null }, { gmailSyncStatus: { not: 'syncing' } }],
+    },
+    data: { gmailSyncStatus: 'syncing', gmailSyncError: null },
+  });
+  if (claim.count === 0) return summary;
+
+  try {
+    const { gmail, conn } = await getAuthenticatedGmail(connectionId);
+    const profile = await gmail.users.getProfile({ userId: 'me' });
+    const baselineHistoryId = String(profile.data.historyId);
+
+    const ids: string[] = [];
+    let pageToken: string | undefined;
+    while (ids.length < GMAIL_BACKFILL_CAP) {
+      const page = await gmail.users.messages.list({
+        userId: 'me',
+        labelIds: ['INBOX'],
+        q: `newer_than:${GMAIL_BACKFILL_DAYS}d -category:promotions -category:social -category:updates -category:forums -in:spam -in:trash`,
+        maxResults: Math.min(100, GMAIL_BACKFILL_CAP - ids.length),
+        ...(pageToken ? { pageToken } : {}),
+      });
+      for (const m of page.data.messages ?? []) if (m.id) ids.push(m.id);
+      pageToken = page.data.nextPageToken ?? undefined;
+      if (!pageToken) break;
+    }
+
+    for (const msgId of ids.reverse()) {
+      const result = await ingestGmailMessage(gmail, conn, msgId, 'backfill');
+      if (result === 'imported') summary.imported++;
+      else if (result === 'duplicate') summary.duplicates++;
+      else if (result === 'filtered') summary.filtered++;
+    }
+
+    await db.channelConnection.update({
+      where: { id: connectionId },
+      data: {
+        gmailHistoryId: baselineHistoryId,
+        gmailBackfillCompletedAt: new Date(),
+        gmailBackfillImported: { increment: summary.imported },
+        gmailSyncStatus: 'idle',
+        gmailSyncError: null,
+        lastPolledAt: new Date(),
+      },
+    });
+    summary.backfilled = true;
+    console.log(`[Gmail Backfill] connection ${connectionId}: imported ${summary.imported}, duplicates ${summary.duplicates}, filtered ${summary.filtered}`);
+    return summary;
+  } catch (err: any) {
+    console.error(`[Gmail Backfill] connection ${connectionId} failed:`, err);
+    await db.channelConnection.update({
+      where: { id: connectionId },
+      data: {
+        gmailSyncStatus: 'error',
+        gmailSyncError: String(err?.message ?? err).slice(0, 500),
+        lastPolledAt: new Date(),
+      },
+    }).catch(() => null);
+    throw err;
+  }
+}
+
 /** Called by the Gmail poller every 2 minutes for one connection. */
-export async function fetchGmailHistory(connectionId: string): Promise<void> {
+export async function fetchGmailHistory(connectionId: string): Promise<GmailSyncSummary> {
+  const summary: GmailSyncSummary = { imported: 0, duplicates: 0, filtered: 0, backfilled: false };
   const { gmail, conn } = await getAuthenticatedGmail(connectionId);
 
-  // First-ever poll: save current historyId and return (processing starts next run)
+  // Never backfilled (new connect, or connected before backfill shipped):
+  // import recent existing mail first; it also sets the history baseline.
+  if (!conn.gmailBackfillCompletedAt) {
+    const backfill = await backfillGmailInbox(connectionId);
+    summary.imported += backfill.imported;
+    summary.duplicates += backfill.duplicates;
+    summary.filtered += backfill.filtered;
+    summary.backfilled = backfill.backfilled;
+    if (!backfill.backfilled) return summary; // another run holds the claim
+    // Baseline now set; next poll handles anything newer. Returning here
+    // avoids racing the history window backfill just covered.
+    return summary;
+  }
+
   if (!conn.gmailHistoryId) {
     const profile = await gmail.users.getProfile({ userId: 'me' });
     await db.channelConnection.update({
       where: { id: conn.id },
       data: { gmailHistoryId: profile.data.historyId!, lastPolledAt: new Date() },
     });
-    return;
+    return summary;
   }
 
   let historyRes;
@@ -340,214 +611,45 @@ export async function fetchGmailHistory(connectionId: string): Promise<void> {
     historyRes = { data: { history: pages.flatMap((pg: any) => pg.data.history ?? []), historyId: pages[pages.length - 1]?.data.historyId } };
   } catch (err: any) {
     if (err.code === 404) {
-      // historyId expired — reset baseline
-      const profile = await gmail.users.getProfile({ userId: 'me' });
-      await db.channelConnection.update({
-        where: { id: conn.id },
-        data: { gmailHistoryId: profile.data.historyId!, lastPolledAt: new Date() },
-      });
-      return;
+      // historyId expired — re-baseline via a forced backfill scan so the
+      // gap window is imported (deduped) instead of silently skipped.
+      const backfill = await backfillGmailInbox(connectionId, { force: true });
+      summary.imported += backfill.imported;
+      summary.duplicates += backfill.duplicates;
+      summary.filtered += backfill.filtered;
+      summary.backfilled = backfill.backfilled;
+      return summary;
     }
+    await db.channelConnection.update({
+      where: { id: conn.id },
+      data: { gmailSyncStatus: 'error', gmailSyncError: String(err?.message ?? err).slice(0, 500), lastPolledAt: new Date() },
+    }).catch(() => null);
     throw err;
   }
 
   const history = historyRes.data.history ?? [];
   const newHistoryId = historyRes.data.historyId ?? conn.gmailHistoryId;
-
   for (const item of history) {
     for (const added of item.messagesAdded ?? []) {
       const msgId = added.message?.id;
       if (!msgId) continue;
-
-      // Deduplication check
-      const alreadyStored = await db.conversationMessage.findFirst({
-        where: { externalId: msgId, conversation: { workspaceId: conn.workspaceId } },
-      });
-      if (alreadyStored) continue;
-
-      let fullMsg: any;
-      try {
-        fullMsg = await gmail.users.messages.get({
-          userId: 'me',
-          id: msgId,
-          format: 'full',
-        });
-      } catch (getErr: any) {
-        console.warn('[Gmail Poller] Skipping unreadable message', msgId, getErr?.message);
-        continue;
-      }
-
-      // Skip messages we sent
-      if (fullMsg.data.labelIds?.includes('SENT')) continue;
-
-      // Skip promotional, social, update, forum, spam, and trash emails
-      const SKIP_LABELS = [
-        'CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_UPDATES',
-        'CATEGORY_FORUMS', 'SPAM', 'TRASH',
-      ];
-      if (SKIP_LABELS.some(l => fullMsg.data.labelIds?.includes(l))) continue;
-
-      const headers: Array<{ name: string; value: string }> = fullMsg.data.payload?.headers ?? [];
-
-      // Skip marketing, newsletters, or automated mailing lists
-      const hasListHeader = headers.some(h =>
-        ['list-unsubscribe', 'list-id', 'list-post', 'list-help', 'x-campaign', 'x-mailer'].includes(h.name.toLowerCase())
-      );
-      const precedence = headers.find(h => h.name.toLowerCase() === 'precedence')?.value?.toLowerCase();
-      const autoSubmitted = headers.find(h => h.name.toLowerCase() === 'auto-submitted')?.value?.toLowerCase();
-      const isListMail = hasListHeader || precedence === 'bulk' || precedence === 'list' || (autoSubmitted && autoSubmitted !== 'no');
-
-      const from = headers.find(h => h.name === 'From')?.value ?? '';
-      const subject = headers.find(h => h.name === 'Subject')?.value ?? '(no subject)';
-      const threadId = fullMsg.data.threadId!;
-
-      const senderEmail = from.match(/<([^>]+)>/)?.[1] ?? (from.includes('@') ? from.trim() : '');
-      const sentFirst = senderEmail ? await hasSentEmailToRecipient(conn.workspaceId, senderEmail, threadId) : false;
-
-      // Check sender for marketing/noreply/automated notification patterns or known automated domains
-      const isAutomatedSender = /(noreply|no-reply|notifications?|updates?|alerts?|billing|newsletters?|marketing|mailer-daemon|postmaster|donotreply|security|verify|digest|support@|accounts?@|info@|sales@|orders?@|receipts?@|bounce)/i.test(senderEmail);
-      const isKnownBotDomain = /(github\.com|xfinity\.com|render\.com|railway\.app|meta\.com|notion\.com|activecampaign\.com|mailchimp\.com|sendgrid\.net|hubspot\.com|slack\.com|intercom\.io)/i.test(senderEmail);
-      if (!sentFirst && (isListMail || isAutomatedSender || isKnownBotDomain)) {
-        await recordFilteredColdInbound(conn.id);
-        continue;
-      }
-
-      // Only process inbound email if we have sent an email to this sender address first through the software
-      // — unless this connection opts in to cold inbound (item 3).
-      // Cold + opt-in off: filter VISIBLY (count it on the connection)
-      // instead of silently dropping the message.
-      if (shouldFilterColdInbound(sentFirst, conn.allowColdInbound ?? false)) {
-        await recordFilteredColdInbound(conn.id);
-        continue;
-      }
-
-      const { text: bodyText, html: bodyHtml } = extractGmailBody(fullMsg.data.payload);
-      const rawBody = bodyText || htmlToText(bodyHtml);
-      const bodyStr = stripQuotedReply(rawBody);
-      const cleanedHtml = bodyHtml ? stripQuotedReplyHtml(bodyHtml) : null;
-
-      // Find or create conversation keyed by Gmail threadId
-      let convo = await db.conversation.findFirst({
-        where: { workspaceId: conn.workspaceId, externalId: threadId },
-      });
-
-      let contact = senderEmail ? await db.contact.findFirst({
-        where: { workspaceId: conn.workspaceId, email: senderEmail },
-      }) : null;
-
-      if (!contact && senderEmail) {
-        const rawName = from.split('<')[0].trim().replace(/^"|"$/g, '');
-        const firstName = rawName.split(' ')[0] || senderEmail.split('@')[0];
-        const lastName = rawName.split(' ').slice(1).join(' ') || '';
-        contact = await db.contact.create({
-          data: {
-            workspaceId: conn.workspaceId,
-            email: senderEmail,
-            firstName,
-            lastName,
-            status: 'Lead',
-          },
-        }).catch(() => null);
-      }
-
-      if (!convo) {
-        convo = await db.conversation.create({
-          data: {
-            workspaceId: conn.workspaceId,
-            contactId: contact?.id ?? null,
-            channel: 'email',
-            status: 'open',
-            subject,
-            externalId: threadId,
-            channelConnectionId: conn.id,
-            lastMessageAt: new Date(),
-            unreadCount: 0, // first message lands at 1 via the increment below (was 1 + increment = 2)
-          },
-        });
-      } else if (!convo.contactId && contact) {
-        await db.conversation.update({
-          where: { id: convo.id },
-          data: { contactId: contact.id },
-        }).catch(() => null);
-      }
-
-      const date = headers.find(h => h.name === 'Date')?.value ?? new Date().toISOString();
-
-      // Store HTML body + metadata in attachments JSON so the UI can render it properly
-      const msgMeta = JSON.stringify({
-        fromEmail: from,
-        subject,
-        date,
-        htmlBody: cleanedHtml,
-      });
-
-      await db.conversationMessage.create({
-        data: {
-          conversationId: convo.id,
-          sender: from,
-          body: bodyStr,
-          direction: 'inbound',
-          externalId: msgId,
-          channel: 'email',
-          attachments: msgMeta,
-        },
-      });
-
-      await db.conversation.update({
-        where: { id: convo.id },
-        data: { unreadCount: { increment: 1 }, lastMessageAt: new Date(), updatedAt: new Date() },
-      });
-
-      // Notification producer (Slice F): inbox reply bell, deduped per
-      // conversation so a burst is one notification. Non-fatal.
-      try {
-        const { notifyInboxReply } = await import('../notifications/producers.service.js');
-        const fromLabel = from.split('<')[0].trim().replace(/^"|"$/g, '') || senderEmail || 'a customer';
-        await notifyInboxReply(conn.workspaceId, convo.id, fromLabel, subject);
-      } catch (notifyErr) {
-        console.warn('[Gmail Poller] Inbox-reply notification failed (non-fatal):', notifyErr);
-      }
-
-      // ── Stop-on-Reply Hook ────────────────────────────────────────────────
-      try {
-        const senderEmail = from.match(/<(.+?)>/)?.[1] ?? from.trim();
-        const { handleInboundLeadReply } = await import('../email-marketing/stop-on-reply.service.js');
-        await handleInboundLeadReply({
-          workspaceId: conn.workspaceId,
-          senderEmail,
-          subject,
-          bodySnippet: bodyStr,
-          messageId: msgId,
-          threadId,
-          receivedAt: new Date(date),
-        });
-      } catch (replyErr) {
-        console.warn('[Gmail Poller] Stop-on-reply handler error (non-fatal):', replyErr);
-      }
-
-      // ── Auto-Reply Hook (Tranche A fix 12) ──────────────────────────────
-      // Replies exactly once per conversation, when no one has answered yet.
-      // Non-fatal: a failed auto-reply must never break inbound polling.
-      try {
-        const senderEmail = from.match(/<(.+?)>/)?.[1] ?? from.trim();
-        const { maybeSendAutoReply } = await import('./auto-reply.service.js');
-        await maybeSendAutoReply({
-          connectionId: conn.id,
-          conversationId: convo.id,
-          senderEmail,
-          subject,
-          threadId,
-        });
-      } catch (autoErr) {
-        console.warn('[Gmail Poller] Auto-reply handler error (non-fatal):', autoErr);
-      }
+      const result = await ingestGmailMessage(gmail, conn, msgId, 'poll');
+      if (result === 'imported') summary.imported++;
+      else if (result === 'duplicate') summary.duplicates++;
+      else if (result === 'filtered') summary.filtered++;
     }
   }
 
   await db.channelConnection.update({
     where: { id: conn.id },
-    data: { gmailHistoryId: String(newHistoryId), lastPolledAt: new Date() },
+    data: {
+      gmailHistoryId: String(newHistoryId),
+      lastPolledAt: new Date(),
+      gmailSyncStatus: 'idle',
+      gmailSyncError: null,
+    },
   });
+  return summary;
 }
 
 function extractGmailBody(payload: any): { text: string; html: string } {

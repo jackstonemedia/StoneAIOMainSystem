@@ -875,6 +875,14 @@ model ChannelConnection {
   // Gmail-specific (tracks polling state)
   gmailHistoryId            String?   @map("gmail_history_id")
   lastPolledAt              DateTime? @map("last_polled_at")
+  // One-time inbox backfill on connect (2026-12-31): null completedAt =
+  // never backfilled (includes mailboxes connected before this shipped —
+  // the poller runs it once, idempotently). Sync status/error make
+  // syncing vs failed visible in settings instead of a silent empty inbox.
+  gmailBackfillCompletedAt  DateTime? @map("gmail_backfill_completed_at")
+  gmailBackfillImported     Int       @default(0) @map("gmail_backfill_imported")
+  gmailSyncStatus           String?   @map("gmail_sync_status") // "syncing" | "idle" | "error"
+  gmailSyncError            String?   @map("gmail_sync_error")
 
   // Native Outreach Engine & Quota Tracking
   dailySendLimit            Int       @default(40) @map("daily_send_limit")
