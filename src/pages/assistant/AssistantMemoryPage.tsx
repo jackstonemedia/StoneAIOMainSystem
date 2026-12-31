@@ -43,6 +43,14 @@ export default function AssistantMemoryPage() {
 
   // Confirm reset dialog
   const [resetModalOpen, setResetModalOpen] = useState(false);
+  // precision-escape: every modal on this page closes on Escape,
+  // matching McDialog / inbox modals.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setSelectedNote(null); setDeleteConfirmId(null); setResetModalOpen(false); } };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
   const [resetting, setResetting] = useState(false);
 
   // Toast / notification feedback
@@ -459,7 +467,7 @@ export default function AssistantMemoryPage() {
 
       {/* Note View / Edit Modal (Spec Section 1.11) */}
       {selectedNote && (
-        <div className="fixed inset-0 bg-[var(--ds-overlay)] -xs z-50 flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 bg-[var(--ds-overlay)] backdrop-blur-[3px] z-50 flex items-center justify-center p-4 animate-in fade-in">
           <div
             role="dialog"
             aria-modal="true"
@@ -597,7 +605,7 @@ export default function AssistantMemoryPage() {
 
       {/* Single Note Delete Confirmation Dialog */}
       {deleteConfirmId && (
-        <div className="fixed inset-0 bg-[var(--ds-overlay)] -xs z-50 flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 bg-[var(--ds-overlay)] backdrop-blur-[3px] z-50 flex items-center justify-center p-4 animate-in fade-in">
           <div
             role="dialog"
             aria-modal="true"
@@ -631,7 +639,7 @@ export default function AssistantMemoryPage() {
 
       {/* Reset Memory Confirmation Dialog (Spec Section 1.11) */}
       {resetModalOpen && (
-        <div className="fixed inset-0 bg-[var(--ds-overlay)] -xs z-50 flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 bg-[var(--ds-overlay)] backdrop-blur-[3px] z-50 flex items-center justify-center p-4 animate-in fade-in">
           <div
             role="dialog"
             aria-modal="true"

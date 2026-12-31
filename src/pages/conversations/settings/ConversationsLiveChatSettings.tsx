@@ -98,10 +98,10 @@ export default function ConversationsLiveChatSettings() {
         </p>
       </div>
 
-      <div className="bg-surface border border-border rounded-xl overflow-hidden">
+      <div className="bg-surface border border-border rounded-[12px] overflow-hidden">
         <div className="flex items-center justify-between p-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-green/10 text-green flex items-center justify-center">
+            <div className="w-9 h-9 rounded-lg bg-surface-hover text-text-muted flex items-center justify-center">
               <MessageSquare className="w-4 h-4" />
             </div>
             <div>
@@ -140,7 +140,7 @@ export default function ConversationsLiveChatSettings() {
                 <button
                   onClick={copyEmbed}
                   disabled={!embed?.html}
-                  className="flex items-center gap-1.5 px-2.5 btn-primary text-[12px] font-semibold rounded-lg disabled:opacity-50 transition-colors"
+                  className="flex items-center gap-1.5 px-2.5 btn-primary h-8 rounded-full text-[12px] font-semibold disabled:opacity-50 transition-colors"
                 >
                   {copied ? <><Check className="w-3.5 h-3.5" /> Copied</> : <><Copy className="w-3.5 h-3.5" /> Copy code</>}
                 </button>

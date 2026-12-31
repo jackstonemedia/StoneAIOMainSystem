@@ -802,7 +802,7 @@ export default function CalendarSchedulePage() {
       title={name}
       className={`flex h-[18px] w-full items-center truncate rounded-[4px] px-2 text-left text-[11px] font-semibold leading-none text-white`}
       style={{ backgroundColor: HOLIDAY_GREEN }}>
-      {name}
+      <span className="min-w-0 truncate">{name}</span>
     </button>
   );
 
@@ -911,14 +911,14 @@ export default function CalendarSchedulePage() {
           {dates.map((d) => {
             const k = keyOf(d);
             return (
-              <div key={k} className="space-y-0.5 px-1 py-1">
+              <div key={k} className="min-w-0 space-y-0.5 overflow-hidden px-1 py-1">
                 {(holidayByDate.get(k) || []).map((name) => holidayBar(k, name))}
                 {(byDate.get(k) || []).filter(isAllDay).map((apt) => (
                   <button key={apt.id} type="button" data-cal-event
                     onClick={(e) => openEdit(apt, { x: e.clientX, y: e.clientY })}
                     className="cal-hover flex h-[18px] w-full items-center truncate rounded-[4px] px-2 text-left text-[11px] font-semibold leading-none text-[#04263B] hover:brightness-110"
                     style={{ backgroundColor: EVENT_BLUE }}>
-                    {apt.title}
+                    <span className="min-w-0 truncate">{apt.title}</span>
                   </button>
                 ))}
                 {(tasksByDate.get(k) || []).slice(0, 2).map(taskPill)}
@@ -994,7 +994,7 @@ export default function CalendarSchedulePage() {
       <div className="relative flex items-center justify-between" data-cal-menu>
         <button type="button" aria-haspopup="menu" aria-expanded={menu === 'cal'}
           onClick={() => setMenu(menu === 'cal' ? null : 'cal')}
-          className="cal-hover flex items-center gap-1 rounded-lg px-1.5 py-2 text-[15px] font-semibold text-white hover:bg-[var(--cal-hover)]">
+          className="cal-hover flex h-8 items-center gap-1 rounded-lg px-1.5 text-[15px] font-semibold leading-none text-white hover:bg-[var(--cal-hover)]">
           Calendar <ChevronDown className="h-3.5 w-3.5 text-[var(--cal-muted)]" />
         </button>
         <button type="button" aria-label="Hide calendar sidebar"
@@ -1257,7 +1257,7 @@ export default function CalendarSchedulePage() {
   ];
 
   const header = (
-    <header className="relative z-40 flex shrink-0 flex-wrap items-center gap-2 px-2 pb-[17px] pt-[7px] sm:pl-3.5 sm:pr-2">
+    <header className="relative z-40 flex shrink-0 flex-wrap items-center gap-2 px-2 pb-[13px] pt-[11px] sm:pl-3.5 sm:pr-2">
       {(sidebarHidden || true) && (
         <button type="button" aria-label="Open calendar sidebar"
           onClick={() => { setSidebarHidden(false); setSidebarOpen(true); }}
@@ -1337,7 +1337,8 @@ export default function CalendarSchedulePage() {
                     {DAYS_S[d.getDay()]}
                   </span>
                   <span className={`flex h-[34px] w-[34px] items-center justify-center rounded-full text-[20px] leading-none tabular-nums ${
-                    isToday || isSel ? 'bg-white font-semibold text-black'
+                    isToday ? 'bg-white font-semibold text-black'
+                      : isSel ? 'bg-[#333333] font-semibold text-white ring-1 ring-inset ring-white/25'
                       : 'font-medium text-[var(--cal-sec)]'}`}>
                     {d.getDate()}
                   </span>
@@ -1365,7 +1366,7 @@ export default function CalendarSchedulePage() {
       <div className="flex shrink-0">
         <div className="w-12 shrink-0" />
         <button type="button" onClick={() => handleSetView('week')}
-          className="cal-hover flex flex-1 flex-col items-center gap-0.5 py-2 hover:bg-white/[.03]"
+          className="cal-hover flex flex-1 flex-col items-center gap-1 pb-2 pt-3 hover:bg-white/[.03]"
           aria-label="Back to week">
           <span className="text-[13px] font-semibold text-white">{DAYS_S[currentDate.getDay()]}</span>
           <span className={`flex h-[34px] w-[34px] items-center justify-center rounded-full text-[20px] leading-none tabular-nums ${
@@ -1410,7 +1411,7 @@ export default function CalendarSchedulePage() {
           return (
             <div key={cell.dateStr}
               onClick={(e) => { if (!(e.target as HTMLElement).closest('[data-cal-event]')) { goToDate(cell.date); openDraft(cell.dateStr, '09:00', { x: e.clientX, y: e.clientY }, 'meeting', 30); } }}
-              className="cursor-pointer border-b border-l border-[var(--cal-grid)] px-1 pb-1 pt-3 [&:nth-child(7n+1)]:border-l-0 [&:nth-child(n+36)]:border-b-0"
+              className="min-w-0 cursor-pointer overflow-hidden border-b border-l border-[var(--cal-grid)] px-1 pb-1 pt-3 [&:nth-child(7n+1)]:border-l-0 [&:nth-child(n+36)]:border-b-0"
               aria-label={`Create event on ${cell.dateStr}`}>
               <div className="mb-[7px] px-2">
                 <span className={`inline-flex h-[20px] min-w-[20px] items-center justify-center rounded-full px-1 text-[13px] tabular-nums ${
@@ -1429,7 +1430,7 @@ export default function CalendarSchedulePage() {
                     onClick={(e) => { e.stopPropagation(); openEdit(apt, { x: e.clientX, y: e.clientY }); }}
                     className="cal-hover flex h-[18px] w-full items-center truncate rounded-[4px] px-2 text-left text-[11px] font-semibold leading-none text-[#04263B] hover:brightness-110"
                     style={{ backgroundColor: EVENT_BLUE }}>
-                    {apt.title}
+                    <span className="min-w-0 truncate">{apt.title}</span>
                   </button>
                 ))}
                 {timed.slice(0, 3).map((apt) => (
@@ -1513,7 +1514,7 @@ export default function CalendarSchedulePage() {
                     return (
                       <div key={`h-${i}`} className="flex items-start gap-3">
                         <span className="w-16 shrink-0 pt-2 text-[13px] text-[var(--cal-sec)]">All day</span>
-                        <div className="w-full max-w-[556px] rounded-md px-3.5 py-[9px]" style={{ backgroundColor: HOLIDAY_GREEN }}>
+                        <div className="w-full max-w-[720px] rounded-md px-3.5 py-[9px]" style={{ backgroundColor: HOLIDAY_GREEN }}>
                           <div className="text-[14px] font-semibold leading-5 text-white">{item.name}</div>
                           <div className="text-[12px] leading-4 text-white/85">{DAYS_S[d.getDay()]}, {MONTHS_S[d.getMonth()]} {d.getDate()}, all day</div>
                         </div>
@@ -1526,7 +1527,7 @@ export default function CalendarSchedulePage() {
                       <div key={t.id} className="flex items-start gap-3">
                         <span className="w-16 shrink-0 pt-2 text-[13px] text-[var(--cal-sec)]">Task</span>
                         <button type="button" onClick={() => setOpenTask(t)}
-                          className="cal-hover flex w-full max-w-[556px] items-center gap-2.5 rounded-lg border border-[#333] bg-[var(--cal-panel)] px-3.5 py-[9px] text-left hover:bg-[var(--cal-hover)]">
+                          className="cal-hover flex w-full max-w-[720px] items-center gap-2.5 rounded-lg border border-[#333] bg-[var(--cal-panel)] px-3.5 py-[9px] text-left hover:bg-[var(--cal-hover)]">
                           {taskStatusIcon(item.task.status)}
                           <span className="min-w-0">
                             <span className="block truncate text-[14px] font-semibold leading-5 text-white">{t.title}</span>
@@ -1546,7 +1547,7 @@ export default function CalendarSchedulePage() {
                       </span>
                       <button type="button" data-cal-event
                         onClick={(ev) => { if (apt.id !== '__draft__') openEdit(apt, { x: ev.clientX, y: ev.clientY }); }}
-                        className={`cal-hover w-full max-w-[556px] rounded-md px-3.5 py-[9px] text-left hover:brightness-110 ${apt.id === '__draft__' ? 'border border-dashed border-white/70' : ''}`}
+                        className={`cal-hover w-full max-w-[720px] rounded-md px-3.5 py-[9px] text-left hover:brightness-110 ${apt.id === '__draft__' ? 'border border-dashed border-white/70' : ''}`}
                         style={{ backgroundColor: EVENT_BLUE }}>
                         <span className="block truncate text-[14px] font-semibold leading-5 text-[#04263B]">{apt.title}</span>
                         <span className="block text-[12px] leading-4 tabular-nums text-[#04263B]/75">

@@ -87,6 +87,14 @@ export default function AssistantScheduledPage() {
 
   // Delete modal
   const [deleteModalId, setDeleteModalId] = useState<string | null>(null);
+  // precision-escape: every modal on this page closes on Escape,
+  // matching McDialog / inbox modals.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setFormOpen(false); setEditingTask(null); setFullConfirm(false); setSelectedRunResult(null); setDeleteModalId(null); } };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
   const [deleting, setDeleting] = useState(false);
 
   // Feedback toast
@@ -553,7 +561,7 @@ export default function AssistantScheduledPage() {
 
       {/* New / Edit Task Modal (Spec Section 1.13) */}
       {formOpen && (
-        <div className="fixed inset-0 bg-[var(--ds-overlay)] -xs z-50 flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 bg-[var(--ds-overlay)] backdrop-blur-[3px] z-50 flex items-center justify-center p-4 animate-in fade-in">
           <form
             onSubmit={handleSaveForm}
             className="w-full max-w-lg rounded-[var(--radius-panel)] bg-surface border border-border p-6  space-y-4 max-h-[90vh] overflow-y-auto"
@@ -711,7 +719,7 @@ export default function AssistantScheduledPage() {
 
       {/* Run Output Result Modal */}
       {selectedRunResult && (
-        <div className="fixed inset-0 bg-[var(--ds-overlay)] -xs z-50 flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 bg-[var(--ds-overlay)] backdrop-blur-[3px] z-50 flex items-center justify-center p-4 animate-in fade-in">
           <div className="w-full max-w-xl rounded-[var(--radius-panel)] bg-surface border border-border p-6  space-y-4 max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between border-b border-border/60 pb-3">
               <div>
@@ -758,7 +766,7 @@ export default function AssistantScheduledPage() {
 
       {/* Delete Confirmation Modal */}
       {deleteModalId && (
-        <div className="fixed inset-0 bg-[var(--ds-overlay)] -xs z-50 flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 bg-[var(--ds-overlay)] backdrop-blur-[3px] z-50 flex items-center justify-center p-4 animate-in fade-in">
           <div className="w-full max-w-sm rounded-[var(--radius-panel)] bg-surface border border-border p-5  space-y-3">
             <h3 className="text-sm font-semibold text-text-main">Delete this scheduled task?</h3>
             <p className="text-xs text-text-muted leading-relaxed">

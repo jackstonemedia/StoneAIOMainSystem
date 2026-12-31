@@ -1359,7 +1359,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                 )}
                 {header.icon}
                 <p
-                  className="min-w-0 max-w-[38vw] truncate text-[14px] font-semibold leading-5 tracking-tight sm:max-w-[340px]"
+                  className={`min-w-0 max-w-[38vw] truncate text-[14px] font-semibold leading-5 tracking-tight ${askOpen ? 'sm:max-w-[170px]' : 'sm:max-w-[340px]'}`}
                   title={`${header.title} — ${header.sub}`}
                 >
                   {header.title}

@@ -30,6 +30,14 @@ export default function AssistantActivityPage() {
   const [editingCall, setEditingCall] = useState<AssistantToolCall | null>(null);
   const [editArgsJson, setEditArgsJson] = useState('');
   const [editError, setEditError] = useState<string | null>(null);
+  // precision-escape: every modal on this page closes on Escape,
+  // matching McDialog / inbox modals.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setEditingCall(null); } };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
 
   // Inspect detail modal state
   const [inspectCall, setInspectCall] = useState<AssistantToolCall | null>(null);
@@ -388,7 +396,7 @@ export default function AssistantActivityPage() {
 
       {/* Edit & Run Modal (Spec Section 1.14) */}
       {editingCall && (
-        <div className="fixed inset-0 bg-[var(--ds-overlay)] -xs z-50 flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 bg-[var(--ds-overlay)] backdrop-blur-[3px] z-50 flex items-center justify-center p-4 animate-in fade-in">
           <div className="w-full max-w-lg rounded-[var(--radius-panel)] bg-surface border border-border p-6  space-y-4">
             <div className="flex items-center justify-between border-b border-border/60 pb-3">
               <div>
@@ -450,7 +458,7 @@ export default function AssistantActivityPage() {
 
       {/* Detail / Inspection Modal */}
       {inspectCall && (
-        <div className="fixed inset-0 bg-[var(--ds-overlay)] -xs z-50 flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 bg-[var(--ds-overlay)] backdrop-blur-[3px] z-50 flex items-center justify-center p-4 animate-in fade-in">
           <div className="w-full max-w-lg rounded-[var(--radius-panel)] bg-surface border border-border p-6  space-y-4 max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between border-b border-border/60 pb-3">
               <div>

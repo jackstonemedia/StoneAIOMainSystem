@@ -194,4 +194,14 @@
 @media (min-width: 1024px) { .ma-mobile-only { display: none !important; } }
 @media (max-width: 1023px) { .ma-desktop-only { display: none !important; } }
 @media (max-width: 640px) { .ma-greeting { font-size: 22px; } }
-.ma-plus-menu { max-height: min(560px, calc(100dvh - 476px)); overflow-y: auto; }
+.ma-plus-menu { max-height: min(560px, calc(100dvh - 544px)); overflow-y: auto; }
+
+/* Precision: visible keyboard focus on menu/icon controls (hover-only before). */
+.ma-root .ma-menu-item:focus-visible,
+.ma-root .ma-icon-btn:focus-visible,
+.ma-root .ma-pill:focus-visible,
+.ma-root .ma-new-pill:focus-visible,
+.ma-root .ma-history-row:focus-visible {
+  outline: 2px solid rgba(255,255,255,.45);
+  outline-offset: 1px;
+}
