@@ -2,9 +2,10 @@ import React, { useState, useRef, useEffect, KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Square, Plus, Mic, X, FileText, Image as ImageIcon,
-  Check, Folder, ArrowUp, Sparkles, Ghost, Bot,
+  Check, Folder, ArrowUp, Ghost, Bot,
   Users, Briefcase, Building2, Inbox, Plug, Library, Zap,
 } from 'lucide-react';
+import { Sparkle } from '@phosphor-icons/react';
 import { assistantApi, type AssistantProject } from '../../lib/api/assistant';
 import { STONE_AGENT_PRESETS } from './AgentLibrary';
 import { ContextRing } from './ThreadMenu';
@@ -328,7 +329,7 @@ export function AssistantComposer({
               onMouseEnter={() => setHighlight(i)}
               onClick={() => pickSkill(skill)}
             >
-              <Sparkles className="w-4 h-4 mt-0.5 shrink-0" />
+              <Sparkle size={16} className="mt-0.5 shrink-0" aria-hidden />
               <span>
                 <span className="ma-item-title block">{skill.name}</span>
                 <span className="ma-item-desc block">{skill.desc}</span>
@@ -408,7 +409,7 @@ export function AssistantComposer({
         onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={(e) => { e.preventDefault(); setIsDragging(false); if (e.dataTransfer.files) processFiles(e.dataTransfer.files); }}
-        className={`ma-composer relative flex flex-col px-4 pb-2 ${isCenteredEmptyState ? 'pt-[10px]' : 'ma-composer-compact pt-[18px]'}`}
+        className={`ma-composer relative flex flex-col px-4 pb-[3px] ${isCenteredEmptyState ? 'pt-[15px]' : 'ma-composer-compact pt-[18px]'}`}
         style={isDragging ? { borderColor: '#4a4a4a' } : undefined}
       >
         {attachments.length > 0 && (
@@ -445,7 +446,7 @@ export function AssistantComposer({
 
         {/* Bottom row inside composer: + only (left), mic + send (right).
             Access mode / model tier live below the box, per Jack's shots. */}
-        <div className="flex items-center gap-1.5 pt-1 select-none">
+        <div className="flex items-center gap-1.5 pt-1 select-none -mx-[5px]">
           <div className="relative">
             <button
               type="button"
@@ -459,7 +460,7 @@ export function AssistantComposer({
               <Plus className="w-[18px] h-[18px]" strokeWidth={1.75} />
             </button>
             {menu === 'add' && (
-              <div className="ma-menu ma-plus-menu absolute left-[-16px] bottom-full mb-4 w-[672px] max-w-[calc(100vw-48px)]" role="menu" aria-label="Add">
+              <div className="ma-menu ma-plus-menu absolute left-[-11px] bottom-full mb-4 w-[672px] max-w-[calc(100vw-48px)]" role="menu" aria-label="Add">
                 {addView === 'root' ? (
                   <>
                     <button type="button" className="ma-menu-item" onClick={() => { setMenu(null); imageInputRef.current?.click(); }}>
@@ -598,8 +599,8 @@ export function AssistantComposer({
 
       {/* Below the box: Stone Cloud left, Auto + context ring right.
           Auto = real thinking tier; ring = real tokens, click for access mode. */}
-      <div className="flex items-center justify-between px-1.5 pt-2.5 select-none">
-        <span className="flex items-center gap-1.5 text-[13.5px] ma-secondary">
+      <div className="flex items-center justify-between px-4 pt-2.5 select-none">
+        <span className="flex items-center gap-1.5 text-[14px] ma-secondary">
           <StoneMark className="w-4 h-4 ma-text" />
           Stone Cloud{isTemporary ? <span className="ma-muted">· Temporary chat</span> : null}
           {selectedProject ? <span className="ma-muted truncate max-w-[180px]">· {selectedProject.name}</span> : null}
@@ -608,10 +609,10 @@ export function AssistantComposer({
           <span className="relative">
             <button
               type="button" aria-haspopup="menu" aria-expanded={menu === 'model'} aria-label="Model"
-              className="flex items-center gap-1.5 text-[13px] font-medium ma-text cursor-pointer"
+              className="flex items-center gap-1.5 text-[14px] font-medium ma-text cursor-pointer"
               onClick={() => setMenu(menu === 'model' ? null : 'model')}
             >
-              <Sparkles className="w-3.5 h-3.5" />
+              <Sparkle size={14} aria-hidden />
               {MODEL_TIERS.find((t) => t.id === thinkingMode)?.label}
             </button>
             {menu === 'model' && (

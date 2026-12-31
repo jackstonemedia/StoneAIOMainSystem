@@ -4,6 +4,8 @@ import {
   Menu,
   Upload, PanelRight, Layers, Sparkles, Link2, PanelLeftOpen, FolderPlus, Check
 } from 'lucide-react';
+import { PlayCircle } from '@phosphor-icons/react';
+import { SUPPORT_URL } from '../../lib/community';
 import { AssistantSidebar } from '../../components/assistant/AssistantSidebar';
 import { AssistantThread } from '../../components/assistant/AssistantThread';
 import {
@@ -929,8 +931,8 @@ export default function AssistantPage() {
           ) : isThreadEmpty ? (
             <div className="flex-1 overflow-y-auto ma-scroll px-4 flex flex-col items-center justify-center" style={{ paddingBottom: '4.5vh' }}>
               <div className="w-full flex flex-col items-center" style={{ maxWidth: 724 }}>
-                <h1 className="ma-greeting ma-text mb-7 text-center select-none flex items-center gap-3">
-                  <StoneMark className="w-12 h-6 shrink-0" />
+                <h1 className="ma-greeting ma-text mb-7 text-center select-none flex items-center gap-[6px]">
+                  <StoneMark className="w-10 h-5 shrink-0" />
                   What should we work on?
                 </h1>
                 <div className="w-full text-left">
@@ -957,6 +959,17 @@ export default function AssistantPage() {
                     contextTokens={contextTokens}
                   />
                 </div>
+                {/* Stone has no tutorial video yet; the help equivalent is
+                    the Discord community (same destination as Support). */}
+                <a
+                  href={SUPPORT_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-6 inline-flex h-8 items-center gap-2 rounded-full px-3.5 text-[13.5px] font-medium ma-text"
+                  style={{ background: '#1b1b1b' }}
+                >
+                  <PlayCircle size={16} aria-hidden /> Stone help &amp; tutorials
+                </a>
               </div>
             </div>
           ) : (

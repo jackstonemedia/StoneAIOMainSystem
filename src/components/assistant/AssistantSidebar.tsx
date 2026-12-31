@@ -3,8 +3,9 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Search, Pin, Trash2, Edit3, MoreHorizontal, Settings, Loader2, Folder,
   Brain, CalendarClock, ShieldCheck, ChevronDown, Check, Layers,
-  Archive, Plus, PanelLeftClose, ArrowUpDown, ListFilter, Sparkles,
+  Archive, Plus,
 } from 'lucide-react';
+import { ArrowsDownUp, Funnel, SidebarSimple, Sparkle, Stack } from '@phosphor-icons/react';
 import { assistantApi, type AssistantConversation, type AssistantProject } from '../../lib/api/assistant';
 
 export type AccessMode = 'read_only' | 'draft' | 'full';
@@ -172,7 +173,7 @@ export function AssistantSidebar({
   });
 
   const destinations: Array<{ label: string; icon: React.ReactNode; onClick: () => void; active?: boolean }> = [
-    { label: 'Agents', icon: <Sparkles className="w-4 h-4" />, onClick: () => (onOpenLibrary ? onOpenLibrary() : navigate('/assistant')), active: libraryActive },
+    { label: 'Agents', icon: <Sparkle size={16} aria-hidden />, onClick: () => (onOpenLibrary ? onOpenLibrary() : navigate('/assistant')), active: libraryActive },
     { label: 'Projects', icon: <Folder className="w-4 h-4" />, onClick: () => navigate('/assistant/projects'), active: location.pathname.startsWith('/assistant/projects') },
     { label: 'Scheduled tasks', icon: <CalendarClock className="w-4 h-4" />, onClick: () => navigate('/assistant/scheduled'), active: location.pathname.startsWith('/assistant/scheduled') },
     { label: 'Activity & approvals', icon: <ShieldCheck className="w-4 h-4" />, onClick: () => navigate('/assistant/activity'), active: location.pathname.startsWith('/assistant/activity') },
@@ -248,7 +249,7 @@ export function AssistantSidebar({
             className="ma-icon-btn" style={{ width: 28, height: 28 }}
             onClick={onHide}
           >
-            <PanelLeftClose className="w-4 h-4" />
+            <SidebarSimple size={16} aria-hidden />
           </button>
         )}
       </div>
@@ -281,15 +282,15 @@ export function AssistantSidebar({
       {/* Conversations + sort/group/filter */}
       <div ref={toolsRef} className="pl-3.5 pr-[18px] pt-4 pb-2 flex items-center shrink-0">
         <span className="flex-1 text-[12.5px] ma-secondary">Conversations</span>
-        {toolMenu('sort', 'Sort conversations', <ArrowUpDown className="w-3.5 h-3.5" />, [
+        {toolMenu('sort', 'Sort conversations', <ArrowsDownUp size={14} aria-hidden />, [
           { id: 'recent', label: 'Most recent', selected: sort === 'recent', onPick: () => setSort('recent') },
           { id: 'title', label: 'Title A–Z', selected: sort === 'title', onPick: () => setSort('title') },
         ])}
-        {toolMenu('group', 'Group conversations', <Layers className="w-3.5 h-3.5" />, [
+        {toolMenu('group', 'Group conversations', <Stack size={14} aria-hidden />, [
           { id: 'flat', label: 'No grouping', selected: group === 'flat', onPick: () => setGroup('flat') },
           { id: 'date', label: 'Group by date', selected: group === 'date', onPick: () => setGroup('date') },
         ])}
-        {toolMenu('filter', 'Filter conversations', <ListFilter className="w-3.5 h-3.5" />, [
+        {toolMenu('filter', 'Filter conversations', <Funnel size={14} aria-hidden />, [
           { id: 'all', label: 'All conversations', selected: filter === 'all', onPick: () => setFilter('all') },
           { id: 'pinned', label: 'Pinned only', selected: filter === 'pinned', onPick: () => setFilter('pinned') },
         ])}
@@ -347,7 +348,7 @@ export function AssistantSidebar({
           type="button" className="ma-nav-item" data-active={libraryActive}
           onClick={() => (onOpenLibrary ? onOpenLibrary() : navigate('/assistant'))}
         >
-          <Sparkles className="w-4 h-4 shrink-0" />
+          <Sparkle size={16} className="shrink-0" aria-hidden />
           <span className="truncate">Agents</span>
         </button>
         <button

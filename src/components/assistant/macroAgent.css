@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Roboto+Slab:wght@400;500&display=swap');
 /* Stone AIO AI Agent — page-local Macro-standard dark neutrals.
    Every value reads a shell-owned --macro-* token first and falls back to
    the measured spec value, so the shell stream can retokenize globally
@@ -27,8 +28,8 @@
 .ma-secondary { color: var(--ma-secondary); }
 .ma-muted { color: var(--ma-muted); }
 .ma-greeting {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 31px; line-height: 1.25; font-weight: 400; letter-spacing: -0.01em;
+  font-family: 'Roboto Slab', Georgia, 'Times New Roman', serif;
+  font-size: 26px; line-height: 1.25; font-weight: 400; letter-spacing: -0.01em;
 }
 .ma-composer {
   background: var(--ma-panel);
@@ -88,7 +89,8 @@
   border-radius: 999px; color: var(--ma-text); font-size: 13px; outline: none;
 }
 .ma-input:focus { border-color: #3a3a3a; }
-.ma-input::placeholder, .ma-textarea::placeholder { color: var(--ma-muted); }
+.ma-input::placeholder { color: var(--ma-muted); }
+.ma-textarea::placeholder { color: rgba(255,255,255,.38); }
 .ma-textarea { color: var(--ma-text); font-size: 15px; line-height: 1.45; }
 .ma-card {
   background: var(--ma-panel); border: 1px solid var(--ma-border);
@@ -192,5 +194,5 @@
 
 @media (min-width: 1024px) { .ma-mobile-only { display: none !important; } }
 @media (max-width: 1023px) { .ma-desktop-only { display: none !important; } }
-@media (max-width: 640px) { .ma-greeting { font-size: 24px; } }
+@media (max-width: 640px) { .ma-greeting { font-size: 22px; } }
 .ma-plus-menu { max-height: min(560px, calc(100dvh - 300px)); overflow-y: auto; }
