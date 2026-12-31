@@ -517,7 +517,6 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
         key={key}
         icon={<McAvatar label={t.contactLabel} avatarUrl={t.contactAvatarUrl} size={20} />}
         label={t.contactLabel}
-        sub={t.subject || t.preview || t.channelLabel}
         trailing={timeAgo(t.lastActivityAt)}
         badge={t.unreadCount}
         selected={selected?.id === t.id && selected?.source === t.source}
@@ -631,7 +630,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
     return (
       <TreeRow
         key={key}
-        icon={<HashIcon size={16} className="text-[#8ec9e8]" aria-hidden />}
+        icon={<HashIcon size={16} className="text-[#93a8bc]" aria-hidden />}
         label={ch.name}
         sub={ch.isEnabled ? undefined : 'Off'}
         selected={sel?.kind === 'channel' && sel.id === ch.id}
@@ -695,7 +694,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
           <>{filterBySearch(teams, searchInput, (t) => t.name).map(teamRow)}</>
         ) : (
           // Reference: the teammate card sits under the Team subgroup.
-          <div className="mx-2 my-1 rounded-[10px] border border-[var(--mc-sidebar-border)] px-4 py-3.5">
+          <div className="mx-0 my-1 rounded-[10px] border border-[var(--mc-border)] px-4 py-3.5">
             <p className="text-[13px] leading-[19px] text-[var(--mc-secondary)]">
               Message a teammate to start a conversation.
             </p>
@@ -718,7 +717,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
       case 'external':
         return (
           <>
-            <p className="px-3 pb-1 pt-0.5 text-[12px] leading-4 text-[var(--mc-muted)]">
+            <p className="px-3 pb-2 pt-0 text-[12px] leading-4 text-[var(--mc-muted)]">
               Customer email &amp; live chat
             </p>
             {listQ.isLoading && threads.length === 0 && <TreeEmpty>Loading conversations…</TreeEmpty>}
@@ -758,7 +757,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
     },
     {
       id: 'new-channel', label: 'Channel', hint: 'Live-chat channel',
-      icon: <HashIcon size={16} className="text-[#8ec9e8]" aria-hidden />,
+      icon: <HashIcon size={16} className="text-[#93a8bc]" aria-hidden />,
       onSelect: () => setWizard({ step: 1, name: '', autoAdd: false, query: '' }),
     },
     {
@@ -796,7 +795,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
       };
     if (activeChannel)
       return {
-        icon: <HashIcon size={16} className="shrink-0 text-[#8ec9e8]" aria-hidden />,
+        icon: <HashIcon size={16} className="shrink-0 text-[#93a8bc]" aria-hidden />,
         title: activeChannel.name,
         sub: activeChannel.welcomeMessage || `Customer live-chat channel${activeChannel.isEnabled ? '' : ' · off'}`,
       };
@@ -1145,9 +1144,9 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
           <workspace> channels / External) ─────────────────────── */}
       <aside
         aria-label="Conversations"
-        className={`${mobileMain ? 'hidden md:flex' : 'flex'} ${treeOpen ? '' : 'md:hidden'} w-full shrink-0 flex-col border-r border-[var(--mc-sidebar-border)] bg-[var(--mc-sidebar)] md:w-[256px]`}
+        className={`${mobileMain ? 'hidden md:flex' : 'flex'} ${treeOpen ? '' : 'md:hidden'} w-full shrink-0 flex-col border-r border-[var(--mc-border)] bg-[var(--mc-sidebar)] md:w-[256px]`}
       >
-        <div className="shrink-0 px-2 pb-0 pt-4">
+        <div className="shrink-0 px-2 pb-0 pt-[8px]">
           <div className="flex h-7 items-center gap-1 px-2">
             <span className="relative">
               <McBtn
@@ -1300,7 +1299,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
       >
         {!sel || !header ? (
           <>
-            <header className="flex h-[46px] shrink-0 items-center gap-2 px-4 pt-[18px]">
+            <header className="flex h-[46px] shrink-0 items-center gap-2 px-4 pt-[8px]">
               {!treeOpen && (
                 <McBtn
                   aria-label="Show chat sidebar"
@@ -1319,17 +1318,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                 <p className="mt-2 text-[14px] leading-5 text-[var(--mc-secondary)]">
                   Choose a channel or person from the sidebar to open the conversation here.
                 </p>
-                {/* Stone has no tutorial video yet; help equivalent is the
-                    Discord community (same destination as Support). */}
-                <a
-                  href={SUPPORT_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-5 inline-flex h-8 items-center gap-2 rounded-full bg-[var(--mc-hover)] px-3.5 text-[13.5px] font-medium text-[var(--mc-text)] hover:bg-[var(--mc-border)]"
-                >
-                  <PlayCircle size={16} aria-hidden /> Stone help &amp; tutorials
-                </a>
-                <span className="relative mt-3 block">
+                <span className="relative mt-4 block">
                   <McBtn
                     aria-haspopup="menu"
                     aria-expanded={openMenu === 'empty-new'}
@@ -1348,12 +1337,25 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                 </span>
               </div>
             </div>
+            {/* Help sits outside the centered empty state, bottom-left.
+                Stone has no tutorial video yet; help equivalent is the
+                Discord community (same destination as Support). */}
+            <div className="shrink-0 px-6 pb-6">
+              <a
+                href={SUPPORT_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-8 items-center gap-2 rounded-full bg-[var(--mc-hover)] px-3.5 text-[13.5px] font-medium text-[var(--mc-text)] hover:bg-[var(--mc-border)]"
+              >
+                <PlayCircle size={16} aria-hidden /> Stone help &amp; tutorials
+              </a>
+            </div>
           </>
         ) : (
           <>
 
             {/* Channel header (reference single row) */}
-            <header className="shrink-0 px-3 pt-[18px] sm:px-4">
+            <header className="shrink-0 px-4 pt-[8px]">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 md:flex-nowrap">
                 <span className="md:hidden">
                   <McBtn
@@ -2089,7 +2091,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
             </p>
             <div className="mt-6 rounded-[20px] border border-[var(--mc-border)] bg-[var(--mc-raised)] px-4 pb-3 pt-4">
               <p className="flex items-center gap-1.5 text-[14px] font-medium">
-                {sel.kind === 'channel' ? <HashIcon size={14} className="text-[#8ec9e8]" aria-hidden /> : null}
+                {sel.kind === 'channel' ? <HashIcon size={14} className="text-[#93a8bc]" aria-hidden /> : null}
                 <span className="truncate underline decoration-[var(--mc-muted)] underline-offset-4">
                   {header.title}
                 </span>
@@ -2223,7 +2225,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
             <>
               <p className="mb-2 mt-5 text-[14px] font-medium">Name</p>
               <div className="flex h-11 items-center gap-2 rounded-full border border-[var(--mc-border)] bg-[var(--mc-hover)] px-4 focus-within:border-[var(--mc-muted)]">
-                <HashIcon size={16} className="shrink-0 text-[#8ec9e8]" aria-hidden />
+                <HashIcon size={16} className="shrink-0 text-[#93a8bc]" aria-hidden />
                 <McInput
                   autoFocus
                   value={wizard.name}

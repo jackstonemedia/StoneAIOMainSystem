@@ -314,7 +314,11 @@ export function TreeSection({
       }}
       className={dragOver ? 'rounded-[10px] outline outline-1 outline-[var(--mc-border)]' : ''}
     >
-      <div className={`relative flex items-center pb-[3px] pt-[15px] ${indent ? 'pl-4 pr-2' : 'px-2'}`}>
+      {/* Header padding aligns the label with the row icon edge below
+          (container 8 + button 12 = row 8 + row padding 12 = 20px;
+          indented subgroup 28px both). Section gap 18px above the
+          heading, 6px from heading to first row. */}
+      <div className={`relative flex items-center pb-[6px] pt-[18px] ${indent ? 'pl-4 pr-2' : 'px-2'}`}>
         <McBtn
           aria-expanded={!collapsed}
           onClick={onToggle}
@@ -324,7 +328,7 @@ export function TreeSection({
             e.dataTransfer.effectAllowed = 'move';
             onDragStartSection();
           }}
-          className={`min-w-0 flex-1 cursor-grab !justify-start rounded-[6px] px-2 py-0 text-left text-[13px] leading-5 hover:text-[var(--mc-text)] ${muted ? 'font-normal text-[var(--mc-muted)]' : 'font-medium text-[var(--mc-secondary)]'}`}
+          className={`min-w-0 flex-1 cursor-grab !justify-start rounded-[6px] px-3 py-0 text-left text-[13px] leading-5 tracking-[0.02em] hover:text-[var(--mc-text)] ${muted ? 'font-normal text-[var(--mc-muted)]' : 'font-medium text-[var(--mc-secondary)]'}`}
         >
           <span className="truncate">{label}</span>
           {collapsed && <span aria-hidden className="text-[var(--mc-muted)]">›</span>}
@@ -344,7 +348,8 @@ export function TreeSection({
           </>
         )}
       </div>
-      {!collapsed && <div className={indent ? 'pl-4 pr-2' : 'px-2'}>{children}</div>}
+      {/* 2px between 32px rows = 34px pitch, matching the Mail sidebar. */}
+      {!collapsed && <div className={`space-y-[2px] ${indent ? 'pl-4 pr-2' : 'px-2'}`}>{children}</div>}
     </section>
   );
 }
