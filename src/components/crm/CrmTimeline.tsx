@@ -154,11 +154,11 @@ export default function CrmTimeline({ endpoint, queryKey }: { endpoint: string; 
           </p>
         </div>
       ) : (
-        <div className="relative flex flex-col gap-3">
+        <div className="relative flex flex-col">
           {items.map((item) => {
             const Icon = KIND_ICONS[item.kind] || Activity;
             const card = (
-              <div className="border border-border/60 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent/5 rounded-[8px] p-3.5 flex flex-col gap-1.5 shadow-sm">
+              <div className="border-b border-border/50 py-3 flex flex-col gap-1">
                 <div className="flex items-start gap-2.5">
                   <div className="shrink-0 w-6 h-6 rounded flex items-center justify-center bg-[var(--surface-hover)] border border-transparent mt-0.5">
                     <Icon className="w-3.5 h-3.5 text-[var(--text-main)]" />
@@ -167,7 +167,7 @@ export default function CrmTimeline({ endpoint, queryKey }: { endpoint: string; 
                     <span className="font-bold text-[13px] text-text-main block">{item.title}</span>
                     {item.body && (
                       <div className="mt-1 text-[12.5px] text-text-muted max-w-none break-words whitespace-pre-wrap">
-                        {item.body}
+                        {item.body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}
                       </div>
                     )}
                     <div className="mt-1.5 flex items-center gap-2 flex-wrap text-[11px] text-text-muted">
