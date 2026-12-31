@@ -86,10 +86,11 @@ export interface ChannelConnection {
   autoReplyText?: string;
   archiveOnReply?: boolean;
   quietHoursEnabled?: boolean;
-  // Cold inbound (complete-platform item 3): the Gmail poller only
-  // processes mail from senders the workspace has emailed first, unless
-  // this is on. filteredColdCount / lastFilteredColdAt count the mail the
-  // filter dropped while the opt-in was off, so it is visible, not silent.
+  // All-mail (default on since 2026-12-31): while allowColdInbound is
+  // on, all Gmail INBOX mail imports except spam/trash/sent. Turning
+  // it off restores sent-first + category/list/automated filtering.
+  // filteredColdCount / lastFilteredColdAt are historical counters of
+  // mail dropped while filtering was on.
   allowColdInbound?: boolean;
   filteredColdCount?: number;
   lastFilteredColdAt?: string | null;

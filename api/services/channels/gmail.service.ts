@@ -199,11 +199,12 @@ export async function sendGmailMessage(
  * incoming emails from this sender must NOT show up in conversations or auto-create contacts.
  */
 /**
- * Cold-inbound rule (complete-platform item 3). The Gmail poller only
- * processes mail from senders the workspace has emailed first — unless the
- * connection opts in to cold inbound. Spam / promotions / list /
- * automated-sender filters still apply either way; this gate is only about
- * the sent-first rule.
+ * Cold-inbound rule. Jack's decision 2026-12-31 ("all mail comes
+ * through for now"): allowColdInbound defaults ON, and while it is on
+ * ingest imports ALL Gmail INBOX mail except SPAM/TRASH/SENT — no
+ * sent-first gate, no category/list/automated filtering. Turning the
+ * toggle off per account restores the previous filtering (sent-first
+ * gate via shouldFilterColdInbound + category/list/automated filters).
  */
 export function shouldFilterColdInbound(sentFirst: boolean, allowColdInbound: boolean): boolean {
   return !sentFirst && !allowColdInbound;
@@ -315,9 +316,13 @@ export interface GmailSyncSummary {
   backfilled: boolean;
 }
 
-const GMAIL_SKIP_LABELS = [
-  'CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_UPDATES',
-  'CATEGORY_FORUMS', 'SPAM', 'TRASH',
+// Always excluded, even in all-mail mode: Gmail already judged these
+// not-inbox. SENT is checked separately (own mail, not inbound).
+const GMAIL_ALWAYS_SKIP_LABELS = ['SPAM', 'TRASH'];
+// Only excluded when the account has turned all-mail OFF
+// (allowColdInbound=false), restoring the pre-2026-12-31 filtering.
+const GMAIL_CATEGORY_SKIP_LABELS = [
+  'CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_UPDATES', 'CATEGORY_FORUMS',
 ];
 
 export const GMAIL_BACKFILL_DAYS = 30;
@@ -328,12 +333,15 @@ export const GMAIL_BACKFILL_CAP = 200;
  * (mode 'poll') and the one-time connect backfill (mode 'backfill') so
  * dedupe, conversation/contact linking and storage can never drift.
  *
- * Filter distinction (deliberate, 2026-12-31): spam/trash/promo/social/
- * updates/forums and list/automated mail are excluded in both modes.
- * Cold human mail (sender never emailed first via Stone) is filtered in
- * live polling unless allowColdInbound — but IS imported by backfill:
- * the mailbox owner explicitly connected the account, and populating
- * the inbox is the point. Backfill also skips live-only side effects
+ * All-mail rule (Jack, 2026-12-31, "all mail comes through for now"):
+ * allowColdInbound defaults ON for new and existing connections. While
+ * ON, both poll and backfill import everything Gmail put in INBOX
+ * except SPAM/TRASH/SENT — cold, promo/social/updates/forums category,
+ * list and automated mail all come through. While OFF (per-account
+ * toggle), the previous filtering applies in both modes: category/
+ * list/automated excluded, and live polling additionally applies the
+ * sent-first gate (backfill still imports cold human mail so a
+ * reconnect populates). Backfill skips live-only side effects
  * (auto-reply, stop-on-reply, reply notifications) for old mail.
  */
 export async function ingestGmailMessage(
@@ -357,32 +365,40 @@ export async function ingestGmailMessage(
 
   const labelIds: string[] = fullMsg.data.labelIds ?? [];
   if (labelIds.includes('SENT')) return 'skipped';
-  if (GMAIL_SKIP_LABELS.some(l => labelIds.includes(l))) return 'filtered';
+  if (GMAIL_ALWAYS_SKIP_LABELS.some(l => labelIds.includes(l))) return 'filtered';
 
   const headers: Array<{ name: string; value: string }> = fullMsg.data.payload?.headers ?? [];
-  const hasListHeader = headers.some(h =>
-    ['list-unsubscribe', 'list-id', 'list-post', 'list-help', 'x-campaign', 'x-mailer'].includes(h.name.toLowerCase())
-  );
-  const precedence = headers.find(h => h.name.toLowerCase() === 'precedence')?.value?.toLowerCase();
-  const autoSubmitted = headers.find(h => h.name.toLowerCase() === 'auto-submitted')?.value?.toLowerCase();
-  const isListMail = hasListHeader || precedence === 'bulk' || precedence === 'list' || (autoSubmitted && autoSubmitted !== 'no');
-
   const from = headers.find(h => h.name === 'From')?.value ?? '';
   const subject = headers.find(h => h.name === 'Subject')?.value ?? '(no subject)';
   const threadId = fullMsg.data.threadId!;
   const senderEmail = from.match(/<([^>]+)>/)?.[1] ?? (from.includes('@') ? from.trim() : '');
-  const sentFirst = senderEmail ? await hasSentEmailToRecipient(conn.workspaceId, senderEmail, threadId) : false;
 
-  const isAutomatedSender = /(noreply|no-reply|notifications?|updates?|alerts?|billing|newsletters?|marketing|mailer-daemon|postmaster|donotreply|security|verify|digest|support@|accounts?@|info@|sales@|orders?@|receipts?@|bounce)/i.test(senderEmail);
-  const isKnownBotDomain = /(github\.com|xfinity\.com|render\.com|railway\.app|meta\.com|notion\.com|activecampaign\.com|mailchimp\.com|sendgrid\.net|hubspot\.com|slack\.com|intercom\.io)/i.test(senderEmail);
-  if (!sentFirst && (isListMail || isAutomatedSender || isKnownBotDomain)) {
-    if (mode === 'poll') await recordFilteredColdInbound(conn.id);
-    return 'filtered';
-  }
+  // All-mail mode (default since 2026-12-31): everything Gmail put in
+  // INBOX comes through. Only an explicit per-account opt-out
+  // (allowColdInbound=false) re-enables the old filters below.
+  const allMail = conn.allowColdInbound ?? true;
+  if (!allMail) {
+    if (GMAIL_CATEGORY_SKIP_LABELS.some(l => labelIds.includes(l))) return 'filtered';
 
-  if (mode === 'poll' && shouldFilterColdInbound(sentFirst, conn.allowColdInbound ?? false)) {
-    await recordFilteredColdInbound(conn.id);
-    return 'filtered';
+    const hasListHeader = headers.some(h =>
+      ['list-unsubscribe', 'list-id', 'list-post', 'list-help', 'x-campaign', 'x-mailer'].includes(h.name.toLowerCase())
+    );
+    const precedence = headers.find(h => h.name.toLowerCase() === 'precedence')?.value?.toLowerCase();
+    const autoSubmitted = headers.find(h => h.name.toLowerCase() === 'auto-submitted')?.value?.toLowerCase();
+    const isListMail = hasListHeader || precedence === 'bulk' || precedence === 'list' || (autoSubmitted && autoSubmitted !== 'no');
+
+    const sentFirst = senderEmail ? await hasSentEmailToRecipient(conn.workspaceId, senderEmail, threadId) : false;
+    const isAutomatedSender = /(noreply|no-reply|notifications?|updates?|alerts?|billing|newsletters?|marketing|mailer-daemon|postmaster|donotreply|security|verify|digest|support@|accounts?@|info@|sales@|orders?@|receipts?@|bounce)/i.test(senderEmail);
+    const isKnownBotDomain = /(github\.com|xfinity\.com|render\.com|railway\.app|meta\.com|notion\.com|activecampaign\.com|mailchimp\.com|sendgrid\.net|hubspot\.com|slack\.com|intercom\.io)/i.test(senderEmail);
+    if (!sentFirst && (isListMail || isAutomatedSender || isKnownBotDomain)) {
+      if (mode === 'poll') await recordFilteredColdInbound(conn.id);
+      return 'filtered';
+    }
+
+    if (mode === 'poll' && shouldFilterColdInbound(sentFirst, false)) {
+      await recordFilteredColdInbound(conn.id);
+      return 'filtered';
+    }
   }
 
   const { text: bodyText, html: bodyHtml } = extractGmailBody(fullMsg.data.payload);
@@ -515,13 +531,21 @@ export async function backfillGmailInbox(
     const profile = await gmail.users.getProfile({ userId: 'me' });
     const baselineHistoryId = String(profile.data.historyId);
 
+    // All-mail mode lists the whole INBOX (spam/trash are never in
+    // INBOX; excluded explicitly anyway). Opted-out accounts keep the
+    // category exclusions so their backfill matches their poll filter.
+    const allMail = conn.allowColdInbound ?? true;
+    const listQuery = allMail
+      ? `newer_than:${GMAIL_BACKFILL_DAYS}d -in:spam -in:trash`
+      : `newer_than:${GMAIL_BACKFILL_DAYS}d -category:promotions -category:social -category:updates -category:forums -in:spam -in:trash`;
+
     const ids: string[] = [];
     let pageToken: string | undefined;
     while (ids.length < GMAIL_BACKFILL_CAP) {
       const page = await gmail.users.messages.list({
         userId: 'me',
         labelIds: ['INBOX'],
-        q: `newer_than:${GMAIL_BACKFILL_DAYS}d -category:promotions -category:social -category:updates -category:forums -in:spam -in:trash`,
+        q: listQuery,
         maxResults: Math.min(100, GMAIL_BACKFILL_CAP - ids.length),
         ...(pageToken ? { pageToken } : {}),
       });

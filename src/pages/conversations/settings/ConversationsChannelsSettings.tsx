@@ -129,18 +129,20 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
 
             {isExpanded && (
               <div className="border-t border-border p-4 space-y-3 bg-bg">
-                {/* Cold inbound (complete-platform item 3): the Gmail poller
-                    only processes mail from senders this workspace has emailed
-                    first. The filter is stated here, the opt-in lives below,
-                    and filtered mail is counted, not silently dropped. */}
+                {/* All-mail (default on since 2026-12-31): all Gmail inbox
+                    mail comes through unless the toggle below is turned
+                    off for this account, which restores the old filters.
+                    The filtered count is historical. */}
                 <div className="rounded-lg bg-surface-hover px-3 py-2.5">
-                  <p className="text-[12px] font-semibold text-text-main">Cold inbound</p>
+                  <p className="text-[12px] font-semibold text-text-main">Incoming email</p>
                   <p className="text-[11px] text-text-muted mt-0.5">
-                    Only email from people you've emailed first arrives in the inbox. Mail from new senders is filtered out.
+                    {conn.allowColdInbound === false
+                      ? "Filtering is on for this account: only email from people you've emailed first arrives, and promotions, social, and automated mail are excluded."
+                      : 'All mail from your Gmail inbox comes through, including new senders, promotions, and automated mail. Spam and trash stay out.'}
                   </p>
                   {(conn.filteredColdCount ?? 0) > 0 && (
                     <p className="text-[11px] text-text-muted mt-1">
-                      {conn.filteredColdCount} cold message{conn.filteredColdCount === 1 ? '' : 's'} filtered
+                      {conn.filteredColdCount} message{conn.filteredColdCount === 1 ? '' : 's'} filtered before
                       {conn.lastFilteredColdAt ? ` · last ${new Date(conn.lastFilteredColdAt).toLocaleString()}` : ''}
                     </p>
                   )}
@@ -148,7 +150,7 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
                 {[
                   { key: 'autoReply', label: 'Auto-reply when away', desc: 'Send auto-reply when no one is available' },
                   { key: 'archiveOnReply', label: 'Archive on reply', desc: 'Auto-archive conversations after you reply' },
-                  { key: 'allowColdInbound', label: 'Receive email from new senders', desc: 'Turn off the sent-first filter for this Gmail account' },
+                  { key: 'allowColdInbound', label: 'Receive email from new senders', desc: 'On by default: all Gmail inbox mail comes through. Turn off to filter new senders, promotions, and automated mail' },
                 ].map(opt => (
                   <div key={opt.key} className="flex items-start justify-between gap-4">
                     <div>
