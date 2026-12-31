@@ -353,3 +353,219 @@ export type StoneIconComponent = ComponentType<{
   className?: string;
   'aria-hidden'?: boolean;
 }>;
+
+/**
+ * Lucide-name aliases (rollout 2026-12-31): every in-app page outside
+ * the AI Agent / Calendar / Conversations / Inbox areas imports its
+ * icons from here under the names it already used, so the whole app
+ * renders Phosphor glyphs with no JSX churn. New code should import
+ * the Phosphor name directly. `strokeWidth` etc. pass through to the
+ * underlying SVG harmlessly.
+ */
+import {
+  ArrowCounterClockwise as PhArrowCounterClockwise,
+  ArrowDownRight as PhArrowDownRight,
+  ArrowUpRight as PhArrowUpRight,
+  ArrowsClockwise as PhArrowsClockwise,
+  ArrowsDownUp as PhArrowsDownUp,
+  BellSlash as PhBellSlash,
+  Bookmark as PhBookmark,
+  BracketsCurly as PhBracketsCurly,
+  Brain as PhBrain,
+  CalendarDots as PhCalendarDots,
+  CalendarPlus as PhCalendarPlus,
+  CaretUp as PhCaretUp,
+  ChatsCircle as PhChatsCircle,
+  Circle as PhCircle,
+  ClipboardText as PhClipboardText,
+  CloudArrowUp as PhCloudArrowUp,
+  Code as PhCode,
+  Columns as PhColumns,
+  Crown as PhCrown,
+  Cube as PhCube,
+  CurrencyCircleDollar as PhCurrencyCircleDollar,
+  CurrencyDollar as PhCurrencyDollar,
+  Cursor as PhCursor,
+  CursorClick as PhCursorClick,
+  Database as PhDatabase,
+  DeviceMobile as PhDeviceMobile,
+  DotsSixVertical as PhDotsSixVertical,
+  EyeSlash as PhEyeSlash,
+  Flame as PhFlame,
+  FloppyDisk as PhFloppyDisk,
+  FlowArrow as PhFlowArrow,
+  FolderOpen as PhFolderOpen,
+  GitBranch as PhGitBranch,
+  GitDiff as PhGitDiff,
+  GithubLogo as PhGithubLogo,
+  Image as PhImage,
+  LinkBreak as PhLinkBreak,
+  ListChecks as PhListChecks,
+  ListNumbers as PhListNumbers,
+  MagicWand as PhMagicWand,
+  MapPin as PhMapPin,
+  Minus as PhMinus,
+  Monitor as PhMonitor,
+  MonitorPlay as PhMonitorPlay,
+  Note as PhNote,
+  Palette as PhPalette,
+  Pause as PhPause,
+  PauseCircle as PhPauseCircle,
+  PencilLine as PhPencilLine,
+  PlayCircle as PhPlayCircle,
+  PlugsConnected as PhPlugsConnected,
+  Pulse as PhPulse,
+  QrCode as PhQrCode,
+  Quotes as PhQuotes,
+  Repeat as PhRepeat,
+  Rocket as PhRocket,
+  ShieldWarning as PhShieldWarning,
+  SplitHorizontal as PhSplitHorizontal,
+  Square as PhSquare,
+  Terminal as PhTerminal,
+  TestTube as PhTestTube,
+  TextB as PhTextB,
+  TextHOne as PhTextHOne,
+  TextHThree as PhTextHThree,
+  TextHTwo as PhTextHTwo,
+  TextItalic as PhTextItalic,
+  TextStrikethrough as PhTextStrikethrough,
+  ThumbsUp as PhThumbsUp,
+  Timer as PhTimer,
+  Tray as PhTray,
+  TrendDown as PhTrendDown,
+  TrendUp as PhTrendUp,
+  Trophy as PhTrophy,
+  User as PhUser,
+  UserCheck as PhUserCheck,
+  UserMinus as PhUserMinus,
+  Wallet as PhWallet,
+  Wrench as PhWrench,
+} from '@phosphor-icons/react';
+export const Activity = PhPulse;
+export const AlertCircle = WarningCircle;
+export const AlertTriangle = Warning;
+export const ArrowDownRight = PhArrowDownRight;
+export const ArrowUpDown = PhArrowsDownUp;
+export const ArrowUpRight = PhArrowUpRight;
+export const BarChart2 = ChartBar;
+export const BarChart3 = ChartBar;
+export const BellOff = PhBellSlash;
+export const BellRing = BellRinging;
+export const Bold = PhTextB;
+export const Bookmark = PhBookmark;
+export const Bot = Robot;
+export const Box = PhCube;
+export const Braces = PhBracketsCurly;
+export const Brain = PhBrain;
+export const Briefcase = FolderSimple;
+export const Building = Buildings;
+export const Building2 = Buildings;
+export const Calendar = CalendarBlank;
+export const CalendarClock = CalendarCheck;
+export const CalendarDays = PhCalendarDots;
+export const CalendarPlus = PhCalendarPlus;
+export const CheckCircle2 = CheckCircle;
+export const ChevronDown = CaretDown;
+export const ChevronLeft = CaretLeft;
+export const ChevronRight = CaretRight;
+export const ChevronUp = PhCaretUp;
+export const ChevronsUpDown = CaretUpDown;
+export const Circle = PhCircle;
+export const CircleDollarSign = PhCurrencyCircleDollar;
+export const ClipboardList = PhClipboardText;
+export const Code = PhCode;
+export const Columns = PhColumns;
+export const Crown = PhCrown;
+export const Database = PhDatabase;
+export const DollarSign = PhCurrencyDollar;
+export const Download = DownloadSimple;
+export const Edit2 = PencilSimple;
+export const Edit3 = PhPencilLine;
+export const ExternalLink = ArrowSquareOut;
+export const EyeOff = PhEyeSlash;
+export const Filter = Funnel;
+export const Flame = PhFlame;
+export const FolderOpen = PhFolderOpen;
+export const GitBranch = PhGitBranch;
+export const GitCompare = PhGitDiff;
+export const Github = PhGithubLogo;
+export const GripVertical = PhDotsSixVertical;
+export const Heading1 = PhTextHOne;
+export const Heading2 = PhTextHTwo;
+export const Heading3 = PhTextHThree;
+export const HelpCircle = Question;
+export const History = ClockCounterClockwise;
+export const Image = PhImage;
+export const Inbox = PhTray;
+export const Italic = PhTextItalic;
+export const KeyRound = Key;
+export const Layers = Stack;
+export const LayoutGrid = SquaresFour;
+export const ListChecks = PhListChecks;
+export const ListOrdered = PhListNumbers;
+export const Loader2 = CircleNotch;
+export const LogOut = SignOut;
+export const Mail = EnvelopeSimple;
+export const MapPin = PhMapPin;
+export const Menu = List;
+export const MessageSquare = ChatCircle;
+export const MessagesSquare = PhChatsCircle;
+export const Mic = Microphone;
+export const Minus = PhMinus;
+export const Monitor = PhMonitor;
+export const MonitorPlay = PhMonitorPlay;
+export const MoreHorizontal = DotsThree;
+export const MoreVertical = DotsThreeVertical;
+export const MousePointer = PhCursor;
+export const MousePointerClick = PhCursorClick;
+export const Palette = PhPalette;
+export const Pause = PhPause;
+export const PauseCircle = PhPauseCircle;
+export const Pencil = PencilSimple;
+export const PlayCircle = PhPlayCircle;
+export const QrCode = PhQrCode;
+export const Quote = PhQuotes;
+export const RefreshCw = PhArrowsClockwise;
+export const Repeat = PhRepeat;
+export const Rocket = PhRocket;
+export const RotateCcw = PhArrowCounterClockwise;
+export const Save = PhFloppyDisk;
+export const Search = MagnifyingGlass;
+export const Send = PaperPlaneTilt;
+export const Settings = GearSix;
+export const Settings2 = GearSix;
+export const Share2 = ShareNetwork;
+export const Shield = ShieldCheck;
+export const ShieldAlert = PhShieldWarning;
+export const Sliders = SlidersHorizontal;
+export const Smartphone = PhDeviceMobile;
+export const Smile = Smiley;
+export const Sparkles = Sparkle;
+export const Split = PhSplitHorizontal;
+export const Square = PhSquare;
+export const StickyNote = PhNote;
+export const Strikethrough = PhTextStrikethrough;
+export const Table2 = Table;
+export const Terminal = PhTerminal;
+export const TestTube2 = PhTestTube;
+export const ThumbsUp = PhThumbsUp;
+export const Timer = PhTimer;
+export const Trash2 = Trash;
+export const TrendingDown = PhTrendDown;
+export const TrendingUp = PhTrendUp;
+export const Trophy = PhTrophy;
+export const Unlink = PhLinkBreak;
+export const Unplug = Plug;
+export const Upload = UploadSimple;
+export const UploadCloud = PhCloudArrowUp;
+export const User = PhUser;
+export const UserCheck = PhUserCheck;
+export const UserMinus = PhUserMinus;
+export const Video = VideoCamera;
+export const Wallet = PhWallet;
+export const Wand2 = PhMagicWand;
+export const Webhook = PhPlugsConnected;
+export const Workflow = PhFlowArrow;
+export const Wrench = PhWrench;
+export const Zap = Lightning;

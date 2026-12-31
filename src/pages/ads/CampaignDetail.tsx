@@ -4,7 +4,7 @@ import {
   ArrowLeft, Play, Pause, Trash2, Copy, Edit3, ExternalLink,
   BarChart3, Image, Users, Settings, AlertCircle, RefreshCw,
   CheckCircle, Clock, XCircle, ChevronRight,
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import { useAdCampaign, usePauseCampaign, useResumeCampaign, useDeleteCampaign, useDuplicateCampaign, useUpdateCampaign } from '../../hooks/useAdCampaigns';
 import { useCampaignMetrics } from '../../hooks/useAdMetrics';
 import { useAdLeads, useRetryLeadSync, useBulkRetryLeadSync } from '../../hooks/useAdLeads';
@@ -16,12 +16,12 @@ import type { AdCampaignStatus } from '../../types/ads';
 
 function statusConfig(status: AdCampaignStatus) {
   switch (status) {
-    case 'ACTIVE':   return { label: 'Active',   dot: 'bg-green-500', pulse: true,  text: 'text-green-600', bg: 'bg-green-500/10',  border: 'border-green-500/30' };
-    case 'PAUSED':   return { label: 'Paused',   dot: 'bg-amber-400', pulse: false, text: 'text-amber-600', bg: 'bg-amber-400/10',  border: 'border-amber-400/30' };
-    case 'DRAFT':    return { label: 'Draft',    dot: 'bg-gray-400',  pulse: false, text: 'text-gray-500',  bg: 'bg-gray-400/10',   border: 'border-gray-400/30' };
-    case 'ENDED':    return { label: 'Ended',    dot: 'bg-gray-400',  pulse: false, text: 'text-gray-500',  bg: 'bg-gray-400/10',   border: 'border-gray-400/30' };
-    case 'REJECTED': return { label: 'Rejected', dot: 'bg-red-500',   pulse: false, text: 'text-red-600',   bg: 'bg-red-500/10',    border: 'border-red-500/30' };
-    default:         return { label: status,     dot: 'bg-gray-400',  pulse: false, text: 'text-gray-500',  bg: 'bg-gray-400/10',   border: 'border-gray-400/30' };
+    case 'ACTIVE':   return { label: 'Active',   dot: 'bg-[var(--ds-success)]', pulse: true,  text: 'text-[var(--ds-success)]', bg: 'bg-[var(--ds-success-bg)]',  border: 'border-[var(--ds-success-bg)]' };
+    case 'PAUSED':   return { label: 'Paused',   dot: 'bg-[var(--ds-warning)]', pulse: false, text: 'text-[var(--ds-warning)]', bg: 'bg-[var(--ds-warning-bg)]',  border: 'border-[var(--ds-warning-bg)]' };
+    case 'DRAFT':    return { label: 'Draft',    dot: 'bg-[var(--ds-selected)]',  pulse: false, text: 'text-[var(--ds-text-muted)]',  bg: 'bg-[var(--ds-selected)]',   border: 'border-[var(--ds-border)]' };
+    case 'ENDED':    return { label: 'Ended',    dot: 'bg-[var(--ds-selected)]',  pulse: false, text: 'text-[var(--ds-text-muted)]',  bg: 'bg-[var(--ds-selected)]',   border: 'border-[var(--ds-border)]' };
+    case 'REJECTED': return { label: 'Rejected', dot: 'bg-[var(--ds-danger)]',   pulse: false, text: 'text-[var(--ds-danger)]',   bg: 'bg-[var(--ds-danger-bg)]',    border: 'border-[var(--ds-danger-bg)]' };
+    default:         return { label: status,     dot: 'bg-[var(--ds-selected)]',  pulse: false, text: 'text-[var(--ds-text-muted)]',  bg: 'bg-[var(--ds-selected)]',   border: 'border-[var(--ds-border)]' };
   }
 }
 
@@ -101,10 +101,10 @@ function AdPreview({ campaign }: { campaign: any }) {
           {/* URL bar */}
           <div className="flex items-center gap-1.5 mb-1">
             <span className="text-[10px] bg-border/80 text-text-muted px-1.5 py-0.5 rounded font-semibold">Ad</span>
-            <span className="text-[12px] text-green-600">{domain}</span>
+            <span className="text-[12px] text-[var(--ds-success)]">{domain}</span>
           </div>
           {/* Headline */}
-          <div className="text-[18px] text-blue-600 font-medium leading-snug mb-1">
+          <div className="text-[18px] text-[var(--ds-accent)] font-medium leading-snug mb-1">
             {headlines.slice(0, 3).join(' | ') || 'Ad Headline'}
           </div>
           {/* Description */}
@@ -117,8 +117,8 @@ function AdPreview({ campaign }: { campaign: any }) {
             <div key={i} className="flex items-start gap-2">
               <span className="text-[11px] bg-border/60 px-1.5 py-0.5 rounded text-text-muted font-mono">H{i+1}</span>
               <div>
-                <span className={`text-[12px] text-text-main ${h.length > 30 ? 'text-red-500' : ''}`}>{h}</span>
-                <span className={`text-[11px] ml-2 ${h.length > 30 ? 'text-red-500 font-semibold' : 'text-text-muted'}`}>
+                <span className={`text-[12px] text-text-main ${h.length > 30 ? 'text-[var(--ds-danger)]' : ''}`}>{h}</span>
+                <span className={`text-[11px] ml-2 ${h.length > 30 ? 'text-[var(--ds-danger)] font-semibold' : 'text-text-muted'}`}>
                   {h.length}/30
                 </span>
               </div>
@@ -128,8 +128,8 @@ function AdPreview({ campaign }: { campaign: any }) {
             <div key={i} className="flex items-start gap-2">
               <span className="text-[11px] bg-border/60 px-1.5 py-0.5 rounded text-text-muted font-mono">D{i+1}</span>
               <div>
-                <span className={`text-[12px] text-text-main ${d.length > 90 ? 'text-red-500' : ''}`}>{d}</span>
-                <span className={`text-[11px] ml-2 ${d.length > 90 ? 'text-red-500 font-semibold' : 'text-text-muted'}`}>
+                <span className={`text-[12px] text-text-main ${d.length > 90 ? 'text-[var(--ds-danger)]' : ''}`}>{d}</span>
+                <span className={`text-[11px] ml-2 ${d.length > 90 ? 'text-[var(--ds-danger)] font-semibold' : 'text-text-muted'}`}>
                   {d.length}/90
                 </span>
               </div>
@@ -191,9 +191,9 @@ function LeadsTab({ campaignId }: { campaignId: string }) {
   const leads = leadsData?.data || [];
 
   function syncBadge(status: string) {
-    if (status === 'SYNCED')  return <span className="flex items-center gap-1 text-[11px] font-semibold text-green-600"><CheckCircle className="w-3.5 h-3.5" />Synced</span>;
-    if (status === 'PENDING') return <span className="flex items-center gap-1 text-[11px] font-semibold text-amber-500"><Clock className="w-3.5 h-3.5" />Pending</span>;
-    return <span className="flex items-center gap-1 text-[11px] font-semibold text-red-500"><XCircle className="w-3.5 h-3.5" />Failed</span>;
+    if (status === 'SYNCED')  return <span className="flex items-center gap-1 text-[11px] font-semibold text-[var(--ds-success)]"><CheckCircle className="w-3.5 h-3.5" />Synced</span>;
+    if (status === 'PENDING') return <span className="flex items-center gap-1 text-[11px] font-semibold text-[var(--ds-warning)]"><Clock className="w-3.5 h-3.5" />Pending</span>;
+    return <span className="flex items-center gap-1 text-[11px] font-semibold text-[var(--ds-danger)]"><XCircle className="w-3.5 h-3.5" />Failed</span>;
   }
 
   function timeAgo(iso: string) {
@@ -271,7 +271,7 @@ function LeadsTab({ campaignId }: { campaignId: string }) {
                         type="button"
                         onClick={() => retrySync(lead.id)}
                         disabled={isRetrying}
-                        className="text-[11px] text-red-500 font-medium hover:underline underline-offset-2 disabled:opacity-50"
+                        className="text-[11px] text-[var(--ds-danger)] font-medium hover:underline underline-offset-2 disabled:opacity-50"
                       >
                         Retry
                       </button>
@@ -367,7 +367,7 @@ function SettingsTab({ campaign }: { campaign: any }) {
           type="button"
           onClick={handleSaveBudget}
           disabled={isUpdating}
-          className="px-4 py-2 bg-primary text-white rounded-lg text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center gap-2"
+          className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center gap-2"
         >
           {budgetSaved ? (
             <>
@@ -408,7 +408,7 @@ function SettingsTab({ campaign }: { campaign: any }) {
           type="button"
           onClick={handleSaveSchedule}
           disabled={isUpdating}
-          className="px-4 py-2 bg-primary text-white rounded-lg text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center gap-2"
+          className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center gap-2"
         >
           {scheduleSaved ? (
             <>
@@ -423,14 +423,14 @@ function SettingsTab({ campaign }: { campaign: any }) {
       </div>
 
       {/* Danger Zone */}
-      <div className="p-5 border border-red-500/20 rounded-xl bg-red-500/5 space-y-3">
-        <h4 className="text-[13px] font-bold text-red-500">Danger Zone</h4>
+      <div className="p-5 border border-[var(--ds-danger-bg)] rounded-xl bg-[var(--ds-danger-bg)] space-y-3">
+        <h4 className="text-[13px] font-bold text-[var(--ds-danger)]">Danger Zone</h4>
         <p className="text-[12px] text-text-muted">Deleting this campaign is permanent. Active campaigns will be paused on the ad platform first.</p>
         <button
           type="button"
           onClick={handleDelete}
           disabled={isDeleting}
-          className="px-4 py-2 bg-red-500 text-white rounded-lg text-sm font-semibold hover:bg-red-600 disabled:opacity-50 transition-colors flex items-center gap-2"
+          className="px-4 py-2 bg-[var(--ds-danger)] text-white rounded-lg text-sm font-semibold hover:bg-[var(--ds-danger)] disabled:opacity-50 transition-colors flex items-center gap-2"
         >
           <Trash2 className="w-4 h-4" />
           {isDeleting ? 'Deleting...' : 'Delete Campaign'}
@@ -529,8 +529,8 @@ export default function CampaignDetail() {
               {/* Platform badge */}
               <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
                 isGoogle
-                  ? 'bg-red-500/10 text-red-600 border-red-500/20'
-                  : 'bg-blue-500/10 text-blue-600 border-blue-500/20'
+                  ? 'bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] border-[var(--ds-danger-bg)]'
+                  : 'bg-[var(--ds-accent-soft)] text-[var(--ds-accent)] border-[var(--ds-accent-soft)]'
               }`}>
                 {isGoogle ? (
                   <svg width="10" height="10" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
@@ -552,7 +552,7 @@ export default function CampaignDetail() {
                 <button
                   type="button"
                   onClick={() => pause(campaign.id)}
-                  className="flex items-center gap-1.5 h-8 px-3 bg-background border border-border rounded-lg text-[12px] font-medium hover:bg-amber-500/10 hover:text-amber-500 hover:border-amber-500/30 transition-colors"
+                  className="flex items-center gap-1.5 h-8 px-3 bg-background border border-border rounded-lg text-[12px] font-medium hover:bg-[var(--ds-warning-bg)] hover:text-[var(--ds-warning)] hover:border-[var(--ds-warning-bg)] transition-colors"
                 >
                   <Pause className="w-3.5 h-3.5" /> Pause
                 </button>
@@ -561,7 +561,7 @@ export default function CampaignDetail() {
                 <button
                   type="button"
                   onClick={() => resume(campaign.id)}
-                  className="flex items-center gap-1.5 h-8 px-3 bg-background border border-border rounded-lg text-[12px] font-medium hover:bg-green-500/10 hover:text-green-500 hover:border-green-500/30 transition-colors"
+                  className="flex items-center gap-1.5 h-8 px-3 bg-background border border-border rounded-lg text-[12px] font-medium hover:bg-[var(--ds-success-bg)] hover:text-[var(--ds-success)] hover:border-[var(--ds-success-bg)] transition-colors"
                 >
                   <Play className="w-3.5 h-3.5" /> Resume
                 </button>
@@ -589,7 +589,7 @@ export default function CampaignDetail() {
                     });
                   }
                 }}
-                className="flex items-center gap-1.5 h-8 px-3 bg-background border border-red-500/30 text-red-500 rounded-lg text-[12px] font-medium hover:bg-red-500/10 transition-colors"
+                className="flex items-center gap-1.5 h-8 px-3 bg-background border border-[var(--ds-danger-bg)] text-[var(--ds-danger)] rounded-lg text-[12px] font-medium hover:bg-[var(--ds-danger-bg)] transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -723,8 +723,8 @@ export default function CampaignDetail() {
                         <div className="flex flex-wrap gap-1.5">
                           {campaign.targeting.keywords.slice(0, 6).map((k: any, i: number) => (
                             <span key={i} className={`px-1.5 py-0.5 rounded text-[10px] font-medium border ${
-                              k.matchType === 'EXACT'  ? 'bg-blue-500/10 text-blue-600 border-blue-500/20' :
-                              k.matchType === 'PHRASE' ? 'bg-purple-500/10 text-purple-600 border-purple-500/20' :
+                              k.matchType === 'EXACT'  ? 'bg-[var(--ds-accent-soft)] text-[var(--ds-accent)] border-[var(--ds-accent-soft)]' :
+                              k.matchType === 'PHRASE' ? 'bg-[var(--ds-accent-soft)] text-[var(--ds-accent)] border-[var(--ds-accent-soft)]' :
                               'bg-border text-text-muted border-border'
                             }`}>
                               {k.matchType === 'EXACT' ? '[' : k.matchType === 'PHRASE' ? '"' : ''}{k.text}{k.matchType === 'EXACT' ? ']' : k.matchType === 'PHRASE' ? '"' : ''}
@@ -761,7 +761,7 @@ export default function CampaignDetail() {
                             <p className="text-[11px] text-text-muted truncate">{l.leadEmail || l.leadPhone || '—'}</p>
                           </div>
                           <div className="text-right shrink-0">
-                            <span className={`text-[10px] font-semibold ${l.syncStatus === 'SYNCED' ? 'text-green-500' : l.syncStatus === 'PENDING' ? 'text-amber-500' : 'text-red-500'}`}>
+                            <span className={`text-[10px] font-semibold ${l.syncStatus === 'SYNCED' ? 'text-[var(--ds-success)]' : l.syncStatus === 'PENDING' ? 'text-[var(--ds-warning)]' : 'text-[var(--ds-danger)]'}`}>
                               {l.syncStatus === 'SYNCED' ? '✓ CRM' : l.syncStatus === 'PENDING' ? 'Pending' : 'Failed'}
                             </span>
                           </div>
@@ -805,7 +805,7 @@ export default function CampaignDetail() {
                     <button
                       type="button"
                       onClick={() => navigate(`/ads/campaigns/${campaign.id}/edit`)}
-                      className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-semibold hover:bg-primary/90 transition-colors"
+                      className="flex items-center gap-2 px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-sm font-semibold hover:bg-primary/90 transition-colors"
                     >
                       <Edit3 className="w-4 h-4" /> Edit Creative
                     </button>

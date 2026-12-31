@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ChevronRight } from '../../components/shared/icons';
 
 // ── Real Google Ads SVG logo ─────────────────────────────────────────────────
 function GoogleLogo({ size = 16 }: { size?: number }) {

@@ -12,7 +12,7 @@ import { funnelsApi, publicFunnelUrl, type Funnel } from '../../lib/api/funnels'
 import { useToast } from '../../components/ui/Toast';
 import { HeaderPortal } from '../../components/layout/HeaderPortal';
 import { ConfirmDelete } from '../../components/ui/ConfirmDelete';
-import { Plus, Eye, Copy, Trash2, ExternalLink, Loader2 } from 'lucide-react';
+import { Plus, Eye, Copy, Trash2, ExternalLink, Loader2 } from '../../components/shared/icons';
 
 function conversionLabel(funnel: Funnel): string {
   if (funnel.totals.conversion === null) return '—';
@@ -106,7 +106,7 @@ export default function FunnelsList() {
             <Loader2 className="w-4 h-4 animate-spin" /> Loading funnels…
           </div>
         ) : error ? (
-          <div className="text-red-500">
+          <div className="text-[var(--ds-danger)]">
             Could not load funnels: {error instanceof Error ? error.message : 'Unknown error'}
           </div>
         ) : funnels.length === 0 ? (
@@ -146,7 +146,7 @@ export default function FunnelsList() {
                   </td>
                   <td className="px-4 py-2">
                     {funnel.status === 'published' ? (
-                      <span className="text-green-500">Published</span>
+                      <span className="text-[var(--ds-success)]">Published</span>
                     ) : (
                       <span className="text-text-muted">Draft</span>
                     )}
@@ -178,7 +178,7 @@ export default function FunnelsList() {
                         </>
                       ) : (
                         <button
-                          className="px-2 py-1 rounded bg-primary text-white text-xs"
+                          className="px-2 py-1 rounded bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs"
                           onClick={() => publishMutation.mutate(funnel.id)}
                         >
                           Publish
@@ -192,7 +192,7 @@ export default function FunnelsList() {
                         <Copy className="w-4 h-4" />
                       </button>
                       <button
-                        className="p-1.5 rounded hover:bg-surface-hover text-red-500"
+                        className="p-1.5 rounded hover:bg-surface-hover text-[var(--ds-danger)]"
                         title="Delete"
                         onClick={() => setDeleteTarget(funnel)}
                       >

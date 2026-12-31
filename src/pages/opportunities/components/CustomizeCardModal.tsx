@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { LayoutGrid, X, Check, Eye } from 'lucide-react';
+import { LayoutGrid, X, Check, Eye } from '../../../components/shared/icons';
 import type { CardConfig, CustomField } from '../../../types/opportunities';
 
 interface CustomizeCardModalProps {
@@ -168,7 +168,7 @@ export function CustomizeCardModal({
           <button
             type="button"
             onClick={handleSave}
-            className="px-5 py-2 rounded-xl text-[13px] font-semibold bg-primary hover:bg-primary-hover text-white flex items-center gap-2 shadow-sm transition-all"
+            className="px-5 py-2 rounded-xl text-[13px] font-semibold bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] flex items-center gap-2 shadow-sm transition-all"
           >
             <Check className="w-4 h-4" /> Save Configuration
           </button>

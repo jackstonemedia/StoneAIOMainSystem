@@ -4,7 +4,7 @@ import {
   Brain, Plus, Trash2, Edit3, X,
   Save, AlertTriangle, Loader2, Sparkles, Building2,
 
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import {
   assistantApi,
   type AssistantMemory,

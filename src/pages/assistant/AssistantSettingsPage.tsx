@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Shield, Sliders, Brain,
   AlertTriangle, Check, Loader2, Download, Trash2
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import {
   assistantApi,
   type AssistantSettings,

@@ -21,7 +21,7 @@ import {
 import SectionRenderer from '../../components/landing-pages/SectionRenderer';
 import { useToast } from '../../components/ui/Toast';
 import type { PageSection } from '../../types';
-import { ArrowLeft, ArrowUp, ArrowDown, Trash2, Plus, GripVertical, Loader2, ExternalLink } from 'lucide-react';
+import { ArrowLeft, ArrowUp, ArrowDown, Trash2, Plus, GripVertical, Loader2, ExternalLink } from '../../components/shared/icons';
 
 const FIELD_LABELS: Record<string, string> = {
   heading: 'Heading',
@@ -172,7 +172,7 @@ export default function LandingPageBuilder() {
   if (error || !page) {
     return (
       <div className="p-6">
-        <p className="text-red-500 mb-4">
+        <p className="text-[var(--ds-danger)] mb-4">
           Could not load this page: {error instanceof Error ? error.message : 'Unknown error'}
         </p>
         <button className="btn-secondary" onClick={() => navigate('/email-marketing/landing-pages')}>
@@ -200,7 +200,7 @@ export default function LandingPageBuilder() {
           placeholder="Page name"
         />
         {page.status === 'published' ? (
-          <span className="text-green-500 shrink-0">Published</span>
+          <span className="text-[var(--ds-success)] shrink-0">Published</span>
         ) : (
           <span className="text-text-muted shrink-0">Draft</span>
         )}
@@ -208,7 +208,7 @@ export default function LandingPageBuilder() {
           {page.stats.views} views · {page.stats.submissions} submissions ·{' '}
           {page.stats.conversion === null ? '—' : `${page.stats.conversion}%`} conversion
         </span>
-        {dirty && <span className="text-amber-500 shrink-0">Unsaved changes</span>}
+        {dirty && <span className="text-[var(--ds-warning)] shrink-0">Unsaved changes</span>}
         <button
           className="btn-primary shrink-0"
           disabled={!dirty || saveMutation.isPending}
@@ -232,7 +232,7 @@ export default function LandingPageBuilder() {
           </>
         ) : (
           <button
-            className="px-3 py-1.5 rounded bg-primary text-white shrink-0 disabled:opacity-50"
+            className="px-3 py-1.5 rounded bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] shrink-0 disabled:opacity-50"
             disabled={publishMutation.isPending}
             onClick={() => publishMutation.mutate()}
           >
@@ -294,7 +294,7 @@ export default function LandingPageBuilder() {
                     <ArrowDown className="w-3.5 h-3.5" />
                   </button>
                   <button
-                    className="p-0.5 rounded hover:bg-surface-hover text-red-500"
+                    className="p-0.5 rounded hover:bg-surface-hover text-[var(--ds-danger)]"
                     title="Remove section"
                     onClick={(e) => {
                       e.stopPropagation();

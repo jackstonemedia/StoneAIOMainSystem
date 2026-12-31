@@ -2,7 +2,7 @@ import { useState, useMemo, useRef, useEffect } from 'react';
 import {
   Plus, Filter, Edit2, Trash2, Check, Clock, X, Phone, Mail, Video, Users,
   FileText, Zap, Building, Download, Settings, ArrowUpDown, Eye, EyeOff,
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../../lib/apiClient';
 import { SlideOverPanel } from '../../components/ui/SlideOverPanel';

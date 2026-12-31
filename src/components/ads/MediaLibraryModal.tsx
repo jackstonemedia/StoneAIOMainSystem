@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { X, Upload, Search, Image as ImageIcon, CheckCircle2, Sparkles, Plus, Link as LinkIcon } from 'lucide-react';
+import { X, Upload, Search, Image as ImageIcon, CheckCircle2, Sparkles, Plus, Link as LinkIcon } from '../shared/icons';
 import { useGenerateAdImage } from '../../hooks/useAdAI';
 
 const INITIAL_MEDIA = [
@@ -113,7 +113,7 @@ export default function MediaLibraryModal({ onClose, onSelect, initialPrompt = '
                 type="button"
                 onClick={() => setActiveTab('ai')}
                 className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
-                  activeTab === 'ai' ? 'bg-primary text-white shadow-xs' : 'text-text-muted hover:text-text-main'
+                  activeTab === 'ai' ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] shadow-xs' : 'text-text-muted hover:text-text-main'
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5" /> AI Generator
@@ -180,7 +180,7 @@ export default function MediaLibraryModal({ onClose, onSelect, initialPrompt = '
                   type="button"
                   onClick={handleAddByUrl}
                   disabled={!urlInput.trim()}
-                  className="px-3 py-1.5 bg-primary text-white rounded-lg text-xs font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors"
+                  className="px-3 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-xs font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors"
                 >
                   Add Image
                 </button>
@@ -244,7 +244,7 @@ export default function MediaLibraryModal({ onClose, onSelect, initialPrompt = '
                 />
 
                 {aiError && (
-                  <p className="text-xs text-red-500 font-medium">
+                  <p className="text-xs text-[var(--ds-danger)] font-medium">
                     {(aiError as any)?.message || 'Failed to generate image. Please try another prompt.'}
                   </p>
                 )}
@@ -253,7 +253,7 @@ export default function MediaLibraryModal({ onClose, onSelect, initialPrompt = '
                   type="button"
                   onClick={handleGenerateAI}
                   disabled={isGenerating || !aiPrompt.trim()}
-                  className="w-full py-2.5 bg-primary text-white rounded-xl text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center justify-center gap-2 shadow-sm"
+                  className="w-full py-2.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center justify-center gap-2 shadow-sm"
                 >
                   <Sparkles className={`w-4 h-4 ${isGenerating ? 'animate-spin' : ''}`} />
                   <span>{isGenerating ? 'Generating High-Res Visual...' : 'Generate Image'}</span>
@@ -280,7 +280,7 @@ export default function MediaLibraryModal({ onClose, onSelect, initialPrompt = '
               type="button"
               onClick={handleConfirm}
               disabled={!selectedId}
-              className="px-5 py-2 bg-primary text-white rounded-lg text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+              className="px-5 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
             >
               Select Image
             </button>

@@ -20,7 +20,7 @@ import {
   Loader2,
   ChevronLeft,
   ChevronRight,
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import { Button, TextAreaField, TextField } from '../../components/shared';
 import { publicBtnClass } from './publicUi';
 
@@ -377,7 +377,7 @@ export default function PublicBookingPage() {
         <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-card)] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
           
           {/* Left Column: Meeting Details & Duration */}
-          <div className="lg:col-span-5 p-6 sm:p-8 border-b lg:border-b-0 lg:border-r border-[var(--border)] flex flex-col justify-between bg-[var(--sidebar-bg)] text-[var(--sidebar-text-main)]">
+          <div className="lg:col-span-5 p-6 sm:p-8 border-b lg:border-b-0 lg:border-r border-[var(--border)] flex flex-col justify-between bg-[var(--ds-app)] text-[var(--sidebar-text-main)]">
             <div>
               <div className="flex items-center gap-2.5 mb-6">
                 <div className="stone-logo w-9 h-9 text-body-lg shrink-0" aria-hidden>

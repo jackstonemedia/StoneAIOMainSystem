@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { Mail, MessageSquare, MessagesSquare, Tag, ArrowLeft } from 'lucide-react';
+import { Mail, MessageSquare, MessagesSquare, Tag, ArrowLeft } from '../../../components/shared/icons';
 
 const tabs = [
   { to: '/conversations/settings/channels', label: 'Channels', icon: Mail },

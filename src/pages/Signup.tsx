@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useSignUp, useClerk } from '@clerk/react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Loader2, Eye, EyeOff, AlertCircle, ArrowLeft } from 'lucide-react';
+import { Loader2, Eye, EyeOff, AlertCircle, ArrowLeft } from '../components/shared/icons';
 import EnterpriseAuthLayout from '../components/layout/EnterpriseAuthLayout';
 import { Button, TextField } from '../components/shared';
 import { postAuthDestination } from '../lib/accessApi';
@@ -116,7 +116,7 @@ export default function Signup() {
           </Button>
 
           <div className="mb-8">
-            <h1 className="text-page font-semibold tracking-tight text-[var(--text-main)] mb-1.5">Check your email</h1>
+            <h1 className="font-display text-page font-semibold tracking-tight text-[var(--text-main)] mb-1.5">Check your email</h1>
             <p className="text-body-lg text-[var(--text-muted)]">
               We sent a 6-digit code to <span className="text-[var(--text-main)] font-medium">{email}</span>
             </p>
@@ -167,7 +167,7 @@ export default function Signup() {
 
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-page font-semibold tracking-tight text-[var(--text-main)] mb-1.5">Create an account</h1>
+          <h1 className="font-display text-page font-semibold tracking-tight text-[var(--text-main)] mb-1.5">Create an account</h1>
           <p className="text-body-lg text-[var(--text-muted)]">Start running the customer side of your business in one place.</p>
         </div>
 

@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   X, Plus, UserPlus, DollarSign, Calendar, Tag as TagIcon,
   ChevronDown, Search, Check, AlertCircle, Sparkles, Building2, User
-} from 'lucide-react';
+} from '../../../components/shared/icons';
 import { motion, AnimatePresence } from 'motion/react';
 import { opportunitiesApi } from '../../../lib/api/opportunities';
 import { apiFetch } from '../../../lib/apiClient';
@@ -234,7 +234,7 @@ export function CreateOpportunityModal({
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
           {error && (
-            <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-[13px] flex items-center gap-2.5">
+            <div className="p-3.5 rounded-xl bg-[var(--ds-danger-bg)] border border-[var(--ds-danger-bg)] text-[var(--ds-danger)] text-[13px] flex items-center gap-2.5">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -321,7 +321,7 @@ export function CreateOpportunityModal({
                               setContactDropOpen(false);
                             }}
                             className={`px-3 py-2 rounded-lg text-[13px] flex items-center justify-between cursor-pointer transition-colors ${
-                              contactId === c.id ? 'bg-primary text-white' : 'hover:bg-surface-hover text-text-main'
+                              contactId === c.id ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)]' : 'hover:bg-surface-hover text-text-main'
                             }`}
                           >
                             <div className="min-w-0">
@@ -388,7 +388,7 @@ export function CreateOpportunityModal({
                   type="button"
                   onClick={handleCreateQuickContact}
                   disabled={!quickFirstName.trim()}
-                  className="w-full py-1.5 bg-primary text-white text-[12px] font-semibold rounded-lg disabled:opacity-50"
+                  className="w-full py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-[12px] font-semibold rounded-lg disabled:opacity-50"
                 >
                   Save & Select Contact
                 </button>
@@ -517,7 +517,7 @@ export function CreateOpportunityModal({
                   <button
                     type="button"
                     onClick={() => setSelectedTags(t => t.filter(x => x !== tag))}
-                    className="hover:text-red-400"
+                    className="hover:text-[var(--ds-danger)]"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -594,7 +594,7 @@ export function CreateOpportunityModal({
                   return (
                     <div key={cf.id} className="space-y-1.5">
                       <label className="text-[12px] font-semibold text-text-muted flex items-center justify-between">
-                        <span>{cf.label} {cf.required && <span className="text-red-400">*</span>}</span>
+                        <span>{cf.label} {cf.required && <span className="text-[var(--ds-danger)]">*</span>}</span>
                       </label>
 
                       {cf.type === 'select' || cf.type === 'dropdown' ? (
@@ -667,7 +667,7 @@ export function CreateOpportunityModal({
             type="button"
             onClick={handleSubmit}
             disabled={createMut.isPending || !stageId}
-            className="px-5 py-2 rounded-xl text-[13px] font-semibold bg-primary hover:bg-primary-hover text-white disabled:opacity-50 flex items-center gap-2 shadow-sm transition-all"
+            className="px-5 py-2 rounded-xl text-[13px] font-semibold bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] disabled:opacity-50 flex items-center gap-2 shadow-sm transition-all"
           >
             {createMut.isPending ? 'Creating...' : 'Create Opportunity'}
           </button>

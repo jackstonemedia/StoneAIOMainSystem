@@ -5,7 +5,7 @@ import {
   MoreVertical, Edit2, Copy, Share2, Archive, Trash2,
   FileText, MessageSquare, Link as LinkIcon, Lock, Users,
   Clock, AlertTriangle, Check, Loader2, X
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import {
   assistantApi,
   type AssistantProject,

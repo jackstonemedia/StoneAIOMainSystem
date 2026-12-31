@@ -10,7 +10,7 @@
  */
 import { useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Search, FileText, UploadCloud, Plus, Trash2, RefreshCw } from 'lucide-react';
+import { Search, FileText, UploadCloud, Plus, Trash2, RefreshCw } from '../shared/icons';
 import { apiFetch } from '../../lib/apiClient';
 import { useToast } from '../ui/Toast';
 

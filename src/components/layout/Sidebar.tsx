@@ -479,7 +479,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
                       <div className="flex gap-2 mt-1.5">
                         <button
                           onClick={createWorkspace}
-                          className="px-2.5 py-1 text-[12px] font-semibold rounded-lg bg-primary text-white"
+                          className="px-2.5 py-1 text-[12px] font-semibold rounded-lg bg-[var(--ds-button-bg)] text-[var(--ds-button-text)]"
                         >
                           Create
                         </button>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Bookmark, X, Check, Trash2 } from 'lucide-react';
+import { Bookmark, X, Check, Trash2 } from '../../../components/shared/icons';
 import { opportunitiesApi } from '../../../lib/api/opportunities';
 import { useToast } from '../../../components/ui/Toast';
 import type { SavedView, FilterState, CardConfig, ColumnConfig } from '../../../types/opportunities';
@@ -130,7 +130,7 @@ export function SavedViewsModal({
             <button
               type="submit"
               disabled={isSaving || !viewName.trim()}
-              className="w-full py-2 bg-primary hover:bg-primary-hover text-white text-[12px] font-semibold rounded-xl disabled:opacity-50 transition-colors shadow-sm"
+              className="w-full py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] text-[12px] font-semibold rounded-lg disabled:opacity-50 transition-colors shadow-sm"
             >
               {isSaving ? 'Saving...' : 'Save Current View'}
             </button>
@@ -161,7 +161,7 @@ export function SavedViewsModal({
                     </div>
                     <button
                       onClick={e => handleDeleteView(view.id, e)}
-                      className="p-1 rounded text-text-muted hover:text-red-400 hover:bg-red-500/10 opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="p-1 rounded text-text-muted hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] opacity-0 group-hover:opacity-100 transition-opacity"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

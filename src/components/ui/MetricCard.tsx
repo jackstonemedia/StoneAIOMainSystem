@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight } from '../shared/icons';
 
 interface SparkPoint { value: number }
 
@@ -87,8 +87,8 @@ export function MetricCard({
         {change && trend !== 'neutral' && (
           <span className={`flex items-center gap-0.5 text-xs font-semibold px-2 py-0.5 rounded-full ${
             trend === 'up'
-              ? 'text-emerald-500 bg-emerald-500/10'
-              : 'text-red-400 bg-red-500/10'
+              ? 'text-[var(--ds-success)] bg-[var(--ds-success-bg)]'
+              : 'text-[var(--ds-danger)] bg-[var(--ds-danger-bg)]'
           }`}>
             {trend === 'up' ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
             {change}

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
-import { TrendingUp, TrendingDown, Users, MousePointerClick, Activity, DollarSign, Eye, BarChart3, RefreshCw } from 'lucide-react';
+import { TrendingUp, TrendingDown, Users, MousePointerClick, Activity, DollarSign, Eye, BarChart3, RefreshCw } from '../../components/shared/icons';
 import { useAdDashboardMetrics, useAdChartData } from '../../hooks/useAdMetrics';
 import { useAdAccounts } from '../../hooks/useAdAccounts';
 import { useAdCampaigns } from '../../hooks/useAdCampaigns';
@@ -192,7 +192,7 @@ function KPICard({
             <span className="text-[11px] font-medium text-text-muted">No change vs prior period</span>
           ) : (
             <span className={`text-[11px] font-medium flex items-center gap-1.5 ${
-              deltaGood ? 'text-[#10B981]' : 'text-[#EF4444]'
+              deltaGood ? 'text-[var(--ds-success)]' : 'text-[var(--ds-danger)]'
             }`}>
               {positive ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
               {positive ? 'Up ' : 'Down '}
@@ -378,8 +378,8 @@ export default function AdsDashboard() {
 
           <div className="space-y-3">
             {[
-              { platform: 'Google', spend: googleSpend, color: '#4285F4', colorClass: 'bg-blue-500' },
-              { platform: 'Meta',   spend: fbSpend,     color: '#1877F2', colorClass: 'bg-blue-700' },
+              { platform: 'Google', spend: googleSpend, color: '#4285F4', colorClass: 'bg-[var(--ds-accent)]' },
+              { platform: 'Meta',   spend: fbSpend,     color: '#1877F2', colorClass: 'bg-[var(--ds-accent)]' },
             ].map(p => {
               const total = googleSpend + fbSpend;
               const pct   = total > 0 ? ((p.spend / total) * 100).toFixed(1) : null;
@@ -446,7 +446,7 @@ export default function AdsDashboard() {
                   onClick={() => navigate(`/ads/campaigns/${c.id}`)}
                 >
                   {/* Platform dot */}
-                  <div className={`w-2 h-2 rounded-full shrink-0 ${isGoogle ? 'bg-blue-500' : 'bg-blue-700'}`} />
+                  <div className={`w-2 h-2 rounded-full shrink-0 ${isGoogle ? 'bg-[var(--ds-accent)]' : 'bg-[var(--ds-accent)]'}`} />
 
                   {/* Name + type */}
                   <div className="flex-1 min-w-0">

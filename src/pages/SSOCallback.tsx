@@ -1,7 +1,7 @@
 import { HandleSSOCallback } from '@clerk/react';
 import { useNavigate } from 'react-router-dom';
 import EnterpriseAuthLayout from '../components/layout/EnterpriseAuthLayout';
-import { Loader2 } from 'lucide-react';
+import { Loader2 } from '../components/shared/icons';
 import { pendingAccessPath } from '../lib/accessApi';
 
 export default function SSOCallback() {

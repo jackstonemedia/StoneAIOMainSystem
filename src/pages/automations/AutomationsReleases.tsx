@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus, Github } from 'lucide-react';
+import { Plus, Github } from '../../components/shared/icons';
 import { useReleases, useCreateRelease, usePushToGit } from '../../hooks/useReleases';
 import { useInfiniteWindow } from '../../hooks/useInfiniteWindow';
 import { useToast } from '../../components/ui/Toast';
@@ -128,7 +128,7 @@ export default function AutomationsReleases() {
       ]}
       banner={
         showNewRelease ? (
-          <div className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--sidebar-bg)] border-b border-[var(--border)]">
+          <div className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--ds-app)] border-b border-[var(--border)]">
             <TextField
               autoFocus
               value={releaseName}

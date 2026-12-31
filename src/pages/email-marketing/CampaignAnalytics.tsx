@@ -20,7 +20,7 @@ import { paginate } from '../../lib/pagination';
 
 const SENT_PAGE_SIZE = 10;
 const RECIPIENT_PAGE_SIZE = 25;
-import { Loader2, RefreshCw, X } from 'lucide-react';
+import { Loader2, RefreshCw, X } from '../../components/shared/icons';
 
 const api = {
   getCampaigns: () => apiClient.get('/email-marketing/campaigns').then(r => r.data),
@@ -602,7 +602,7 @@ export default function CampaignAnalytics() {
 
                 <div className="rounded-xl border border-[var(--border)] overflow-hidden">
                   <table className="w-full text-left text-xs">
-                    <thead className="sticky top-0 z-10 bg-[var(--sidebar-bg)] text-[var(--sidebar-text-muted)]">
+                    <thead className="sticky top-0 z-10 bg-[var(--ds-app)] text-[var(--sidebar-text-muted)]">
                       <tr>
                         <th className="p-2.5 pl-4">Contact</th>
                         <th className="p-2.5">Email</th>
@@ -677,7 +677,7 @@ export default function CampaignAnalytics() {
             </div>
 
             <table className="w-full text-left">
-              <thead className="sticky top-0 z-10 bg-[var(--sidebar-bg)] text-[var(--sidebar-text-muted)]">
+              <thead className="sticky top-0 z-10 bg-[var(--ds-app)] text-[var(--sidebar-text-muted)]">
                 <tr>
                   <th className="p-3 pl-6">Recipient ID</th>
                   {isAbTest && <th className="p-3">Variant</th>}
@@ -759,7 +759,7 @@ export default function CampaignAnalytics() {
           </div>
 
           <table className="w-full text-left">
-            <thead className="sticky top-0 z-10 bg-[var(--sidebar-bg)] text-[var(--sidebar-text-muted)]">
+            <thead className="sticky top-0 z-10 bg-[var(--ds-app)] text-[var(--sidebar-text-muted)]">
               <tr>
                 <th className="p-3 pl-6">Campaign</th>
                 <th className="p-3">Type</th>

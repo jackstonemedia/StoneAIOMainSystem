@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, BarChart3, TrendingUp, Users, DollarSign, Calendar, RefreshCw, CheckCircle, Clock, XCircle, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { Download, BarChart3, TrendingUp, Users, DollarSign, Calendar, RefreshCw, CheckCircle, Clock, XCircle, ArrowUpRight, ArrowDownRight } from '../../components/shared/icons';
 import { useAdCampaigns } from '../../hooks/useAdCampaigns';
 import { useAdDashboardMetrics, useAdChartData } from '../../hooks/useAdMetrics';
 import { useAdLeads } from '../../hooks/useAdLeads';
@@ -12,24 +12,24 @@ const REPORT_TYPES = [
     name: 'Campaign Performance',
     description: 'Spend, impressions, clicks, CTR, and conversions across all campaigns.',
     icon: BarChart3,
-    color: 'text-blue-500',
-    bg: 'bg-blue-500/10',
+    color: 'text-[var(--ds-accent)]',
+    bg: 'bg-[var(--ds-accent-soft)]',
   },
   {
     id: 'leads',
     name: 'Lead Generation',
     description: 'Lead volume, cost per lead, and CRM sync status breakdown.',
     icon: Users,
-    color: 'text-green-500',
-    bg: 'bg-green-500/10',
+    color: 'text-[var(--ds-success)]',
+    bg: 'bg-[var(--ds-success-bg)]',
   },
   {
     id: 'spend',
     name: 'Spend Summary',
     description: 'Budget utilization, platform spend split, and daily pacing.',
     icon: DollarSign,
-    color: 'text-amber-500',
-    bg: 'bg-amber-500/10',
+    color: 'text-[var(--ds-warning)]',
+    bg: 'bg-[var(--ds-warning-bg)]',
   },
   {
     id: 'trends',
@@ -142,7 +142,7 @@ export default function AdsReports() {
         <button
           type="button"
           onClick={handleExport}
-          className="flex items-center gap-2 h-9 px-4 bg-primary text-white rounded-lg text-[13px] font-semibold hover:bg-primary/90 transition-colors shadow-sm"
+          className="flex items-center gap-2 h-9 px-4 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-[13px] font-semibold hover:bg-primary/90 transition-colors shadow-sm"
         >
           <Download className="w-4 h-4" /> Export CSV
         </button>
@@ -245,7 +245,7 @@ export default function AdsReports() {
                       <td className="px-4 py-3 text-[12px] text-text-muted">{c.platform === 'GOOGLE' ? 'Google' : 'Meta'}</td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          c.status === 'ACTIVE' ? 'bg-green-500/10 text-green-600' : 'bg-gray-500/10 text-text-muted'
+                          c.status === 'ACTIVE' ? 'bg-[var(--ds-success-bg)] text-[var(--ds-success)]' : 'bg-[var(--ds-selected)] text-text-muted'
                         }`}>
                           {c.status}
                         </span>
@@ -290,7 +290,7 @@ export default function AdsReports() {
                       <td className="px-4 py-3 text-[12px] text-text-muted">{l.platform}</td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
-                          l.syncStatus === 'SYNCED' ? 'text-green-500' : l.syncStatus === 'PENDING' ? 'text-amber-500' : 'text-red-500'
+                          l.syncStatus === 'SYNCED' ? 'text-[var(--ds-success)]' : l.syncStatus === 'PENDING' ? 'text-[var(--ds-warning)]' : 'text-[var(--ds-danger)]'
                         }`}>
                           {l.syncStatus === 'SYNCED' ? <CheckCircle className="w-3.5 h-3.5" /> : l.syncStatus === 'PENDING' ? <Clock className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
                           {l.syncStatus}
@@ -322,7 +322,7 @@ export default function AdsReports() {
                           <span className="text-text-muted">{formatCurrency(platSpend / 100)} ({pct.toFixed(0)}%)</span>
                         </div>
                         <div className="h-2 w-full bg-background rounded-full overflow-hidden">
-                          <div className={`h-full ${plat === 'GOOGLE' ? 'bg-red-500' : 'bg-blue-500'}`} style={{ width: `${pct}%` }} />
+                          <div className={`h-full ${plat === 'GOOGLE' ? 'bg-[var(--ds-danger)]' : 'bg-[var(--ds-accent)]'}`} style={{ width: `${pct}%` }} />
                         </div>
                       </div>
                     );

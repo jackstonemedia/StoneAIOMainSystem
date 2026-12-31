@@ -573,7 +573,7 @@ export default function AutomationConfigPanel({
 
           <Button
             onClick={onDeleteNode}
-            className="mt-2 px-3 py-2 rounded-lg border border-red-500/50 text-red-400 text-xs font-semibold hover:bg-red-500/10"
+            className="mt-2 px-3 py-2 rounded-lg border border-[var(--ds-danger-bg)] text-[var(--ds-danger)] text-xs font-semibold hover:bg-[var(--ds-danger-bg)]"
           >
             Delete this step
           </Button>

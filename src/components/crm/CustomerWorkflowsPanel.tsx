@@ -7,7 +7,7 @@
  */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ClipboardList, Receipt, Wrench, Send, Plus, Check, Loader2, Download } from 'lucide-react';
+import { ClipboardList, Receipt, Wrench, Send, Plus, Check, Loader2, Download } from '../shared/icons';
 import { apiFetch } from '../../lib/apiClient';
 import { SalesQuickActions } from '../../pages/sales/SalesQuickActions';
 
@@ -39,7 +39,7 @@ async function jsonOrThrow(res: Response) {
 
 const STATUS_STYLES: Record<string, string> = {
   draft: 'text-text-muted border-border',
-  sent: 'text-[var(--text-main)] border-sky-400/40',
+  sent: 'text-[var(--text-main)] border-[var(--ds-accent-soft)]',
   approved: 'text-[var(--ds-success)] border-transparent',
   paid: 'text-[var(--ds-success)] border-transparent',
   completed: 'text-[var(--ds-success)] border-transparent',
@@ -47,7 +47,7 @@ const STATUS_STYLES: Record<string, string> = {
   overdue: 'text-[var(--ds-danger)] border-transparent',
   failed: 'text-[var(--ds-danger)] border-transparent',
   expired: 'text-[var(--ds-warning)] border-transparent',
-  scheduled: 'text-[var(--text-main)] border-sky-400/40',
+  scheduled: 'text-[var(--text-main)] border-[var(--ds-accent-soft)]',
   in_progress: 'text-[var(--ds-warning)] border-transparent',
   cancelled: 'text-text-muted border-border',
   void: 'text-text-muted border-border',

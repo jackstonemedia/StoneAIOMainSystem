@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Trash2, Edit2, ArrowUpRight, Check, X } from 'lucide-react';
+import { Plus, Trash2, Edit2, ArrowUpRight, Check, X } from '../../components/shared/icons';
 import {
   useTables,
   useCreateTable,
@@ -232,7 +232,7 @@ export default function AutomationsTables() {
       }
       banner={
         showCreate ? (
-          <div className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--sidebar-bg)] border-b border-[var(--border)]">
+          <div className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--ds-app)] border-b border-[var(--border)]">
             <TextField
               autoFocus
               value={createName}
@@ -256,7 +256,7 @@ export default function AutomationsTables() {
             <Button onClick={() => setShowCreate(false)}>Cancel</Button>
           </div>
         ) : selectedMatching.length > 0 ? (
-          <div className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--sidebar-bg)] border-b border-[var(--border)]">
+          <div className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--ds-app)] border-b border-[var(--border)]">
             <span className="text-body text-[var(--text-main)]">
               {selectedMatching.length} selected
             </span>

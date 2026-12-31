@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, CheckCircle2, Circle, Clock, AlertTriangle, RefreshCw, Trash2 } from 'lucide-react';
+import { Plus, CheckCircle2, Circle, Clock, AlertTriangle, RefreshCw, Trash2 } from '../shared/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../ui/Toast';
 import { apiFetch } from '../../lib/apiClient';

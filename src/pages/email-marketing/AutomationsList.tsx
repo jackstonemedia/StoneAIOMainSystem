@@ -17,7 +17,7 @@ import { Button } from '../../components/shared/Button';
 import { DataTable } from '../../components/shared/DataTable';
 import { SearchInput } from '../../components/shared/fields';
 import { EmptyState, Tag } from '../../components/shared/panels';
-import { Plus, Trash2, Play, Pause, Edit2, UserPlus, X, Users } from 'lucide-react';
+import { Plus, Trash2, Play, Pause, Edit2, UserPlus, X, Users } from '../../components/shared/icons';
 
 const api = {
   getAutomations: () => apiClient.get('/email-marketing/automations').then(r => r.data),

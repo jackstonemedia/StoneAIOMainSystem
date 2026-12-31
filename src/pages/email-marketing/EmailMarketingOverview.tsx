@@ -12,7 +12,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Mail, Users, AlertTriangle, ArrowRight, Plus,
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import { apiClient } from '../../lib/apiClient';
 import { getProfile, listDrafts } from '../../lib/createWithAiApi';
 import { draftSummary } from '../../components/email-marketing/draftSummary';
@@ -84,9 +84,12 @@ export default function EmailMarketingOverview() {
   // Setup health shows ONLY when something needs attention — when everything
   // is fine, there is nothing to show (simplified 2026-11-08: the old page
   // showed three health cards + four KPI cards that duplicated Analytics).
+  // Rollout (2026-12-31): the next-step banner already covers the first
+  // incomplete item — attention lists only the rest, never a duplicate
+  // Gmail/profile banner under it.
   const attention = [
-    !gmailConnected ? { text: 'Gmail is not connected — campaigns cannot send yet.', cta: 'Connect a mailbox', to: '/settings?tab=outreach' } : null,
-    !profileComplete ? { text: 'Your Business Profile is incomplete — the AI writes better with it done.', cta: 'Finish profile', to: '/email-marketing/profile' } : null,
+    !gmailConnected && nextStep?.cta !== 'Connect a mailbox' ? { text: 'Gmail is not connected — campaigns cannot send yet.', cta: 'Connect a mailbox', to: '/settings?tab=outreach' } : null,
+    !profileComplete && nextStep?.cta !== 'Finish profile' ? { text: 'Your Business Profile is incomplete — the AI writes better with it done.', cta: 'Finish profile', to: '/email-marketing/profile' } : null,
   ].filter(Boolean) as { text: string; cta: string; to: string }[];
 
   return (
@@ -110,7 +113,7 @@ export default function EmailMarketingOverview() {
             </div>
             <Button
               onClick={() => navigate(nextStep.to)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-full text-xs font-semibold shrink-0 transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-lg text-xs font-semibold shrink-0 transition-colors"
             >
               {nextStep.cta} <ArrowRight className="w-3.5 h-3.5" />
             </Button>
@@ -126,7 +129,7 @@ export default function EmailMarketingOverview() {
             </div>
             <Button
               onClick={() => navigate(a.to)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--ds-warning-bg)] hover:bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] rounded-full text-xs font-semibold shrink-0 transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--ds-warning-bg)] hover:bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] rounded-lg text-xs font-semibold shrink-0 transition-colors"
             >
               {a.cta} <ArrowRight className="w-3.5 h-3.5" />
             </Button>
@@ -136,7 +139,7 @@ export default function EmailMarketingOverview() {
         {/* Quick actions + Recent campaigns */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
           <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4">
-            <h2 className="text-caption font-semibold uppercase tracking-wider text-text-muted mb-3">Quick actions</h2>
+            <h2 className="text-body font-medium text-[var(--ds-text-secondary)] mb-3">Quick actions</h2>
             <div className="space-y-2">
               {[
                 { label: 'New campaign', desc: 'One email to your audience', icon: Mail, to: '/email-marketing/campaigns/new' },
@@ -160,7 +163,7 @@ export default function EmailMarketingOverview() {
           </div>
 
           <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4">
-            <h2 className="text-caption font-semibold uppercase tracking-wider text-text-muted mb-3">Recent campaigns</h2>
+            <h2 className="text-body font-medium text-[var(--ds-text-secondary)] mb-3">Recent campaigns</h2>
             {campaignsLoading ? (
               <p className="text-body text-text-muted">Loading…</p>
             ) : recentCampaigns.length === 0 ? (
@@ -170,7 +173,7 @@ export default function EmailMarketingOverview() {
                 <p className="text-caption text-text-muted mt-1 mb-4">Your first campaign will show up here.</p>
                 <Button
                   onClick={() => navigate('/email-marketing/campaigns/new')}
-                  className="px-4 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-full text-xs font-semibold transition-colors"
+                  className="px-4 py-2 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-lg text-xs font-semibold transition-colors"
                 >
                   Create your first campaign
                 </Button>

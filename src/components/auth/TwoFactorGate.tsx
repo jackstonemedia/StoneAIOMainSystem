@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ShieldCheck, Loader2 } from 'lucide-react';
+import { ShieldCheck, Loader2 } from '../shared/icons';
 import { apiFetch } from '../../lib/apiClient';
 
 // Two-factor gate — Tier 3 Tranche A, Fix 17.
@@ -159,7 +159,7 @@ export default function TwoFactorGate({ children }: { children: React.ReactNode 
               <button
                 onClick={startSetup}
                 disabled={setupBusy}
-                className="w-full h-11 rounded-lg bg-primary hover:bg-primary-hover text-white text-[14px] font-semibold transition-colors disabled:opacity-60"
+                className="w-full h-11 rounded-lg bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] text-[14px] font-semibold transition-colors disabled:opacity-60"
               >
                 {setupBusy ? 'Starting setup…' : 'Set up two-factor authentication'}
               </button>
@@ -182,11 +182,11 @@ export default function TwoFactorGate({ children }: { children: React.ReactNode 
                   onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   className="w-full h-11 px-3 bg-bg border border-border rounded-lg text-[15px] text-center tracking-[0.3em] font-mono text-text-main focus:outline-none focus:border-primary"
                 />
-                {error && <p className="text-[12px] text-red-400">{error}</p>}
+                {error && <p className="text-[12px] text-[var(--ds-danger)]">{error}</p>}
                 <button
                   type="submit"
                   disabled={code.length !== 6 || busy}
-                  className="w-full h-11 rounded-lg bg-primary hover:bg-primary-hover text-white text-[14px] font-semibold transition-colors disabled:opacity-60"
+                  className="w-full h-11 rounded-lg bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] text-[14px] font-semibold transition-colors disabled:opacity-60"
                 >
                   {busy ? 'Verifying…' : 'Verify and continue'}
                 </button>
@@ -211,11 +211,11 @@ export default function TwoFactorGate({ children }: { children: React.ReactNode 
                 onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 className="w-full h-11 px-3 bg-bg border border-border rounded-lg text-[15px] text-center tracking-[0.3em] font-mono text-text-main focus:outline-none focus:border-primary"
               />
-              {error && <p className="text-[12px] text-red-400">{error}</p>}
+              {error && <p className="text-[12px] text-[var(--ds-danger)]">{error}</p>}
               <button
                 type="submit"
                 disabled={code.length !== 6 || busy}
-                className="w-full h-11 rounded-lg bg-primary hover:bg-primary-hover text-white text-[14px] font-semibold transition-colors disabled:opacity-60"
+                className="w-full h-11 rounded-lg bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] text-[14px] font-semibold transition-colors disabled:opacity-60"
               >
                 {busy ? 'Verifying…' : 'Verify and continue'}
               </button>

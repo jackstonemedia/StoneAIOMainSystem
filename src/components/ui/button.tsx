@@ -4,20 +4,20 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "../../lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-md font-medium transition-all duration-150 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-700 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98]",
+  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-control)] font-medium transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)] disabled:opacity-45 disabled:pointer-events-none cursor-pointer",
   {
     variants: {
       variant: {
-        primary: "bg-slate-700 text-white hover:bg-slate-600",
-        secondary: "bg-white border border-zinc-200 hover:bg-zinc-50 text-zinc-900",
-        ghost: "bg-transparent text-zinc-600 hover:bg-zinc-50",
-        danger: "bg-red-600 text-white hover:bg-red-700",
+        primary: "bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] font-semibold",
+        secondary: "bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)]",
+        ghost: "bg-transparent text-[var(--ds-text-secondary)] hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)]",
+        danger: "bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] hover:brightness-125 font-semibold",
       },
       size: {
-        sm: "h-8 px-3 text-xs",
-        md: "h-10 px-4 py-2 text-sm",
-        lg: "h-11 px-8 text-base",
-        icon: "h-10 w-10",
+        sm: "h-[var(--ds-control-h)] px-3 text-[length:var(--text-body)]",
+        md: "h-[var(--ds-control-h)] px-3 text-[length:var(--text-body)]",
+        lg: "h-9 px-4 text-[length:var(--text-body-lg)]",
+        icon: "h-[var(--ds-control-h)] w-[var(--ds-control-h)] px-0",
       },
     },
     defaultVariants: {

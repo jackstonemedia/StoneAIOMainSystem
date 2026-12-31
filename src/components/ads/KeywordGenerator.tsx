@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Sparkles, Plus } from 'lucide-react';
+import { Sparkles, Plus } from '../shared/icons';
 import { useSuggestKeywords } from '../../hooks/useAdAI';
 import type { KeywordSuggestion } from '../../hooks/useAdAI';
 
@@ -53,7 +53,7 @@ export default function KeywordGenerator({ description, seedKeywords, onAddKeywo
           type="button"
           onClick={handleGenerate}
           disabled={isPending || !description}
-          className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="flex items-center gap-2 px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isPending ? 'Generating...' : 'Generate Ideas'}
         </button>

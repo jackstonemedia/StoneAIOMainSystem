@@ -5,7 +5,7 @@ import {
   Edit2, Trash2, Plus, Mail, Phone, Calendar, Clock,
   CheckCircle2, Sparkles, CheckSquare, Folder, X, ExternalLink,
   Tag, Send, Check, Briefcase, FileText, Search
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import { motion, AnimatePresence } from 'motion/react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../../lib/apiClient';
@@ -991,7 +991,7 @@ export default function CompanyDetail() {
                   type="button"
                   disabled={!newDealForm.title.trim() || createDealMutation.isPending}
                   onClick={() => createDealMutation.mutate(newDealForm)}
-                  className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-bold rounded-xl shadow-sm disabled:opacity-50"
+                  className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-bold rounded-lg shadow-sm disabled:opacity-50"
                 >
                   Create Opportunity
                 </button>
@@ -1095,7 +1095,7 @@ export default function CompanyDetail() {
                   type="button"
                   disabled={!selectedContactToLink || linkContactMutation.isPending}
                   onClick={() => linkContactMutation.mutate(selectedContactToLink)}
-                  className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-bold rounded-xl shadow-sm disabled:opacity-50"
+                  className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] text-xs font-bold rounded-lg shadow-sm disabled:opacity-50"
                 >
                   Link to {company.name}
                 </button>

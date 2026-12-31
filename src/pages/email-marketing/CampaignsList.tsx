@@ -8,7 +8,7 @@ import { Button } from '../../components/shared/Button';
 import { DataTable } from '../../components/shared/DataTable';
 import { SearchInput } from '../../components/shared/fields';
 import { ConfirmDialog, EmptyState, Tag } from '../../components/shared/panels';
-import { Plus, Send, BarChart2, Trash2, Copy } from 'lucide-react';
+import { Plus, Send, BarChart2, Trash2, Copy } from '../../components/shared/icons';
 
 /**
  * Campaigns — Contacts standard (Jack 2026-12-23): shared PageFrame

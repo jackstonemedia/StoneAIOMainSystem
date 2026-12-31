@@ -4,7 +4,7 @@ import {
   Clock, CheckCircle2, Edit2, Mail, 
   ChevronDown, Lock, Smile, FileText, Sparkles,
   RefreshCw, Send, CheckSquare, Briefcase, X, Calendar, Search, Tag, FolderOpen
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import ContactAppointmentsTab from '../../components/crm/ContactAppointmentsTab';

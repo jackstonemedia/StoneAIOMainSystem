@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Filter, RotateCcw, Check, DollarSign, Calendar } from 'lucide-react';
+import { X, Filter, RotateCcw, Check, DollarSign, Calendar } from '../../../components/shared/icons';
 import type { Stage, Tag, CustomField, FilterState } from '../../../types/opportunities';
 
 interface FilterSlideOverProps {
@@ -118,7 +118,7 @@ export function FilterSlideOver({
                   onClick={() => onFilterChange({ ...filters, status: st.id === 'all' ? undefined : st.id })}
                   className={`flex-1 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
                     (filters.status === st.id || (!filters.status && st.id === 'all'))
-                      ? 'bg-primary text-white border-primary shadow-sm'
+                      ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-primary shadow-sm'
                       : 'bg-surface-hover/40 text-text-muted border-border hover:text-text-main'
                   }`}
                 >
@@ -228,7 +228,7 @@ export function FilterSlideOver({
                       onClick={() => toggleTag(t.name)}
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-all ${
                         checked
-                          ? 'bg-primary text-white border-primary shadow-xs'
+                          ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-primary shadow-xs'
                           : 'bg-surface-hover/40 text-text-muted border-border hover:border-primary/40'
                       }`}
                     >
@@ -316,7 +316,7 @@ export function FilterSlideOver({
           <button
             type="button"
             onClick={onClose}
-            className="px-6 py-2 rounded-xl text-[13px] font-semibold bg-primary hover:bg-primary-hover text-white shadow-sm transition-all"
+            className="px-6 py-2 rounded-xl text-[13px] font-semibold bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] shadow-sm transition-all"
           >
             Apply Filters
           </button>

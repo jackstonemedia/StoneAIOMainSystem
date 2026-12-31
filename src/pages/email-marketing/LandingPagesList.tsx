@@ -12,7 +12,7 @@ import { landingPagesApi, publicPageUrl, type LandingPage } from '../../lib/api/
 import { useToast } from '../../components/ui/Toast';
 import { HeaderPortal } from '../../components/layout/HeaderPortal';
 import { ConfirmDelete } from '../../components/ui/ConfirmDelete';
-import { Plus, Eye, Copy, Trash2, ExternalLink, Loader2 } from 'lucide-react';
+import { Plus, Eye, Copy, Trash2, ExternalLink, Loader2 } from '../../components/shared/icons';
 
 function conversionLabel(page: LandingPage): string {
   if (page.stats.conversion === null) return '—';
@@ -111,7 +111,7 @@ export default function LandingPagesList() {
             <Loader2 className="w-4 h-4 animate-spin" /> Loading pages…
           </div>
         ) : error ? (
-          <div className="text-red-500">
+          <div className="text-[var(--ds-danger)]">
             Could not load landing pages: {error instanceof Error ? error.message : 'Unknown error'}
           </div>
         ) : pages.length === 0 ? (
@@ -150,7 +150,7 @@ export default function LandingPagesList() {
                   </td>
                   <td className="px-4 py-2">
                     {page.status === 'published' ? (
-                      <span className="text-green-500">Published</span>
+                      <span className="text-[var(--ds-success)]">Published</span>
                     ) : (
                       <span className="text-text-muted">Draft</span>
                     )}
@@ -181,7 +181,7 @@ export default function LandingPagesList() {
                         </>
                       ) : (
                         <button
-                          className="px-2 py-1 rounded bg-primary text-white text-xs"
+                          className="px-2 py-1 rounded bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs"
                           onClick={() => publishMutation.mutate(page.id)}
                         >
                           Publish
@@ -195,7 +195,7 @@ export default function LandingPagesList() {
                         <Copy className="w-4 h-4" />
                       </button>
                       <button
-                        className="p-1.5 rounded hover:bg-surface-hover text-red-500"
+                        className="p-1.5 rounded hover:bg-surface-hover text-[var(--ds-danger)]"
                         title="Delete"
                         onClick={() => setDeleteTarget(page)}
                       >

@@ -15,7 +15,7 @@ import { useToast } from '../ui/Toast';
 import {
   X, Target, Sparkles, Clock, ShieldCheck, ChevronRight,
   ChevronLeft, Check, Bot, Building2, MapPin, Calendar, Flame, Loader2
-} from 'lucide-react';
+} from '../shared/icons';
 
 interface NewSdrAgentModalProps {
   isOpen: boolean;
@@ -195,7 +195,7 @@ export function NewSdrAgentModal({ isOpen, onClose, onSuccess }: NewSdrAgentModa
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-text-main flex items-center gap-1">
-                  <Flame className="w-3.5 h-3.5 text-amber-400" /> Primary Call to Action / Pitch
+                  <Flame className="w-3.5 h-3.5 text-[var(--ds-warning)]" /> Primary Call to Action / Pitch
                 </label>
                 <textarea
                   rows={2}
@@ -236,7 +236,7 @@ export function NewSdrAgentModal({ isOpen, onClose, onSuccess }: NewSdrAgentModa
                     <span><strong>Step 2 (Day 3)</strong>: Low-friction context bump</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 font-bold text-[11px] flex items-center justify-center">3</span>
+                    <span className="w-5 h-5 rounded-full bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] font-bold text-[11px] flex items-center justify-center">3</span>
                     <span><strong>Step 3 (Day 7)</strong>: Respectful closing loop + Calendar URL</span>
                   </div>
                 </div>
@@ -324,7 +324,7 @@ export function NewSdrAgentModal({ isOpen, onClose, onSuccess }: NewSdrAgentModa
           {step < 4 ? (
             <button
               onClick={() => setStep(s => s + 1)}
-              className="px-5 py-2.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-interactive"
+              className="px-5 py-2.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all shadow-interactive"
             >
               Next Step <ChevronRight className="w-4 h-4" />
             </button>

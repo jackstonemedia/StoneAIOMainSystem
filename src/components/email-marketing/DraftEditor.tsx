@@ -313,7 +313,7 @@ export default function DraftEditor({
         {consistency && (
           <div className="text-sm">
             {consistency.ok ? (
-              <p className="text-green-400">Consistency check passed — no warnings.</p>
+              <p className="text-[var(--ds-success)]">Consistency check passed — no warnings.</p>
             ) : (
               <ul className="text-[var(--ds-warning)] list-disc pl-4">
                 {consistency.warnings.map((w, i) => (

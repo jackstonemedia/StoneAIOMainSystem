@@ -4,7 +4,7 @@ import {
   Play, Pause, Copy, Trash2, Search, ChevronDown, ChevronUp,
   ChevronsUpDown, MoreHorizontal, Settings2, CheckSquare, Square,
   ExternalLink, AlertCircle, RefreshCw, TrendingUp, TrendingDown,
-} from 'lucide-react';
+} from '../shared/icons';
 import type { AdCampaign, AdCampaignStatus } from '../../types/ads';
 import { formatCurrency } from '../../lib/utils';
 import Pagination from '../ui/Pagination';
@@ -82,20 +82,20 @@ export const DEFAULT_VISIBLE = new Set([
 
 function statusConfig(status: AdCampaignStatus) {
   switch (status) {
-    case 'ACTIVE':   return { label: 'Active',   dot: 'bg-green-500',  text: 'text-green-600', bg: 'bg-green-500/10' };
-    case 'PAUSED':   return { label: 'Paused',   dot: 'bg-amber-400',  text: 'text-amber-600', bg: 'bg-amber-400/10' };
-    case 'DRAFT':    return { label: 'Draft',    dot: 'bg-gray-400',   text: 'text-gray-500',  bg: 'bg-gray-400/10' };
-    case 'ENDED':    return { label: 'Ended',    dot: 'bg-gray-400',   text: 'text-gray-500',  bg: 'bg-gray-400/10' };
-    case 'REJECTED': return { label: 'Rejected', dot: 'bg-red-500',    text: 'text-red-600',   bg: 'bg-red-500/10' };
-    default:         return { label: status,     dot: 'bg-gray-400',   text: 'text-gray-500',  bg: 'bg-gray-400/10' };
+    case 'ACTIVE':   return { label: 'Active',   dot: 'bg-[var(--ds-success)]',  text: 'text-[var(--ds-success)]', bg: 'bg-[var(--ds-success-bg)]' };
+    case 'PAUSED':   return { label: 'Paused',   dot: 'bg-[var(--ds-warning)]',  text: 'text-[var(--ds-warning)]', bg: 'bg-[var(--ds-warning-bg)]' };
+    case 'DRAFT':    return { label: 'Draft',    dot: 'bg-[var(--ds-selected)]',   text: 'text-[var(--ds-text-muted)]',  bg: 'bg-[var(--ds-selected)]' };
+    case 'ENDED':    return { label: 'Ended',    dot: 'bg-[var(--ds-selected)]',   text: 'text-[var(--ds-text-muted)]',  bg: 'bg-[var(--ds-selected)]' };
+    case 'REJECTED': return { label: 'Rejected', dot: 'bg-[var(--ds-danger)]',    text: 'text-[var(--ds-danger)]',   bg: 'bg-[var(--ds-danger-bg)]' };
+    default:         return { label: status,     dot: 'bg-[var(--ds-selected)]',   text: 'text-[var(--ds-text-muted)]',  bg: 'bg-[var(--ds-selected)]' };
   }
 }
 
 function deliveryIcon(status: AdCampaignStatus) {
-  if (status === 'ACTIVE')   return <span className="w-2.5 h-2.5 rounded-full bg-green-500 shadow-[0_0_6px_2px_rgba(34,197,94,0.5)] animate-pulse" />;
-  if (status === 'PAUSED')   return <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />;
-  if (status === 'REJECTED') return <AlertCircle className="w-4 h-4 text-red-500" />;
-  return <span className="w-2.5 h-2.5 rounded-full bg-gray-400/60" />;
+  if (status === 'ACTIVE')   return <span className="w-2.5 h-2.5 rounded-full bg-[var(--ds-success)] shadow-[0_0_6px_2px_rgba(34,197,94,0.5)] animate-pulse" />;
+  if (status === 'PAUSED')   return <span className="w-2.5 h-2.5 rounded-full bg-[var(--ds-warning)]" />;
+  if (status === 'REJECTED') return <AlertCircle className="w-4 h-4 text-[var(--ds-danger)]" />;
+  return <span className="w-2.5 h-2.5 rounded-full bg-[var(--ds-selected)]" />;
 }
 
 function platformBadge(platform: string) {
@@ -361,7 +361,7 @@ export default function CampaignTable({
                             <button
                               onClick={() => onPause(c.id)}
                               title="Pause campaign"
-                              className="p-1.5 rounded text-text-muted hover:text-amber-500 hover:bg-amber-500/10 transition-colors mr-1 opacity-0 group-hover:opacity-100"
+                              className="p-1.5 rounded text-text-muted hover:text-[var(--ds-warning)] hover:bg-[var(--ds-warning-bg)] transition-colors mr-1 opacity-0 group-hover:opacity-100"
                             >
                               <Pause className="w-3.5 h-3.5" />
                             </button>
@@ -370,7 +370,7 @@ export default function CampaignTable({
                             <button
                               onClick={() => onResume(c.id)}
                               title="Resume campaign"
-                              className="p-1.5 rounded text-text-muted hover:text-green-500 hover:bg-green-500/10 transition-colors mr-1 opacity-0 group-hover:opacity-100"
+                              className="p-1.5 rounded text-text-muted hover:text-[var(--ds-success)] hover:bg-[var(--ds-success-bg)] transition-colors mr-1 opacity-0 group-hover:opacity-100"
                             >
                               <Play className="w-3.5 h-3.5" />
                             </button>
@@ -399,7 +399,7 @@ export default function CampaignTable({
                               </button>
                               {c.status === 'ACTIVE' && (
                                 <button
-                                  className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] text-amber-600 hover:bg-amber-500/10 transition-colors"
+                                  className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] text-[var(--ds-warning)] hover:bg-[var(--ds-warning-bg)] transition-colors"
                                   onClick={() => { onPause(c.id); setOpenMenu(null); }}
                                 >
                                   <Pause className="w-4 h-4" /> Pause
@@ -407,7 +407,7 @@ export default function CampaignTable({
                               )}
                               {c.status === 'PAUSED' && (
                                 <button
-                                  className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] text-green-600 hover:bg-green-500/10 transition-colors"
+                                  className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] text-[var(--ds-success)] hover:bg-[var(--ds-success-bg)] transition-colors"
                                   onClick={() => { onResume(c.id); setOpenMenu(null); }}
                                 >
                                   <Play className="w-4 h-4" /> Resume
@@ -421,7 +421,7 @@ export default function CampaignTable({
                               </button>
                               <div className="my-1 border-t border-border" />
                               <button
-                                className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] text-red-500 hover:bg-red-500/10 transition-colors"
+                                className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] transition-colors"
                                 onClick={() => { onDelete(c.id); setOpenMenu(null); }}
                               >
                                 <Trash2 className="w-4 h-4" /> Delete
@@ -502,7 +502,7 @@ export default function CampaignTable({
                   setBulkConfirm(null);
                 }}
                 className={`px-4 py-2 rounded-lg text-sm font-semibold text-white transition-colors ${
-                  bulkConfirm === 'delete' ? 'bg-red-500 hover:bg-red-600' : 'bg-primary hover:bg-primary/90'
+                  bulkConfirm === 'delete' ? 'bg-[var(--ds-danger)] hover:bg-[var(--ds-danger)]' : 'bg-primary hover:bg-primary/90'
                 }`}
               >
                 {bulkConfirm === 'delete' ? `Delete ${selectedCount}` : bulkConfirm === 'pause' ? `Pause ${selectedCount}` : `Resume ${selectedCount}`}

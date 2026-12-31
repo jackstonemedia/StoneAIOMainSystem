@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { Search, Bell, Command, Bot } from 'lucide-react';
+import { Search, Bell, Command, Bot } from '../../components/shared/icons';
 import { FEATURES } from '../../config/features';
 import { useUnreadNotificationsCount } from '../../hooks/useUnreadNotificationsCount';
 
@@ -32,26 +32,11 @@ export default function AdsLayout() {
   return (
     <div className="flex flex-col h-full w-full text-sm font-sans relative z-0 bg-bg">
       {/* Ads Nav Bar — standardized */}
-      <div
-        className="w-full flex items-center justify-between pr-4 pl-0 shrink-0 border-b z-10 sticky top-0 shadow-sm"
-        style={{
-          background: 'var(--sidebar-bg)',
-          borderColor: 'var(--sidebar-border)',
-          color: 'var(--sidebar-text-main)',
-          '--text-main': '#ffffff',
-          '--text-muted': '#94a3b8',
-          '--border': 'rgba(255,255,255,0.15)',
-          '--surface': 'rgba(255,255,255,0.1)',
-          '--surface-hover': 'rgba(255,255,255,0.16)',
-          '--bg': 'var(--sidebar-bg)',
-          '--btn-bg': 'var(--primary)',
-          '--btn-hover': 'var(--primary-hover)',
-          '--btn-text': '#ffffff',
-          '--btn-border': 'transparent'
-        } as React.CSSProperties}
-      >
+      {/* Rollout: one 40px in-page header on the app background, same as
+          PageFrame everywhere else — no second top bar, no local palette. */}
+      <div className="h-[var(--ds-topbar-h)] w-full flex items-center justify-between pr-4 pl-0 shrink-0 border-b border-[var(--ds-border)] bg-[var(--ds-app)] z-10 sticky top-0">
         {/* Left — AI bot + Bell + Platform tabs */}
-        <div className="flex items-center gap-4 pl-4 py-3">
+        <div className="flex items-center gap-3 pl-4">
           {FEATURES.assistant && (
             <Link
               to="/assistant"
@@ -73,7 +58,7 @@ export default function AdsLayout() {
             {unreadCount > 0 && (
               <span
                 className="absolute -top-1 -right-1.5 w-4 h-4 rounded-full text-[9px] font-black flex items-center justify-center border-2 border-[var(--sidebar-bg)]"
-                style={{ background: 'var(--primary)', color: '#ffffff' }}
+                style={{ background: 'var(--ds-accent)', color: '#ffffff' }}
               >{unreadCount}</span>
             )}
           </button>
@@ -103,7 +88,7 @@ export default function AdsLayout() {
         </div>
 
         {/* Right — Date range + Search */}
-        <div className="flex items-center gap-3 py-3">
+        <div className="flex items-center gap-3">
           {isOverview && (
             <div className="flex items-center gap-0.5 bg-surface/40 border border-border/40 rounded-lg p-0.5">
               {DATE_RANGES.map(dr => (
@@ -126,13 +111,13 @@ export default function AdsLayout() {
           <button
             onClick={() => document.dispatchEvent(new CustomEvent('open-command-palette'))}
             className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-colors hover:opacity-80"
-            style={{ background: 'rgba(0,0,0,0.1)', borderColor: 'var(--border)', color: 'var(--sidebar-text-muted)' }}
+            style={{ background: 'var(--ds-panel)', borderColor: 'var(--ds-border)', color: 'var(--ds-text-muted)' }}
           >
             <Search className="w-4 h-4" />
             <span className="text-[13px]">Search</span>
             <div
               className="flex items-center gap-1 ml-3 px-1.5 py-0.5 rounded text-[10px] uppercase font-bold"
-              style={{ background: 'var(--surface-hover)', color: 'var(--sidebar-text-main)' }}
+              style={{ background: 'var(--ds-raised)', color: 'var(--ds-text-secondary)' }}
             >
               <Command className="w-3 h-3" />
               <span>K</span>

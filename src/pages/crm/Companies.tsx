@@ -11,7 +11,7 @@ import {
   Settings,
   Trash2,
   X,
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {

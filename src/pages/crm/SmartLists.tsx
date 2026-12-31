@@ -14,7 +14,7 @@ import {
   Table2,
   Trash2,
   X,
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BoardCard,

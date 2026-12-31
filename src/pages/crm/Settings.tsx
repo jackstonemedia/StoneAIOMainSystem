@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Database, Shield, Webhook, ChevronRight, Tag, Plus, Trash2 } from 'lucide-react';
+import { Database, Shield, Webhook, ChevronRight, Tag, Plus, Trash2 } from '../../components/shared/icons';
 import { motion, AnimatePresence } from 'motion/react';
 import { TagsSettings } from './TagsSettings';
 import { apiFetch } from '../../lib/apiClient';
@@ -175,7 +175,7 @@ function CustomFieldsManager() {
             <button
               onClick={() => deleteField.mutate(f.id)}
               disabled={deleteField.isPending}
-              className="text-text-muted hover:text-red-400 transition-colors disabled:opacity-40"
+              className="text-text-muted hover:text-[var(--ds-danger)] transition-colors disabled:opacity-40"
               aria-label={`Delete ${f.label}`}
             >
               <Trash2 className="w-4 h-4" />

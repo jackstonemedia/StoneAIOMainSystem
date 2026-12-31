@@ -5,7 +5,7 @@ import {
   RefreshCw, Phone, Mail, Globe, MapPin, ChevronDown, ChevronRight,
   TrendingUp, Users, Target, AlertCircle, Copy, ChevronUp,
   Filter, ArrowUpDown, Building2, Loader2, UserPlus
-} from 'lucide-react';
+} from '../../components/shared/icons';
 import { apiClient } from '../../lib/apiClient';
 import { ImportContactsModal } from '../crm/components/ImportContactsModal';
 
@@ -71,11 +71,11 @@ const api = {
 
 function StatusBadge({ status }: { status: LeadJob['status'] }) {
   const cfg = {
-    queued:    { color: 'text-amber-400 bg-amber-400/10 border-amber-400/20', icon: Clock, label: 'Queued' },
-    running:   { color: 'text-blue-400 bg-blue-400/10 border-blue-400/20', icon: Loader2, label: 'Running', spin: true },
-    expanding: { color: 'text-violet-400 bg-violet-400/10 border-violet-400/20', icon: Loader2, label: 'Expanding', spin: true },
-    completed: { color: 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20', icon: CheckCircle, label: 'Done' },
-    failed:    { color: 'text-red-400 bg-red-400/10 border-red-400/20', icon: XCircle, label: 'Failed' },
+    queued:    { color: 'text-[var(--ds-warning)] bg-[var(--ds-warning-bg)] border-[var(--ds-warning-bg)]', icon: Clock, label: 'Queued' },
+    running:   { color: 'text-[var(--ds-accent)] bg-[var(--ds-accent-soft)] border-[var(--ds-accent-soft)]', icon: Loader2, label: 'Running', spin: true },
+    expanding: { color: 'text-[var(--ds-accent)] bg-[var(--ds-accent-soft)] border-[var(--ds-accent-soft)]', icon: Loader2, label: 'Expanding', spin: true },
+    completed: { color: 'text-[var(--ds-success)] bg-[var(--ds-success-bg)] border-[var(--ds-success-bg)]', icon: CheckCircle, label: 'Done' },
+    failed:    { color: 'text-[var(--ds-danger)] bg-[var(--ds-danger-bg)] border-[var(--ds-danger-bg)]', icon: XCircle, label: 'Failed' },
   }[status] ?? { color: 'text-muted bg-surface border-border', icon: Clock, label: status };
 
   const Icon = cfg.icon;
@@ -91,7 +91,7 @@ function StatusBadge({ status }: { status: LeadJob['status'] }) {
 
 function ConfidencePill({ score }: { score?: number }) {
   if (!score) return <span className="text-muted text-[11px]">—</span>;
-  const color = score >= 85 ? 'text-emerald-400' : score >= 70 ? 'text-amber-400' : 'text-orange-400';
+  const color = score >= 85 ? 'text-[var(--ds-success)]' : score >= 70 ? 'text-[var(--ds-warning)]' : 'text-[var(--ds-warning)]';
   return <span className={`text-[11px] font-bold tabular-nums ${color}`}>{score}%</span>;
 }
 
@@ -155,8 +155,8 @@ function LeadRow({ lead, idx }: { lead: Lead; idx: number }) {
           >
             <Phone className="w-3 h-3 text-muted shrink-0" />
             {lead.phone}
-            {lead.phoneValidated && <span className="text-emerald-400 text-[9px]">✓</span>}
-            {copied ? <span className="text-emerald-400 text-[10px]">Copied!</span> :
+            {lead.phoneValidated && <span className="text-[var(--ds-success)] text-[9px]">✓</span>}
+            {copied ? <span className="text-[var(--ds-success)] text-[10px]">Copied!</span> :
               <Copy className="w-3 h-3 opacity-0 group-hover/phone:opacity-50 transition-opacity" />}
           </button>
         ) : <span className="text-muted text-[12px]">—</span>}
@@ -240,7 +240,7 @@ function JobCard({ job, onSelect, isSelected }: { job: LeadJob; onSelect: () => 
             )}
             <button
               onClick={(e) => { e.stopPropagation(); deleteMutation.mutate(); }}
-              className="p-1.5 rounded-lg transition-colors hover:bg-red-400/10 hover:text-red-400"
+              className="p-1.5 rounded-lg transition-colors hover:bg-[var(--ds-danger-bg)] hover:text-[var(--ds-danger)]"
               style={{ color: 'var(--text-muted)' }}
               title="Delete"
             >
@@ -669,7 +669,7 @@ export default function LeadStudio() {
             {/* Failed state */}
             {selectedJob?.status === 'failed' && (
               <div className="flex-1 flex items-center justify-center flex-col gap-3">
-                <XCircle className="w-10 h-10 text-red-400" />
+                <XCircle className="w-10 h-10 text-[var(--ds-danger)]" />
                 <p className="text-[14px] font-semibold" style={{ color: 'var(--text-main)' }}>Job failed</p>
                 <p className="text-[12px] text-muted max-w-sm text-center">{selectedJob.errorMessage}</p>
               </div>

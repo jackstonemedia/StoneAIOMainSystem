@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Save, Rocket, Check, Info, MonitorPlay, Plus, X, ChevronDown, MapPin, AlertCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Save, Rocket, Check, Info, MonitorPlay, Plus, X, ChevronDown, MapPin, AlertCircle } from '../../components/shared/icons';
 import { useCreateCampaign, useUpdateCampaign, useAdCampaign, useLaunchCampaign } from '../../hooks/useAdCampaigns';
 import type { AdType, CampaignDraft, AdTargeting } from '../../types/ads';
 import MediaLibraryModal from '../../components/ads/MediaLibraryModal';
@@ -24,7 +24,7 @@ function ProgressBar({ currentStep, totalSteps }: { currentStep: number; totalSt
             <div className="flex items-center gap-2">
               <div className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold transition-all ${
                 isComplete
-                  ? 'bg-primary text-white'
+                  ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)]'
                   : isActive
                   ? 'bg-primary/20 text-primary border-2 border-primary'
                   : 'bg-border/60 text-text-muted'
@@ -208,7 +208,7 @@ export default function CampaignBuilder() {
             <button
               onClick={handleLaunch}
               disabled={isSaving || isLaunching || existingCampaign?.status === 'ACTIVE'}
-              className="flex items-center gap-1.5 h-9 px-4 bg-primary text-white rounded-lg text-[13px] font-semibold hover:bg-primary/90 disabled:opacity-50 shadow-sm transition-colors"
+              className="flex items-center gap-1.5 h-9 px-4 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-[13px] font-semibold hover:bg-primary/90 disabled:opacity-50 shadow-sm transition-colors"
             >
               {isLaunching ? 'Launching...' : <><Rocket className="w-3.5 h-3.5" /> Launch</>}
             </button>
@@ -238,7 +238,7 @@ export default function CampaignBuilder() {
 
             {/* Save / Launch error banners */}
             {saveError && (
-              <div className="mb-4 flex items-start gap-2.5 p-3.5 rounded-xl border border-red-400/30 bg-red-400/8 text-red-400">
+              <div className="mb-4 flex items-start gap-2.5 p-3.5 rounded-xl border border-[var(--ds-danger-bg)] bg-[var(--ds-danger-bg)] text-[var(--ds-danger)]">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <div>
                   <p className="text-[12px] font-bold mb-0.5">Couldn't save draft</p>
@@ -248,7 +248,7 @@ export default function CampaignBuilder() {
               </div>
             )}
             {launchError && (
-              <div className="mb-4 flex items-start gap-2.5 p-3.5 rounded-xl border border-red-400/30 bg-red-400/8 text-red-400">
+              <div className="mb-4 flex items-start gap-2.5 p-3.5 rounded-xl border border-[var(--ds-danger-bg)] bg-[var(--ds-danger-bg)] text-[var(--ds-danger)]">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <div>
                   <p className="text-[12px] font-bold mb-0.5">Launch failed</p>
@@ -280,7 +280,7 @@ export default function CampaignBuilder() {
                 <button
                   type="button"
                   onClick={() => setStep(s => Math.min(STEPS.length, s + 1))}
-                  className="flex items-center gap-2 h-10 px-6 bg-primary text-white rounded-lg text-[13px] font-semibold hover:bg-primary/90 transition-colors shadow-sm"
+                  className="flex items-center gap-2 h-10 px-6 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-[13px] font-semibold hover:bg-primary/90 transition-colors shadow-sm"
                 >
                   Continue <ArrowRight className="w-4 h-4" />
                 </button>
@@ -289,7 +289,7 @@ export default function CampaignBuilder() {
                   type="button"
                   onClick={handleLaunch}
                   disabled={isSaving || isLaunching}
-                  className="flex items-center gap-2 h-10 px-6 bg-primary text-white rounded-lg text-[13px] font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors shadow-sm"
+                  className="flex items-center gap-2 h-10 px-6 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-[13px] font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors shadow-sm"
                 >
                   {isLaunching ? 'Launching...' : <><Rocket className="w-4 h-4" /> Launch Campaign</>}
                 </button>
@@ -310,17 +310,17 @@ export default function CampaignBuilder() {
             {platform === 'GOOGLE' ? (
               <div className="rounded-xl border border-border bg-white p-4 font-['Arial',sans-serif]">
                 <div className="flex items-center gap-1.5 mb-1.5">
-                  <span className="text-[9px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded font-semibold border border-gray-200">Ad</span>
-                  <span className="text-[11px] text-green-700">{(creative.finalUrl || 'yourwebsite.com').replace(/^https?:\/\//, '').split('/')[0]}</span>
+                  <span className="text-[9px] bg-[var(--ds-raised)] text-[var(--ds-text-muted)] px-1.5 py-0.5 rounded font-semibold border border-[var(--ds-border)]">Ad</span>
+                  <span className="text-[11px] text-[var(--ds-success)]">{(creative.finalUrl || 'yourwebsite.com').replace(/^https?:\/\//, '').split('/')[0]}</span>
                 </div>
-                <div className="text-[18px] text-blue-700 font-medium leading-snug mb-1.5">
+                <div className="text-[18px] text-[var(--ds-accent)] font-medium leading-snug mb-1.5">
                   {(creative.headlines || []).filter(Boolean).slice(0, 3).join(' | ') || 'Your Headline Here'}
                 </div>
-                <div className="text-[13px] text-gray-800 leading-relaxed">
+                <div className="text-[13px] text-[var(--ds-text-muted)] leading-relaxed">
                   {creative.descriptions?.[0] || 'Your description shows here and tells users what to do. Keep it informative.'}
                 </div>
                 {creative.imageUrls?.[0] && (
-                  <div className="mt-3 rounded-lg overflow-hidden border border-gray-200 aspect-video">
+                  <div className="mt-3 rounded-lg overflow-hidden border border-[var(--ds-border)] aspect-video">
                     <img src={creative.imageUrls[0]} className="w-full h-full object-cover" alt="Ad preview" />
                   </div>
                 )}

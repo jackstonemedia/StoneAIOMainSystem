@@ -26,21 +26,21 @@ interface NotificationRow {
 }
 
 const TYPE_ICONS: Record<string, { icon: any; className: string }> = {
-  new_lead: { icon: UserPlus, className: 'text-emerald-400' },
-  ad_lead: { icon: UserPlus, className: 'text-emerald-400' },
-  inbox_reply: { icon: Mail, className: 'text-sky-400' },
-  task_due: { icon: CheckSquare, className: 'text-amber-400' },
-  task_overdue: { icon: Clock, className: 'text-rose-400' },
-  appointment_booked: { icon: CalendarCheck2, className: 'text-emerald-400' },
-  appointment_cancelled: { icon: CalendarCheck2, className: 'text-rose-400' },
-  automation_failed: { icon: Zap, className: 'text-rose-400' },
-  automation: { icon: Zap, className: 'text-violet-400' },
-  beta_expiry: { icon: Clock, className: 'text-amber-400' },
-  billing_problem: { icon: CreditCard, className: 'text-rose-400' },
-  feedback_received: { icon: MessageSquare, className: 'text-sky-400' },
-  success: { icon: CheckCircle2, className: 'text-green-500' },
-  error: { icon: AlertCircle, className: 'text-red-500' },
-  warning: { icon: AlertCircle, className: 'text-yellow-500' },
+  new_lead: { icon: UserPlus, className: 'text-[var(--ds-success)]' },
+  ad_lead: { icon: UserPlus, className: 'text-[var(--ds-success)]' },
+  inbox_reply: { icon: Mail, className: 'text-[var(--ds-accent)]' },
+  task_due: { icon: CheckSquare, className: 'text-[var(--ds-warning)]' },
+  task_overdue: { icon: Clock, className: 'text-[var(--ds-danger)]' },
+  appointment_booked: { icon: CalendarCheck2, className: 'text-[var(--ds-success)]' },
+  appointment_cancelled: { icon: CalendarCheck2, className: 'text-[var(--ds-danger)]' },
+  automation_failed: { icon: Zap, className: 'text-[var(--ds-danger)]' },
+  automation: { icon: Zap, className: 'text-[var(--ds-accent)]' },
+  beta_expiry: { icon: Clock, className: 'text-[var(--ds-warning)]' },
+  billing_problem: { icon: CreditCard, className: 'text-[var(--ds-danger)]' },
+  feedback_received: { icon: MessageSquare, className: 'text-[var(--ds-accent)]' },
+  success: { icon: CheckCircle2, className: 'text-[var(--ds-success)]' },
+  error: { icon: AlertCircle, className: 'text-[var(--ds-danger)]' },
+  warning: { icon: AlertCircle, className: 'text-[var(--ds-warning)]' },
 };
 
 function relativeTime(iso: string): string {
@@ -146,7 +146,7 @@ export default function NotificationPanel({ isOpen, onClose }: { isOpen: boolean
           ) : (
             <div className="flex flex-col">
               {notifications.map((n) => {
-                const { icon: Icon, className } = TYPE_ICONS[n.type] ?? { icon: Info, className: 'text-blue-500' };
+                const { icon: Icon, className } = TYPE_ICONS[n.type] ?? { icon: Info, className: 'text-[var(--ds-accent)]' };
                 return (
                   <button
                     key={n.id}

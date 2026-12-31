@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { AlertCircle, X, Check } from 'lucide-react';
+import { AlertCircle, X, Check } from '../../../components/shared/icons';
 import type { Opportunity, Stage, CustomField } from '../../../types/opportunities';
 
 interface RequiredFieldsModalProps {
@@ -73,7 +73,7 @@ export function RequiredFieldsModal({
         {/* Header */}
         <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-surface-hover/30">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-amber-500/10 text-amber-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-full bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] flex items-center justify-center">
               <AlertCircle className="w-4 h-4" />
             </div>
             <div>
@@ -92,7 +92,7 @@ export function RequiredFieldsModal({
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[60vh] overflow-y-auto">
           {error && (
-            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-[12px]">
+            <div className="p-3 rounded-xl bg-[var(--ds-danger-bg)] border border-[var(--ds-danger-bg)] text-[var(--ds-danger)] text-[12px]">
               {error}
             </div>
           )}
@@ -206,7 +206,7 @@ export function RequiredFieldsModal({
           <button
             type="button"
             onClick={handleSubmit}
-            className="px-5 py-2 rounded-xl text-[13px] font-semibold bg-primary hover:bg-primary-hover text-white flex items-center gap-2 shadow-sm transition-all"
+            className="px-5 py-2 rounded-xl text-[13px] font-semibold bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] flex items-center gap-2 shadow-sm transition-all"
           >
             <Check className="w-4 h-4" /> Save & Move Stage
           </button>

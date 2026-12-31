@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Bell, BellOff, Wand2 } from 'lucide-react';
+import { Bell, BellOff, Wand2 } from '../../components/shared/icons';
 import { useAdAccounts, useInitAdOAuth, useDisconnectAdAccount, useCompleteAdOAuth } from '../../hooks/useAdAccounts';
 import { useAdSettings, useUpdateAdSettings } from '../../hooks/useAdSettings';
 import AdAccountCard from '../../components/ads/AdAccountCard';
@@ -77,7 +77,7 @@ export default function AdsSettings() {
           <AdAccountCard account={googleAccount} onDisconnect={disconnect} isDisconnecting={isDisconnecting} />
         ) : (
           <div className="p-6 border border-border border-dashed rounded-xl flex flex-col items-center justify-center text-center space-y-4 bg-surface/50 hover:bg-surface transition-colors">
-            <div className="w-12 h-12 rounded-full bg-red-500/10 flex items-center justify-center text-red-500 font-bold text-xl">G</div>
+            <div className="w-12 h-12 rounded-full bg-[var(--ds-danger-bg)] flex items-center justify-center text-[var(--ds-danger)] font-bold text-xl">G</div>
             <div>
               <h3 className="font-semibold text-text-main">Google Ads</h3>
               <p className="text-sm text-text-muted mt-1">Connect to launch search and display ads.</p>
@@ -96,7 +96,7 @@ export default function AdsSettings() {
           <AdAccountCard account={fbAccount} onDisconnect={disconnect} isDisconnecting={isDisconnecting} />
         ) : (
           <div className="p-6 border border-border border-dashed rounded-xl flex flex-col items-center justify-center text-center space-y-4 bg-surface/50 hover:bg-surface transition-colors">
-            <div className="w-12 h-12 rounded-full bg-blue-500/10 flex items-center justify-center text-blue-500 font-bold text-xl">f</div>
+            <div className="w-12 h-12 rounded-full bg-[var(--ds-accent-soft)] flex items-center justify-center text-[var(--ds-accent)] font-bold text-xl">f</div>
             <div>
               <h3 className="font-semibold text-text-main">Meta Ads</h3>
               <p className="text-sm text-text-muted mt-1">Connect to launch Facebook and Instagram ads.</p>
@@ -153,7 +153,7 @@ export default function AdsSettings() {
                   handleSaveSettings({ leadNotificationsEnabled: e.target.checked }); 
                 }} 
               />
-              <div className="w-11 h-6 bg-border peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+              <div className="w-11 h-6 bg-border peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[var(--ds-border)] after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
             </label>
           </div>
 
@@ -177,7 +177,7 @@ export default function AdsSettings() {
                   handleSaveSettings({ aiAssistedCreativeDefault: e.target.checked }); 
                 }} 
               />
-              <div className="w-11 h-6 bg-border peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+              <div className="w-11 h-6 bg-border peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[var(--ds-border)] after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
             </label>
           </div>
         </div>

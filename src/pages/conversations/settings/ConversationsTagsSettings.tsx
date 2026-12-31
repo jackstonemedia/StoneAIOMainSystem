@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { conversationsApi } from '../../../lib/api/conversations';
-import { Plus, Trash2, Loader2, Pencil, Tag } from 'lucide-react';
+import { Plus, Trash2, Loader2, Pencil, Tag } from '../../../components/shared/icons';
 import type { ConversationTag } from '../../../types/conversation';
 import { useToast } from '../../../components/ui/Toast';
 

@@ -9,17 +9,18 @@ describe('Button component', () => {
     const button = screen.getByRole('button', { name: /click me/i });
     
     expect(button).toBeInTheDocument();
-    expect(button).toHaveClass('bg-slate-700');
-    expect(button).toHaveClass('text-white');
+    // Rollout: neutral ds button tokens, same as shared/Button.
+    expect(button).toHaveClass('bg-[var(--ds-button-bg)]');
+    expect(button).toHaveClass('text-[var(--ds-button-text)]');
+    expect(button).toHaveClass('rounded-[var(--radius-control)]');
   });
 
   it('renders correctly with secondary variant', () => {
     render(<Button variant="secondary">Secondary</Button>);
-    expect(screen.getByRole('button')).toHaveClass('bg-white');
+    expect(screen.getByRole('button')).toHaveClass('bg-[var(--ds-button-bg)]');
     
     const button = screen.getByRole('button', { name: /secondary/i });
-    expect(button).toHaveClass('border');
-    expect(button).toHaveClass('border-zinc-200');
+    expect(button).toHaveClass('text-[var(--ds-button-text)]');
   });
 
   it('handles the disabled state', () => {
@@ -27,6 +28,6 @@ describe('Button component', () => {
     const button = screen.getByRole('button', { name: /disabled/i });
     
     expect(button).toBeDisabled();
-    expect(button).toHaveClass('disabled:opacity-50');
+    expect(button).toHaveClass('disabled:opacity-45');
   });
 });

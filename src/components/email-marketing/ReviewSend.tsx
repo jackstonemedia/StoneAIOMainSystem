@@ -363,7 +363,7 @@ export default function ReviewSend({
             {checks && (
               <div className="text-sm space-y-1">
                 {checks.blocking.length === 0 ? (
-                  <p className="text-green-400">No blocking issues.</p>
+                  <p className="text-[var(--ds-success)]">No blocking issues.</p>
                 ) : (
                   <ul className="text-[var(--ds-danger)] list-disc pl-4">
                     {checks.blocking.map((b, i) => (
@@ -410,7 +410,7 @@ export default function ReviewSend({
             <Button type="button" onClick={handleTestSend} className="btn-secondary text-xs" disabled={busy || !testAddresses.trim()}>
               {copy.testSend}
             </Button>
-            {testResult && <p className="text-sm text-green-400">{testResult}</p>}
+            {testResult && <p className="text-sm text-[var(--ds-success)]">{testResult}</p>}
           </div>
 
           {/* Path simulator */}

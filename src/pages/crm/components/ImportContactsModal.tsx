@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Upload, Plus, Check, FileText } from 'lucide-react';
+import { Upload, Plus, Check, FileText } from '../../../components/shared/icons';
 import { apiFetch } from '../../../lib/apiClient';
 import { useToast } from '../../../components/shared';
 import { useQueryClient } from '@tanstack/react-query';

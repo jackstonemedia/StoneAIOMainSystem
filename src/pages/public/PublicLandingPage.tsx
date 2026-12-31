@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import SectionRenderer, { type FormAnswers } from '../../components/landing-pages/SectionRenderer';
 import type { PageSection } from '../../types';
-import { Loader2 } from 'lucide-react';
+import { Loader2 } from '../../components/shared/icons';
 
 interface PublicPageData {
   id: string;
