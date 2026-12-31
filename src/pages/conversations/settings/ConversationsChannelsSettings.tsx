@@ -33,13 +33,13 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
 
   if (connections.length === 0) {
     return (
-      <div className="text-center p-8 bg-surface border border-border rounded-xl border-dashed">
+      <div className="text-center p-8 bg-surface border border-border rounded-[12px] border-dashed">
         <Mail className="w-8 h-8 text-text-muted mx-auto mb-3" />
         <p className="text-[14px] font-semibold text-text-main mb-1">No Gmail accounts connected</p>
         <p className="text-[13px] text-text-muted mb-4">Connect a Gmail account to send and receive emails in Conversations.</p>
         <button
           onClick={() => channelConnectionsApi.connectGmail()}
-          className="inline-flex items-center gap-2 px-4 btn-primary rounded-xl text-[13px] font-semibold transition-colors"
+          className="inline-flex items-center gap-2 px-4 btn-primary h-8 rounded-full text-[13px] font-semibold transition-colors"
         >
           <Mail className="w-4 h-4" /> Connect Gmail
         </button>
@@ -53,10 +53,10 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
         const isExpanded = expandedId === conn.id;
         const isHealthy = conn.isActive && conn.status !== 'expired';
         return (
-          <div key={conn.id} className="bg-surface border border-border rounded-xl overflow-hidden">
+          <div key={conn.id} className="bg-surface border border-border rounded-[12px] overflow-hidden">
             <div className="flex items-center justify-between p-4">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-red/10 text-red flex items-center justify-center">
+                <div className="w-9 h-9 rounded-lg bg-surface-hover text-text-muted flex items-center justify-center">
                   <Mail className="w-4 h-4" />
                 </div>
                 <div>
@@ -72,7 +72,7 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
                 {!isHealthy && (
                   <button
                     onClick={() => onReconnect(conn.id)}
-                    className="flex items-center gap-1.5 px-3 btn-primary text-[12px] font-semibold rounded-lg transition-colors"
+                    className="flex items-center gap-1.5 px-3 btn-primary h-8 rounded-full text-[12px] font-semibold transition-colors"
                   >
                     <RefreshCw className="w-3.5 h-3.5" /> Reconnect
                   </button>
@@ -191,7 +191,7 @@ export default function ConversationsChannelsSettings() {
           </div>
           <button
             onClick={() => channelConnectionsApi.connectGmail()}
-            className="flex items-center gap-2 px-4 btn-primary rounded-xl text-[13px] font-semibold transition-colors"
+            className="flex items-center gap-2 px-4 btn-primary h-8 rounded-full text-[13px] font-semibold transition-colors"
           >
             <Plus className="w-4 h-4" /> Connect Gmail
           </button>

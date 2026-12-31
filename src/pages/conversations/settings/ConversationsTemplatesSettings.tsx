@@ -91,7 +91,7 @@ function TemplateForm({
         <button
           onClick={() => onSave({ name, channel, subject: isEmail ? subject : undefined, body })}
           disabled={!canSave || saving}
-          className="flex items-center gap-2 px-4 btn-primary rounded-lg text-[13px] font-semibold transition-colors disabled:opacity-50"
+          className="flex items-center gap-2 px-4 btn-primary h-8 rounded-full text-[13px] font-semibold transition-colors disabled:opacity-50"
         >
           {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
           {initial?.id ? 'Save Changes' : 'Create Template'}
@@ -148,7 +148,7 @@ export default function ConversationsTemplatesSettings() {
         </div>
         <button
           onClick={() => { setShowCreate(true); setEditId(null); }}
-          className="flex items-center gap-2 px-4 btn-primary rounded-xl text-[13px] font-semibold transition-colors"
+          className="flex items-center gap-2 px-4 btn-primary h-8 rounded-full text-[13px] font-semibold transition-colors"
         >
           <Plus className="w-4 h-4" /> New Template
         </button>

@@ -57,6 +57,14 @@ export default function AssistantProjectDetailPage() {
   // Delete project confirmation modal
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  // precision-escape: every modal on this page closes on Escape,
+  // matching McDialog / inbox modals.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setIsLinkModalOpen(false); setDeleteModalOpen(false); } };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
   const [deletingProject, setDeletingProject] = useState(false);
 
   // Toast feedback
@@ -885,7 +893,7 @@ export default function AssistantProjectDetailPage() {
       {isLinkModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-[var(--ds-overlay)] -xs animate-in fade-in"
+            className="fixed inset-0 bg-[var(--ds-overlay)] backdrop-blur-[3px] animate-in fade-in"
             onClick={() => setIsLinkModalOpen(false)}
           />
           <div className="relative w-full max-w-lg rounded-[var(--radius-panel)] border border-border/60 bg-bg  p-5 z-10 animate-in zoom-in-95 space-y-4">
@@ -1035,7 +1043,7 @@ export default function AssistantProjectDetailPage() {
       {filePreviewContent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-[var(--ds-overlay)] -xs animate-in fade-in"
+            className="fixed inset-0 bg-[var(--ds-overlay)] backdrop-blur-[3px] animate-in fade-in"
             onClick={() => setFilePreviewContent(null)}
           />
           <div className="relative w-full max-w-2xl max-h-[80vh] flex flex-col rounded-[var(--radius-panel)] border border-border/60 bg-bg  p-5 z-10 animate-in zoom-in-95 space-y-4">
@@ -1063,7 +1071,7 @@ export default function AssistantProjectDetailPage() {
       {deleteModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-[var(--ds-overlay)] -xs animate-in fade-in"
+            className="fixed inset-0 bg-[var(--ds-overlay)] backdrop-blur-[3px] animate-in fade-in"
             onClick={() => !deletingProject && setDeleteModalOpen(false)}
           />
           <div className="relative w-full max-w-md rounded-[var(--radius-panel)] border border-transparent bg-bg  p-5 z-10 animate-in zoom-in-95 space-y-4">

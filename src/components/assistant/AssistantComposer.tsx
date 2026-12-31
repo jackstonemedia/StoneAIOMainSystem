@@ -319,7 +319,7 @@ export function AssistantComposer({
 
       {/* "/" skills menu */}
       {slashQuery !== null && skillResults.length > 0 && (
-        <div className="ma-menu absolute left-4 right-4 sm:right-auto sm:w-[420px] bottom-full mb-1" role="listbox" aria-label="Skills">
+        <div className={`ma-menu absolute right-4 sm:right-auto sm:w-[420px] bottom-full mb-2 ${isCenteredEmptyState ? 'left-0' : 'left-4'}`} role="listbox" aria-label="Skills">
           <div className="ma-menu-label">Skills</div>
           {skillResults.map((skill, i) => (
             <button
@@ -341,7 +341,7 @@ export function AssistantComposer({
 
       {/* "@" mention menu */}
       {mentionQuery !== null && inlineMenuOpen && slashQuery === null && (
-        <div className="ma-menu absolute left-4 right-4 sm:right-auto sm:w-[420px] bottom-full mb-1 max-h-[340px] overflow-y-auto ma-scroll" role="listbox" aria-label="Mention">
+        <div className={`ma-menu absolute right-4 sm:right-auto sm:w-[420px] bottom-full mb-2 max-h-[340px] overflow-y-auto ma-scroll ${isCenteredEmptyState ? 'left-0' : 'left-4'}`} role="listbox" aria-label="Mention">
           {mentionAgents.length > 0 && (
             <>
               <div className="ma-menu-label">Agents</div>
@@ -462,7 +462,7 @@ export function AssistantComposer({
               <Plus className="w-[18px] h-[18px]" strokeWidth={1.75} />
             </button>
             {menu === 'add' && (
-              <div className="ma-menu ma-plus-menu absolute left-[-11px] bottom-full mb-4 w-[672px] max-w-[calc(100vw-48px)]" role="menu" aria-label="Add">
+              <div className={`ma-menu ma-plus-menu absolute left-[-12px] w-[672px] max-w-[calc(100vw-48px)] ${isCenteredEmptyState ? 'bottom-[calc(100%+92px)]' : 'bottom-[calc(100%+68px)]'}`} role="menu" aria-label="Add">
                 {addView === 'root' ? (
                   <>
                     <button type="button" className="ma-menu-item" onClick={() => { setMenu(null); imageInputRef.current?.click(); }}>

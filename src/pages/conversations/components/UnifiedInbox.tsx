@@ -977,7 +977,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   };
 
   const sidebar = (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto px-2 pb-4 pt-[18px]">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto px-2 pb-4 pt-[16px]">
       {/* Email title + chevron + hide */}
       <div className="relative flex h-8 items-center">
         <Button className="mi-title-btn" aria-haspopup="menu" aria-expanded={menu === 'email'}

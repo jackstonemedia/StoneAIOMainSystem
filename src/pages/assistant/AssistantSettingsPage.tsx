@@ -67,6 +67,14 @@ export default function AssistantSettingsPage() {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deletingChats, setDeletingChats] = useState(false);
+  // precision-escape: every modal on this page closes on Escape,
+  // matching McDialog / inbox modals.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setDeleteConfirmOpen(false); } };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
 
   useEffect(() => {
     async function load() {
@@ -213,9 +221,10 @@ export default function AssistantSettingsPage() {
                     key={item.id}
                     type="button"
                     onClick={() => setPersonalSettings({ ...personalSettings, defaultMode: item.id as any })}
-                    className={`p-3 rounded-[var(--radius-panel)] border text-left transition-all ${
+                    aria-pressed={personalSettings.defaultMode === item.id}
+                    className={`p-3 rounded-[var(--radius-panel)] border text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
                       personalSettings.defaultMode === item.id
-                        ? 'border-transparent bg-[var(--ds-selected)] '
+                        ? 'border-white/30 bg-[var(--ds-selected)]'
                         : 'border-border/60 hover:bg-surface-hover/60'
                     }`}
                   >
@@ -227,12 +236,10 @@ export default function AssistantSettingsPage() {
             </section>
 
             {/* Thinking */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {/* Thinking Mode */}
-              <section className="bg-surface rounded-[var(--radius-panel)] border border-border/60 p-5 space-y-4">
-                <div className="flex items-center gap-2">
-                  <Brain className="w-4 h-4 text-text-main" />
+            <section className="bg-surface rounded-[var(--radius-panel)] border border-border/60 p-5 space-y-4">
+                <div className="flex items-start justify-between">
                   <h3 className="text-sm font-medium">Thinking Mode</h3>
+                  <Brain className="w-4 h-4 text-text-muted" />
                 </div>
                 <p className="text-xs text-text-muted leading-relaxed">
                   Extended thinking provides deep step-by-step reasoning on complex logic and multi-step plans.
@@ -243,7 +250,7 @@ export default function AssistantSettingsPage() {
                       key={t}
                       type="button"
                       onClick={() => setPersonalSettings({ ...personalSettings, thinking: t })}
-                      className={`flex-1 py-2 px-3 rounded-[var(--radius-panel)] border text-xs font-medium capitalize transition-all ${
+                      className={`flex-1 h-8 px-3 rounded-[var(--radius-control)] border text-xs font-medium capitalize transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
                         personalSettings.thinking === t
                           ? 'border-transparent bg-[var(--ds-selected)] text-text-main'
                           : 'border-border/60  '
@@ -253,9 +260,7 @@ export default function AssistantSettingsPage() {
                     </button>
                   ))}
                 </div>
-              </section>
-
-            </div>
+            </section>
 
             {/* Memory & Past Chat Search */}
             <section className="bg-surface rounded-[var(--radius-panel)] border border-border/60 p-5 space-y-4">
@@ -277,12 +282,15 @@ export default function AssistantSettingsPage() {
                       Remember key facts and user preferences across conversations
                     </div>
                   </div>
-                  <input
-                    type="checkbox"
-                    checked={personalSettings.memoryEnabled}
-                    onChange={(e) => setPersonalSettings({ ...personalSettings, memoryEnabled: e.target.checked })}
-                    className="w-4 h-4 accent-primary rounded cursor-pointer"
-                  />
+                  <span className="relative inline-flex shrink-0 items-center">
+                    <input
+                      type="checkbox"
+                      checked={personalSettings.memoryEnabled}
+                      onChange={(e) => setPersonalSettings({ ...personalSettings, memoryEnabled: e.target.checked })}
+                      className="peer sr-only"
+                    />
+                    <span aria-hidden className="block h-6 w-11 rounded-full border border-border bg-surface-hover transition-colors peer-checked:bg-white peer-focus-visible:ring-2 peer-focus-visible:ring-white/40 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-border after:bg-[var(--ds-button-bg)] after:transition-all peer-checked:after:translate-x-full peer-checked:after:border-white peer-checked:after:bg-black" />
+                  </span>
                 </label>
 
               </div>
@@ -299,7 +307,7 @@ export default function AssistantSettingsPage() {
                 <button
                   type="button"
                   onClick={handleExportChats}
-                  className="flex items-center gap-2 px-3.5 py-2 rounded-[var(--radius-panel)] bg-surface-hover  border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-xs font-medium transition-colors"
+                  className="flex h-8 items-center gap-2 px-3.5 rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Export my chats</span>
@@ -308,7 +316,7 @@ export default function AssistantSettingsPage() {
                 <button
                   type="button"
                   onClick={() => setDeleteConfirmOpen(true)}
-                  className="flex items-center gap-2 px-3.5 py-2 rounded-[var(--radius-panel)] bg-[var(--ds-danger-bg)] hover:bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] border border-transparent text-xs font-medium transition-colors"
+                  className="flex h-8 items-center gap-2 px-3.5 rounded-[var(--radius-control)] bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] border border-transparent text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Delete all my chats</span>
@@ -384,7 +392,7 @@ export default function AssistantSettingsPage() {
                       onChange={(e) => setWorkspaceSettings({ ...workspaceSettings, enabled: e.target.checked })}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-surface-hover border border-border peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[var(--ds-button-bg)] after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--ds-success)]"></div>
+                    <div className="w-11 h-6 bg-surface-hover border border-border peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[var(--ds-button-bg)] after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:bg-black peer-focus-visible:ring-2 peer-focus-visible:ring-white/40 peer-checked:bg-white"></div>
                   </label>
                 </section>
 
@@ -446,7 +454,7 @@ export default function AssistantSettingsPage() {
                         bulkThreshold: parseInt(e.target.value, 10),
                       })
                     }
-                    className="w-full accent-primary cursor-pointer mt-2"
+                    className="w-full accent-white cursor-pointer mt-2"
                   />
                 </section>
 
@@ -484,7 +492,7 @@ export default function AssistantSettingsPage() {
 
       {/* Delete All Chats Confirmation Dialog */}
       {deleteConfirmOpen && (
-        <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 bg-[var(--ds-overlay)] backdrop-blur-[3px] z-50 flex items-center justify-center p-4 animate-in fade-in" role="dialog" aria-modal="true" aria-label="Delete all conversations" onMouseDown={(e) => { if (e.target === e.currentTarget) setDeleteConfirmOpen(false); }}>
           <div className="w-full max-w-sm rounded-[var(--radius-panel)] bg-surface border border-border p-5  space-y-4">
             <h3 className="text-body-lg font-semibold text-text-main flex items-center gap-2">
               <AlertTriangle className="w-5 h-5 text-[var(--ds-danger)]" />
@@ -502,7 +510,7 @@ export default function AssistantSettingsPage() {
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
                 placeholder="DELETE"
-                className="w-full bg-surface-hover border border-border rounded-[var(--radius-panel)] px-3 py-1.5 text-xs text-text-main outline-none focus:border-[var(--ds-focus-ring)]"
+                className="h-9 w-full bg-surface-hover border border-border rounded-[var(--radius-control)] px-3 text-xs text-text-main outline-none focus:border-[var(--ds-focus-ring)]"
               />
             </div>
             <div className="flex items-center justify-end gap-2.5 pt-2">
@@ -512,7 +520,7 @@ export default function AssistantSettingsPage() {
                   setDeleteConfirmOpen(false);
                   setDeleteConfirmText('');
                 }}
-                className="px-3.5 py-1.5 rounded-[var(--radius-panel)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-xs font-medium   hover:text-text-main transition-colors"
+                className="h-8 px-3.5 rounded-[var(--radius-control)] border border-border/60 text-text-muted hover:bg-surface-hover hover:text-text-main text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
               >
                 Cancel
               </button>
@@ -520,7 +528,7 @@ export default function AssistantSettingsPage() {
                 type="button"
                 onClick={handleDeleteAllChats}
                 disabled={deleteConfirmText.trim() !== 'DELETE' || deletingChats}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--radius-panel)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs font-medium hover:bg-[var(--ds-button-bg)] transition-colors disabled:opacity-40"
+                className="flex h-8 items-center gap-1.5 px-3.5 rounded-[var(--radius-control)] bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] text-xs font-semibold transition-colors disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
               >
                 {deletingChats ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
                 <span>Permanently Delete</span>

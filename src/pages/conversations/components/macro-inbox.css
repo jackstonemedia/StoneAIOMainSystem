@@ -581,3 +581,13 @@
   font-size: 9px; font-weight: 700;
 }
 .macro-inbox .mi-agents-note { background: var(--ds-raised); }
+
+/* Precision: keyboard focus visible on rows/folder nav (hover-only before). */
+.macro-inbox .mi-row:focus-visible,
+.macro-inbox .mi-folder:focus-visible,
+.macro-inbox .mi-btn:focus-visible,
+.macro-inbox .mi-icon-btn:focus-visible {
+  outline: 2px solid rgba(255,255,255,.45);
+  outline-offset: 1px;
+}
+.macro-inbox .mi-row-date { font-variant-numeric: tabular-nums; }

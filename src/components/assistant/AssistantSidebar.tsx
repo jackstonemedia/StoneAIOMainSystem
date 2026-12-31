@@ -219,7 +219,7 @@ export function AssistantSidebar({
         <div ref={titleMenuRef} className="relative flex-1 min-w-0">
           <button
             type="button" aria-haspopup="menu" aria-expanded={titleMenuOpen}
-            className="flex items-center gap-1 text-[14px] font-semibold ma-text cursor-pointer py-1"
+            className="flex h-7 items-center gap-1 text-[14px] font-semibold leading-none ma-text cursor-pointer"
             onClick={() => setTitleMenuOpen(!titleMenuOpen)}
           >
             Agents

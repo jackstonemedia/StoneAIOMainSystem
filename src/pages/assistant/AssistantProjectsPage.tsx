@@ -57,6 +57,14 @@ export default function AssistantProjectsPage() {
   const [editingProject, setEditingProject] = useState<AssistantProject | null>(null);
   const [deleteTargetProject, setDeleteTargetProject] = useState<AssistantProject | null>(null);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  // precision-escape: every modal on this page closes on Escape,
+  // matching McDialog / inbox modals.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setIsCreateModalOpen(false); setEditingProject(null); } };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
 
   // Form State
@@ -635,7 +643,7 @@ export default function AssistantProjectsPage() {
       {isCreateModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-[var(--ds-overlay)] -xs animate-in fade-in"
+            className="fixed inset-0 bg-[var(--ds-overlay)] backdrop-blur-[3px] animate-in fade-in"
             onClick={() => !savingForm && setIsCreateModalOpen(false)}
           />
           <div className="relative w-full max-w-lg rounded-[var(--radius-panel)] border border-border/60 bg-bg  p-5 z-10 animate-in zoom-in-95 space-y-4">
@@ -781,7 +789,7 @@ export default function AssistantProjectsPage() {
       {deleteTargetProject && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-[var(--ds-overlay)] -xs animate-in fade-in"
+            className="fixed inset-0 bg-[var(--ds-overlay)] backdrop-blur-[3px] animate-in fade-in"
             onClick={() => !deleting && setDeleteTargetProject(null)}
           />
           <div className="relative w-full max-w-md rounded-[var(--radius-panel)] border border-transparent bg-bg  p-5 z-10 animate-in zoom-in-95 space-y-4">

@@ -90,7 +90,7 @@ function MergeModal({ source, allTags, onConfirm, onCancel }: {
           <button
             onClick={() => onConfirm(targetId)}
             disabled={!targetId}
-            className="flex-1 justify-center text-[13px] font-semibold btn-primary rounded-lg disabled:opacity-50 transition-colors"
+            className="flex-1 justify-center text-[13px] font-semibold btn-primary h-8 rounded-full disabled:opacity-50 transition-colors"
           >
             Merge
           </button>
@@ -161,7 +161,7 @@ export default function ConversationsTagsSettings() {
         </div>
         <button
           onClick={() => { setShowCreate(true); setEditId(null); resetForm(); }}
-          className="flex items-center gap-2 px-4 btn-primary rounded-xl text-[13px] font-semibold transition-colors"
+          className="flex items-center gap-2 px-4 btn-primary h-8 rounded-full text-[13px] font-semibold transition-colors"
         >
           <Plus className="w-4 h-4" /> New Tag
         </button>
@@ -209,7 +209,7 @@ export default function ConversationsTagsSettings() {
             <button
               onClick={() => editId ? update.mutate() : create.mutate()}
               disabled={!name.trim() || create.isPending || update.isPending}
-              className="flex items-center gap-2 px-4 btn-primary rounded-lg text-[13px] font-semibold transition-colors disabled:opacity-50"
+              className="flex items-center gap-2 px-4 btn-primary h-8 rounded-full text-[13px] font-semibold transition-colors disabled:opacity-50"
             >
               {(create.isPending || update.isPending) && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               {editId ? 'Save Changes' : 'Create Tag'}
