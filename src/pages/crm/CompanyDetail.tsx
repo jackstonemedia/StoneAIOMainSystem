@@ -319,7 +319,7 @@ export default function CompanyDetail() {
 
   const openRight = (tab: typeof rightTab) => { setRightTab(tab); setIsRightPanelOpen(true); };
   return (
-    <PageFrame
+    <PageFrame legacyHeader
       title={company.name}
       totals={company.industry || undefined}
       mainAction={

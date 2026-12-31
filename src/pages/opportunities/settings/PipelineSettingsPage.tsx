@@ -9,7 +9,8 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { opportunitiesApi } from '../../../lib/api/opportunities';
 import { useToast } from '../../../components/ui/Toast';
-import { PageFrame, Button } from '../../../components/shared';
+import { Button } from '../../../components/shared';
+import { HeaderPortal } from '../../../components/layout/HeaderPortal';
 import type { Pipeline, Stage, WonLostReason, CustomField } from '../../../types/opportunities';
 
 // Pipeline template presets (Phase 6): stage preview before install.
@@ -190,14 +191,32 @@ export default function PipelineSettingsPage() {
   }
 
   return (
-    <PageFrame
-      title="Pipeline & Stage Management"
-      count="Customize sales processes, stage criteria, and win/loss tracking per pipeline"
-      mainAction={(<><Link to="/crm/opportunities" className="inline-flex h-[var(--ds-control-h)] items-center gap-1 rounded-[var(--radius-control)] px-2 text-body font-medium text-[var(--text-muted)] transition-colors duration-100 hover:bg-[var(--surface-hover)] hover:text-[var(--text-main)]"><ChevronLeft className="w-4 h-4" aria-hidden />Back</Link><Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => setShowNewPipelineModal(true)}>New Pipeline</Button></>)}
-    >
+    <div className="h-full flex flex-col bg-bg overflow-hidden">
+      {/* Pre-Macro structure: action in the legacy CRM bar, own px-8 header */}
+      <HeaderPortal>
+        <Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => setShowNewPipelineModal(true)}>New Pipeline</Button>
+      </HeaderPortal>
+      <header className="px-8 py-4 border-b border-border bg-surface shrink-0 flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Link
+            to="/crm/opportunities"
+            aria-label="Back to Opportunities"
+            className="p-1.5 rounded-[var(--radius-control)] text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
+          >
+            <ChevronLeft className="w-5 h-5" aria-hidden />
+          </Link>
+          <div>
+            <h1 className="text-[20px] font-semibold leading-6 text-text-main flex items-center gap-2">
+              <Sliders className="w-5 h-5 text-text-muted" aria-hidden />
+              Pipeline & Stage Management
+            </h1>
+            <p className="text-[12px] text-text-muted mt-0.5">Customize sales processes, stage criteria, and win/loss tracking per pipeline</p>
+          </div>
+        </div>
+      </header>
 
       {/* Main Body */}
-      <div className="flex-1 overflow-auto px-4 py-4 flex gap-4">
+      <div className="flex-1 overflow-auto p-8 flex gap-8">
         {/* Left Sidebar: Pipelines List */}
         <div className="w-72 shrink-0 space-y-3">
           <h2 className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)] px-1">Your Pipelines</h2>
@@ -235,7 +254,7 @@ export default function PipelineSettingsPage() {
 
         {/* Right Content: Active Pipeline Configuration */}
         {activePipeline && (
-          <div className="flex-1 space-y-4 max-w-4xl pb-12">
+          <div className="flex-1 space-y-8 max-w-4xl pb-12">
             {/* General Pipeline Settings Card */}
             <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-6 shadow-sm space-y-5">
               <div className="flex items-center justify-between border-b border-border pb-4">
@@ -722,7 +741,7 @@ export default function PipelineSettingsPage() {
           </div>
         )}
       </AnimatePresence>
-    </PageFrame>
+    </div>
   );
 }
 

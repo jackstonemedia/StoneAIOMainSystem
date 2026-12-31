@@ -153,7 +153,7 @@ export default function Documents() {
   ];
 
   return (
-    <PageFrame
+    <PageFrame legacyHeader
       count={
         <>
           {documents.length.toLocaleString()}

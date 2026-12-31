@@ -5,7 +5,6 @@ import { Database, Shield, Webhook, ChevronRight, Tag, Plus, Trash2 } from '../.
 import { motion, AnimatePresence } from 'motion/react';
 import { TagsSettings } from './TagsSettings';
 import { apiFetch } from '../../lib/apiClient';
-import { PageFrame } from '../../components/shared';
 import { useToast } from '../../components/ui/Toast';
 
 type SectionId = 'data' | 'tags' | 'security' | 'integrations';
@@ -41,9 +40,18 @@ export default function CrmSettings() {
   const active = sections.find(s => s.id === activeSection);
 
   return (
-    <PageFrame title="CRM Settings" count="Manage your CRM configuration and preferences">
-      <div className="flex-1 overflow-auto px-4 py-4">
-        <div className="w-full max-w-4xl">
+    <div className="h-full flex flex-col">
+      {/* Header — pre-Macro structure (68px, px-8), new colors/type */}
+      <header className="flex items-center justify-between px-8 border-b border-border bg-surface shrink-0 h-[68px]">
+        <div>
+          <h1 className="text-[20px] font-semibold leading-6 text-text-main">CRM Settings</h1>
+          <p className="text-[12px] text-text-muted mt-0.5">Manage your CRM configuration and preferences.</p>
+        </div>
+      </header>
+
+      {/* Content */}
+      <div className="flex-1 overflow-auto p-8">
+        <div className="max-w-4xl mx-auto">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {sections.map(section => (
               <button
@@ -53,20 +61,26 @@ export default function CrmSettings() {
                   setActiveSection(activeSection === section.id ? null : section.id);
                 }}
                 aria-expanded={section.link ? undefined : activeSection === section.id}
-                className={`flex items-center gap-3 text-left bg-[var(--surface)] border rounded-[var(--radius-panel)] px-4 py-3.5 transition-colors duration-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)] ${
+                className={`text-left bg-surface border rounded-[var(--radius-panel)] p-5 transition-colors duration-100 group relative cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)] ${
                   activeSection === section.id
                     ? 'border-[var(--text-muted)] bg-[var(--ds-selected)]'
-                    : 'border-[var(--border)] hover:bg-[var(--surface-hover)]'
+                    : 'border-border hover:bg-[var(--surface-hover)]'
                 }`}
               >
-                <span className="w-8 h-8 rounded-[var(--radius-control)] bg-[var(--bg)] border border-[var(--border)] flex items-center justify-center shrink-0">
-                  <section.icon className="w-4 h-4 text-[var(--text-muted)]" aria-hidden />
+                <span className="flex items-start gap-4">
+                  <span className={`w-10 h-10 rounded-[var(--radius-control)] flex items-center justify-center shrink-0 transition-colors ${
+                    activeSection === section.id
+                      ? 'bg-[var(--ds-selected)] border border-[var(--text-muted)]'
+                      : 'bg-bg border border-border'
+                  }`}>
+                    <section.icon className="w-5 h-5 text-text-muted" aria-hidden />
+                  </span>
+                  <span className="flex-1 min-w-0 text-left">
+                    <span className="block font-semibold mb-1 text-text-main">{section.title}</span>
+                    <span className="block text-sm text-text-muted">{section.description}</span>
+                  </span>
+                  <ChevronRight className={`w-4 h-4 text-text-muted shrink-0 mt-0.5 transition-transform duration-100 ${activeSection === section.id ? 'rotate-90' : ''}`} aria-hidden />
                 </span>
-                <span className="flex-1 min-w-0">
-                  <span className="block text-body-lg font-semibold text-[var(--text-main)]">{section.title}</span>
-                  <span className="block text-body text-[var(--text-muted)]">{section.description}</span>
-                </span>
-                <ChevronRight className={`w-4 h-4 text-[var(--text-muted)] shrink-0 transition-transform duration-100 ${activeSection === section.id ? 'rotate-90' : ''}`} aria-hidden />
               </button>
             ))}
           </div>
@@ -80,9 +94,9 @@ export default function CrmSettings() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.18 }}
-                className="mt-4 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] p-4"
+                className="mt-6 bg-surface border border-border rounded-[var(--radius-panel)] p-6"
               >
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between mb-5">
                   <h2 className="text-body-lg font-semibold text-[var(--text-main)]">{active?.title} Settings</h2>
                 </div>
 
@@ -100,7 +114,7 @@ export default function CrmSettings() {
 
         </div>
       </div>
-    </PageFrame>
+    </div>
   );
 }
 

@@ -13,7 +13,8 @@ export default function CrmLayout() {
   // Migrated CRM pages render the shared PageFrame themselves, so the
   // legacy CRM bar must not double up on those routes. Record/detail
   // (contact/company/opportunity) and bulk-actions migrated 2026-12-23;
-  // CRM settings routes migrated in the precision sweep (2026-12-31).
+  // Hybrid restore (Jack 2026-12-31): CRM settings routes keep their
+  // pre-Macro structure — legacy CRM bar above their own page header.
   const MIGRATED = new Set([
     '/crm/contacts',
     '/crm/opportunities',
@@ -22,10 +23,6 @@ export default function CrmLayout() {
     '/crm/documents',
     '/crm/smart-lists',
     '/crm/bulk-actions',
-    '/crm/settings',
-    '/crm/opportunities/settings/pipelines',
-    '/crm/opportunities/settings/fields',
-    '/crm/opportunities/settings/tags',
   ]);
   const isRecordPage = /^\/crm\/(contacts|companies|opportunities)\/[^/]+$/.test(location.pathname);
   if (MIGRATED.has(location.pathname) || isRecordPage) {
@@ -39,9 +36,9 @@ export default function CrmLayout() {
   return (
     <div className="flex flex-col h-full w-full text-sm font-sans relative z-0 bg-bg">
       {/* CRM Nav Bar */}
-      <div className="h-[var(--ds-topbar-h)] w-full flex items-center justify-between pr-4 pl-0 shrink-0 border-b border-[var(--ds-border)] bg-[var(--ds-app)] z-10 sticky top-0">
+      <div className="w-full flex items-center justify-between pr-8 pl-0 pt-3 pb-0 shrink-0 border-b border-[var(--sidebar-border)] bg-[var(--sidebar-bg)] text-[var(--sidebar-text-main)] z-30 sticky top-0">
         {/* Left: AI Assistant Button */}
-        <div className="flex items-center gap-3 pl-4">
+        <div className="flex items-center gap-5 pl-4 pb-3">
           {FEATURES.assistant && (
             <Link
               to="/assistant"
@@ -61,7 +58,7 @@ export default function CrmLayout() {
             <Bell className="w-[18px] h-[18px]" strokeWidth={2} />
             {unreadCount > 0 && (
               <span
-                className="absolute -top-1 -right-1.5 w-4 h-4 rounded-full text-[9px] font-black flex items-center justify-center border-2 border-[var(--ds-app)]"
+                className="absolute -top-1 -right-1.5 w-4 h-4 rounded-full text-[9px] font-black flex items-center justify-center border-2 border-[var(--sidebar-bg)]"
                 style={{ background: 'var(--ds-accent)', color: '#ffffff' }}
               >{unreadCount}</span>
             )}
@@ -69,7 +66,7 @@ export default function CrmLayout() {
         </div>
 
         {/* Portal Target for Page-Specific Header Actions */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 pb-3 min-h-[44px]">
           <div id="crm-header-actions" className="flex items-center gap-3"></div>
         </div>
       </div>

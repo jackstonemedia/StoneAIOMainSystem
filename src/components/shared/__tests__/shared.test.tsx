@@ -140,6 +140,21 @@ describe('PageFrame', () => {
     vi.unstubAllGlobals();
   });
 
+  it('legacyHeader: 52px sidebar-color header for hybrid-restore pages', () => {
+    ResizeObserverStub.width = 1440;
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+    render(
+      <PageFrame legacyHeader count="12 contacts">
+        <div>content</div>
+      </PageFrame>,
+    );
+    const topbar = document.querySelector('.bg-\\[var\\(--sidebar-bg\\)\\]');
+    expect(topbar).toBeTruthy();
+    expect(topbar?.className).toContain('h-[52px]');
+    expect(screen.getByText(/12 contacts/)).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
   it('narrow: tabs move into the Menu under View', () => {
     ResizeObserverStub.width = 390;
     vi.stubGlobal('ResizeObserver', ResizeObserverStub);

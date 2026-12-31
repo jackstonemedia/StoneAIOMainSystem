@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Menu, type MenuGroup } from './Menu';
 import { Tabs, type FrameTab } from './Tabs';
 import { AssistantLauncher, type AssistantLauncherProps } from '../assistant/AssistantLauncher';
@@ -48,6 +48,7 @@ export function PageFrame({
   mainAction,
   menuGroups = [],
   banner,
+  legacyHeader = false,
   narrowBelow = 900,
   children,
 }: {
@@ -67,6 +68,11 @@ export function PageFrame({
   menuGroups?: MenuGroup[];
   /** Full-width bar under the top bar (bulk actions, pending edits). Never a bottom bar. */
   banner?: ReactNode;
+  /** Hybrid restore (Jack 2026-12-31): pre-Macro page structure — 52px
+   * header in the sidebar color (--sidebar-bg #0E0E0E), new Macro
+   * colors/buttons/type inside it. Default off: Macro areas and other
+   * lanes keep the 40px app-background header untouched. */
+  legacyHeader?: boolean;
   /** Frame width (px) below which tabs move into the Menu under View. */
   narrowBelow?: number;
   children: ReactNode;
@@ -105,7 +111,12 @@ export function PageFrame({
 
   return (
     <div ref={rootRef} className="flex flex-col h-full w-full min-h-0 bg-[var(--bg)]">
-      <div className="h-[var(--ds-topbar-h)] shrink-0 flex items-center gap-2 px-3 sm:px-4 bg-[var(--topbar-bg)] border-b border-[var(--border)] relative z-20">
+      <div
+        className={legacyHeader
+          ? "h-[52px] shrink-0 flex items-center gap-2 px-3 sm:px-4 bg-[var(--sidebar-bg)] border-b border-[var(--border)] relative z-20"
+          : "h-[var(--ds-topbar-h)] shrink-0 flex items-center gap-2 px-3 sm:px-4 bg-[var(--topbar-bg)] border-b border-[var(--border)] relative z-20"}
+        style={legacyHeader ? ({ '--ds-topbar-h': '52px' } as React.CSSProperties) : undefined}
+      >
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {assistant && <AssistantLauncher {...assistant} variant="frame" />}
           {showTabs ? (

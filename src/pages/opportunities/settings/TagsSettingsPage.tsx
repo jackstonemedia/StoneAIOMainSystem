@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
-  ChevronLeft, Plus, Edit2, Trash2, GitMerge,
+  ChevronLeft, Plus, Tag as TagIcon, Edit2, Trash2, GitMerge,
   Check, X, AlertCircle
 } from '../../../components/shared/icons';
 import { motion, AnimatePresence } from 'motion/react';
 import { opportunitiesApi } from '../../../lib/api/opportunities';
 import { useToast } from '../../../components/ui/Toast';
-import { PageFrame, Button } from '../../../components/shared';
+import { Button } from '../../../components/shared';
+import { HeaderPortal } from '../../../components/layout/HeaderPortal';
 import type { Tag } from '../../../types/opportunities';
 
 const COLOR_SWATCHES = [
@@ -98,14 +99,32 @@ export default function TagsSettingsPage() {
   };
 
   return (
-    <PageFrame
-      title="Tag Management"
-      count="Organize and label deals with custom tags, recolor, or merge duplicate tags"
-      mainAction={(<><Link to="/crm/opportunities" className="inline-flex h-[var(--ds-control-h)] items-center gap-1 rounded-[var(--radius-control)] px-2 text-body font-medium text-[var(--text-muted)] transition-colors duration-100 hover:bg-[var(--surface-hover)] hover:text-[var(--text-main)]"><ChevronLeft className="w-4 h-4" aria-hidden />Back</Link><Button variant="primary" icon={<GitMerge className="w-4 h-4" aria-hidden />} disabled={tags.length < 2} onClick={() => setShowMergeModal(true)}>Merge Tags</Button></>)}
-    >
+    <div className="h-full flex flex-col bg-bg overflow-hidden">
+      {/* Pre-Macro structure: action in the legacy CRM bar, own px-8 header */}
+      <HeaderPortal>
+        <Button icon={<GitMerge className="w-4 h-4" aria-hidden />} disabled={tags.length < 2} onClick={() => setShowMergeModal(true)}>Merge Tags</Button>
+      </HeaderPortal>
+      <header className="px-8 py-4 border-b border-border bg-surface shrink-0 flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Link
+            to="/crm/opportunities"
+            aria-label="Back to Opportunities"
+            className="p-1.5 rounded-[var(--radius-control)] text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
+          >
+            <ChevronLeft className="w-5 h-5" aria-hidden />
+          </Link>
+          <div>
+            <h1 className="text-[20px] font-semibold leading-6 text-text-main flex items-center gap-2">
+              <TagIcon className="w-5 h-5 text-text-muted" aria-hidden />
+              Tag Management
+            </h1>
+            <p className="text-[12px] text-text-muted mt-0.5">Organize and label deals with custom tags, recolor, or merge duplicate tags</p>
+          </div>
+        </div>
+      </header>
 
       {/* Body Content */}
-      <div className="flex-1 overflow-auto px-4 py-4 w-full max-w-4xl space-y-4">
+      <div className="flex-1 overflow-auto p-8 max-w-4xl space-y-6">
         {/* Quick Add Tag Card */}
         <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-5 shadow-sm space-y-4">
           <h3 className="text-[14px] font-bold text-text-main">Create New Tag</h3>
@@ -359,6 +378,6 @@ export default function TagsSettingsPage() {
           </div>
         )}
       </AnimatePresence>
-    </PageFrame>
+    </div>
   );
 }

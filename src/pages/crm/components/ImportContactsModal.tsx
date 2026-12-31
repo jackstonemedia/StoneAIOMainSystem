@@ -388,7 +388,7 @@ export function ImportContactsModal({
               3. Preview (first {Math.min(5, parsedContacts.length)} of {parsedContacts.length})
             </h3>
             <div className="border border-[var(--border)] rounded-[var(--radius-panel)] overflow-hidden flex flex-col max-h-56">
-              <DataTable
+              <DataTable legacyHeader
                 ariaLabel="Import preview"
                 rows={parsedContacts.slice(0, 5).map((c, i) => ({ ...c, _previewKey: String(i) }))}
                 rowKey={(c) => c._previewKey}

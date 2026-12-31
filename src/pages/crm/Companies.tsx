@@ -445,7 +445,6 @@ export default function Companies() {
       key: 'actions',
       label: 'Actions',
       align: 'right',
-      className: 'py-1.5',
       render: (c: Company) => (
         <span className="flex items-center justify-end">
           <Button
@@ -528,7 +527,7 @@ export default function Companies() {
   );
 
   return (
-    <PageFrame
+    <PageFrame legacyHeader
       count={
         <>
           {processedCompanies.length.toLocaleString()}
@@ -593,7 +592,7 @@ export default function Companies() {
           />
         )
       ) : (
-        <DataTable
+        <DataTable legacyHeader
           ariaLabel="Companies"
           columns={columns}
           rows={visibleCompanies}
