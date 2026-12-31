@@ -3,7 +3,7 @@
    the measured spec value, so the shell stream can retokenize globally
    without touching this page. Do not move these into index.css here. */
 .ma-root {
-  --ma-rail: var(--macro-rail, #0e0e0e);
+  --ma-rail: var(--macro-rail, #121212);
   --ma-bg: var(--macro-bg, #121212);
   --ma-panel: var(--macro-panel, #171717);
   --ma-raised: var(--macro-raised, #1f1f1f);
@@ -28,7 +28,7 @@
 .ma-muted { color: var(--ma-muted); }
 .ma-greeting {
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 28px; line-height: 1.25; font-weight: 400; letter-spacing: -0.01em;
+  font-size: 29px; line-height: 1.25; font-weight: 400; letter-spacing: -0.01em;
 }
 .ma-composer {
   background: var(--ma-panel);
@@ -75,7 +75,7 @@
   background: var(--ma-primary); color: var(--ma-on-primary); cursor: pointer;
   transition: opacity 120ms ease;
 }
-.ma-send:disabled { opacity: .28; cursor: default; }
+.ma-send:disabled { background: var(--ma-selected); color: var(--ma-muted); opacity: 1; cursor: default; }
 .ma-nav-item {
   display: flex; width: 100%; align-items: center; gap: 9px;
   padding: 7px 10px; border-radius: 8px; font-size: 13px;
@@ -166,3 +166,21 @@
 .ma-root .bg-surface-hover { background-color: var(--ma-raised); }
 .ma-root .bg-bg { background-color: var(--ma-bg); }
 .ma-root .border-border { border-color: var(--ma-border); }
+
+/* Jack screenshot pass (1920x919 measured): agents panel #121212/225px,
+   New pill #1b1b1b, composer #171717 720x130 r24, menu rows two-line. */
+.ma-agents-panel { background: #121212; border-right: 1px solid #1e1e1e; }
+.ma-new-pill { background:#1b1b1b; color:var(--ma-text); border-radius:999px; height:32px; }
+.ma-new-pill:hover { background:#232323; }
+.ma-history-row { height:32px; border-radius:8px; }
+.ma-history-row:hover { background:#1a1a1a; }
+.ma-history-row[data-active="true"] { background:#1f1f1f; }
+.ma-plus-menu { background:#1a1a1a; border-color:#262626; border-radius:14px; padding:6px; }
+.ma-plus-menu .ma-menu-item { padding:9px 10px; border-radius:10px; align-items:flex-start; }
+.ma-byok-card { background:#171717; border:1px solid #222; border-radius:12px; }
+.ma-byok-input { background:#1b1b1b; border:1px solid #262626; border-radius:999px; color:var(--ma-muted); }
+
+@media (min-width: 1024px) { .ma-mobile-only { display: none !important; } }
+@media (max-width: 1023px) { .ma-desktop-only { display: none !important; } }
+@media (max-width: 640px) { .ma-greeting { font-size: 24px; } }
+.ma-plus-menu { max-height: min(560px, calc(100dvh - 300px)); overflow-y: auto; }

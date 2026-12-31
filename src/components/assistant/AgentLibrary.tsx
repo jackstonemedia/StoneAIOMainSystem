@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Bot, Mail, TrendingUp, Search, ShieldCheck, CalendarClock, Plus, X,
-  KeyRound, Archive, Globe, Lock, Check, Loader2,
+  KeyRound, Archive, Globe, Lock, Check, Loader2, Pencil, TerminalSquare, Box,
 } from 'lucide-react';
 import {
   assistantApi,
@@ -101,9 +102,9 @@ const AUTO_APPROVE_ROWS: Array<{ key: string; title: string; desc: string }> = [
 ];
 
 const BYO_ROWS = [
-  { id: 'openai', name: 'OpenAI key', desc: 'Use your own OpenAI API key for agent runs.' },
-  { id: 'anthropic', name: 'Anthropic key', desc: 'Use your own Anthropic API key for agent runs.' },
-  { id: 'custom', name: 'Custom endpoint', desc: 'Point the agent at your own OpenAI-compatible endpoint.' },
+  { id: 'anthropic', name: 'Anthropic API key', placeholder: 'sk-ant-…' },
+  { id: 'openai', name: 'OpenAI API key', placeholder: 'sk-…' },
+  { id: 'fireworks', name: 'Fireworks API key', placeholder: 'fw_…' },
 ];
 
 const ENABLED_KEY = 'stone-agent-presets-enabled';
@@ -122,6 +123,7 @@ interface AgentLibraryProps {
 }
 
 export function AgentLibrary({ onUsePreset, onUseProject }: AgentLibraryProps) {
+  const navigate = useNavigate();
   const [enabled, setEnabled] = useState<Record<string, boolean>>(loadEnabled);
   const [projects, setProjects] = useState<AssistantProject[]>([]);
   const [projectsError, setProjectsError] = useState<string | null>(null);
@@ -221,16 +223,99 @@ export function AgentLibrary({ onUsePreset, onUseProject }: AgentLibraryProps) {
 
   return (
     <div className="flex-1 overflow-y-auto ma-scroll">
-      <div className="max-w-[880px] mx-auto px-4 sm:px-6 py-8 pb-16">
-        <div className="flex items-start justify-between gap-4 mb-1">
-          <h1 className="text-[20px] font-semibold ma-text">Agents library</h1>
+      <div className="max-w-[880px] mx-auto px-4 sm:px-6 pt-6 pb-16">
+        <h1 className="text-[28px] font-semibold ma-text mb-6">Agents</h1>
+
+        {/* Bring your own API key — no backend yet, stated plainly.
+            Inputs + Save are disabled; nothing is fake-saved. */}
+        <h2 className="text-[15px] font-semibold ma-text">Bring your own API key</h2>
+        <p className="text-[13.5px] ma-secondary mt-1.5 mb-4">
+          Agent turns on these providers’ models would bill your own key instead of Stone.
+        </p>
+        <div className="ma-byok-card mb-3">
+          {BYO_ROWS.map((row, i) => (
+            <div
+              key={row.id}
+              className="flex flex-wrap items-center gap-3 px-5 py-4"
+              style={i > 0 ? { borderTop: '1px solid #222' } : undefined}
+            >
+              <div className="flex-1 min-w-[160px]">
+                <div className="text-[14px] font-medium ma-text">{row.name}</div>
+                <div className="text-[13px] ma-muted mt-0.5">Not set</div>
+              </div>
+              <label className="ma-byok-input flex items-center gap-2 px-3.5 h-[34px] w-[220px] max-w-full opacity-70">
+                <KeyRound className="w-3.5 h-3.5 shrink-0" />
+                <input
+                  disabled
+                  placeholder={row.placeholder}
+                  aria-label={row.name}
+                  className="bg-transparent outline-none text-[13px] w-full cursor-not-allowed"
+                />
+              </label>
+              <button type="button" disabled className="ma-btn-ghost opacity-50 cursor-not-allowed" style={{ background: '#232323', borderColor: 'transparent' }}>
+                Save
+              </button>
+            </div>
+          ))}
+        </div>
+        <p className="text-[13.5px] ma-secondary mb-10">
+          Bring-your-own-key isn’t available in Stone yet. All agent chats run on Stone’s included model — nothing to paste or pay for here.
+        </p>
+
+        {/* Your agents */}
+        <div className="flex items-center justify-between gap-4 mb-3">
+          <h2 className="text-[15px] font-semibold ma-text">Your agents</h2>
           <button type="button" className="ma-btn-primary" onClick={() => setCreateOpen(true)}>
-            <Plus className="w-4 h-4" /> Create agent
+            <Plus className="w-4 h-4" /> Add agent
           </button>
         </div>
-        <p className="text-[13px] ma-muted mb-8">
-          Pick an agent to start a chat with its mode and instructions ready. Sends and changes still wait for your approval.
-        </p>
+        <div className="ma-byok-card mb-10">
+          <div className="flex items-center gap-4 px-5 py-4">
+            <span className="ma-avatar" style={{ borderRadius: 10, width: 36, height: 36 }}><TerminalSquare className="w-4 h-4" /></span>
+            <div className="flex-1 min-w-0">
+              <div className="text-[14px] font-medium ma-text">Bring your own agent</div>
+              <div className="text-[13px] ma-muted mt-0.5">Create an agent with its own instructions for a job you repeat.</div>
+            </div>
+            <button type="button" className="ma-btn-ghost" style={{ background: '#232323', borderColor: 'transparent' }} onClick={() => setCreateOpen(true)}>
+              Set up
+            </button>
+          </div>
+          <div className="flex items-center gap-4 px-5 py-4" style={{ borderTop: '1px solid #222' }}>
+            <span className="ma-avatar text-[13px] font-bold" style={{ borderRadius: 10, width: 36, height: 36 }}>S</span>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[14px] font-medium ma-text">AI Agent</span>
+                <span className="text-[12.5px] ma-muted">@stone</span>
+                <span className="ma-chip" style={{ fontSize: 10.5, letterSpacing: '.04em' }}>TEAM</span>
+              </div>
+              <div className="text-[13px] ma-muted mt-0.5">In Stone · Auto · All channels</div>
+            </div>
+            <button type="button" aria-label="Agent settings" title="Agent settings" className="ma-icon-btn"
+              onClick={() => navigate('/assistant/settings')}>
+              <Pencil className="w-4 h-4" />
+            </button>
+          </div>
+          {projectsError && <p className="px-5 py-3 text-[13px] ma-muted" style={{ borderTop: '1px solid #222' }}>{projectsError}</p>}
+          {activeProjects.map((project) => (
+            <div key={project.id} className="flex items-center gap-4 px-5 py-4" style={{ borderTop: '1px solid #222' }}>
+              <span className="ma-avatar text-[14px] font-semibold" style={{ borderRadius: 10, width: 36, height: 36 }}>
+                {(project.name || 'A').trim().charAt(0).toUpperCase()}
+              </span>
+              <div className="flex-1 min-w-0">
+                <div className="text-[14px] font-medium ma-text truncate">{project.name}</div>
+                <div className="text-[13px] ma-muted mt-0.5 truncate">{project.description || project.instructions || 'Custom agent with its own instructions.'}</div>
+              </div>
+              <button type="button" className="ma-chip" style={{ cursor: 'pointer' }}
+                onClick={() => setProjectVisibility(project)} title="Toggle visibility">
+                {project.visibility === 'workspace'
+                  ? <><Globe className="w-3 h-3" /> Workspace</>
+                  : <><Lock className="w-3 h-3" /> Private</>}
+              </button>
+              <button type="button" className="ma-btn-ghost" onClick={() => onUseProject(project)}>Use agent</button>
+              <button type="button" className="ma-btn-ghost" onClick={() => setProjectArchived(project, true)}>Archive</button>
+            </div>
+          ))}
+        </div>
 
         {/* Stone agents */}
         <h2 className="text-[13px] font-medium ma-secondary mb-3">Stone agents</h2>
@@ -268,60 +353,6 @@ export function AgentLibrary({ onUsePreset, onUseProject }: AgentLibraryProps) {
             );
           })}
         </div>
-
-        {/* Your agents (persisted projects) */}
-        <h2 className="text-[13px] font-medium ma-secondary mb-3">Your agents</h2>
-        {projectsError && <p className="text-[13px] ma-muted mb-3">{projectsError}</p>}
-        {activeProjects.length === 0 && !projectsError ? (
-          <div className="ma-card mb-10 text-center py-8">
-            <p className="text-[14px] ma-text font-medium">No agents of your own yet</p>
-            <p className="text-[13px] ma-muted mt-1 mb-4">Create one with its own instructions for a job you repeat.</p>
-            <button type="button" className="ma-btn-primary" onClick={() => setCreateOpen(true)}>
-              <Plus className="w-4 h-4" /> Create agent
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-10">
-            {activeProjects.map((project) => (
-              <div key={project.id} className="ma-card">
-                <div className="flex items-start justify-between gap-3">
-                  <span className="ma-avatar text-[15px] font-semibold">
-                    {(project.name || 'A').trim().charAt(0).toUpperCase()}
-                  </span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={!project.archivedAt}
-                    aria-label={`${project.name} active`}
-                    className="ma-toggle"
-                    onClick={() => setProjectArchived(project, true)}
-                    title="Archive agent"
-                  />
-                </div>
-                <div className="mt-3 text-[14px] font-medium ma-text">{project.name}</div>
-                <p className="mt-1 text-[13px] ma-muted leading-relaxed min-h-[36px]">
-                  {project.description || project.instructions || 'Custom agent with its own instructions.'}
-                </p>
-                <div className="mt-3 flex items-center justify-between">
-                  <button
-                    type="button"
-                    className="ma-chip"
-                    style={{ cursor: 'pointer' }}
-                    onClick={() => setProjectVisibility(project)}
-                    title="Toggle visibility"
-                  >
-                    {project.visibility === 'workspace'
-                      ? <><Globe className="w-3 h-3" /> Workspace</>
-                      : <><Lock className="w-3 h-3" /> Private</>}
-                  </button>
-                  <button type="button" className="ma-btn-ghost" onClick={() => onUseProject(project)}>
-                    Use agent
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
 
         {/* Archived */}
         {archivedProjects.length > 0 && (
@@ -383,29 +414,28 @@ export function AgentLibrary({ onUsePreset, onUseProject }: AgentLibraryProps) {
           </p>
         </div>
 
-        {/* Bring your own key — no backend yet, stated plainly */}
-        <h2 className="text-[13px] font-medium ma-secondary mb-3">Bring your own key</h2>
-        <div className="ma-panel" style={{ borderRadius: 16 }}>
-          {BYO_ROWS.map((row, i) => (
-            <div
-              key={row.id}
-              className="flex items-center gap-4 px-4 py-3.5"
-              style={i > 0 ? { borderTop: '1px solid var(--ma-border)' } : undefined}
-            >
-              <KeyRound className="w-4 h-4 ma-muted shrink-0" />
-              <div className="flex-1 min-w-0">
-                <div className="text-[13px] font-medium ma-text">{row.name}</div>
-                <div className="text-[12px] ma-muted">{row.desc}</div>
-              </div>
-              <span className="ma-chip">Not connected</span>
-              <button type="button" className="ma-btn-ghost" disabled style={{ opacity: 0.4, cursor: 'default' }}>
-                Connect
-              </button>
+        {/* Coding agents — not a Stone feature yet, stated plainly */}
+        <h2 className="text-[15px] font-semibold ma-text">Coding agents</h2>
+        <p className="text-[13.5px] ma-secondary mt-1.5 mb-4">
+          The coding harnesses your sessions can run on.
+        </p>
+        <div className="ma-byok-card">
+          <div className="flex items-center gap-4 px-5 py-4 opacity-70">
+            <span className="ma-avatar" style={{ borderRadius: 10, width: 36, height: 36 }}><TerminalSquare className="w-4 h-4" /></span>
+            <div className="flex-1 min-w-0">
+              <div className="text-[14px] font-medium ma-text">Claude Code, Codex and more</div>
+              <div className="text-[13px] ma-muted mt-0.5">Pair a machine that runs them — not available in Stone yet.</div>
             </div>
-          ))}
-          <p className="px-4 py-3 text-[12px] ma-muted" style={{ borderTop: '1px solid var(--ma-border)' }}>
-            Stone runs on its included model today. Bring-your-own-key isn’t available yet — nothing to paste or pay for here.
-          </p>
+            <span className="ma-chip">Not available</span>
+          </div>
+          <div className="flex items-center gap-4 px-5 py-4 opacity-70" style={{ borderTop: '1px solid #222' }}>
+            <span className="ma-avatar" style={{ borderRadius: 10, width: 36, height: 36 }}><Box className="w-4 h-4" /></span>
+            <div className="flex-1 min-w-0">
+              <div className="text-[14px] font-medium ma-text">Grok Build</div>
+              <div className="text-[13px] ma-muted mt-0.5">Connect Grok Build — not available in Stone yet.</div>
+            </div>
+            <span className="ma-chip">Not available</span>
+          </div>
         </div>
       </div>
 

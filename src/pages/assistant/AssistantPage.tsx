@@ -2,12 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
   Menu,
-  Upload, PanelRight, Layers
+  Upload, PanelRight, Layers, Sparkles, Link2, PanelLeftOpen, FolderPlus, Check
 } from 'lucide-react';
 import { AssistantSidebar } from '../../components/assistant/AssistantSidebar';
 import { AssistantThread } from '../../components/assistant/AssistantThread';
 import {
   AssistantComposer,
+  StoneMark,
   type AccessMode,
   type ComposerAttachment,
 } from '../../components/assistant/AssistantComposer';
@@ -53,6 +54,9 @@ export default function AssistantPage() {
   const [lastError, setLastError] = useState<{ code: string; message: string; retryable: boolean } | null>(null);
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [panelHidden, setPanelHidden] = useState(false);
+  const [linkProjectOpen, setLinkProjectOpen] = useState(false);
+  const [projects, setProjects] = useState<AssistantProject[]>([]);
   const [view, setView] = useState<'chat' | 'library'>('chat');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [actionCards, setActionCards] = useState<ActionCardProps[]>([]);
@@ -119,6 +123,10 @@ export default function AssistantPage() {
   useEffect(() => {
     loadPendingApprovals();
   }, [conversationId]);
+
+  useEffect(() => {
+    assistantApi.listProjects().then(setProjects).catch(() => {});
+  }, []);
 
   // Load active conversation
   useEffect(() => {
@@ -690,6 +698,13 @@ export default function AssistantPage() {
     : messages;
 
   const isThreadEmpty = displayMessages.length === 0 && !isStreaming;
+  const contextTokens = displayMessages.reduce(
+    (sum, m) => sum + ((m as AssistantMessage).inputTokens || 0) + ((m as AssistantMessage).outputTokens || 0), 0);
+  const copyChatLink = () => {
+    navigator.clipboard.writeText(window.location.href);
+    setCopyToast(true);
+    setTimeout(() => setCopyToast(false), 2000);
+  };
 
   if (!FEATURES.assistant) {
     return null;
@@ -726,6 +741,7 @@ export default function AssistantPage() {
               onModeChange={setMode}
               libraryActive={view === 'library'}
               onOpenLibrary={() => { setView('library'); setMobileSidebarOpen(false); }}
+              onHide={() => setMobileSidebarOpen(false)}
             />
           </div>
         </div>
@@ -734,7 +750,7 @@ export default function AssistantPage() {
       {/* ── Main Full-Bleed Split View: Sidebar on Left, Chat Canvas on Right ── */}
       <div className="flex-1 flex overflow-hidden w-full relative z-10">
         {/* Left Desktop Sidebar */}
-        <div className="hidden lg:flex h-full shrink-0">
+        <div className={`hidden h-full shrink-0 ${panelHidden ? '' : 'lg:flex'}`}>
           <AssistantSidebar
             conversations={conversations}
             activeConversationId={conversationId}
@@ -749,95 +765,173 @@ export default function AssistantPage() {
             onModeChange={setMode}
             libraryActive={view === 'library'}
             onOpenLibrary={() => setView('library')}
+            onHide={() => setPanelHidden(true)}
           />
         </div>
 
         {/* Right Detail Chat Thread & Composer Canvas */}
         <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden relative" style={{ background: "var(--ma-bg)" }}>
-          {/* Top Bar matching Claude */}
-          <div className="h-[var(--ds-topbar-h)] px-3 sm:px-4 flex items-center justify-between shrink-0 z-20 select-none">
-            {/* Left: Mobile trigger & Conversation Title Dropdown */}
-            <div className="flex items-center gap-2 min-w-0">
+          {/* Page header only (no Stone topbar): thread title + ... on the
+              left, Link project / Share / link / panel on the right.
+              Empty state has no header, per Jack's screenshots. */}
+          {(view === 'library' || currentConversation || isTemporary) && (
+            <div className="h-[50px] px-3 sm:px-4 flex items-center justify-between shrink-0 z-20 select-none">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setMobileSidebarOpen(true)}
+                  aria-label="Open conversation menu"
+                  className="ma-mobile-only ma-icon-btn"
+                >
+                  <Menu className="w-4 h-4" />
+                </button>
+                {panelHidden && (
+                  <button
+                    type="button"
+                    onClick={() => setPanelHidden(false)}
+                    aria-label="Show agents panel"
+                    title="Show panel"
+                    className="ma-desktop-only ma-icon-btn"
+                  >
+                    <PanelLeftOpen className="w-4 h-4" />
+                  </button>
+                )}
+                {view === 'library' ? (
+                  <span className="text-[14px] font-semibold ma-text">Agents</span>
+                ) : (
+                  <>
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" style={{ color: '#38bdf8' }} />
+                    <span className="text-[14px] font-medium ma-text max-w-[240px] md:max-w-[460px] truncate">
+                      {isTemporary ? 'Temporary chat' : (currentConversation?.title || 'AI Agent')}
+                    </span>
+                    {view === 'chat' && currentConversation && (
+                      <ThreadMenu
+                        hideRing
+                        conversation={currentConversation}
+                        messages={messages}
+                        mode={mode}
+                        thinking={thinking}
+                        onRename={handleRenameChat}
+                        onTogglePin={handleTogglePin}
+                        onDelete={handleDeleteChat}
+                        onShare={copyChatLink}
+                      />
+                    )}
+                  </>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {activeArtifact && (
+                  <button
+                    type="button"
+                    onClick={() => setIsArtifactPanelOpen(!isArtifactPanelOpen)}
+                    aria-label="Toggle Artifact panel"
+                    title="Toggle Artifact panel"
+                    className="ma-pill"
+                    style={isArtifactPanelOpen ? { background: 'var(--ma-selected)', color: 'var(--ma-text)' } : undefined}
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Artifact (v{activeArtifact.version || 1})</span>
+                  </button>
+                )}
+                {view === 'chat' && currentConversation && (
+                  <>
+                    <span className="relative hidden sm:block">
+                      <button
+                        type="button" className="ma-pill" aria-haspopup="menu" aria-expanded={linkProjectOpen}
+                        onClick={() => setLinkProjectOpen(!linkProjectOpen)}
+                      >
+                        <FolderPlus className="w-3.5 h-3.5" />
+                        {selectedProjectId
+                          ? (projects.find((p) => p.id === selectedProjectId)?.name || 'Linked project')
+                          : 'Link project'}
+                      </button>
+                      {linkProjectOpen && (
+                        <span className="ma-menu absolute right-0 top-full mt-1.5 w-[280px] block" role="menu" aria-label="Link project">
+                          <button type="button" className="ma-menu-item"
+                            onClick={() => { setSelectedProjectId(null); setLinkProjectOpen(false); }}>
+                            <span className="flex-1">
+                              <span className="ma-item-title block">No project</span>
+                              <span className="ma-item-desc block">General chat, no saved instructions</span>
+                            </span>
+                            {!selectedProjectId && <Check className="w-4 h-4 mt-0.5" />}
+                          </button>
+                          {projects.filter((p) => !p.archivedAt).map((project) => (
+                            <button key={project.id} type="button" className="ma-menu-item"
+                              onClick={() => { setSelectedProjectId(project.id); setLinkProjectOpen(false); }}>
+                              <span className="flex-1 min-w-0">
+                                <span className="ma-item-title block truncate">{project.name}</span>
+                                <span className="ma-item-desc block truncate">{project.description || 'Saved instructions and context'}</span>
+                              </span>
+                              {selectedProjectId === project.id && <Check className="w-4 h-4 mt-0.5 shrink-0" />}
+                            </button>
+                          ))}
+                        </span>
+                      )}
+                    </span>
+                    <button
+                      type="button" onClick={copyChatLink}
+                      aria-label="Share chat link" title="Share chat"
+                      className="ma-pill"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Share</span>
+                    </button>
+                    <button
+                      type="button" onClick={copyChatLink}
+                      aria-label="Copy chat link" title="Copy link"
+                      className="ma-icon-btn" style={{ width: 28, height: 28 }}
+                    >
+                      <Link2 className="w-4 h-4" />
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setActivityModalOpen(true)}
+                  aria-label="Activity & Artifacts"
+                  title="Activity & Approvals"
+                  className="ma-icon-btn" style={{ width: 28, height: 28 }}
+                >
+                  <PanelRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
+          {/* Empty state: only mobile / hidden-panel reopen controls */}
+          {view === 'chat' && !currentConversation && !isTemporary && (
+            <div className="absolute top-2.5 left-3 z-20 flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setMobileSidebarOpen(true)}
                 aria-label="Open conversation menu"
-                className="lg:hidden ma-icon-btn"
+                className="ma-mobile-only ma-icon-btn"
               >
                 <Menu className="w-4 h-4" />
               </button>
-
-              <span className="px-1 text-[14px] font-medium ma-text max-w-[280px] md:max-w-[460px] truncate">
-                {view === 'library' ? 'Agents library' : currentConversation ? (currentConversation.title || 'AI Agent') : 'AI Agent'}
-              </span>
-            </div>
-
-            {/* Right: Artifacts toggle, Activity & Approvals, Share */}
-            <div className="flex items-center gap-2 shrink-0">
-              {view === 'chat' && currentConversation && (
-                <ThreadMenu
-                  conversation={currentConversation}
-                  messages={messages}
-                  mode={mode}
-                  thinking={thinking}
-                  onRename={handleRenameChat}
-                  onTogglePin={handleTogglePin}
-                  onDelete={handleDeleteChat}
-                  onShare={() => {
-                    navigator.clipboard.writeText(window.location.href);
-                    setCopyToast(true);
-                    setTimeout(() => setCopyToast(false), 2000);
-                  }}
-                />
-              )}
-              {activeArtifact && (
+              {panelHidden && (
                 <button
                   type="button"
-                  onClick={() => setIsArtifactPanelOpen(!isArtifactPanelOpen)}
-                  aria-label="Toggle Artifact panel"
-                  title="Toggle Artifact panel"
-                  className="ma-pill"
-                  style={isArtifactPanelOpen ? { background: 'var(--ma-selected)', color: 'var(--ma-text)' } : undefined}
+                  onClick={() => setPanelHidden(false)}
+                  aria-label="Show agents panel"
+                  title="Show panel"
+                  className="ma-desktop-only ma-icon-btn"
                 >
-                  <Layers className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Artifact (v{activeArtifact.version || 1})</span>
+                  <PanelLeftOpen className="w-4 h-4" />
                 </button>
               )}
-
-              <button
-                type="button"
-                onClick={() => setActivityModalOpen(true)}
-                aria-label="Activity & Artifacts"
-                title="Activity & Approvals"
-                className="ma-icon-btn"
-              >
-                <PanelRight className="w-4 h-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(window.location.href);
-                  setCopyToast(true);
-                  setTimeout(() => setCopyToast(false), 2000);
-                }}
-                aria-label="Share chat link"
-                title="Share chat"
-                className="ma-btn-ghost"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                <span>Share</span>
-              </button>
             </div>
-          </div>
+          )}
 
           {view === 'library' ? (
             <AgentLibrary onUsePreset={handleUsePreset} onUseProject={handleUseProject} />
           ) : isThreadEmpty ? (
-            <div className="flex-1 overflow-y-auto ma-scroll px-4 py-12 flex flex-col items-center justify-center">
+            <div className="flex-1 overflow-y-auto ma-scroll px-4 flex flex-col items-center justify-center" style={{ paddingBottom: '10vh' }}>
               <div className="w-full flex flex-col items-center" style={{ maxWidth: 720 }}>
-                <h1 className="ma-greeting ma-text mb-7 text-center select-none">
-                  What are we working on?
+                <h1 className="ma-greeting ma-text mb-8 text-center select-none flex items-center gap-3">
+                  <StoneMark className="w-9 h-6 shrink-0" />
+                  What should we work on?
                 </h1>
                 <div className="w-full text-left">
                   <AssistantComposer
@@ -860,27 +954,8 @@ export default function AssistantPage() {
                     onSelectProject={setSelectedProjectId}
                     isTemporary={isTemporary}
                     onToggleTemporary={() => setIsTemporary(!isTemporary)}
+                    contextTokens={contextTokens}
                   />
-                  <div className="flex flex-wrap justify-center gap-2 mt-4 px-4 select-none">
-                    {[
-                      'Draft follow-ups for quiet leads',
-                      'Audit my pipeline',
-                      'Find new leads',
-                      'Give me today’s brief',
-                    ].map((suggestion) => (
-                      <button
-                        key={suggestion}
-                        type="button"
-                        className="ma-pill"
-                        onClick={() => setInput(suggestion)}
-                      >
-                        {suggestion}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="text-center text-[12px] ma-muted mt-5 select-none">
-                    Type / for skills, @ to mention an agent or record. Sends and changes wait for your approval.
-                  </p>
                 </div>
               </div>
             </div>
@@ -937,6 +1012,7 @@ export default function AssistantPage() {
                 onSelectProject={setSelectedProjectId}
                 isTemporary={isTemporary}
                 onToggleTemporary={() => setIsTemporary(!isTemporary)}
+                contextTokens={contextTokens}
               />
             </>
           )}

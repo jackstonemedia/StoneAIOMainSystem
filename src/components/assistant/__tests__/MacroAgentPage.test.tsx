@@ -59,14 +59,19 @@ describe('Macro-standard AI Agent composer', () => {
     expect(onSend).toHaveBeenCalledWith('Hello agent', undefined);
   });
 
-  it('+ Add opens the wide two-line menu', () => {
+  it('+ opens the wide two-line menu from Jack\'s screenshot', () => {
     renderComposer('');
+    // + only inside the box; Stone Cloud / Auto below it.
+    expect(screen.getByText('Stone Cloud')).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('Add'));
-    expect(screen.getByText('Upload files')).toBeInTheDocument();
-    expect(screen.getByText('PDFs, CSVs, and documents up to 25 MB')).toBeInTheDocument();
+    expect(screen.getByText('Add photos')).toBeInTheDocument();
+    expect(screen.getByText('Images from your device')).toBeInTheDocument();
+    expect(screen.getByText('Add files')).toBeInTheDocument();
+    expect(screen.getByText('Add from library')).toBeInTheDocument();
+    expect(screen.getByText('Skills & commands')).toBeInTheDocument();
+    expect(screen.getByText('Add connections')).toBeInTheDocument();
+    expect(screen.getByText('Manage connections')).toBeInTheDocument();
     expect(screen.getByText('Project context')).toBeInTheDocument();
-    expect(screen.getByText('Use a skill')).toBeInTheDocument();
-    expect(screen.getByText('Mention')).toBeInTheDocument();
   });
 
   it('model pill opens Stone tiers with a checkmark on the current tier', () => {
@@ -103,14 +108,17 @@ describe('Agents library', () => {
         <AgentLibrary onUsePreset={vi.fn()} onUseProject={vi.fn()} />
       </MemoryRouter>
     );
-    expect(screen.getByText('Agents library')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Agents' })).toBeInTheDocument();
+    expect(screen.getByText('Bring your own API key')).toBeInTheDocument();
+    expect(screen.getByText('Anthropic API key')).toBeInTheDocument();
     expect(screen.getByText('Follow-Up Writer')).toBeInTheDocument();
     expect(screen.getByText('Pipeline Auditor')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText('Estimate Chaser')).toBeInTheDocument());
     expect(screen.getByText('Archived')).toBeInTheDocument();
     expect(screen.getByText('Old Agent')).toBeInTheDocument();
-    expect(screen.getByText('Bring your own key')).toBeInTheDocument();
-    expect(screen.getAllByText('Not connected').length).toBe(3);
+    expect(screen.getAllByText('Not set').length).toBe(3);
+    expect(screen.getByText(/Bring-your-own-key isn’t available/)).toBeInTheDocument();
+    expect(screen.getAllByText('Not available').length).toBe(2);
   });
 
   it('turning on auto-approve requires the confirmation gate first', async () => {
@@ -133,7 +141,7 @@ describe('Agents library', () => {
 });
 
 describe('Assistant sidebar', () => {
-  it('has New chat, search, library, history, and archived', async () => {
+  it('has Agents title, +New pill, conversations tools, history, Agents/Archived bottom', async () => {
     const onNewChat = vi.fn();
     const onOpenLibrary = vi.fn();
     render(
@@ -156,10 +164,17 @@ describe('Assistant sidebar', () => {
         />
       </MemoryRouter>
     );
-    fireEvent.click(screen.getByText('New chat'));
+    fireEvent.click(screen.getByText('New'));
     expect(onNewChat).toHaveBeenCalled();
-    expect(screen.getByLabelText('Search chats')).toBeInTheDocument();
-    fireEvent.click(screen.getByText('Agents library'));
+    expect(screen.getByText('Conversations')).toBeInTheDocument();
+    expect(screen.getByLabelText('Sort conversations')).toBeInTheDocument();
+    expect(screen.getByLabelText('Group conversations')).toBeInTheDocument();
+    expect(screen.getByLabelText('Filter conversations')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Search chats'));
+    expect(screen.getByPlaceholderText('Search chats')).toBeInTheDocument();
+    // Bottom Agents row opens the library; Archived sits under it.
+    const agentsButtons = screen.getAllByText('Agents');
+    fireEvent.click(agentsButtons[agentsButtons.length - 1]);
     expect(onOpenLibrary).toHaveBeenCalled();
     expect(screen.getByText('Pipeline review')).toBeInTheDocument();
     expect(screen.getByText('Archived')).toBeInTheDocument();
@@ -240,7 +255,7 @@ describe('Tool work log', () => {
         },
       ]} />
     );
-    expect(screen.getByText('Work log')).toBeInTheDocument();
+    expect(screen.getByText(/Worked for/)).toBeInTheDocument();
     expect(screen.getByText('Created contact')).toBeInTheDocument();
     expect(screen.getByText('1.2s')).toBeInTheDocument();
     expect(screen.getByText('Contact: Maria Lopez')).toBeInTheDocument();

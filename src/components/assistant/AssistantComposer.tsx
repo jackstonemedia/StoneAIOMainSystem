@@ -1,23 +1,16 @@
 import React, { useState, useRef, useEffect, KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Square, ChevronDown, Plus, Mic, X, FileText, Image as ImageIcon,
-  Check, Folder, ArrowUp, Paperclip, Sparkles, AtSign, Ghost, Bot,
-  Users, Briefcase, Building2, Inbox,
+  Square, Plus, Mic, X, FileText, Image as ImageIcon,
+  Check, Folder, ArrowUp, Sparkles, Ghost, Bot,
+  Users, Briefcase, Building2, Inbox, Plug, Library, Zap,
 } from 'lucide-react';
 import { assistantApi, type AssistantProject } from '../../lib/api/assistant';
 import { STONE_AGENT_PRESETS } from './AgentLibrary';
+import { ContextRing } from './ThreadMenu';
 
 export type AccessMode = 'read_only' | 'draft' | 'full';
 export type ThinkingMode = 'auto' | 'deep' | 'standard';
-
-const ROTATING_CAPABILITIES = [
-  'Draft a summary of recent activity...',
-  'Write a personalized follow-up email...',
-  'Audit active pipeline deals and revenue...',
-  'Find new leads needing outreach...',
-  'Review pending task approvals and automations...',
-];
 
 /** Stone skills — typing "/" opens these; picking one prefills the prompt. */
 export const COMPOSER_SKILLS = [
@@ -67,6 +60,8 @@ interface AssistantComposerProps {
   placeholder?: string;
   isTemporary?: boolean;
   onToggleTemporary?: () => void;
+  /** Real token count for the context ring below the composer. */
+  contextTokens?: number;
 }
 
 type MenuKind = 'add' | 'model' | 'mode' | null;
@@ -89,6 +84,7 @@ export function AssistantComposer({
   placeholder,
   isTemporary = false,
   onToggleTemporary,
+  contextTokens = 0,
 }: AssistantComposerProps) {
   const navigate = useNavigate();
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
@@ -101,8 +97,6 @@ export function AssistantComposer({
   const [addView, setAddView] = useState<'root' | 'projects'>('root');
   const [projects, setProjects] = useState<AssistantProject[]>([]);
   const [currentProjectId, setCurrentProjectId] = useState<string | null>(selectedProjectId);
-  const [capabilityIndex, setCapabilityIndex] = useState(0);
-  const [fadeState, setFadeState] = useState<'visible' | 'fading'>('visible');
   const [highlight, setHighlight] = useState(0);
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -146,18 +140,6 @@ export function AssistantComposer({
     : mentionAgents.length + mentionProjects.length + mentionRecords.length;
 
   useEffect(() => { setHighlight(0); }, [slashQuery, mentionQuery]);
-
-  useEffect(() => {
-    if (input.length > 0) return;
-    const interval = setInterval(() => {
-      setFadeState('fading');
-      setTimeout(() => {
-        setCapabilityIndex((prev) => (prev + 1) % ROTATING_CAPABILITIES.length);
-        setFadeState('visible');
-      }, 350);
-    }, 3800);
-    return () => clearInterval(interval);
-  }, [input]);
 
   useEffect(() => {
     assistantApi.listProjects().then(setProjects).catch(() => {});
@@ -312,15 +294,15 @@ export function AssistantComposer({
   };
 
   const placeholderText = placeholder
-    || (isCenteredEmptyState ? ROTATING_CAPABILITIES[capabilityIndex] : 'Reply');
+    || 'Type @ to mention agents, projects, or records, / for skills';
 
   let mentionIndex = -1;
 
   return (
     <div
       ref={rootRef}
-      className="w-full mx-auto px-4 pb-3 relative"
-      style={{ maxWidth: isCenteredEmptyState ? 720 : 760 }}
+      className={`w-full mx-auto relative shrink-0 ${isCenteredEmptyState ? '' : 'px-4 pb-3'}`}
+      style={{ maxWidth: isCenteredEmptyState ? 720 : 928 }}
     >
       <input
         type="file" ref={fileInputRef} multiple
@@ -450,7 +432,7 @@ export function AssistantComposer({
             <div
               aria-hidden="true"
               className="absolute top-0 left-0 pointer-events-none ma-muted text-[14px] leading-relaxed select-none transition-opacity duration-300"
-              style={{ opacity: fadeState === 'fading' && isCenteredEmptyState ? 0 : 1 }}
+
             >
               {placeholderText}
             </div>
@@ -470,7 +452,8 @@ export function AssistantComposer({
           />
         </div>
 
-        {/* Bottom row: +Add · mode | model pill · mic · send */}
+        {/* Bottom row inside composer: + only (left), mic + send (right).
+            Access mode / model tier live below the box, per Jack's shots. */}
         <div className="flex items-center gap-1.5 pt-1.5 select-none">
           <div className="relative">
             <button
@@ -478,30 +461,62 @@ export function AssistantComposer({
               aria-label="Add"
               aria-haspopup="menu"
               aria-expanded={menu === 'add'}
-              className="ma-pill"
-              style={{ padding: '5px 12px 5px 8px' }}
+              className="ma-icon-btn"
+              style={menu === 'add' ? { background: 'var(--ma-selected)', color: 'var(--ma-text)' } : { color: 'var(--ma-text)' }}
               onClick={() => { setMenu(menu === 'add' ? null : 'add'); setAddView('root'); }}
             >
-              <Plus className="w-4 h-4" /> Add
+              <Plus className="w-5 h-5" strokeWidth={1.75} />
             </button>
             {menu === 'add' && (
-              <div className="ma-menu absolute left-0 bottom-full mb-2 w-[320px] max-w-[calc(100vw-48px)]" role="menu" aria-label="Add">
+              <div className="ma-menu ma-plus-menu absolute left-0 bottom-full mb-2 w-[672px] max-w-[calc(100vw-48px)]" role="menu" aria-label="Add">
                 {addView === 'root' ? (
                   <>
-                    <button type="button" className="ma-menu-item" onClick={() => { setMenu(null); fileInputRef.current?.click(); }}>
-                      <Paperclip className="w-4 h-4 mt-0.5 shrink-0" />
-                      <span>
-                        <span className="ma-item-title block">Upload files</span>
-                        <span className="ma-item-desc block">PDFs, CSVs, and documents up to 25 MB</span>
-                      </span>
-                    </button>
                     <button type="button" className="ma-menu-item" onClick={() => { setMenu(null); imageInputRef.current?.click(); }}>
                       <ImageIcon className="w-4 h-4 mt-0.5 shrink-0" />
                       <span>
-                        <span className="ma-item-title block">Add images</span>
-                        <span className="ma-item-desc block">Screenshots and photos for the agent to read</span>
+                        <span className="ma-item-title block">Add photos</span>
+                        <span className="ma-item-desc block">Images from your device</span>
                       </span>
                     </button>
+                    <button type="button" className="ma-menu-item" onClick={() => { setMenu(null); fileInputRef.current?.click(); }}>
+                      <FileText className="w-4 h-4 mt-0.5 shrink-0" />
+                      <span>
+                        <span className="ma-item-title block">Add files</span>
+                        <span className="ma-item-desc block">Documents and other files</span>
+                      </span>
+                    </button>
+                    <button type="button" className="ma-menu-item" onClick={() => { setMenu(null); setInput(input ? `${input} @` : '@'); textareaRef.current?.focus(); }}>
+                      <Library className="w-4 h-4 mt-0.5 shrink-0" />
+                      <span className="flex-1">
+                        <span className="ma-item-title block">Add from library</span>
+                        <span className="ma-item-desc block">Reference agents, projects, or records</span>
+                      </span>
+                      <span className="ma-muted text-[12px] mt-0.5">@</span>
+                    </button>
+                    <button type="button" className="ma-menu-item" onClick={() => { setMenu(null); setInput(input ? `${input} /` : '/'); textareaRef.current?.focus(); }}>
+                      <Zap className="w-4 h-4 mt-0.5 shrink-0" />
+                      <span className="flex-1">
+                        <span className="ma-item-title block">Skills &amp; commands</span>
+                        <span className="ma-item-desc block">Browse available skills</span>
+                      </span>
+                      <span className="ma-muted text-[12px] mt-0.5">/</span>
+                    </button>
+                    <div className="ma-menu-label" style={{ borderTop: '1px solid var(--ma-border)', marginTop: 4, paddingTop: 10 }}>Connections</div>
+                    <button type="button" className="ma-menu-item" onClick={() => { setMenu(null); navigate('/settings?tab=integrations'); }}>
+                      <Plus className="w-4 h-4 mt-0.5 shrink-0" />
+                      <span>
+                        <span className="ma-item-title block">Add connections</span>
+                        <span className="ma-item-desc block">Connect more apps to Stone</span>
+                      </span>
+                    </button>
+                    <button type="button" className="ma-menu-item" onClick={() => { setMenu(null); navigate('/settings?tab=integrations'); }}>
+                      <Plug className="w-4 h-4 mt-0.5 shrink-0" />
+                      <span>
+                        <span className="ma-item-title block">Manage connections</span>
+                        <span className="ma-item-desc block">Accounts, permissions, and settings</span>
+                      </span>
+                    </button>
+                    <div className="ma-menu-label" style={{ borderTop: '1px solid var(--ma-border)', marginTop: 4, paddingTop: 10 }}>Stone</div>
                     <button type="button" className="ma-menu-item" onClick={() => setAddView('projects')}>
                       <Folder className="w-4 h-4 mt-0.5 shrink-0" />
                       <span>
@@ -509,28 +524,14 @@ export function AssistantComposer({
                         <span className="ma-item-desc block">{selectedProject ? `Using ${selectedProject.name}` : 'Attach a saved agent or project'}</span>
                       </span>
                     </button>
-                    <button type="button" className="ma-menu-item" onClick={() => { setMenu(null); setInput(input ? `${input} /` : '/'); textareaRef.current?.focus(); }}>
-                      <Sparkles className="w-4 h-4 mt-0.5 shrink-0" />
-                      <span>
-                        <span className="ma-item-title block">Use a skill</span>
-                        <span className="ma-item-desc block">Type / for follow-ups, audits, lead finding…</span>
-                      </span>
-                    </button>
-                    <button type="button" className="ma-menu-item" onClick={() => { setMenu(null); setInput(input ? `${input} @` : '@'); textareaRef.current?.focus(); }}>
-                      <AtSign className="w-4 h-4 mt-0.5 shrink-0" />
-                      <span>
-                        <span className="ma-item-title block">Mention</span>
-                        <span className="ma-item-desc block">Type @ for agents, projects, and records</span>
-                      </span>
-                    </button>
                     {onToggleTemporary && (
                       <button type="button" className="ma-menu-item" onClick={() => { setMenu(null); onToggleTemporary(); }}>
                         <Ghost className="w-4 h-4 mt-0.5 shrink-0" />
-                        <span>
+                        <span className="flex-1">
                           <span className="ma-item-title block">{isTemporary ? 'Temporary chat is on' : 'Temporary chat'}</span>
                           <span className="ma-item-desc block">This conversation won’t be saved to history</span>
                         </span>
-                        {isTemporary && <Check className="w-4 h-4 ml-auto mt-0.5 shrink-0" />}
+                        {isTemporary && <Check className="w-4 h-4 mt-0.5 shrink-0" />}
                       </button>
                     )}
                   </>
@@ -567,31 +568,6 @@ export function AssistantComposer({
             )}
           </div>
 
-          {/* Access mode — approval posture stays visible before any send */}
-          <div className="relative hidden sm:block">
-            <button
-              type="button" className="ma-pill" aria-haspopup="menu" aria-expanded={menu === 'mode'}
-              onClick={() => setMenu(menu === 'mode' ? null : 'mode')}
-            >
-              {MODE_OPTIONS.find((m) => m.id === mode)?.label}
-              <ChevronDown className="w-3.5 h-3.5 ma-muted" />
-            </button>
-            {menu === 'mode' && (
-              <div className="ma-menu absolute left-0 bottom-full mb-2 w-[300px]" role="menu" aria-label="Access mode">
-                {MODE_OPTIONS.map((option) => (
-                  <button key={option.id} type="button" className="ma-menu-item"
-                    onClick={() => { onModeChange(option.id); setMenu(null); }}>
-                    <span className="flex-1">
-                      <span className="ma-item-title block">{option.label}</span>
-                      <span className="ma-item-desc block">{option.desc}</span>
-                    </span>
-                    {mode === option.id && <Check className="w-4 h-4 mt-0.5" />}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
           <div className="flex-1" />
 
           {isNearLimit && (
@@ -600,45 +576,13 @@ export function AssistantComposer({
             </span>
           )}
 
-          {/* Model picker pill — Stone tiers map to the real thinking setting */}
-          <span className="text-[13px] ma-muted hidden md:inline">AI Agent</span>
-          <div className="relative">
-            <button
-              type="button" className="ma-pill" aria-haspopup="menu" aria-expanded={menu === 'model'}
-              aria-label="Model"
-              onClick={() => setMenu(menu === 'model' ? null : 'model')}
-            >
-              {MODEL_TIERS.find((t) => t.id === thinkingMode)?.label}
-              <ChevronDown className="w-3.5 h-3.5 ma-muted" />
-            </button>
-            {menu === 'model' && (
-              <div className="ma-menu absolute right-0 bottom-full mb-2 w-[300px] max-w-[calc(100vw-48px)]" role="menu" aria-label="Model">
-                <div className="ma-menu-label">Stone AI model</div>
-                {MODEL_TIERS.map((tier) => (
-                  <button key={tier.id} type="button" className="ma-menu-item"
-                    onClick={() => {
-                      setThinkingMode(tier.id);
-                      onThinkingChange?.(tier.think);
-                      setMenu(null);
-                    }}>
-                    <span className="flex-1">
-                      <span className="ma-item-title block">{tier.label}</span>
-                      <span className="ma-item-desc block">{tier.desc}</span>
-                    </span>
-                    {thinkingMode === tier.id && <Check className="w-4 h-4 mt-0.5" />}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
           <button
             type="button"
             onClick={toggleRecording}
             aria-label={isRecording ? 'Stop voice recording' : 'Voice input'}
             title={isRecording ? 'Listening... click to stop' : 'Voice input'}
             className="ma-icon-btn"
-            style={isRecording ? { color: '#f87171' } : undefined}
+            style={{ color: isRecording ? '#f87171' : 'var(--ma-text)' }}
           >
             <Mic className="w-[18px] h-[18px]" />
           </button>
@@ -661,16 +605,77 @@ export function AssistantComposer({
         </div>
       </div>
 
-      {!isCenteredEmptyState && (
-        <p className="text-center text-[12px] ma-muted pt-2 select-none">
-          Stone AI can make mistakes. Check important info.
-        </p>
-      )}
-      {isTemporary && (
-        <p className="text-center text-[12px] ma-muted pt-1 select-none">
-          Temporary chat — this conversation won’t be saved.
-        </p>
-      )}
+      {/* Below the box: Stone Cloud left, Auto + context ring right.
+          Auto = real thinking tier; ring = real tokens, click for access mode. */}
+      <div className="flex items-center justify-between px-1.5 pt-2.5 select-none">
+        <span className="flex items-center gap-1.5 text-[13px] ma-secondary">
+          <StoneMark className="w-4 h-4 ma-text" />
+          Stone Cloud{isTemporary ? <span className="ma-muted">· Temporary chat</span> : null}
+          {selectedProject ? <span className="ma-muted truncate max-w-[180px]">· {selectedProject.name}</span> : null}
+        </span>
+        <span className="flex items-center gap-2.5">
+          <span className="relative">
+            <button
+              type="button" aria-haspopup="menu" aria-expanded={menu === 'model'} aria-label="Model"
+              className="flex items-center gap-1.5 text-[13px] font-medium ma-text cursor-pointer"
+              onClick={() => setMenu(menu === 'model' ? null : 'model')}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              {MODEL_TIERS.find((t) => t.id === thinkingMode)?.label}
+            </button>
+            {menu === 'model' && (
+              <div className="ma-menu absolute right-0 bottom-full mb-2 w-[300px] max-w-[calc(100vw-48px)]" role="menu" aria-label="Model">
+                <div className="ma-menu-label">Stone AI model</div>
+                {MODEL_TIERS.map((tier) => (
+                  <button key={tier.id} type="button" className="ma-menu-item"
+                    onClick={() => { setThinkingMode(tier.id); onThinkingChange?.(tier.think); setMenu(null); }}>
+                    <span className="flex-1">
+                      <span className="ma-item-title block">{tier.label}</span>
+                      <span className="ma-item-desc block">{tier.desc}</span>
+                    </span>
+                    {thinkingMode === tier.id && <Check className="w-4 h-4 mt-0.5" />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </span>
+          <span className="relative">
+            <button
+              type="button" aria-haspopup="menu" aria-expanded={menu === 'mode'}
+              aria-label={`Access mode: ${MODE_OPTIONS.find((m) => m.id === mode)?.label}. Context: ${contextTokens.toLocaleString()} tokens used in this chat`}
+              title={`${MODE_OPTIONS.find((m) => m.id === mode)?.label} · ${contextTokens.toLocaleString()} tokens used in this chat`}
+              className="flex items-center cursor-pointer"
+              onClick={() => setMenu(menu === 'mode' ? null : 'mode')}
+            >
+              <ContextRing usedTokens={contextTokens} />
+            </button>
+            {menu === 'mode' && (
+              <div className="ma-menu absolute right-0 bottom-full mb-2 w-[300px] max-w-[calc(100vw-48px)]" role="menu" aria-label="Access mode">
+                <div className="ma-menu-label">Access mode · {contextTokens.toLocaleString()} tokens used</div>
+                {MODE_OPTIONS.map((option) => (
+                  <button key={option.id} type="button" className="ma-menu-item"
+                    onClick={() => { onModeChange(option.id); setMenu(null); }}>
+                    <span className="flex-1">
+                      <span className="ma-item-title block">{option.label}</span>
+                      <span className="ma-item-desc block">{option.desc}</span>
+                    </span>
+                    {mode === option.id && <Check className="w-4 h-4 mt-0.5" />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </span>
+        </span>
+      </div>
     </div>
+  );
+}
+
+/** Stone mark: twin peaks, original geometry (not the Macro logo). */
+export function StoneMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 16" className={className} aria-hidden="true" fill="currentColor">
+      <path d="M1 15 L8 3 L12 10 L14.5 5.5 L19 13 L21 9.5 L23 15 Z" />
+    </svg>
   );
 }

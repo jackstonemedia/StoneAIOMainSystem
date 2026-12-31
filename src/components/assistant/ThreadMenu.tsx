@@ -19,6 +19,7 @@ interface ThreadMenuProps {
   onTogglePin: (id: string, isPinned: boolean) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onShare: () => void;
+  hideRing?: boolean;
 }
 
 export function ContextRing({ usedTokens }: { usedTokens: number }) {
@@ -44,7 +45,7 @@ export function ContextRing({ usedTokens }: { usedTokens: number }) {
 }
 
 export function ThreadMenu({
-  conversation, messages, mode, thinking, onRename, onTogglePin, onDelete, onShare,
+  conversation, messages, mode, thinking, onRename, onTogglePin, onDelete, onShare, hideRing = false,
 }: ThreadMenuProps) {
   const [open, setOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -79,12 +80,15 @@ export function ThreadMenu({
 
   return (
     <div ref={rootRef} className="relative flex items-center gap-1">
-      <span title={`${usedTokens.toLocaleString()} tokens used in this chat`} className="flex items-center">
-        <ContextRing usedTokens={usedTokens} />
-      </span>
+      {!hideRing && (
+        <span title={`${usedTokens.toLocaleString()} tokens used in this chat`} className="flex items-center">
+          <ContextRing usedTokens={usedTokens} />
+        </span>
+      )}
       <button
         type="button"
         className="ma-icon-btn"
+        style={{ width: 28, height: 28 }}
         aria-label="Thread options"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -94,7 +98,7 @@ export function ThreadMenu({
       </button>
 
       {open && (
-        <div className="ma-menu absolute right-0 top-full mt-1.5 w-[300px] max-w-[calc(100vw-32px)]" role="menu" aria-label="Thread">
+        <div className="ma-menu absolute left-0 top-full mt-1.5 w-[300px] max-w-[calc(100vw-32px)]" role="menu" aria-label="Thread">
           {renaming ? (
             <div className="p-2">
               <label className="block text-[12px] ma-muted mb-1.5">Chat title</label>

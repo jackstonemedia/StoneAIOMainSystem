@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Search, Pin, Trash2, Edit3, MoreHorizontal, Settings, Loader2, Folder,
   Brain, CalendarClock, ShieldCheck, ChevronDown, Check, Layers,
-  Bot, Archive, SquarePen,
+  Archive, Plus, PanelLeftClose, ArrowUpDown, ListFilter, Sparkles,
 } from 'lucide-react';
 import { assistantApi, type AssistantConversation, type AssistantProject } from '../../lib/api/assistant';
 
@@ -26,8 +26,22 @@ interface AssistantSidebarProps {
   /** Opens the agents library view in the page canvas. */
   onOpenLibrary?: () => void;
   libraryActive?: boolean;
+  /** Hide icon (top-right of panel) collapses the agents panel. */
+  onHide?: () => void;
 }
 
+type SortKind = 'recent' | 'title';
+type GroupKind = 'flat' | 'date';
+type FilterKind = 'all' | 'pinned';
+
+/**
+ * Agents panel, 1:1 from Jack's screenshots (1920x919): "Agents" title +
+ * chevron, search + hide icons, dark +New pill, "Conversations" with
+ * sort/group/filter icons, dot history rows, Agents/Archived pinned at
+ * the bottom. Stone destinations (projects, scheduled, activity,
+ * artifacts, memory, settings) live in the Agents chevron menu so no
+ * feature is lost; access mode lives on the composer context ring.
+ */
 export function AssistantSidebar({
   conversations,
   activeConversationId,
@@ -40,10 +54,9 @@ export function AssistantSidebar({
   setSearchQuery,
   onLoadMore,
   hasMore,
-  mode,
-  onModeChange,
   onOpenLibrary,
   libraryActive = false,
+  onHide,
 }: AssistantSidebarProps) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -51,19 +64,24 @@ export function AssistantSidebar({
   const [editTitle, setEditTitle] = useState('');
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
   const [deleteDialogId, setDeleteDialogId] = useState<string | null>(null);
-  const [modeDropdownOpen, setModeDropdownOpen] = useState(false);
-  const [showAllOlder, setShowAllOlder] = useState(false);
+  const [titleMenuOpen, setTitleMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [sort, setSort] = useState<SortKind>('recent');
+  const [group, setGroup] = useState<GroupKind>('flat');
+  const [filter, setFilter] = useState<FilterKind>('all');
+  const [openTool, setOpenTool] = useState<'sort' | 'group' | 'filter' | null>(null);
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [archivedProjects, setArchivedProjects] = useState<AssistantProject[]>([]);
-  const modeDropdownRef = useRef<HTMLDivElement>(null);
+  const titleMenuRef = useRef<HTMLDivElement>(null);
+  const toolsRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const editInputRef = useRef<HTMLInputElement>(null);
   const deleteCancelBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
-      if (modeDropdownRef.current && !modeDropdownRef.current.contains(e.target as Node)) {
-        setModeDropdownOpen(false);
-      }
+      if (titleMenuRef.current && !titleMenuRef.current.contains(e.target as Node)) setTitleMenuOpen(false);
+      if (toolsRef.current && !toolsRef.current.contains(e.target as Node)) setOpenTool(null);
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -79,6 +97,10 @@ export function AssistantSidebar({
       editInputRef.current.select();
     }
   }, [editingId]);
+
+  useEffect(() => {
+    if (searchOpen && searchInputRef.current) searchInputRef.current.focus();
+  }, [searchOpen]);
 
   // Archived = archived agents/projects (the real archivedAt entity;
   // conversations have no archive state in the API).
@@ -114,19 +136,22 @@ export function AssistantSidebar({
     else if (e.key === 'Escape') setEditingId(null);
   };
 
-  const pinnedList = conversations.filter((c) => !!c.pinnedAt);
-  const unpinnedList = conversations.filter((c) => !c.pinnedAt);
+  const visible = conversations
+    .filter((c) => filter === 'all' || !!c.pinnedAt)
+    .slice()
+    .sort((a, b) => sort === 'title'
+      ? a.title.localeCompare(b.title)
+      : new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+
   const now = new Date();
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const sevenDaysStart = todayStart - 7 * 86400000;
-  const groups: Record<string, AssistantConversation[]> = { Today: [], 'Previous 7 days': [] };
-  const olderList: AssistantConversation[] = [];
-  for (const convo of unpinnedList) {
-    const time = new Date(convo.updatedAt).getTime();
-    if (time >= todayStart) groups.Today.push(convo);
-    else if (time >= sevenDaysStart) groups['Previous 7 days'].push(convo);
-    else olderList.push(convo);
-  }
+  const dateGroups: Array<[string, AssistantConversation[]]> = [
+    ['Pinned', visible.filter((c) => !!c.pinnedAt)],
+    ['Today', visible.filter((c) => !c.pinnedAt && new Date(c.updatedAt).getTime() >= todayStart)],
+    ['Previous 7 days', visible.filter((c) => !c.pinnedAt && new Date(c.updatedAt).getTime() >= sevenDaysStart && new Date(c.updatedAt).getTime() < todayStart)],
+    ['Older', visible.filter((c) => !c.pinnedAt && new Date(c.updatedAt).getTime() < sevenDaysStart)],
+  ];
 
   const rowProps = (convo: AssistantConversation) => ({
     convo,
@@ -146,103 +171,149 @@ export function AssistantSidebar({
     onClick: () => navigate(`/assistant/c/${convo.id}`),
   });
 
-  const navItem = (
+  const destinations: Array<{ label: string; icon: React.ReactNode; onClick: () => void; active?: boolean }> = [
+    { label: 'Agents', icon: <Sparkles className="w-4 h-4" />, onClick: () => (onOpenLibrary ? onOpenLibrary() : navigate('/assistant')), active: libraryActive },
+    { label: 'Projects', icon: <Folder className="w-4 h-4" />, onClick: () => navigate('/assistant/projects'), active: location.pathname.startsWith('/assistant/projects') },
+    { label: 'Scheduled tasks', icon: <CalendarClock className="w-4 h-4" />, onClick: () => navigate('/assistant/scheduled'), active: location.pathname.startsWith('/assistant/scheduled') },
+    { label: 'Activity & approvals', icon: <ShieldCheck className="w-4 h-4" />, onClick: () => navigate('/assistant/activity'), active: location.pathname.startsWith('/assistant/activity') },
+    { label: 'Artifacts', icon: <Layers className="w-4 h-4" />, onClick: () => navigate('/assistant/artifacts'), active: location.pathname.startsWith('/assistant/artifacts') },
+    { label: 'Memory', icon: <Brain className="w-4 h-4" />, onClick: () => navigate('/assistant/memory'), active: location.pathname.startsWith('/assistant/memory') },
+    { label: 'Settings', icon: <Settings className="w-4 h-4" />, onClick: () => navigate('/assistant/settings'), active: location.pathname.startsWith('/assistant/settings') },
+  ];
+
+  const toolMenu = (
+    kind: 'sort' | 'group' | 'filter',
     label: string,
     icon: React.ReactNode,
-    onClick: () => void,
-    active = false,
+    options: Array<{ id: string; label: string; selected: boolean; onPick: () => void }>,
   ) => (
-    <button type="button" onClick={onClick} className="ma-nav-item" data-active={active}>
-      {icon}
-      <span className="truncate">{label}</span>
-    </button>
+    <span className="relative">
+      <button
+        type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={openTool === kind}
+        className="ma-icon-btn" style={{ width: 24, height: 24 }}
+        onClick={() => setOpenTool(openTool === kind ? null : kind)}
+      >
+        {icon}
+      </button>
+      {openTool === kind && (
+        <span className="ma-menu absolute right-0 top-full mt-1 w-[180px] block" role="menu" aria-label={label}>
+          {options.map((o) => (
+            <button key={o.id} type="button" className="ma-menu-item" style={{ alignItems: 'center' }}
+              onClick={() => { o.onPick(); setOpenTool(null); }}>
+              <span className="flex-1">{o.label}</span>
+              {o.selected && <Check className="w-3.5 h-3.5" />}
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
   );
 
   return (
-    <aside className="ma-rail w-[240px] h-full flex flex-col shrink-0 select-none overflow-hidden">
-      {/* New chat + search */}
-      <div className="p-3 pb-2 space-y-2">
-        <button
-          type="button"
-          onClick={onNewChat}
-          className="ma-btn-primary w-full justify-center"
-          style={{ padding: '8px 16px' }}
-        >
-          <SquarePen className="w-4 h-4" /> New chat
-        </button>
-        <div className="relative">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 ma-muted" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Escape') setSearchQuery(''); }}
-            placeholder="Search chats"
-            aria-label="Search chats"
-            className="ma-input w-full pl-8 pr-3 py-[7px]"
-          />
+    <aside className="ma-agents-panel w-[225px] h-full flex flex-col shrink-0 select-none overflow-hidden">
+      {/* Title row: Agents chevron · search · hide */}
+      <div className="h-[50px] px-3 flex items-center gap-1 shrink-0">
+        <div ref={titleMenuRef} className="relative flex-1 min-w-0">
+          <button
+            type="button" aria-haspopup="menu" aria-expanded={titleMenuOpen}
+            className="flex items-center gap-1 text-[14px] font-semibold ma-text cursor-pointer py-1"
+            onClick={() => setTitleMenuOpen(!titleMenuOpen)}
+          >
+            Agents
+            <ChevronDown className="w-3.5 h-3.5 ma-muted" />
+          </button>
+          {titleMenuOpen && (
+            <div className="ma-menu absolute left-0 top-full mt-1 w-[220px]" role="menu" aria-label="Agent destinations">
+              {destinations.map((d) => (
+                <button key={d.label} type="button" className="ma-menu-item" style={{ alignItems: 'center' }}
+                  onClick={() => { setTitleMenuOpen(false); d.onClick(); }}>
+                  {d.icon}
+                  <span className="flex-1">{d.label}</span>
+                  {d.active && <Check className="w-3.5 h-3.5" />}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
+        <button
+          type="button" aria-label="Search chats" title="Search chats"
+          className="ma-icon-btn" style={{ width: 28, height: 28 }}
+          onClick={() => { if (searchOpen) { setSearchOpen(false); setSearchQuery(''); } else setSearchOpen(true); }}
+        >
+          <Search className="w-4 h-4" />
+        </button>
+        {onHide && (
+          <button
+            type="button" aria-label="Hide agents panel" title="Hide panel"
+            className="ma-icon-btn" style={{ width: 28, height: 28 }}
+            onClick={onHide}
+          >
+            <PanelLeftClose className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
-      {/* Library + preserved destinations */}
-      <div className="px-2 pb-2 space-y-0.5">
-        {navItem('Agents library', <Bot className="w-4 h-4 shrink-0" />,
-          () => (onOpenLibrary ? onOpenLibrary() : navigate('/assistant')), libraryActive)}
-        {navItem('Projects', <Folder className="w-4 h-4 shrink-0" />,
-          () => navigate('/assistant/projects'), location.pathname.startsWith('/assistant/projects'))}
-        {navItem('Scheduled tasks', <CalendarClock className="w-4 h-4 shrink-0" />,
-          () => navigate('/assistant/scheduled'), location.pathname.startsWith('/assistant/scheduled'))}
-        {navItem('Activity & approvals', <ShieldCheck className="w-4 h-4 shrink-0" />,
-          () => navigate('/assistant/activity'), location.pathname.startsWith('/assistant/activity'))}
-        {navItem('Artifacts', <Layers className="w-4 h-4 shrink-0" />,
-          () => navigate('/assistant/artifacts'), location.pathname.startsWith('/assistant/artifacts'))}
+      {/* Dark +New pill */}
+      <div className="px-2.5 shrink-0">
+        <button
+          type="button" onClick={onNewChat}
+          className="ma-new-pill w-full flex items-center gap-1.5 px-3 text-[13.5px] font-medium cursor-pointer"
+        >
+          <Plus className="w-4 h-4" /> New
+        </button>
+        {(searchOpen || searchQuery) && (
+          <div className="relative mt-2">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 ma-muted" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Escape') { setSearchQuery(''); setSearchOpen(false); } }}
+              placeholder="Search chats"
+              aria-label="Search chats"
+              className="ma-input w-full pl-8 pr-3 py-[7px]"
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Conversations + sort/group/filter */}
+      <div ref={toolsRef} className="px-3.5 pt-4 pb-1.5 flex items-center shrink-0">
+        <span className="flex-1 text-[12.5px] ma-secondary">Conversations</span>
+        {toolMenu('sort', 'Sort conversations', <ArrowUpDown className="w-3.5 h-3.5" />, [
+          { id: 'recent', label: 'Most recent', selected: sort === 'recent', onPick: () => setSort('recent') },
+          { id: 'title', label: 'Title A–Z', selected: sort === 'title', onPick: () => setSort('title') },
+        ])}
+        {toolMenu('group', 'Group conversations', <Layers className="w-3.5 h-3.5" />, [
+          { id: 'flat', label: 'No grouping', selected: group === 'flat', onPick: () => setGroup('flat') },
+          { id: 'date', label: 'Group by date', selected: group === 'date', onPick: () => setGroup('date') },
+        ])}
+        {toolMenu('filter', 'Filter conversations', <ListFilter className="w-3.5 h-3.5" />, [
+          { id: 'all', label: 'All conversations', selected: filter === 'all', onPick: () => setFilter('all') },
+          { id: 'pinned', label: 'Pinned only', selected: filter === 'pinned', onPick: () => setFilter('pinned') },
+        ])}
       </div>
 
       {/* History */}
-      <div className="flex-1 overflow-y-auto ma-scroll px-2 py-1 space-y-3">
-        {pinnedList.length > 0 && (
-          <div>
-            <div className="px-2.5 pb-1 text-[12px] ma-muted flex items-center gap-1.5">
-              <Pin className="w-3 h-3" /> Pinned
-            </div>
-            <div className="space-y-0.5">
-              {pinnedList.map((convo) => <ConversationRow key={convo.id} {...rowProps(convo)} />)}
-            </div>
+      <div className="flex-1 overflow-y-auto ma-scroll px-2 pb-2">
+        {group === 'flat' ? (
+          <div className="space-y-0.5">
+            {visible.map((convo) => <ConversationRow key={convo.id} {...rowProps(convo)} />)}
           </div>
+        ) : (
+          dateGroups.map(([title, list]) => list.length === 0 ? null : (
+            <div key={title} className="mb-2">
+              <div className="px-2.5 pb-1 text-[12px] ma-muted">{title}</div>
+              <div className="space-y-0.5">
+                {list.map((convo) => <ConversationRow key={convo.id} {...rowProps(convo)} />)}
+              </div>
+            </div>
+          ))
         )}
-        {Object.entries(groups).map(([groupTitle, list]) => list.length === 0 ? null : (
-          <div key={groupTitle}>
-            <div className="px-2.5 pb-1 text-[12px] ma-muted">{groupTitle}</div>
-            <div className="space-y-0.5">
-              {list.map((convo) => <ConversationRow key={convo.id} {...rowProps(convo)} />)}
-            </div>
-          </div>
-        ))}
-        {olderList.length > 0 && (
-          <div>
-            {showAllOlder ? (
-              <>
-                <div className="px-2.5 pb-1 text-[12px] ma-muted">Older</div>
-                <div className="space-y-0.5">
-                  {olderList.map((convo) => <ConversationRow key={convo.id} {...rowProps(convo)} />)}
-                </div>
-                <button type="button" onClick={() => setShowAllOlder(false)}
-                  className="w-full text-center py-1.5 text-[12px] ma-muted hover:ma-text cursor-pointer">
-                  Show fewer
-                </button>
-              </>
-            ) : (
-              <button type="button" onClick={() => setShowAllOlder(true)}
-                className="ma-nav-item justify-between">
-                <span>View all ({olderList.length} older)</span>
-                <ChevronDown className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-        )}
-        {conversations.length === 0 && (
+        {visible.length === 0 && (
           <p className="px-2.5 py-2 text-[12px] ma-muted leading-relaxed">
-            {searchQuery ? 'No chats match that search.' : 'No chats yet. Start one above.'}
+            {searchQuery ? 'No chats match that search.' : filter === 'pinned' ? 'No pinned chats yet.' : 'No chats yet. Start one above.'}
           </p>
         )}
         {hasMore && (
@@ -250,85 +321,43 @@ export function AssistantSidebar({
             Load more
           </button>
         )}
-
-        {/* Archived agents/projects */}
-        <div>
-          <button
-            type="button"
-            className="ma-nav-item justify-between"
-            aria-expanded={archivedOpen}
-            onClick={() => { setArchivedOpen(!archivedOpen); if (!archivedOpen) loadArchived(); }}
-          >
-            <span className="flex items-center gap-2.5">
-              <Archive className="w-4 h-4" /> Archived
-              {archivedProjects.length > 0 && <span className="ma-muted text-[12px]">{archivedProjects.length}</span>}
-            </span>
-            <ChevronDown className="w-3.5 h-3.5" style={{ transform: archivedOpen ? 'rotate(180deg)' : undefined }} />
-          </button>
-          {archivedOpen && (
-            <div className="space-y-0.5 mt-0.5">
-              {archivedProjects.length === 0 ? (
-                <p className="px-2.5 py-1.5 text-[12px] ma-muted">Nothing archived.</p>
-              ) : archivedProjects.map((project) => (
-                <div key={project.id} className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg group">
-                  <span className="flex-1 truncate text-[13px] ma-secondary">{project.name}</span>
-                  <button
-                    type="button"
-                    className="text-[12px] ma-muted opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
-                    onClick={() => restoreProject(project)}
-                  >
-                    Restore
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
       </div>
 
-      {/* Bottom: access mode, memory, settings */}
-      <div className="p-2 space-y-0.5" style={{ borderTop: '1px solid var(--ma-border)' }}>
-        {mode && onModeChange && (
-          <div ref={modeDropdownRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setModeDropdownOpen(!modeDropdownOpen)}
-              className="ma-nav-item justify-between"
-              aria-haspopup="menu"
-              aria-expanded={modeDropdownOpen}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <ShieldCheck className="w-4 h-4 shrink-0" />
-                <span className="truncate">
-                  {mode === 'full' ? 'Full autonomy' : mode === 'draft' ? 'Draft mode' : 'Read-only'}
-                </span>
-              </span>
-              <ChevronDown className="w-3.5 h-3.5" style={{ transform: modeDropdownOpen ? 'rotate(180deg)' : undefined }} />
-            </button>
-            {modeDropdownOpen && (
-              <div className="ma-menu absolute bottom-full left-0 right-0 mb-1.5" role="menu" aria-label="Access mode">
-                {([
-                  { id: 'read_only', label: 'Read-only', desc: 'Looks things up, never changes records' },
-                  { id: 'draft', label: 'Draft', desc: 'Asks before sending or changing' },
-                  { id: 'full', label: 'Full autonomy', desc: 'Acts directly — approval gates still apply' },
-                ] as const).map((m) => (
-                  <button key={m.id} type="button" className="ma-menu-item"
-                    onClick={() => { onModeChange(m.id); setModeDropdownOpen(false); }}>
-                    <span className="flex-1">
-                      <span className="ma-item-title block">{m.label}</span>
-                      <span className="ma-item-desc block">{m.desc}</span>
-                    </span>
-                    {mode === m.id && <Check className="w-4 h-4 mt-0.5" />}
-                  </button>
-                ))}
+      {/* Bottom: Agents / Archived */}
+      <div className="shrink-0 px-2 py-2" style={{ borderTop: '1px solid #1e1e1e' }}>
+        {archivedOpen && (
+          <div className="space-y-0.5 mb-1 max-h-[180px] overflow-y-auto ma-scroll">
+            {archivedProjects.length === 0 ? (
+              <p className="px-2.5 py-1.5 text-[12px] ma-muted">Nothing archived.</p>
+            ) : archivedProjects.map((project) => (
+              <div key={project.id} className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg group">
+                <span className="flex-1 truncate text-[13px] ma-secondary">{project.name}</span>
+                <button
+                  type="button"
+                  className="text-[12px] ma-muted opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+                  onClick={() => restoreProject(project)}
+                >
+                  Restore
+                </button>
               </div>
-            )}
+            ))}
           </div>
         )}
-        {navItem('Memory', <Brain className="w-4 h-4 shrink-0" />,
-          () => navigate('/assistant/memory'), location.pathname.startsWith('/assistant/memory'))}
-        {navItem('Settings', <Settings className="w-4 h-4 shrink-0" />,
-          () => navigate('/assistant/settings'), location.pathname.startsWith('/assistant/settings'))}
+        <button
+          type="button" className="ma-nav-item" data-active={libraryActive}
+          onClick={() => (onOpenLibrary ? onOpenLibrary() : navigate('/assistant'))}
+        >
+          <Sparkles className="w-4 h-4 shrink-0" />
+          <span className="truncate">Agents</span>
+        </button>
+        <button
+          type="button" className="ma-nav-item" aria-expanded={archivedOpen}
+          onClick={() => { setArchivedOpen(!archivedOpen); if (!archivedOpen) loadArchived(); }}
+        >
+          <Archive className="w-4 h-4 shrink-0" />
+          <span className="truncate flex-1 text-left">Archived</span>
+          {archivedProjects.length > 0 && <span className="ma-muted text-[12px]">{archivedProjects.length}</span>}
+        </button>
       </div>
 
       {/* Delete confirmation — destructive actions always confirm */}
@@ -420,30 +449,35 @@ function ConversationRow({
 
   return (
     <div
-      className="group relative flex items-center justify-between px-2.5 py-[7px] rounded-lg cursor-pointer"
+      className="ma-history-row group relative flex items-center px-2.5 cursor-pointer"
       data-active={isActive}
-      style={isActive ? { background: 'var(--ma-selected)' } : undefined}
       onClick={onClick}
-      onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.background = 'var(--ma-hover)'; }}
-      onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.background = ''; }}
     >
-      <div className="flex items-center gap-1.5 truncate pr-2 min-w-0">
+      <span className="flex items-center gap-2.5 truncate pr-1 min-w-0 flex-1">
         {isStreaming
-          ? <Loader2 className="w-3.5 h-3.5 animate-spin ma-muted shrink-0" />
-          : convo.pinnedAt
-            ? <Pin className="w-3 h-3 ma-muted shrink-0" style={{ transform: 'rotate(45deg)' }} />
-            : null}
-        <span className={`truncate text-[13px] leading-tight ${isActive ? 'ma-text' : 'ma-secondary'}`}>
+          ? <Loader2 className="w-3 h-3 animate-spin ma-muted shrink-0" />
+          : (
+            <span
+              aria-hidden="true" className="shrink-0 rounded-full"
+              style={{
+                width: 7, height: 7,
+                background: isActive ? '#fff' : 'transparent',
+                border: isActive ? '1px solid #fff' : '1px solid #5a5a5a',
+              }}
+            />
+          )}
+        <span className={`truncate text-[13.5px] leading-tight ${isActive ? 'ma-text font-medium' : 'ma-secondary'}`}>
           {convo.title}
         </span>
-      </div>
+        {convo.pinnedAt && <Pin className="w-3 h-3 ma-muted shrink-0" style={{ transform: 'rotate(45deg)' }} />}
+      </span>
       <div ref={menuRef} className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
         <button
           type="button"
           aria-label="Conversation options"
           onClick={() => setMenuOpen(!menuOpen)}
-          className="ma-icon-btn"
-          style={{ width: 22, height: 22, opacity: menuOpen ? 1 : undefined }}
+          className={`ma-icon-btn ${menuOpen ? '' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'}`}
+          style={{ width: 22, height: 22 }}
         >
           <MoreHorizontal className="w-3.5 h-3.5" />
         </button>

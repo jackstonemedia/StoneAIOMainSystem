@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   Check, X, Loader2, ChevronDown, ShieldAlert, Users, Briefcase,
-  Building2, CheckSquare, Mail, Megaphone, Wrench,
+  Building2, CheckSquare, Mail, Megaphone ,
 } from 'lucide-react';
 
 /**
@@ -136,14 +136,11 @@ export function WorkLog({ entries }: { entries: WorkLogEntry[] }) {
   const totalMs = entries.reduce((sum, e) => sum + (e.durationMs || 0), 0);
 
   return (
-    <section aria-label="Work log" className="ma-panel" style={{ borderRadius: 16 }}>
-      <div className="flex items-center gap-2 px-4 py-3">
-        <Wrench className="w-4 h-4 ma-muted" />
-        <span className="text-[13px] font-medium ma-text">Work log</span>
-        <span className="text-[12px] ma-muted">
-          {entries.length} step{entries.length === 1 ? '' : 's'}
-          {totalMs > 0 ? ` · ${formatDuration(totalMs)}` : ''}
-        </span>
+    <section aria-label="Work log">
+      <div className="flex items-center gap-1.5 py-1 text-[13px] ma-muted">
+        <span aria-hidden="true">›</span>
+        <span>{totalMs > 0 ? `Worked for ${formatDuration(totalMs)}` : 'Working'}</span>
+        <span className="text-[12px]">· {entries.length} step{entries.length === 1 ? '' : 's'}</span>
       </div>
       <div>
         {entries.map((entry) => {
@@ -155,7 +152,7 @@ export function WorkLog({ entries }: { entries: WorkLogEntry[] }) {
             <div key={entry.id} style={{ borderTop: '1px solid var(--ma-border)' }}>
               <button
                 type="button"
-                className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-1 py-2 text-left cursor-pointer"
                 aria-expanded={open}
                 onClick={() => setOpenId(open ? null : entry.id)}
               >
