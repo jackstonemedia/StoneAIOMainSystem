@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  commandMatches, dateGroupLabel, extractLibrary, parseSavedViews,
-  parseStringSet, smsSegments, toggleStarred,
+  classifyThread, commandMatches, dateGroupLabel, extractLibrary, inFolder,
+  inSegment, matchesSavedView, parseSavedViews, parseStringSet, rowDateLabel,
+  smsSegments, toggleStarred, type ClassifiableThread,
 } from '../macroInboxModel';
 
 describe('smsSegments (Texts preview math — nothing sends)', () => {
@@ -23,15 +24,22 @@ describe('smsSegments (Texts preview math — nothing sends)', () => {
   });
 });
 
-describe('date groups for 42px rows', () => {
+describe('date groups (Jack screenshots)', () => {
   const now = new Date('2026-12-30T15:00:00');
-  it('groups today/yesterday/week/month/earlier', () => {
+  it('groups today/yesterday/last-7/earlier-this-month/last-month/older', () => {
     expect(dateGroupLabel('2026-12-30T09:00:00', now)).toBe('Today');
     expect(dateGroupLabel('2026-12-29T09:00:00', now)).toBe('Yesterday');
-    expect(dateGroupLabel('2026-12-26T09:00:00', now)).toBe('This week');
-    expect(dateGroupLabel('2026-12-10T09:00:00', now)).toBe('This month');
-    expect(dateGroupLabel('2026-10-01T09:00:00', now)).toBe('Earlier');
-    expect(dateGroupLabel(null, now)).toBe('Earlier');
+    expect(dateGroupLabel('2026-12-24T09:00:00', now)).toBe('Last 7 days');
+    expect(dateGroupLabel('2026-12-10T09:00:00', now)).toBe('Earlier this month');
+    expect(dateGroupLabel('2026-11-22T09:00:00', now)).toBe('Last month');
+    expect(dateGroupLabel('2026-10-01T09:00:00', now)).toBe('Older');
+    expect(dateGroupLabel(null, now)).toBe('Older');
+  });
+  it('row dates: time today, Dec 29 this year, 7/23/25 before', () => {
+    expect(rowDateLabel('2026-12-30T18:19:00', now)).toMatch(/6:19/);
+    expect(rowDateLabel('2026-12-29T09:00:00', now)).toBe('Dec 29');
+    expect(rowDateLabel('2025-07-23T09:00:00', now)).toBe('7/23/25');
+    expect(rowDateLabel(null, now)).toBe('');
   });
 });
 
@@ -75,5 +83,55 @@ describe('command palette filter', () => {
     expect(commandMatches('Snooze until tomorrow', 'Triage', 'snooze tom')).toBe(true);
     expect(commandMatches('Snooze until tomorrow', 'Triage', 'archive')).toBe(false);
     expect(commandMatches('Anything', 'Go to', '')).toBe(true);
+  });
+});
+
+describe('Focus / Signal / Noise + folders + saved views', () => {
+  const base: ClassifiableThread & { source: string; id: string } = {
+    source: 'legacy', id: '1', unreadCount: 0, waitingSince: null,
+    contactId: null, assignedUserId: null, status: 'open',
+    subject: 'Quote follow-up', preview: 'Hi there', contactLabel: 'Pat Lee',
+    contactEmail: 'pat@example.com', channel: 'email', tags: ['Roofing'],
+  };
+  it('classifies by the stated rule, Signal includes Focus', () => {
+    expect(classifyThread({ ...base, waitingSince: '2026-12-30T09:00:00' })).toBe('focus');
+    expect(classifyThread({ ...base, unreadCount: 2, contactId: 'c1' })).toBe('focus');
+    expect(classifyThread({ ...base, unreadCount: 1 })).toBe('signal');
+    expect(classifyThread(base)).toBe('noise');
+    expect(inSegment({ ...base, waitingSince: 'x' }, 'signal')).toBe(true);
+    expect(inSegment(base, 'signal')).toBe(false);
+    expect(inSegment(base, 'noise')).toBe(true);
+  });
+  it('maps Jack folders onto real fields', () => {
+    const local = { starred: new Set(['legacy:1']), draftKeys: new Set<string>() };
+    expect(inFolder(base, 'inbox', local)).toBe(true);
+    expect(inFolder({ ...base, status: 'archived' }, 'inbox', local)).toBe(false);
+    expect(inFolder({ ...base, status: 'archived' }, 'archived', local)).toBe(true);
+    expect(inFolder(base, 'favorites', local)).toBe(true);
+    expect(inFolder(base, 'sent', local)).toBe(true);
+    expect(inFolder({ ...base, waitingSince: 'x' }, 'sent', local)).toBe(false);
+    expect(inFolder({ ...base, status: 'snoozed' }, 'reminders', local)).toBe(true);
+    expect(inFolder({ ...base, assignedUserId: 'u2' }, 'shared', local)).toBe(true);
+    expect(inFolder(base, 'spam', local)).toBe(false);
+    expect(inFolder(base, 'all', local)).toBe(true);
+  });
+  it('matches saved views on people/subject/tags/flags', () => {
+    const v = {
+      people: 'pat@, example.org', subject: 'quote', tags: 'roofing',
+      unreadOnly: false, linkedOnly: false, channel: 'all' as const,
+    };
+    expect(matchesSavedView(base, v)).toBe(true);
+    expect(matchesSavedView(base, { ...v, people: 'sam@' })).toBe(false);
+    expect(matchesSavedView(base, { ...v, unreadOnly: true })).toBe(false);
+    expect(matchesSavedView({ ...base, contactId: 'c1' }, { ...v, linkedOnly: true })).toBe(true);
+    expect(matchesSavedView({ ...base, channel: 'live_chat' }, { ...v, channel: 'email' })).toBe(false);
+  });
+  it('migrates starred saved views to favorites with modal defaults', () => {
+    const views = parseSavedViews(JSON.stringify([
+      { id: 'v9', name: 'Old', folder: 'starred', view: 'all', channel: 'all', search: '' },
+    ]));
+    expect(views[0]).toMatchObject({
+      folder: 'favorites', people: '', matchFrom: ['From'], unreadOnly: false,
+    });
   });
 });

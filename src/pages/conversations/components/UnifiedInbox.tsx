@@ -10,25 +10,36 @@
  * assign/snooze/archive goes. AI draft lands in the composer — Send on
  * visible text is the exact approval; nothing auto-sends.
  *
- * Texts is Twilio-ready design/data-model only: folder + All/Email/Texts
- * chips + compose preview with a real segment counter. No Twilio
+ * Layout matches Jack's Macro screenshots (2026-12-30): Email title +
+ * chevron + hide, dark +New, Accounts card with Connect another
+ * account, Inbox/Favorites/Drafts/Sent/Scheduled/Reminders, Library
+ * All mail/Archived/Shared/Spam/Trash, Saved views create card;
+ * header title + Focus/Signal/Noise segmented (Inbox only) with
+ * filter / reading-pane / +New / search circles on the right; rows
+ * unread dot, type icon, sender ~180px, subject + snippet, date,
+ * date groups (today unlabelled). Stone identity only.
+ *
+ * Texts is Twilio-ready design/data-model only: Email chevron +
+ * +New menu + compose preview with a real segment counter. No Twilio
  * account, no spend, no live SMS — the send control is disabled with
- * the reason on screen. Starred/saved views/drafts counts are device-
- * local until a server model exists; Scheduled/Sent/Spam/Trash and
- * Library say plainly what is and is not connected.
+ * the reason on screen. Favorites/saved views/drafts are device-local
+ * until a server model exists; Scheduled/Spam/Trash say plainly what
+ * is not connected. Focus/Signal/Noise is a stated rule over real
+ * fields (macroInboxModel.classifyThread), not an invented AI score.
  *
  * Keys: J/K move, X select (bulk pill), Cmd/Ctrl+K command palette
  * (context-first), R reply, F forward, E done, H snooze, L label,
  * A AI draft, / search, Esc closes search/palette.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Archive, ArchiveRestore, ArrowLeft, CalendarClock, Check, CheckSquare, ChevronDown,
-  Clock, Command, FileText, FolderOpen, Globe, Image as ImageIcon, Inbox, Link2,
-  Mail, MessageCircle, MessageSquare, PanelRight, Paperclip, PenLine, Plus, Reply,
-  Search, Send, ShieldAlert, Sparkles, Star, Tag as TagIcon, Trash2, X,
+  Archive, ArchiveRestore, ArrowLeft, Ban, Bell, Check, CheckSquare,
+  ChevronDown, ChevronRight, Clock, Columns2, Command, FileText, FolderOpen, Globe,
+  Image as ImageIcon, Inbox, Filter, Link2, Mail, MessageCircle, MessageSquare,
+  PanelLeft, PanelRight, Paperclip, PenLine, Plus, Reply, Search, Send, ShieldAlert,
+  Sparkles, Star, Tag as TagIcon, Trash2, Users, X,
 } from 'lucide-react';
 import { useUser } from '@clerk/react';
 import {
@@ -46,24 +57,40 @@ import InboxContextPanel, { type ContextAction } from './InboxContextPanel';
 import MacroCompose, { type ComposeInit } from './MacroCompose';
 import MacroCommandPalette, { type PaletteGroup } from './MacroCommandPalette';
 import {
-  dateGroupLabel, extractLibrary, parseSavedViews, parseStringSet, rowDateLabel,
-  threadKey, toggleStarred, UNCONNECTED_FOLDERS,
-  type ChannelChip, type MacroFolder, type SavedView,
+  dateGroupLabel, extractLibrary, inFolder, inSegment, matchesSavedView,
+  parseSavedViews, parseStringSet, rowDateLabel, threadKey, toggleStarred,
+  UNCONNECTED_FOLDERS,
+  type ChannelChip, type InboxSegment, type MacroFolder, type SavedView,
 } from './macroInboxModel';
-import { InitialsDisc, clockLabel, dayLabel, waitingLabel } from './inboxShared';
+import { InitialsDisc, clockLabel, dayLabel } from './inboxShared';
 import './macro-inbox.css';
 
 type View = 'all' | 'unassigned' | 'mine' | 'unread' | 'snoozed' | 'archived';
-const TRIAGE: { id: View; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'unread', label: 'Unread' },
-  { id: 'snoozed', label: 'Snoozed' },
-  { id: 'archived', label: 'Done' },
+const SEGMENTS: { id: InboxSegment; label: string }[] = [
+  { id: 'focus', label: 'Focus' },
+  { id: 'signal', label: 'Signal' },
+  { id: 'noise', label: 'Noise' },
 ];
 const FOLDER_LABELS: Record<MacroFolder, string> = {
-  inbox: 'Inbox', texts: 'Texts', starred: 'Starred', drafts: 'Drafts',
-  scheduled: 'Scheduled', sent: 'Sent', spam: 'Spam', trash: 'Trash',
+  inbox: 'Inbox', favorites: 'Favorites', drafts: 'Drafts', sent: 'Sent',
+  scheduled: 'Scheduled', reminders: 'Reminders', all: 'All', archived: 'Archived',
+  shared: 'Shared', spam: 'Spam', trash: 'Trash', texts: 'Texts',
 };
+const MAIN_FOLDERS: { id: MacroFolder; label: string }[] = [
+  { id: 'inbox', label: 'Inbox' },
+  { id: 'favorites', label: 'Favorites' },
+  { id: 'drafts', label: 'Drafts' },
+  { id: 'sent', label: 'Sent' },
+  { id: 'scheduled', label: 'Scheduled' },
+  { id: 'reminders', label: 'Reminders' },
+];
+const LIBRARY_FOLDERS: { id: MacroFolder; label: string }[] = [
+  { id: 'all', label: 'All mail' },
+  { id: 'archived', label: 'Archived' },
+  { id: 'shared', label: 'Shared' },
+  { id: 'spam', label: 'Spam' },
+  { id: 'trash', label: 'Trash' },
+];
 
 function ChannelIcon({ channel }: { channel: string }) {
   const cls = 'h-3.5 w-3.5 shrink-0';
@@ -94,7 +121,13 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   const view = (ctxView as View) || 'all';
 
   const [folder, setFolder] = useState<MacroFolder>('inbox');
+  const [segment, setSegment] = useState<InboxSegment>('signal');
   const [chip, setChip] = useState<ChannelChip>('all');
+  const [foldersHidden, setFoldersHidden] = useState(false);
+  const [menu, setMenu] = useState<'email' | 'new' | 'new-header' | 'filter' | 'account' | null>(null);
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [createViewOpen, setCreateViewOpen] = useState(false);
+  const [activeViewId, setActiveViewId] = useState<string | null>(null);
   const [library, setLibrary] = useState<'attachments' | 'links' | 'images' | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchInput, setSearchInput] = useState(search);
@@ -121,8 +154,10 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   const [rightSheet, setRightSheet] = useState(false);
   const [actionRequest, setActionRequest] = useState<{ action: Exclude<ContextAction, null>; nonce: number } | null>(null);
   const [newBelow, setNewBelow] = useState(0);
-  const [addingView, setAddingView] = useState(false);
-  const [newViewName, setNewViewName] = useState('');
+  const [viewDraft, setViewDraft] = useState({
+    name: 'New view', people: '', matchFrom: ['From'] as string[],
+    subject: '', tags: '', unreadOnly: false, linkedOnly: false, advanced: false,
+  });
   const [foldersOpen, setFoldersOpen] = useState(false); // mobile drawer
   const streamRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
@@ -147,6 +182,22 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
       localStorage.setItem(`stone-inbox-saved-views:${workspaceId}:${clerkUserId}`, JSON.stringify(next));
     } catch { /* device-local only */ }
   };
+
+  // Pop menus close on outside click / Escape.
+  useEffect(() => {
+    if (!menu) return;
+    const onDown = (e: MouseEvent) => {
+      const el = e.target as HTMLElement;
+      if (!el.closest('.mi-pop') && !el.closest('[aria-haspopup="menu"]')) setMenu(null);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(null); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menu]);
 
   const draftScope: DraftScope | null = selected
     ? { workspaceId, userId: clerkUserId, source: selected.source, threadId: selected.id }
@@ -179,14 +230,16 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   const listParams = useMemo(() => {
     const p: Record<string, any> = {};
     if (search?.trim()) p.q = search.trim();
-    if (view === 'unread') p.unreadOnly = true;
+    if (folder === 'reminders') p.status = 'snoozed';
+    else if (folder === 'archived') p.status = 'archived';
+    else if (view === 'unread') p.unreadOnly = true;
     else if (view === 'unassigned') p.assignedUserId = 'unassigned';
     else if (view === 'mine') p.assignedUserId = 'me';
     else if (view === 'snoozed') p.status = 'snoozed';
     else if (view === 'archived') p.status = 'archived';
     if (chip === 'email') p.channel = 'email';
     return p;
-  }, [search, view, chip]);
+  }, [search, view, chip, folder]);
 
   const listQ = useInfiniteQuery({
     queryKey: ['unified-inbox', 'list', listParams],
@@ -208,8 +261,6 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     }
     return out;
   }, [listQ.data]);
-  const total = listQ.data?.pages[0]?.total ?? 0;
-  const unreadTotal = listQ.data?.pages[0]?.unreadTotal ?? 0;
 
   // Device-local draft thread ids (real local drafts, counted honestly).
   const draftThreadKeys = useMemo(() => {
@@ -225,11 +276,16 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceId, clerkUserId, draft, selected?.id]);
 
+  const activeView = savedViews.find((v) => v.id === activeViewId) ?? null;
   const visibleThreads = useMemo(() => {
-    if (folder === 'starred') return threads.filter((t) => starred.has(threadKey(t.source, t.id)));
-    if (folder === 'drafts') return threads.filter((t) => draftThreadKeys.has(threadKey(t.source, t.id)));
-    return threads;
-  }, [threads, folder, starred, draftThreadKeys]);
+    let out = threads.filter((t) =>
+      inFolder(t, folder, { starred, draftKeys: draftThreadKeys }));
+    if (folder === 'inbox' && !activeView) {
+      out = out.filter((t) => inSegment(t, segment));
+    }
+    if (activeView) out = out.filter((t) => matchesSavedView(t, activeView));
+    return out;
+  }, [threads, folder, starred, draftThreadKeys, segment, activeView]);
 
   const sentinelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -602,36 +658,51 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     [messages],
   );
 
-  const folderCount = (f: MacroFolder): string => {
-    if (f === 'inbox') return unreadTotal > 0 ? String(unreadTotal) : '';
-    if (f === 'texts') return 'Soon';
-    if (f === 'starred') return starred.size > 0 ? String(starred.size) : '';
-    if (f === 'drafts') return draftThreadKeys.size > 0 ? String(draftThreadKeys.size) : '';
-    return '—';
-  };
+  const mailAccounts = (connections as any[]).filter(
+    (c) => c.provider === 'gmail' || c.provider === 'outlook',
+  );
 
   const goFolder = (f: MacroFolder) => {
     setFolder(f);
+    setActiveViewId(null);
     setLibrary(null);
+    setMenu(null);
     setFoldersOpen(false);
     setMobileThread(false);
     setThreadOpen(false);
     if (f !== 'texts') setChip((c) => (c === 'texts' ? 'all' : c));
   };
-  const goChip = (c: ChannelChip) => {
-    setChip(c);
-    setLibrary(null);
-    if (c === 'texts') setFolder('texts');
-    else if (folder === 'texts') setFolder('inbox');
-    setFoldersOpen(false);
-  };
   const applySavedView = (v: SavedView) => {
-    setFolder(v.folder);
+    setFolder(v.folder === 'texts' ? 'inbox' : v.folder);
+    setActiveViewId(v.id);
     setCtxView(v.view as any);
-    setChip(v.channel);
+    setChip(v.channel === 'texts' ? 'all' : v.channel);
     setSearchInput(v.search);
     setLibrary(null);
     setFoldersOpen(false);
+  };
+  const openCreateView = () => {
+    setMenu(null);
+    setViewDraft({
+      name: 'New view', people: '', matchFrom: ['From'], subject: '', tags: '',
+      unreadOnly: false, linkedOnly: false, advanced: false,
+    });
+    setCreateViewOpen(true);
+  };
+  const saveView = () => {
+    const v: SavedView = {
+      id: `view-${Date.now()}`,
+      name: viewDraft.name.trim() || 'New view',
+      folder: folder === 'texts' ? 'inbox' : folder,
+      view, channel: chip === 'texts' ? 'all' : chip, search: searchInput,
+      people: viewDraft.people, matchFrom: viewDraft.matchFrom,
+      subject: viewDraft.subject, tags: viewDraft.tags,
+      unreadOnly: viewDraft.unreadOnly, linkedOnly: viewDraft.linkedOnly,
+    };
+    persistViews([...savedViews, v]);
+    setCreateViewOpen(false);
+    applySavedView(v);
+    toast('success', 'Saved view added on this device');
   };
 
   const assignGroupsFor = (t: UnifiedThread): MenuGroup[] => [{
@@ -697,7 +768,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
             onSelect: () => { selectThread(t); forwardThread(t); },
           },
           {
-            id: 'star', label: isStarred ? 'Remove star' : 'Star conversation', shortcut: 'S',
+            id: 'star', label: isStarred ? 'Remove from Favorites' : 'Add to Favorites', shortcut: 'S',
             icon: <Star className="h-4 w-4" aria-hidden />,
             onSelect: () => toggleStar(t),
           },
@@ -819,90 +890,187 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   const splitThread = readingPane && !!selected && !threadOpen;
   const showThreadPane = !!selected && !!thread && (splitThread || threadOpen || mobileThread);
 
+  type PopItem = {
+    id: string; label: string; hint?: string; checked?: boolean;
+    disabled?: boolean; icon?: ReactNode; onSelect: () => void;
+  };
+  const popMenu = (label: string, items: PopItem[], align: 'left' | 'right' = 'left') => (
+    <div role="menu" aria-label={label}
+      className={`mi-pop absolute top-[calc(100%+6px)] z-50 w-[264px] max-w-[calc(100vw-24px)] p-1.5 ${align === 'right' ? 'right-0' : 'left-0'}`}>
+      {items.map((item) => (
+        <Button key={item.id} role="menuitem" disabled={item.disabled}
+          aria-checked={item.checked != null ? item.checked : undefined}
+          className="mi-pop-item !h-auto min-h-[34px] py-1.5"
+          onClick={() => { setMenu(null); item.onSelect(); }}>
+          <span className="flex w-4 shrink-0 items-center justify-center text-[var(--mi-muted)]">
+            {item.checked ? <Check className="h-4 w-4 text-[var(--mi-text)]" aria-hidden /> : item.icon}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-left">{item.label}</span>
+            {item.hint && (
+              <span className="block truncate text-left text-[11.5px] leading-4 text-[var(--mi-muted)]">{item.hint}</span>
+            )}
+          </span>
+        </Button>
+      ))}
+    </div>
+  );
+
+  const newMenuItems: PopItem[] = [
+    {
+      id: 'new-email', label: 'New email', hint: 'Compose to a customer',
+      icon: <Mail className="h-4 w-4" aria-hidden />,
+      onSelect: () => setCompose({}),
+    },
+    {
+      id: 'new-text', label: 'New text', hint: 'Preview only — texting is not connected',
+      icon: <MessageSquare className="h-4 w-4" aria-hidden />,
+      onSelect: () => setCompose({ channel: 'texts' }),
+    },
+    {
+      id: 'new-view', label: 'Create saved view',
+      icon: <FolderOpen className="h-4 w-4" aria-hidden />,
+      onSelect: openCreateView,
+    },
+    {
+      id: 'connect', label: 'Connect another account',
+      icon: <Plus className="h-4 w-4" aria-hidden />,
+      onSelect: () => setConnectOpen(true),
+    },
+  ];
+
+  const folderIcon = (f: MacroFolder) => {
+    const cls = 'h-4 w-4 shrink-0 text-[var(--mi-muted)]';
+    switch (f) {
+      case 'inbox': return <Inbox className={cls} aria-hidden />;
+      case 'favorites': return <Star className={cls} aria-hidden />;
+      case 'drafts': return <FileText className={cls} aria-hidden />;
+      case 'sent': return <Send className={cls} aria-hidden />;
+      case 'scheduled': return <Clock className={cls} aria-hidden />;
+      case 'reminders': return <Bell className={cls} aria-hidden />;
+      case 'all': return <Mail className={cls} aria-hidden />;
+      case 'archived': return <Archive className={cls} aria-hidden />;
+      case 'shared': return <Users className={cls} aria-hidden />;
+      case 'spam': return <Ban className={cls} aria-hidden />;
+      case 'trash': return <Trash2 className={cls} aria-hidden />;
+      default: return <MessageSquare className={cls} aria-hidden />;
+    }
+  };
+
   const sidebar = (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto px-3 py-3">
-      {/* Account card */}
-      <div className="mi-account flex items-center gap-2.5 px-3 py-2.5">
-        <InitialsDisc label={mailAccount?.label || mailAccount?.email || 'Stone AIO'} size={32} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[13.5px] font-semibold text-[var(--mi-text)]">
-            {mailAccount?.label || mailAccount?.email || 'No mailbox connected'}
-          </p>
-          <p className="truncate text-[12px] text-[var(--mi-muted)]">
-            {mailAccount
-              ? `${mailAccount.provider === 'gmail' ? 'Gmail' : 'Outlook'}${mailAccount.isActive ? '' : ' · reconnect needed'}`
-              : 'Connect Gmail to receive mail'}
-          </p>
-        </div>
-        <Menu
-          label=""
-          align="left"
-          groups={[{
-            label: 'Setup',
-            items: [
-              { id: 'channels', label: 'Channels', onSelect: () => navigate('/conversations/settings/channels') },
-              { id: 'live-chat', label: 'Live chat', onSelect: () => navigate('/conversations/settings/live-chat') },
-              { id: 'templates', label: 'Templates', onSelect: () => navigate('/conversations/settings/templates') },
-              { id: 'tags', label: 'Tags', onSelect: () => navigate('/conversations/settings/tags') },
-            ],
-          }]}
-        />
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto px-3 pb-4 pt-2.5">
+      {/* Email title + chevron + hide */}
+      <div className="relative flex h-9 items-center">
+        <Button className="mi-title-btn" aria-haspopup="menu" aria-expanded={menu === 'email'}
+          onClick={() => setMenu(menu === 'email' ? null : 'email')}>
+          Email
+          <ChevronDown className="h-3.5 w-3.5 text-[var(--mi-muted)]" aria-hidden />
+        </Button>
+        <span className="flex-1" />
+        <Button className="mi-row-action" iconOnly aria-label="Hide folders" title="Hide folders"
+          onClick={() => { setFoldersHidden(true); setFoldersOpen(false); }}
+          icon={<PanelLeft className="h-4 w-4" aria-hidden />} />
+        {menu === 'email' && popMenu('Email', [
+          {
+            id: 'email', label: 'Email', checked: folder !== 'texts',
+            onSelect: () => goFolder('inbox'),
+          },
+          {
+            id: 'texts', label: 'Texts', hint: 'Coming soon — no number connected, nothing can send',
+            checked: folder === 'texts',
+            onSelect: () => { setChip('texts'); goFolder('texts'); },
+          },
+          {
+            id: 'channels', label: 'Channel settings',
+            onSelect: () => navigate('/conversations/settings/channels'),
+          },
+          {
+            id: 'templates', label: 'Templates',
+            onSelect: () => navigate('/conversations/settings/templates'),
+          },
+          {
+            id: 'tags', label: 'Tags',
+            onSelect: () => navigate('/conversations/settings/tags'),
+          },
+        ])}
       </div>
 
-      {/* All / Email / Texts chips */}
-      <div className="mt-3 flex gap-1.5" role="group" aria-label="Channel">
-        {(['all', 'email', 'texts'] as ChannelChip[]).map((c) => (
-          <Button key={c} className="mi-chip flex-1" aria-pressed={chip === c}
-            onClick={() => goChip(c)}>
-            {c === 'all' ? 'All' : c === 'email' ? 'Email' : 'Texts'}
+      {/* Dark +New */}
+      <div className="relative mt-2">
+        <Button className="mi-new-wide w-full" aria-haspopup="menu" aria-expanded={menu === 'new'}
+          onClick={() => setMenu(menu === 'new' ? null : 'new')}>
+          <Plus className="h-4 w-4" aria-hidden /> New
+        </Button>
+        {menu === 'new' && popMenu('New', newMenuItems)}
+      </div>
+
+      {/* Accounts card */}
+      <div className="mi-accounts relative mt-3 px-3 py-2.5">
+        <p className="mi-section-label !px-0">Accounts</p>
+        {mailAccounts.length > 0 ? mailAccounts.map((c: any) => (
+          <div key={c.id ?? c.email} className="mt-1.5 flex items-center gap-2">
+            <InitialsDisc label={c.email || c.label || 'Stone AIO'} size={20} />
+            <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[var(--mi-text)]"
+              title={c.email || c.label}>
+              {c.email || c.label}
+            </span>
+            {!c.isActive && <span className="shrink-0 text-[11px] text-[var(--mi-muted)]">Reconnect</span>}
+            <Button className="mi-row-action !h-6 !w-6" iconOnly
+              aria-label={`Account options for ${c.email || c.label}`}
+              aria-haspopup="menu" aria-expanded={menu === 'account'}
+              onClick={() => setMenu(menu === 'account' ? null : 'account')}
+              icon={<ChevronDown className="h-3.5 w-3.5" aria-hidden />} />
+          </div>
+        )) : (
+          <p className="mt-1.5 text-[13px] text-[var(--mi-secondary)]">No mailbox connected</p>
+        )}
+        {menu === 'account' && popMenu('Account', [
+          {
+            id: 'channels', label: 'Channel settings',
+            hint: mailAccount ? `${mailAccount.provider === 'gmail' ? 'Gmail' : 'Outlook'}${mailAccount.isActive ? ' · connected' : ' · reconnect needed'}` : undefined,
+            onSelect: () => navigate('/conversations/settings/channels'),
+          },
+          {
+            id: 'live-chat', label: 'Live chat settings',
+            onSelect: () => navigate('/conversations/settings/live-chat'),
+          },
+          {
+            id: 'connect', label: 'Connect another account',
+            onSelect: () => setConnectOpen(true),
+          },
+        ])}
+        <div className="mt-2.5 border-t border-[var(--mi-border)] pt-2">
+          <Button className="mi-connect-link" onClick={() => setConnectOpen(true)}>
+            <Plus className="h-3.5 w-3.5" aria-hidden /> Connect another account
+          </Button>
+        </div>
+      </div>
+
+      {/* Main folders */}
+      <nav aria-label="Folders" className="mt-3 space-y-0.5">
+        {MAIN_FOLDERS.map(({ id, label }) => (
+          <Button key={id} className="mi-folder"
+            aria-current={folder === id && !library && !activeView ? 'page' : undefined}
+            onClick={() => goFolder(id)}>
+            {folderIcon(id)}
+            <span className="flex-1 text-left">{label}</span>
+            {id === 'drafts' && draftThreadKeys.size > 0 && (
+              <span className="mi-count">{draftThreadKeys.size}</span>
+            )}
           </Button>
         ))}
-      </div>
-
-      <Button className="mi-btn mi-btn-primary mt-3 w-full" icon={<PenLine className="h-4 w-4" aria-hidden />}
-        onClick={() => setCompose({})}>
-        Compose
-      </Button>
-
-      {/* Folders */}
-      <nav aria-label="Folders" className="mt-4 space-y-0.5">
-        {(Object.keys(FOLDER_LABELS) as MacroFolder[]).map((f) => {
-          const Icon = f === 'inbox' ? Inbox
-            : f === 'texts' ? MessageSquare
-            : f === 'starred' ? Star
-            : f === 'drafts' ? FileText
-            : f === 'scheduled' ? CalendarClock
-            : f === 'sent' ? Send
-            : f === 'spam' ? ShieldAlert
-            : Trash2;
-          return (
-            <Button key={f} className="mi-folder"
-              aria-current={folder === f && !library ? 'page' : undefined}
-              title={UNCONNECTED_FOLDERS.includes(f) ? 'Not connected yet — open to see what happens today' : undefined}
-              onClick={() => goFolder(f)}>
-              <Icon className="h-4 w-4 shrink-0 text-[var(--mi-muted)]" aria-hidden />
-              <span className="flex-1 text-left">{FOLDER_LABELS[f]}</span>
-              {folderCount(f) && <span className="mi-count">{folderCount(f)}</span>}
-            </Button>
-          );
-        })}
       </nav>
 
       {/* Library */}
       <p className="mi-section-label mt-5">Library</p>
       <nav aria-label="Library" className="mt-1.5 space-y-0.5">
-        {([
-          ['attachments', 'Attachments', Paperclip, libraryItems.attachments.length],
-          ['links', 'Links', Link2, libraryItems.links.length],
-          ['images', 'Images', ImageIcon, libraryItems.images.length],
-        ] as const).map(([id, label, Icon, count]) => (
+        {LIBRARY_FOLDERS.map(({ id, label }) => (
           <Button key={id} className="mi-folder"
-            aria-current={library === id ? 'page' : undefined}
-            title="From the open conversation"
-            onClick={() => { setLibrary(id); setFoldersOpen(false); setMobileThread(false); }}>
-            <Icon className="h-4 w-4 shrink-0 text-[var(--mi-muted)]" aria-hidden />
+            aria-current={folder === id && !library && !activeView ? 'page' : undefined}
+            title={UNCONNECTED_FOLDERS.includes(id) ? 'Not connected yet — open to see what happens today' : undefined}
+            onClick={() => goFolder(id)}>
+            {folderIcon(id)}
             <span className="flex-1 text-left">{label}</span>
-            {selected && count > 0 && <span className="mi-count">{count}</span>}
           </Button>
         ))}
       </nav>
@@ -910,64 +1078,42 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
       {/* Saved views */}
       <div className="mt-5 flex items-center">
         <p className="mi-section-label flex-1">Saved views</p>
-        <Button className="mi-row-action" iconOnly aria-label="Add saved view"
-          onClick={() => setAddingView((v) => !v)}
+        <Button className="mi-row-action !h-6 !w-6" iconOnly aria-label="Create saved view"
+          onClick={openCreateView}
           icon={<Plus className="h-4 w-4" aria-hidden />} />
       </div>
-      <nav aria-label="Saved views" className="mt-1.5 space-y-0.5">
-        {([
-          ['unassigned', 'Unassigned'],
-          ['mine', 'Assigned to me'],
-          ['unread', 'Unread'],
-          ['snoozed', 'Snoozed'],
-          ['archived', 'Done'],
-        ] as [View, string][]).map(([v, label]) => (
-          <Button key={v} className="mi-folder"
-            aria-current={folder === 'inbox' && view === v && !library ? 'page' : undefined}
-            onClick={() => { setFolder('inbox'); setLibrary(null); setCtxView(v as any); setFoldersOpen(false); }}>
-            <FolderOpen className="h-4 w-4 shrink-0 text-[var(--mi-muted)]" aria-hidden />
-            <span className="flex-1 text-left">{label}</span>
+      {savedViews.length > 0 && (
+        <nav aria-label="Saved views" className="mt-1.5 space-y-0.5">
+          {savedViews.map((v) => (
+            <div key={v.id} className="group flex items-center">
+              <Button className="mi-folder flex-1"
+                aria-current={activeViewId === v.id ? 'page' : undefined}
+                onClick={() => applySavedView(v)}>
+                <FolderOpen className="h-4 w-4 shrink-0 text-[var(--mi-muted)]" aria-hidden />
+                <span className="flex-1 truncate text-left">{v.name}</span>
+              </Button>
+              <Button className="mi-row-action opacity-0 group-hover:opacity-100" iconOnly
+                aria-label={`Delete saved view ${v.name}`}
+                onClick={() => {
+                  persistViews(savedViews.filter((x) => x.id !== v.id));
+                  if (activeViewId === v.id) setActiveViewId(null);
+                }}
+                icon={<X className="h-3.5 w-3.5" aria-hidden />} />
+            </div>
+          ))}
+        </nav>
+      )}
+      {savedViews.length === 0 && (
+        <div className="mi-saved-card mt-2 px-3.5 py-3.5">
+          <p className="text-[13px] font-semibold text-[var(--mi-text)]">Your go-to views</p>
+          <p className="mt-1 text-[12.5px] leading-[18px] text-[var(--mi-muted)]">
+            Save a set of senders, subjects, or filters to triage first.
+          </p>
+          <Button className="mi-create-view-btn mt-3" onClick={openCreateView}>
+            <Plus className="h-3.5 w-3.5" aria-hidden /> Create view
           </Button>
-        ))}
-        {savedViews.map((v) => (
-          <div key={v.id} className="group flex items-center">
-            <Button className="mi-folder flex-1" onClick={() => applySavedView(v)}>
-              <FolderOpen className="h-4 w-4 shrink-0 text-[var(--mi-muted)]" aria-hidden />
-              <span className="flex-1 truncate text-left">{v.name}</span>
-            </Button>
-            <Button className="mi-row-action opacity-0 group-hover:opacity-100" iconOnly
-              aria-label={`Delete saved view ${v.name}`}
-              onClick={() => persistViews(savedViews.filter((x) => x.id !== v.id))}
-              icon={<X className="h-3.5 w-3.5" aria-hidden />} />
-          </div>
-        ))}
-        {addingView && (
-          <div className="px-1 pt-1">
-            <TextField
-              value={newViewName}
-              onChange={(e) => setNewViewName(e.target.value)}
-              placeholder="View name, press Enter"
-              aria-label="Saved view name"
-              autoFocus
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && newViewName.trim()) {
-                  persistViews([...savedViews, {
-                    id: `view-${Date.now()}`, name: newViewName.trim(),
-                    folder, view, channel: chip, search: searchInput,
-                  }]);
-                  setNewViewName('');
-                  setAddingView(false);
-                  toast('success', 'Saved view added on this device');
-                }
-                if (e.key === 'Escape') setAddingView(false);
-              }}
-            />
-            <p className="px-1 pt-1.5 text-[11.5px] text-[var(--mi-muted)]">
-              Saves the current folder, triage, channel and search on this device.
-            </p>
-          </div>
-        )}
-      </nav>
+        </div>
+      )}
 
       <div className="mt-auto pt-5">
         <p className="px-2.5 text-[11.5px] leading-5 text-[var(--mi-muted)]">
@@ -975,6 +1121,22 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
           <span className="mi-kbd">⌘K</span>
         </p>
       </div>
+    </div>
+  );
+
+  // ── Empty state (dashed tray, Jack's Favorites screenshot) ──
+  const emptyPanel = (title: string, body: string, action?: ReactNode) => (
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-16 text-center">
+      <svg width="150" height="104" viewBox="0 0 150 104" fill="none" aria-hidden
+        className="text-[var(--mi-muted)] opacity-70">
+        <path d="M75 8 140 42 75 76 10 42Z" stroke="currentColor" strokeDasharray="4 5" />
+        <path d="M38 34 75 16 112 34v18L75 70 38 52Z" stroke="currentColor" />
+        <path d="M38 52l14 8h46l14-8" stroke="currentColor" />
+        <path d="M10 58l65 34 65-34" stroke="currentColor" strokeDasharray="4 5" opacity="0.6" />
+      </svg>
+      <p className="mt-6 text-[15px] font-semibold text-[var(--mi-text)]">{title}</p>
+      <p className="mx-auto mt-1.5 max-w-[440px] text-[13.5px] leading-5 text-[var(--mi-muted)]">{body}</p>
+      {action && <div className="mt-4 flex justify-center gap-2">{action}</div>}
     </div>
   );
 
@@ -997,36 +1159,40 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
         </div>
       )}
       {!listQ.isLoading && !listQ.isError && visibleThreads.length === 0 && (
-        <div className="px-6 py-16 text-center">
-          <p className="text-[15px] font-semibold text-[var(--mi-text)]">
-            {search.trim() ? `No matches for “${search.trim()}”`
-              : folder === 'starred' ? 'Nothing starred yet'
-              : folder === 'drafts' ? 'No drafts on this device'
-              : view === 'unread' ? 'You are caught up'
-              : view === 'archived' ? 'Nothing done yet'
-              : view === 'snoozed' ? 'Nothing snoozed'
-              : 'No conversations yet'}
-          </p>
-          <p className="mx-auto mt-1 max-w-[420px] text-[13px] text-[var(--mi-muted)]">
-            {folder === 'starred'
-              ? 'Hover a row and press the star, or select a row and press S. Stars are saved on this device.'
+        search.trim()
+          ? emptyPanel(`No matches for “${search.trim()}”`, 'Try a sender, subject, or customer name.',
+              <Button className="mi-btn" onClick={() => { setSearchInput(''); setSearch(''); }}>Clear search</Button>)
+          : activeView
+            ? emptyPanel(`Nothing in ${activeView.name} yet`,
+                'This saved view matches on senders, subjects, and tags saved on this device. New matching mail will land here.',
+                <Button className="mi-btn" onClick={() => setActiveViewId(null)}>Back to Inbox</Button>)
+            : folder === 'favorites'
+              ? emptyPanel('No favorite emails', 'Star an email to keep it here for easy access.',
+                  <Button className="mi-btn" onClick={() =>
+                    toast('success', 'Favorites', 'Hover a row and press the star, or select a row and press S. Favorites are saved on this device.')}>
+                    Documentation
+                  </Button>)
               : folder === 'drafts'
-                ? 'Reply drafts you start are saved here on this device until you send them.'
-                : view === 'all' && folder === 'inbox'
-                  ? 'Customer email and live chat land here in one inbox.'
-                  : undefined}
-          </p>
-          <div className="mt-4 flex justify-center gap-2">
-            {search.trim() ? (
-              <Button className="mi-btn" onClick={() => { setSearchInput(''); setSearch(''); }}>Clear search</Button>
-            ) : view === 'all' && folder === 'inbox' ? (
-              <>
-                <Button className="mi-btn mi-btn-primary" onClick={() => setCompose({})}>Compose</Button>
-                <Button className="mi-btn" onClick={() => navigate('/conversations/settings/channels')}>Connect Gmail</Button>
-              </>
-            ) : null}
-          </div>
-        </div>
+                ? emptyPanel('No drafts', 'Reply drafts you start are saved here on this device until you send them.',
+                    <Button className="mi-btn" onClick={() => setCompose({})}>New email</Button>)
+                : folder === 'reminders'
+                  ? emptyPanel('No reminders', 'Snooze an email to return to it later. It comes back to your inbox at the time you pick.',
+                      <Button className="mi-btn" onClick={() => goFolder('inbox')}>Back to Inbox</Button>)
+                  : folder === 'sent'
+                    ? emptyPanel('Nothing sent yet', 'Threads where your message is the latest one land here, in order. Nothing is hidden.')
+                    : folder === 'shared'
+                      ? emptyPanel('Nothing shared yet', 'Conversations assigned to a teammate land here, so the whole team can see who owns what.')
+                      : folder === 'archived'
+                        ? emptyPanel('Nothing archived yet', 'Done archives a thread here instead of deleting it, so customer history is never destroyed.')
+                        : folder === 'inbox' && segment === 'focus'
+                          ? emptyPanel('Nothing needs you right now', 'Focus is mail waiting on your reply, plus unread mail from linked CRM customers.')
+                          : folder === 'inbox' && segment === 'noise'
+                            ? emptyPanel('No noise', 'Read mail with nobody waiting and no CRM link — bulk and notification-like — collects here, out of Signal.')
+                            : emptyPanel('No conversations yet', 'Customer email and live chat land here in one inbox.',
+                                <>
+                                  <Button className="mi-btn" onClick={() => setCompose({})}>New email</Button>
+                                  <Button className="mi-btn" onClick={() => setConnectOpen(true)}>Connect Gmail</Button>
+                                </>)
       )}
       {visibleThreads.map((t) => {
         const key = threadKey(t.source, t.id);
@@ -1037,10 +1203,9 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
         const group = dateGroupLabel(t.lastActivityAt);
         const showGroup = group !== lastGroup;
         lastGroup = group;
-        const waiting = waitingLabel(t.waitingSince);
         return (
           <div key={key}>
-            {showGroup && <p className="mi-date-group">{group}</p>}
+            {showGroup && group !== 'Today' && <p className="mi-date-group">{group}</p>}
             <div
               role="button"
               tabIndex={0}
@@ -1065,29 +1230,21 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                 ) : null}
               </span>
               <span className="text-[var(--mi-muted)]"><ChannelIcon channel={t.channel} /></span>
-              <span
-                className={`mi-sender w-[180px] shrink-0 truncate text-[13.5px] ${unread ? 'font-semibold text-[var(--mi-text)]' : 'font-medium text-[var(--mi-secondary)]'}`}
-                title={t.contactLabel}
-              >
-                {t.contactLabel}
-                {t.assignedUserId && (
-                  <span className="font-normal text-[var(--mi-muted)]"> · {memberName(t.assignedUserId)}</span>
-                )}
+              <span className="mi-sender flex w-[180px] shrink-0 items-center gap-1.5">
+                {draftThreadKeys.has(key) && <span className="mi-draft-pill">Draft</span>}
+                <span
+                  className={`min-w-0 truncate text-[13.5px] ${unread ? 'font-semibold text-[var(--mi-text)]' : 'font-medium text-[var(--mi-secondary)]'}`}
+                  title={t.contactLabel}
+                >
+                  {folder === 'sent' ? 'me' : t.contactLabel}
+                </span>
               </span>
               <span className="min-w-0 flex-1 truncate text-[13.5px]">
-                <span className={unread ? 'font-semibold text-[var(--mi-text)]' : 'font-medium text-[var(--mi-secondary)]'}>
+                <span className="font-medium text-[var(--mi-text)]">
                   {t.subject || t.preview || '(no subject)'}
                 </span>
                 {t.subject && t.preview && (
-                  <span className="text-[var(--mi-muted)]"> — {t.preview}</span>
-                )}
-                {(t.tags ?? []).slice(0, 2).map((tag) => (
-                  <span key={tag} className="ml-2 rounded-full border border-[var(--mi-border)] bg-[var(--mi-card)] px-2 py-0.5 text-[11px] font-medium text-[var(--mi-secondary)]">
-                    {tag}
-                  </span>
-                ))}
-                {waiting && t.status === 'open' && (
-                  <span className="ml-2 text-[12px] text-[var(--mi-muted)]">{waiting}</span>
+                  <span className="text-[var(--mi-muted)]"> {t.preview}</span>
                 )}
                 {t.status === 'snoozed' && t.snoozedUntil && (
                   <span className="ml-2 text-[12px] text-[var(--mi-muted)]">
@@ -1098,14 +1255,12 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
               <span className="mi-date-cell relative flex w-[92px] shrink-0 items-center justify-end">
                 <span className="mi-row-date whitespace-nowrap text-[12.5px] tabular-nums text-[var(--mi-muted)]"
                   title={t.lastActivityAt ? new Date(t.lastActivityAt).toLocaleString() : undefined}>
-                  {unread && t.unreadCount > 1 && (
-                    <span className="mi-unread-count">{t.unreadCount} · </span>
-                  )}{rowDateLabel(t.lastActivityAt)}
+                  {rowDateLabel(t.lastActivityAt)}
                 </span>
                 <span className="mi-hover-actions absolute right-0 flex items-center gap-0.5">
                   <Button className="mi-row-action" iconOnly aria-pressed={isStarred}
-                    aria-label={isStarred ? `Unstar ${t.contactLabel}` : `Star ${t.contactLabel}`}
-                    title="Star (S)"
+                    aria-label={isStarred ? `Remove ${t.contactLabel} from Favorites` : `Add ${t.contactLabel} to Favorites`}
+                    title="Favorite (S)"
                     onClick={(e) => { e.stopPropagation(); toggleStar(t); }}
                     icon={<Star className="h-4 w-4" fill={isStarred ? 'currentColor' : 'none'} aria-hidden />} />
                   <Button className="mi-row-action" iconOnly
@@ -1470,31 +1625,22 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
 
   const unconnectedCopy: Record<string, [string, string]> = {
     scheduled: [
-      'Scheduled send is not connected yet',
-      'The schedule menu in Compose shows the design and saves a draft instead. Nothing is queued, so nothing can send late or twice.',
-    ],
-    sent: [
-      'Sent is not a separate folder yet',
-      'Threads you have replied to stay in Inbox with your reply inside the thread, in order. Nothing is hidden.',
+      'No scheduled emails',
+      'Scheduled send is not connected yet. The schedule menu in Compose shows the design and saves a draft instead — nothing is queued, so nothing can send late or twice.',
     ],
     spam: [
-      'Spam filtering is not connected yet',
-      'Your mailbox provider still filters spam before mail reaches Stone. Nothing here is being silently dropped by Stone.',
+      'No spam here',
+      'Spam filtering is not connected yet. Your mailbox provider still filters spam before mail reaches Stone — nothing is being silently dropped by Stone.',
     ],
     trash: [
-      'Trash is not connected yet',
-      'Done archives a thread instead of deleting it, so customer history is never destroyed from the inbox.',
+      'Trash is empty',
+      'Trash is not connected yet. Done archives a thread instead of deleting it, so customer history is never destroyed from the inbox.',
     ],
   };
-  const unconnectedPanel = UNCONNECTED_FOLDERS.includes(folder) ? (
-    <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-6 py-16">
-      <div className="max-w-[480px] text-center">
-        <p className="text-[17px] font-semibold text-[var(--mi-text)]">{unconnectedCopy[folder][0]}</p>
-        <p className="mt-2 text-[13.5px] leading-6 text-[var(--mi-muted)]">{unconnectedCopy[folder][1]}</p>
-        <Button className="mi-btn mt-5" onClick={() => goFolder('inbox')}>Back to Inbox</Button>
-      </div>
-    </div>
-  ) : null;
+  const unconnectedPanel = UNCONNECTED_FOLDERS.includes(folder)
+    ? emptyPanel(unconnectedCopy[folder][0], unconnectedCopy[folder][1],
+        <Button className="mi-btn" onClick={() => goFolder('inbox')}>Back to Inbox</Button>)
+    : null;
 
   const libraryPanel = library ? (
     <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
@@ -1533,11 +1679,13 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   return (
     <div className="macro-inbox relative flex h-full min-h-0 w-full overflow-hidden">
       {/* Folder sidebar — inline on md+, drawer on mobile */}
-      <aside aria-label="Inbox folders" className="mi-folders hidden shrink-0 md:block">
-        {sidebar}
-      </aside>
+      {!foldersHidden && (
+        <aside aria-label="Inbox folders" className="mi-folders hidden shrink-0 md:block">
+          {sidebar}
+        </aside>
+      )}
       {foldersOpen && (
-        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Inbox folders">
+        <div className="fixed inset-0 z-[80] md:hidden" role="dialog" aria-modal="true" aria-label="Inbox folders">
           <div className="absolute inset-0 bg-[var(--ds-overlay)]" onClick={() => setFoldersOpen(false)} />
           <aside className="mi-folders absolute bottom-0 left-0 top-0">
             {sidebar}
@@ -1570,27 +1718,51 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
               setThreadOpen(true);
             }}
             onAiDraft={selected ? () => runCopilot('draft', selected) : null}
+            fromAccount={mailAccount?.email || mailAccount?.label || null}
           />
         ) : (
           <>
-            {/* Main header: title, segmented triage / inline search, actions */}
-            <div className="flex h-[var(--ds-topbar-h)] shrink-0 items-center gap-2 px-3 sm:px-4">
-              <Button className="mi-icon-btn md:hidden" iconOnly aria-label="Open folders"
+            {/* Main header (Jack's screenshots): title + Focus/Signal/
+                Noise segmented left; filter / reading pane / dark
+                +New / search circles right. */}
+            <div className="relative flex min-h-[52px] shrink-0 flex-wrap items-center gap-2 px-3 py-2 sm:h-[52px] sm:flex-nowrap sm:px-4 sm:py-0">
+              <Button className="mi-circle-btn md:hidden" iconOnly aria-label="Open folders"
                 onClick={() => setFoldersOpen(true)}
-                icon={<Inbox className="h-4 w-4" aria-hidden />} />
-              <h1 className="shrink-0 text-[15px] font-semibold text-[var(--mi-text)]">
-                {library ? library[0].toUpperCase() + library.slice(1) : FOLDER_LABELS[folder]}
+                icon={<PanelLeft className="h-4 w-4" aria-hidden />} />
+              {foldersHidden && (
+                <Button className="mi-circle-btn hidden md:inline-flex" iconOnly
+                  aria-label="Show folders" title="Show folders"
+                  onClick={() => setFoldersHidden(false)}
+                  icon={<PanelLeft className="h-4 w-4" aria-hidden />} />
+              )}
+              <h1 className="shrink-0 truncate text-[14px] font-semibold text-[var(--mi-text)]">
+                {library
+                  ? library[0].toUpperCase() + library.slice(1)
+                  : activeView
+                    ? activeView.name
+                    : createViewOpen
+                      ? 'New view'
+                      : FOLDER_LABELS[folder]}
               </h1>
-              <span className="shrink-0 text-[12.5px] tabular-nums text-[var(--mi-muted)]">
-                {folder === 'inbox' && !library
-                  ? `${total}${unreadTotal > 0 ? ` · ${unreadTotal} unread` : ''}`
-                  : folder === 'starred' || folder === 'drafts'
-                    ? String(visibleThreads.length)
-                    : ''}
-              </span>
+              {folder === 'inbox' && !library && !activeView && (
+                <div className="mi-segmented order-last w-full justify-center sm:order-none sm:w-auto" role="group" aria-label="Inbox triage">
+                  {SEGMENTS.map((t) => (
+                    <Button key={t.id} className="mi-segment" aria-pressed={segment === t.id}
+                      onClick={() => setSegment(t.id)}>
+                      {t.label}
+                    </Button>
+                  ))}
+                </div>
+              )}
               <span className="flex-1" />
+              {createViewOpen && (
+                <>
+                  <Button className="mi-btn mi-btn-primary !h-[32px]" onClick={saveView}>Save view</Button>
+                  <Button className="mi-btn mi-btn-ghost" onClick={() => setCreateViewOpen(false)}>Cancel</Button>
+                </>
+              )}
               {searchOpen ? (
-                <span className="relative w-full max-w-[460px]">
+                <span className="relative w-full max-w-[420px]">
                   <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--mi-muted)]" aria-hidden />
                   <TextField
                     ref={searchRef}
@@ -1614,28 +1786,63 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                 </span>
               ) : (
                 <>
-                  <div className="mi-segmented mi-triage" role="group" aria-label="Triage">
-                    {TRIAGE.map((t) => (
-                      <Button key={t.id} className="mi-segment" aria-pressed={view === t.id}
-                        onClick={() => { setFolder('inbox'); setLibrary(null); setCtxView(t.id as any); }}>
-                        {t.label}
-                      </Button>
-                    ))}
-                  </div>
-                  <Button className="mi-icon-btn" iconOnly aria-label="Search conversations" title="Search (/)"
+                  <span className="relative">
+                    <Button className="mi-circle-btn" iconOnly
+                      aria-label="Filter conversations" title="Filter"
+                      aria-haspopup="menu" aria-expanded={menu === 'filter'}
+                      aria-pressed={view !== 'all' || undefined}
+                      onClick={() => setMenu(menu === 'filter' ? null : 'filter')}
+                      icon={<Filter className="h-4 w-4" aria-hidden />} />
+                    {menu === 'filter' && popMenu('Filter', [
+                      ...([
+                        ['all', 'All conversations'],
+                        ['unread', 'Unread'],
+                        ['unassigned', 'Unassigned'],
+                        ['mine', 'Assigned to me'],
+                        ['snoozed', 'Snoozed (Reminders)'],
+                        ['archived', 'Done (Archived)'],
+                      ] as [View, string][]).map(([v, label]) => ({
+                        id: `filter-${v}`, label, checked: view === v,
+                        onSelect: () => { setCtxView(v as any); setLibrary(null); },
+                      })),
+                      {
+                        id: 'filter-note', label: 'Focus / Signal / Noise',
+                        hint: 'Focus: waiting on you or unread from a linked customer. Noise: read, nobody waiting, no CRM link.',
+                        disabled: true, onSelect: () => {},
+                      },
+                      {
+                        id: 'lib-attachments', label: 'Attachments in open thread',
+                        onSelect: () => setLibrary('attachments'),
+                      },
+                      {
+                        id: 'lib-links', label: 'Links in open thread',
+                        onSelect: () => setLibrary('links'),
+                      },
+                      {
+                        id: 'lib-images', label: 'Images in open thread',
+                        onSelect: () => setLibrary('images'),
+                      },
+                    ], 'right')}
+                  </span>
+                  <Button className="mi-circle-btn hidden md:inline-flex" iconOnly
+                    aria-label="Toggle reading pane" title="Reading pane"
+                    aria-pressed={readingPane}
+                    onClick={toggleReadingPane}
+                    icon={<Columns2 className="h-4 w-4" aria-hidden />} />
+                  <span className="relative">
+                    <Button className="mi-new-pill" aria-haspopup="menu"
+                      aria-expanded={menu === 'new-header'}
+                      onClick={() => setMenu(menu === 'new-header' ? null : 'new-header')}>
+                      <Plus className="h-4 w-4" aria-hidden /> New
+                    </Button>
+                    {menu === 'new-header' && popMenu('New', newMenuItems, 'right')}
+                  </span>
+                  <Button className="mi-circle-btn" iconOnly
+                    aria-label="Search conversations" title="Search (/)"
                     onClick={() => setSearchOpen(true)}
                     icon={<Search className="h-4 w-4" aria-hidden />} />
                 </>
               )}
-              <Button className="mi-icon-btn hidden md:inline-flex" iconOnly
-                aria-label="Toggle reading pane" title="Reading pane"
-                aria-pressed={readingPane}
-                onClick={toggleReadingPane}
-                icon={<PanelRight className="h-4 w-4" aria-hidden />} />
-              <Button className="mi-btn mi-btn-primary" aria-label="Compose" icon={<PenLine className="h-4 w-4" aria-hidden />}
-                onClick={() => setCompose({})}>
-                <span className="hidden sm:inline">Compose</span>
-              </Button>
             </div>
 
             {/* Body */}
@@ -1691,10 +1898,10 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                 const next = new Set(starred);
                 checkedThreads.forEach((t) => next.add(threadKey(t.source, t.id)));
                 setStarred(next);
-                toast('success', `Starred ${checkedThreads.length} on this device`);
+                toast('success', `Added ${checkedThreads.length} to Favorites on this device`);
                 setChecked(new Set());
               }}>
-              Star
+              Favorite
             </Button>
             <Button className="mi-icon-btn" iconOnly aria-label="Clear selection"
               onClick={() => setChecked(new Set())}
@@ -1713,6 +1920,137 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
         <SidePanel open={rightSheet} title="AI | Contact Profile" onClose={() => setRightSheet(false)} width={400}>
           <div className="macro-inbox -mx-4 -my-4 h-full">{rightPanel}</div>
         </SidePanel>
+      )}
+
+      {/* Connect email (Jack's screenshot) — Gmail is the real path;
+          Outlook/Other are honest-disabled, never faked. */}
+      {connectOpen && (
+        <div className="mi-modal-overlay" role="dialog" aria-modal="true" aria-label="Connect email"
+          onClick={() => setConnectOpen(false)}>
+          <div className="mi-modal w-[440px]" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-2 border-b border-[var(--mi-border)] px-4 py-3">
+              <Button className="mi-row-action" iconOnly aria-label="Close connect email"
+                onClick={() => setConnectOpen(false)}
+                icon={<X className="h-4 w-4" aria-hidden />} />
+              <h2 className="text-[14px] font-semibold text-[var(--mi-text)]">Connect email</h2>
+            </div>
+            <div className="space-y-2 px-4 py-4">
+              <Button className="mi-connect-row"
+                onClick={() => { setConnectOpen(false); navigate('/conversations/settings/channels'); }}>
+                <span aria-hidden className="mi-gmail-mark">M</span>
+                <span className="flex-1 text-left">Gmail</span>
+                <ChevronRight className="h-4 w-4 text-[var(--mi-muted)]" aria-hidden />
+              </Button>
+              <Button className="mi-connect-row" disabled
+                title="Outlook is not available at launch. Connect Gmail instead.">
+                <span aria-hidden className="mi-outlook-mark">O</span>
+                <span className="flex-1 text-left">
+                  Outlook / Microsoft 365
+                  <span className="mi-beta-pill">Beta</span>
+                </span>
+                <span className="text-[11.5px] text-[var(--mi-muted)]">Not at launch</span>
+                <ChevronRight className="h-4 w-4 text-[var(--mi-muted)]" aria-hidden />
+              </Button>
+              <Button className="mi-connect-row" disabled
+                title="Other providers are not connected yet. Connect Gmail instead.">
+                <Mail className="h-4 w-4 text-[var(--mi-secondary)]" aria-hidden />
+                <span className="flex-1 text-left">
+                  Other
+                  <span className="mi-beta-pill">Beta</span>
+                </span>
+                <span className="text-[11.5px] text-[var(--mi-muted)]">Not connected yet</span>
+                <ChevronRight className="h-4 w-4 text-[var(--mi-muted)]" aria-hidden />
+              </Button>
+              <p className="pt-1 text-[12.5px] text-[var(--mi-muted)]">
+                Keep all permissions checked on the next screen.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Save view (Jack's screenshot) — device-local until a server
+          model exists; matching runs over real thread fields. */}
+      {createViewOpen && (
+        <div className="mi-modal-overlay" role="dialog" aria-modal="true" aria-label="Save view"
+          onClick={() => setCreateViewOpen(false)}>
+          <div className="mi-modal max-h-[calc(100vh-48px)] w-[560px] overflow-y-auto px-6 py-5"
+            onClick={(e) => e.stopPropagation()}>
+            <h2 className="text-[17px] font-semibold text-[var(--mi-text)]">Save view</h2>
+            <label className="mi-view-label" htmlFor="mi-view-name">Name</label>
+            <TextField id="mi-view-name" className="mi-view-field" value={viewDraft.name}
+              autoFocus
+              onChange={(e) => setViewDraft({ ...viewDraft, name: e.target.value })}
+              aria-label="View name" />
+            <div className="mt-4 flex gap-2.5 rounded-[10px] bg-[var(--mi-card)] px-3.5 py-3">
+              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--mi-secondary)]" aria-hidden />
+              <p className="text-[13px] leading-5 text-[var(--mi-secondary)]">
+                Agents can also create Saved Views. Just tell the agent what you want, and
+                they will set it up for you.
+              </p>
+            </div>
+            <label className="mi-view-label" htmlFor="mi-view-people">People</label>
+            <TextField id="mi-view-people" className="mi-view-field" value={viewDraft.people}
+              placeholder="Add people, companies, or domains"
+              onChange={(e) => setViewDraft({ ...viewDraft, people: e.target.value })}
+              aria-label="People" />
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-[12.5px] text-[var(--mi-muted)]">Match from</span>
+              {['From', 'To', 'Cc', 'Bcc'].map((m) => (
+                <Button key={m} className="mi-match-chip"
+                  aria-pressed={viewDraft.matchFrom.includes(m)}
+                  onClick={() => setViewDraft({
+                    ...viewDraft,
+                    matchFrom: viewDraft.matchFrom.includes(m)
+                      ? viewDraft.matchFrom.filter((x) => x !== m)
+                      : [...viewDraft.matchFrom, m],
+                  })}>
+                  {m}
+                </Button>
+              ))}
+            </div>
+            <label className="mi-view-label" htmlFor="mi-view-subject">Subject contains</label>
+            <TextField id="mi-view-subject" className="mi-view-field" value={viewDraft.subject}
+              placeholder="Words or phrases, separated by commas"
+              onChange={(e) => setViewDraft({ ...viewDraft, subject: e.target.value })}
+              aria-label="Subject contains" />
+            <label className="mi-view-label" htmlFor="mi-view-tags">Tags</label>
+            <TextField id="mi-view-tags" className="mi-view-field" value={viewDraft.tags}
+              placeholder="Add tags"
+              onChange={(e) => setViewDraft({ ...viewDraft, tags: e.target.value })}
+              aria-label="Tags" />
+            <Button className="mi-btn mi-btn-ghost mt-4 !px-0" aria-expanded={viewDraft.advanced}
+              onClick={() => setViewDraft({ ...viewDraft, advanced: !viewDraft.advanced })}>
+              Advanced settings
+              <ChevronRight className={`h-4 w-4 transition-transform ${viewDraft.advanced ? 'rotate-90' : ''}`} aria-hidden />
+            </Button>
+            {viewDraft.advanced && (
+              <div className="mt-1 space-y-1">
+                <Button className="mi-pop-item" aria-pressed={viewDraft.unreadOnly}
+                  onClick={() => setViewDraft({ ...viewDraft, unreadOnly: !viewDraft.unreadOnly })}>
+                  <span className="flex w-4 items-center justify-center">
+                    {viewDraft.unreadOnly && <Check className="h-4 w-4" aria-hidden />}
+                  </span>
+                  Only unread
+                </Button>
+                <Button className="mi-pop-item" aria-pressed={viewDraft.linkedOnly}
+                  onClick={() => setViewDraft({ ...viewDraft, linkedOnly: !viewDraft.linkedOnly })}>
+                  <span className="flex w-4 items-center justify-center">
+                    {viewDraft.linkedOnly && <Check className="h-4 w-4" aria-hidden />}
+                  </span>
+                  Only linked CRM customers
+                </Button>
+                <p className="px-2.5 pt-1 text-[12px] text-[var(--mi-muted)]">
+                  Saved on this device until saved views sync to your workspace.
+                </p>
+              </div>
+            )}
+            <div className="mt-6 flex items-center justify-end gap-2">
+              <Button className="mi-btn mi-btn-ghost" onClick={() => setCreateViewOpen(false)}>Cancel</Button>
+              <Button className="mi-btn mi-btn-primary" onClick={saveView}>Save view</Button>
+            </div>
+          </div>
+        </div>
       )}
 
       {paletteFor && (
