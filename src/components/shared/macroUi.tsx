@@ -127,6 +127,8 @@ export interface McMenuItem {
   danger?: boolean;
   disabled?: boolean;
   checked?: boolean;
+  /** Pre-highlighted row (reference three-dot menu first item). */
+  active?: boolean;
   /** Keyboard shortcut shown right-aligned, e.g. "Alt + F". */
   shortcut?: string;
   /** Render a divider above this item. */
@@ -201,13 +203,13 @@ export function McMenu({
             onClose();
             item.onSelect?.();
           }}
-          className={`h-9 w-full !justify-start rounded-[8px] px-2.5 text-left hover:bg-[var(--mc-border)] ${
+          className={`h-8 w-full !justify-start rounded-[8px] px-2.5 text-left hover:bg-[var(--mc-border)] ${item.active ? 'bg-[var(--mc-border)]' : ''} ${
             item.danger ? 'text-[var(--mc-danger)]' : 'text-[var(--mc-text)]'
           }`}
         >
           {item.icon && <span className="shrink-0 text-[var(--mc-muted)]">{item.icon}</span>}
           <span className="flex min-w-0 flex-1 items-baseline gap-2">
-            <span className="truncate text-[13.5px] leading-5">
+            <span className="shrink-0 truncate text-[13.5px] leading-5">
               {item.label}
               {item.checked ? ' ✓' : ''}
             </span>
@@ -402,10 +404,10 @@ export function TreeRow({
           {sub && <span className="truncate text-[12px] leading-4 text-[var(--mc-muted)]">{sub}</span>}
         </span>
         {trailing && (
-          <span className="shrink-0 text-[11px] tabular-nums text-[var(--mc-muted)]">{trailing}</span>
+          <span className="shrink-0 text-[11px] tabular-nums text-[var(--mc-muted)] transition-opacity group-hover:opacity-0">{trailing}</span>
         )}
         {badge !== undefined && badge > 0 && (
-          <span className="shrink-0 rounded-full bg-[var(--mc-primary)] px-1.5 py-px text-[10.5px] font-semibold tabular-nums text-[var(--mc-on-primary)]">
+          <span className="shrink-0 rounded-full bg-[var(--mc-primary)] px-1.5 py-px text-[10.5px] font-semibold tabular-nums text-[var(--mc-on-primary)] transition-opacity group-hover:opacity-0">
             {badge}
           </span>
         )}
@@ -447,11 +449,14 @@ export function McDialog({
   title,
   onClose,
   wide,
+  align = 'center',
   children,
 }: {
   title: string;
   onClose: () => void;
   wide?: boolean;
+  /** 'top' anchors near the top like the reference create-channel wizard. */
+  align?: 'center' | 'top';
   children: React.ReactNode;
 }) {
   useEffect(() => {
@@ -463,7 +468,7 @@ export function McDialog({
   }, [onClose]);
   return (
     <div
-      className="mc-backdrop fixed inset-0 z-[70] flex items-end justify-center bg-[var(--mc-scrim)] p-3 backdrop-blur-[3px] sm:items-center"
+      className={`mc-backdrop fixed inset-0 z-[70] flex items-end justify-center bg-[var(--mc-scrim)] p-3 backdrop-blur-[3px] ${align === 'top' ? 'sm:items-start sm:pt-[92px]' : 'sm:items-center'}`}
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -471,7 +476,7 @@ export function McDialog({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className={`mc-modal w-full ${wide ? 'max-w-[520px]' : 'max-w-[420px]'} rounded-[20px] border border-[var(--mc-border)] bg-[var(--mc-raised)] px-7 py-6 shadow-[var(--mc-shadow-lg)]`}>
+      <div className={`mc-modal w-full ${wide ? 'max-w-[600px]' : 'max-w-[420px]'} rounded-[20px] border border-[var(--mc-border)] bg-[var(--mc-raised)] px-7 py-6 shadow-[var(--mc-shadow-lg)]`}>
         <div className="flex items-start gap-3">
           <p className="min-w-0 flex-1 text-[20px] font-semibold tracking-tight text-[var(--mc-text)]">{title}</p>
           <McBtn aria-label="Close" onClick={onClose} className="h-7 w-7 shrink-0 rounded-full text-[var(--mc-secondary)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]">
