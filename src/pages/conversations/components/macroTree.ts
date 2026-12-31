@@ -122,8 +122,8 @@ export const NOT_BUILT = {
 /** Page-local palette (spec): dark neutrals, white primary. */
 export const MC_VARS = {
   '--mc-bg': '#121212',
-  '--mc-panel': '#121212',
-  '--mc-sidebar': '#0E0E0E',
+  '--mc-panel': '#171717',
+  '--mc-sidebar': '#121212',
   '--mc-raised': '#171717',
   '--mc-hover': '#1F1F1F',
   '--mc-border': '#262626',

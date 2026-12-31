@@ -118,15 +118,15 @@
 @layer base {
 
   /* Phase 1 shell (Macro-standard measured spec, Stone identity/copy):
-     main AND page sidebars SAME darker #0E0E0E (Jack
-     2026-12-30, no sandwich), app background slightly lighter #121212, panel/composer #171717,
+     main sidebar darkest #0E0E0E, specialized page sidebar shade lighter #121212,
+     app background #121212 same as specialized (Jack reference pixels 2026-12-30), panel/composer #171717,
      raised #1B1B1B, selected #1F1F1F, borders #262626, text #FFFFFF,
      secondary #C7C7C7, muted #818181. White primary actions, black text.
      One Stone accent, used ONLY for focus, active indicator, unread.
      Legacy vars (--bg/--surface/...) map onto the canonical --ds-*
      tokens so every existing page inherits the shell palette. */
   :root, .theme-graphite-dark {
-    --ds-rail: #0E0E0E; --ds-app: #121212; --ds-sidebar: #0E0E0E; --ds-page-sidebar: #0E0E0E;
+    --ds-rail: #0E0E0E; --ds-app: #121212; --ds-sidebar: #0E0E0E; --ds-page-sidebar: #121212;
     --ds-panel: #171717; --ds-composer: #171717; --ds-card: #171717;
     --ds-raised: #1B1B1B; --ds-selected: #1F1F1F; --ds-hover: #1B1B1B;
     --ds-border: #262626; --ds-border-subtle: rgba(255,255,255,0.08);
@@ -162,7 +162,7 @@
   /* Inbox Dark keeps its name/setting; values now follow the same
      Phase 1 dark spec (one dark shell, no second palette). */
   .theme-inbox-dark {
-    --ds-rail: #0E0E0E; --ds-app: #121212; --ds-sidebar: #0E0E0E; --ds-page-sidebar: #0E0E0E;
+    --ds-rail: #0E0E0E; --ds-app: #121212; --ds-sidebar: #0E0E0E; --ds-page-sidebar: #121212;
     --ds-panel: #171717; --ds-composer: #171717; --ds-card: #171717;
     --ds-raised: #1B1B1B; --ds-selected: #1F1F1F; --ds-hover: #1B1B1B;
     --ds-border: #262626; --ds-border-subtle: rgba(255,255,255,0.08);

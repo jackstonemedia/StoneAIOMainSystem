@@ -10,7 +10,7 @@
 
 .macro-inbox {
   --mi-bg: #121212;
-  --mi-panel: #121212;
+  --mi-panel: #171717;
   --mi-card: #171717;
   --mi-raised: #1f1f1f;
   --mi-border: #262626;
@@ -33,7 +33,7 @@
   --border: #262626;
   --text-main: #ffffff;
   --text-muted: #818181;
-  --sidebar-bg: #0e0e0e;
+  --sidebar-bg: #121212;
   --sidebar-text-main: #ffffff;
   --sidebar-text-muted: #818181;
   --ds-button-bg: #1f1f1f;
@@ -108,7 +108,7 @@
 /* ── Folder sidebar (292px measured, Jack's screenshots) ── */
 .macro-inbox .mi-folders {
   width: 292px;
-  background: var(--ds-page-sidebar, #0e0e0e);
+  background: var(--ds-page-sidebar, #121212);
   border-right: 1px solid var(--mi-border);
 }
 .macro-inbox .mi-title-btn {
