@@ -716,15 +716,27 @@ async function startServer() {
     // ── Real-time SSE pub/sub ────────────────────────────────────────────────
     initRealtime();
 
-    // ── Gmail polling — every 2 minutes ─────────────────────────────────────
+    // ── Gmail polling — every 2 minutes + once on boot ──────────────────────
+    // Boot run (2026-12-31): a deploy must immediately reset dead sync
+    // claims and import/poll, not wait up to 2 min for the first tick
+    // (and a stuck 'syncing' claim previously blocked sync forever).
+    // The poller's overlap guard makes boot + tick collisions safe.
     if (process.env.GMAIL_CLIENT_ID) {
-      trackCron(cron.schedule('*/2 * * * *', async () => {
+      const runGmailPoll = async (trigger: string) => {
         try {
           const { pollAllGmailAccounts } = await import('./api/services/channels/gmail-poller.js');
           await pollAllGmailAccounts();
-        } catch (err) { console.error('[Gmail Poller]', err); }
-      }));
-      console.log('✅ Gmail poller: active (2-min interval)');
+        } catch (err) { console.error(`[Gmail Poller] ${trigger} run failed:`, err); }
+      };
+      trackCron(cron.schedule('*/2 * * * *', () => runGmailPoll('cron')));
+      const bootTimer = setTimeout(() => {
+        console.log('[Gmail Poller] Boot run starting');
+        void runGmailPoll('boot');
+      }, 5_000);
+      bootTimer.unref();
+      console.log('✅ Gmail poller: active (2-min interval + boot run)');
+    } else {
+      console.log('⚠️ Gmail poller: disabled (GMAIL_CLIENT_ID not set) — connected Gmail accounts will not sync');
     }
 
     // ── Outlook subscription renewal — every 12 hours ────────────────────────

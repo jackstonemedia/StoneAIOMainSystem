@@ -883,6 +883,18 @@ model ChannelConnection {
   gmailBackfillImported     Int       @default(0) @map("gmail_backfill_imported")
   gmailSyncStatus           String?   @map("gmail_sync_status") // "syncing" | "idle" | "error"
   gmailSyncError            String?   @map("gmail_sync_error")
+  // Sync reliability (2026-12-31, "still not showing all my emails"):
+  // gmailSyncStartedAt timestamps the 'syncing' claim so a run killed
+  // mid-backfill (deploy rollover) expires and is reclaimable instead
+  // of blocking sync forever. gmailBackfillMoreAvailable +
+  // gmailBackfillCursorAt carry cap continuation: a run imports up to
+  // the per-run cap of the last-90-days window; if older mail in the
+  // window remains, moreAvailable stays true, completedAt stays null
+  // (poller/Sync-now auto-continues), and the cursor is the oldest
+  // listed message time the next chunk resumes before.
+  gmailSyncStartedAt        DateTime? @map("gmail_sync_started_at")
+  gmailBackfillMoreAvailable Boolean  @default(false) @map("gmail_backfill_more_available")
+  gmailBackfillCursorAt     DateTime? @map("gmail_backfill_cursor_at")
 
   // Native Outreach Engine & Quota Tracking
   dailySendLimit            Int       @default(40) @map("daily_send_limit")
