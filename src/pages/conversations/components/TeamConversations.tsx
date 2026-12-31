@@ -233,7 +233,6 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
     return out;
   }, [listQ.data]);
   const total = listQ.data?.pages[0]?.total ?? 0;
-  const unreadTotal = listQ.data?.pages[0]?.unreadTotal ?? 0;
 
   const sentinelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1159,11 +1158,6 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
               >
                 Chat
                 <ChevronDown className="h-3.5 w-3.5 text-[var(--mc-muted)]" aria-hidden />
-                {unreadTotal > 0 && (
-                  <span className="rounded-full bg-[var(--mc-primary)] px-1.5 py-px text-[10.5px] font-semibold tabular-nums text-[var(--mc-on-primary)]">
-                    {unreadTotal}
-                  </span>
-                )}
               </McBtn>
               <McMenu
                 open={openMenu === 'chat'}
