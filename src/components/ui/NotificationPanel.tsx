@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   X, CheckCircle as CheckCircle2, WarningCircle as AlertCircle, Info,
-  BellRinging as BellRing, UserPlus, EnvelopeSimple as Mail, CheckSquare,
+  UserPlus, EnvelopeSimple as Mail, CheckSquare,
   CalendarCheck as CalendarCheck2, Lightning as Zap, CreditCard,
   ChatCircle as MessageSquare, Clock,
 } from '../shared/icons';
@@ -97,51 +97,51 @@ export default function NotificationPanel({ isOpen, onClose }: { isOpen: boolean
 
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-black/20" onClick={onClose} />
+      <div className="fixed inset-0 z-40 bg-[var(--ds-overlay)] animate-fade-in" onClick={onClose} />
       <div
-        className="fixed top-0 right-0 h-full w-full sm:w-[400px] z-50 flex flex-col shadow-2xl transition-transform"
-        style={{ background: 'var(--surface)', borderLeft: '1px solid var(--border)' }}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Notifications"
+        className="fixed top-0 right-0 h-full w-full sm:w-[400px] z-50 flex flex-col bg-[var(--ds-panel)] border-l border-[var(--ds-border)] shadow-[var(--shadow-luxury)] animate-slide-right"
       >
-        <div className="flex items-center justify-between p-4 border-b" style={{ borderColor: 'var(--border)' }}>
-          <div className="flex items-center gap-2">
-            <BellRing className="w-5 h-5" style={{ color: 'var(--text-main)' }} />
-            <h2 className="font-semibold" style={{ color: 'var(--text-main)' }}>
-              Notifications
-              {unread > 0 && (
-                <span className="ml-2 text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-primary/15 text-primary">
-                  {unread} new
-                </span>
-              )}
-            </h2>
-          </div>
-          <div className="flex items-center gap-2">
+        <div className="h-[var(--ds-topbar-h)] px-4 flex items-center justify-between gap-3 border-b border-[var(--border)] shrink-0">
+          <h2 className="flex items-center gap-2 text-body-lg font-semibold leading-5 text-[var(--text-main)]">
+            Notifications
+            {unread > 0 && (
+              <span className="inline-flex h-6 items-center rounded-full bg-[var(--ds-raised)] px-2.5 text-caption font-medium text-[var(--ds-text-secondary)] tabular-nums">
+                {unread} new
+              </span>
+            )}
+          </h2>
+          <div className="flex items-center gap-1">
             <button
               onClick={() => markAllRead.mutate()}
               disabled={unread === 0 || markAllRead.isPending}
-              className="text-xs font-medium px-2 py-1 rounded hover:bg-black/5 disabled:opacity-40"
-              style={{ color: 'var(--primary)' }}
+              className="h-8 rounded-[var(--radius-control)] px-2.5 text-row font-medium text-[var(--ds-text-secondary)] hover:bg-[var(--ds-hover)] hover:text-[var(--text-main)] transition-colors duration-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)] disabled:opacity-45 disabled:cursor-not-allowed"
             >
               Mark all read
             </button>
-            <button onClick={onClose} className="p-1 rounded hover:bg-black/10 transition-colors">
-              <X className="w-5 h-5" style={{ color: 'var(--text-muted)' }} />
+            <button onClick={onClose} aria-label="Close notifications" className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--ds-text-secondary)] hover:bg-[var(--ds-hover)] hover:text-[var(--text-main)] transition-colors duration-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)]">
+              <X className="w-4 h-4" aria-hidden />
             </button>
           </div>
         </div>
 
         <div className="flex-1 overflow-y-auto">
           {isLoading ? (
-            <div className="p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+            <div className="px-6 py-16 text-center text-body text-[var(--text-muted)]" role="status">
               Loading notifications…
             </div>
           ) : isError ? (
-            <div className="p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+            <div className="px-6 py-16 text-center text-body text-[var(--text-muted)]">
               Notifications could not be loaded. Close and reopen to retry.
             </div>
           ) : notifications.length === 0 ? (
-            <div className="p-8 text-center" style={{ color: 'var(--text-muted)' }}>
-              No notifications yet. New leads, replies, bookings and billing
-              alerts will land here.
+            <div className="px-6 py-16 text-center">
+              <p className="text-body-lg font-medium text-[var(--text-main)]">No notifications yet</p>
+              <p className="mx-auto mt-1 max-w-[360px] text-body text-[var(--text-muted)]">
+                New leads, replies, bookings and billing alerts will land here.
+              </p>
             </div>
           ) : (
             <div className="flex flex-col">
@@ -151,21 +151,20 @@ export default function NotificationPanel({ isOpen, onClose }: { isOpen: boolean
                   <button
                     key={n.id}
                     onClick={() => handleNotifClick(n)}
-                    className={`text-left p-4 border-b transition-colors ${!n.read ? 'bg-primary/5 border-l-2 border-l-primary' : 'hover:bg-black/5'}`}
-                    style={{ borderColor: 'var(--border)' }}
+                    className={`text-left px-4 py-3 border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)] transition-colors duration-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)] ${!n.read ? 'bg-[var(--ds-selected)] shadow-[inset_2px_0_0_var(--ds-accent)]' : 'hover:bg-[var(--ds-hover)]'}`}
                   >
-                    <div className="flex gap-3">
+                    <div className="flex gap-2.5">
                       <div className="shrink-0 mt-0.5">
-                        <Icon className={`w-5 h-5 ${className}`} />
+                        <Icon className={`w-4 h-4 ${className}`} aria-hidden />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-sm font-medium mb-1" style={{ color: 'var(--text-main)' }}>{n.title}</div>
-                        {n.body && <div className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>{n.body}</div>}
-                        <div className="text-[10px]" style={{ color: 'var(--text-muted)', opacity: 0.7 }}>
+                        <div className="text-row font-medium text-[var(--text-main)]">{n.title}</div>
+                        {n.body && <div className="mt-0.5 text-meta-sm text-[var(--text-muted)]">{n.body}</div>}
+                        <div className="mt-1 text-[11px] leading-4 text-[var(--text-muted)] tabular-nums">
                           {relativeTime(n.createdAt)}
                         </div>
                       </div>
-                      {!n.read && <span className="ml-auto shrink-0 w-2 h-2 rounded-full bg-primary mt-1.5" />}
+                      {!n.read && <span aria-label="Unread" className="ml-auto shrink-0 w-2 h-2 rounded-full bg-[var(--ds-accent)] mt-1.5" />}
                     </div>
                   </button>
                 );

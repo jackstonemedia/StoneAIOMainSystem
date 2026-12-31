@@ -29,16 +29,16 @@ export function Tabs({
             onClick={() => onChange(tab.id)}
             className={cn(
               'relative px-2.5 inline-flex items-center whitespace-nowrap shrink-0',
-              'text-[length:var(--text-body)] leading-[18px] rounded-[var(--radius-control)] transition-colors duration-100 cursor-pointer',
-              'focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]',
+              'text-row rounded-[var(--radius-control)] transition-colors duration-100 cursor-pointer',
+              'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)]',
               active
                 ? 'text-[var(--text-main)] font-semibold'
-                : 'text-[var(--text-muted)] font-medium hover:text-[var(--text-main)]',
+                : 'text-[var(--ds-text-secondary)] font-medium hover:text-[var(--text-main)]',
             )}
           >
             {tab.label}
             {active && (
-              <span aria-hidden className="absolute left-2 right-2 bottom-0 h-[2px] bg-[var(--text-main)]" />
+              <span aria-hidden className="absolute left-2.5 right-2.5 bottom-0 h-[2px] rounded-full bg-[var(--text-main)]" />
             )}
           </button>
         );

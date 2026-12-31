@@ -51,9 +51,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading}
       className={cn(
         'inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap select-none',
-        'h-[var(--ds-control-h)] border border-transparent text-[length:var(--text-body)] leading-[18px]',
+        'h-[var(--ds-control-h)] border border-transparent text-row',
         pill ? 'rounded-[var(--radius-pill)]' : 'rounded-[var(--radius-control)]',
-        iconOnly ? 'w-[var(--ds-control-h)] px-0' : pill ? 'px-4' : 'px-3',
+        iconOnly ? 'w-[var(--ds-control-h)] px-0' : 'px-3',
         'transition-colors duration-100 cursor-pointer',
         'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)]',
         'disabled:opacity-45 disabled:cursor-not-allowed disabled:pointer-events-none',
@@ -76,9 +76,9 @@ export interface NewButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElem
 }
 
 /**
- * The one "+ New" button (reference sidebar create action): 36px pill,
- * raised neutral fill (#1B1B1B dark / panel light via --ds-raised),
- * Phosphor Plus, 14px medium label, left-aligned when full-width.
+ * The one "+ New" button (reference sidebar create action, measured
+ * Inbox/Conversations): 32px pill, selected fill (#1F1F1F dark),
+ * Phosphor Plus 16, 13.5px medium label, left-aligned when full-width.
  * Page lanes: `<NewButton onClick={…} />` at the top of the page
  * sidebar, under the section header — never a hand-rolled variant.
  */
@@ -91,9 +91,9 @@ export const NewButton = forwardRef<HTMLButtonElement, NewButtonProps>(function 
       ref={ref}
       type={type}
       className={cn(
-        'inline-flex h-9 shrink-0 select-none items-center gap-2 whitespace-nowrap rounded-[var(--radius-pill)] px-3.5',
-        'bg-[var(--ds-raised)] text-[length:var(--text-body-lg)] font-medium leading-5 text-[var(--ds-text)]',
-        'transition-colors duration-100 cursor-pointer hover:bg-[var(--ds-selected)]',
+        'inline-flex h-[var(--ds-control-h)] shrink-0 select-none items-center gap-2 whitespace-nowrap rounded-[var(--radius-pill)] px-3',
+        'bg-[var(--ds-selected)] text-row font-medium text-[var(--ds-text)]',
+        'transition-colors duration-100 cursor-pointer hover:bg-[var(--ds-button-hover)]',
         'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)]',
         'disabled:opacity-45 disabled:cursor-not-allowed disabled:pointer-events-none',
         fullWidth ? 'w-full justify-start' : 'justify-center',

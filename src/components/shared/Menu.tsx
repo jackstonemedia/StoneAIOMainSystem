@@ -5,10 +5,11 @@ import { cn } from '../../lib/utils';
 
 /**
  * The one Menu: same drop-down everywhere, groups in the order
- * View / Filter and sort / Data / Setup. Phase 1 shell spec: panel
- * surface, 12px radius, 32px rows, 14px labels, checkmarks for the
- * active item, shortcut hints muted on the right, instant
- * fade+scale 120ms ease-out, no bounce, full keyboard support
+ * View / Filter and sort / Data / Setup. Precision spec (measured
+ * reference McMenu): panel surface, 14px radius, 6px padding, 6px
+ * anchor offset, 32px rows, 13.5px labels, checkmarks for the
+ * active item, shortcut hints muted on the right, fade 120ms
+ * ease-out, no bounce, full keyboard support
  * (arrows/Home/End/Enter/Space/Esc, roving focus).
  */
 export interface MenuItem {
@@ -100,7 +101,7 @@ export function Menu({
           aria-label={label}
           onKeyDown={onMenuKey}
           className={cn(
-            'absolute top-full mt-1.5 z-50 min-w-[236px] max-w-[calc(100vw-24px)] p-1.5',
+            'absolute top-full mt-1.5 z-50 min-w-[240px] max-w-[calc(100vw-24px)] max-h-[min(70vh,560px)] overflow-y-auto p-1.5',
             'bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-menu)]',
             'shadow-[var(--shadow-luxury)] animate-menu-in',
             align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left',
@@ -127,12 +128,12 @@ export function Menu({
                     }}
                     className={cn(
                       'w-full flex items-center gap-2.5 px-2.5 h-[var(--ds-row-h)] rounded-[var(--radius-row)]',
-                      'text-body-lg leading-5 text-left transition-colors duration-100 cursor-pointer',
-                      'focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]',
+                      'text-row text-left transition-colors duration-100 cursor-pointer',
+                      'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)]',
                       'disabled:opacity-45 disabled:cursor-not-allowed',
                       'text-[var(--ds-text-secondary)] hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)] focus:bg-[var(--ds-hover)] focus:text-[var(--ds-text)]',
                       item.checked && 'text-[var(--ds-text)] font-semibold',
-                      item.danger && 'font-semibold',
+                      item.danger && 'font-semibold text-[var(--ds-danger)]',
                     )}
                   >
                     <span className="w-4 shrink-0 flex items-center justify-center text-[var(--ds-text-muted)]">

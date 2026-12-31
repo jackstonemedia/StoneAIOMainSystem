@@ -31,8 +31,16 @@
   /* ── Design system values (Outline Step 2.2 — set once, used everywhere) ──
      Type: 12 / 13 / 14 / 18 / 22 only. Radius: 8 controls, 12 panels, full tags.
      Colors: theme variables only (per-theme blocks below). */
+  --text-badge: 10.5px;
+  --text-badge--line-height: 14px;
   --text-caption: 12px;
   --text-caption--line-height: 16px;
+  --text-meta-sm: 12.5px;
+  --text-meta-sm--line-height: 18px;
+  /* Reference row/menu/button label (Inbox/Conversations measured
+     13.5/20) — a token, never a text-[13.5px] literal. */
+  --text-row: 13.5px;
+  --text-row--line-height: 20px;
   --text-body: 13px;
   --text-body--line-height: 18px;
   --text-body-lg: 14px;
@@ -45,12 +53,14 @@
   --radius-control: 8px;
   --radius-panel: 12px;
   /* Phase 1 shell tokens (Macro-standard spec, Stone identity):
-     8 rows/inputs, 12 menus/cards, 16 modals, 24 composer, full pills. */
+     8 rows/inputs, 14 menus, 12 cards/shell, 20 modals, 24 composer,
+     full pills (precision sweep 2026-12-31: menu/modal radii measured
+     on the reference McMenu/McDialog). */
   --radius-row: 8px;
   --radius-input: 8px;
-  --radius-menu: 12px;
+  --radius-menu: 14px;
   --radius-card: 12px;
-  --radius-modal: 16px;
+  --radius-modal: 20px;
   --radius-composer: 24px;
   --radius-pill: 999px;
 
@@ -73,14 +83,13 @@
 /* Control height: 32px desktop, at least 40px on phones (Step 2.2). */
 :root {
   --ds-control-h: 32px;
-  /* Macro-audit shell (Jack 2026-12-31): 56px icon rail, 40px items on
-     a 44px pitch, same on every screen (replaces the 200px labeled
-     sidebar and the Agents 60px collapse). No global top bar. The
-     workspace is one inset rounded bordered panel: 8px inset on
-     top/right/bottom, flush against the rail, 12px radius. Rail sits
-     on the darkest surface (--ds-rail #0E0E0E); the panel is
-     --ds-app #121212; page sidebars/panels #171717. --ds-topbar-h is
-     now only the in-page PageFrame header height. */
+  /* Shell (locked): 200px labeled main sidebar on #0E0E0E (60px
+     collapsed on AI Agent only), no global top bar. The workspace is
+     one inset rounded bordered panel: 8px inset on top/right/bottom,
+     flush against the sidebar, 12px radius, --ds-app #121212; page
+     sidebars #121212 with a subtle divider, panels #171717.
+     --ds-topbar-h is the in-page PageFrame header height.
+     See ~/workspace/macro-precision-sweep-2026-12-31/SPEC.md. */
   --ds-rail-w: 56px;
   --ds-rail-item: 40px;
   --ds-rail-pitch: 44px;
@@ -148,7 +157,7 @@
     --ds-primary-bg: #FFFFFF; --ds-primary-hover: #E8E8E8; --ds-primary-text: #000000;
     --bg: var(--ds-app); --surface: var(--ds-panel); --surface-hover: var(--ds-raised);
     --border: var(--ds-border); --border-subtle: var(--ds-border-subtle);
-    --text-main: var(--ds-text); --text-muted: var(--ds-text-secondary);
+    --text-main: var(--ds-text); --text-muted: var(--ds-text-muted);
     --primary: #FFFFFF; --primary-hover: #E8E8E8; --primary-light: rgba(255,255,255,0.12);
     --color-primary: #FFFFFF; --color-primary-hover: #E8E8E8;
     --accent-green:#22C55E; --accent-amber:#F59E0B; --accent-purple:#8B5CF6; --accent-light-purple:#A78BFA;
@@ -184,7 +193,7 @@
     --ds-primary-bg: #FFFFFF; --ds-primary-hover: #E8E8E8; --ds-primary-text: #000000;
     --bg: var(--ds-app); --surface: var(--ds-panel); --surface-hover: var(--ds-raised);
     --border: var(--ds-border); --border-subtle: var(--ds-border-subtle);
-    --text-main: var(--ds-text); --text-muted: var(--ds-text-secondary);
+    --text-main: var(--ds-text); --text-muted: var(--ds-text-muted);
     --primary: #FFFFFF; --primary-hover: #E8E8E8; --primary-light: rgba(255,255,255,0.12);
     --color-primary: #FFFFFF; --color-primary-hover: #E8E8E8;
     --accent-green:#22C55E; --accent-amber:#F59E0B; --accent-purple:#8B5CF6; --accent-light-purple:#A78BFA;
@@ -221,7 +230,7 @@
     --ds-primary-bg: #0D0D0D; --ds-primary-hover: #262626; --ds-primary-text: #FFFFFF;
     --bg: var(--ds-app); --surface: var(--ds-card); --surface-hover: var(--ds-hover);
     --border: var(--ds-border); --border-subtle: var(--ds-border-subtle);
-    --text-main: var(--ds-text); --text-muted: var(--ds-text-secondary);
+    --text-main: var(--ds-text); --text-muted: var(--ds-text-muted);
     --primary: #0D0D0D; --primary-hover: #262626; --primary-light: rgba(13,13,13,0.08);
     --color-primary: #0D0D0D; --color-primary-hover: #262626;
     --accent-green:#15803D; --accent-amber:#B45309; --accent-purple:#7C3AED; --accent-light-purple:#8B5CF6;
@@ -308,13 +317,13 @@
   .card-surface {
     background: var(--ds-card);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--radius-card);
   }
 
   .card-ghost {
     background: transparent;
     border: 1px dashed var(--border);
-    border-radius: 12px;
+    border-radius: var(--radius-card);
   }
 
   /* Glassmorphism card */
@@ -337,28 +346,14 @@
   .glass-card-hover {
     background: var(--ds-panel);
     border: 1px solid var(--ds-border);
-    border-radius: 12px;
+    border-radius: var(--radius-card);
     box-shadow: var(--shadow-card);
     transition: background-color var(--ds-motion-hover) ease-out;
   }
   .glass-card-hover:hover { background: var(--ds-raised); }
 
-  /* Metric card with glow on hover */
-  .metric-card-glow {
-    position: relative;
-    overflow: hidden;
-  }
-  .metric-card-glow::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(ellipse at top left, var(--glow-color) 0%, transparent 65%);
-    opacity: 0;
-    transition: opacity 0.3s ease;
-    border-radius: inherit;
-    pointer-events: none;
-  }
-  .metric-card-glow:hover::before { opacity: 1; }
+  /* Metric card: flat panel, hover is background-only (no glow). */
+  .metric-card-glow { position: relative; }
 
   /* ── Glow Effects ── */
   .glow-primary {
@@ -480,21 +475,27 @@
   .input-luxury::placeholder { color: var(--ds-text-muted); }
 
   /* ── Buttons ── */
+  /* Legacy button classes mirror shared/Button exactly: neutral solid
+     fill, no border, hierarchy by weight only (Jack 2026-12-23). The
+     white primary surface is for dialog submit / send only. */
   .btn-primary {
-    display: inline-flex; align-items: center; gap: 6px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     height: var(--ds-control-h); padding: 0 12px;
-    background: var(--ds-primary-bg); color: var(--ds-primary-text);
-    border-radius: var(--radius-control); font-size: var(--text-body-lg);
+    background: var(--ds-button-bg); color: var(--ds-button-text);
+    border-radius: var(--radius-control); font-size: var(--text-row); line-height: 20px;
     font-weight: 600; border: 1px solid transparent; cursor: pointer;
     transition: background-color var(--ds-motion-hover) ease-out; letter-spacing: -0.01em; white-space: nowrap;
   }
-  .btn-primary:hover { background: var(--ds-primary-hover); }
+  .btn-primary:hover { background: var(--ds-button-hover); }
+  .btn-primary:disabled, .btn-secondary:disabled, .btn-ghost:disabled, .btn-danger:disabled {
+    opacity: 0.45; cursor: not-allowed; pointer-events: none;
+  }
 
   .btn-secondary {
     display: inline-flex; align-items: center; gap: 6px;
     height: var(--ds-control-h); padding: 0 12px;
     background: var(--ds-button-bg); color: var(--ds-button-text);
-    border-radius: var(--radius-control); font-size: var(--text-body-lg);
+    border-radius: var(--radius-control); font-size: var(--text-row); line-height: 20px;
     font-weight: 500; border: 1px solid transparent; cursor: pointer;
     transition: background-color var(--ds-motion-hover) ease-out; letter-spacing: -0.01em; white-space: nowrap;
   }
@@ -509,7 +510,7 @@
     background: transparent;
     color: var(--ds-text-secondary);
     border-radius: var(--radius-control);
-    font-size: var(--text-body-lg);
+    font-size: var(--text-row); line-height: 20px;
     font-weight: 500;
     border: none;
     cursor: pointer;
@@ -534,12 +535,11 @@
   }
   .table-header {
     background: var(--surface);
-    border-bottom: 1px solid var(--border);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: 16px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    color: var(--ds-text-muted);
   }
 
   /* ── Scrollable area ── */
@@ -589,6 +589,7 @@
     gap: 4px;
     height: 24px;
     padding: 0 10px;
+    line-height: 16px;
     border-radius: var(--radius-pill);
     font-size: var(--text-caption);
     font-weight: 500;
@@ -708,8 +709,8 @@
 
   /* Focus ring for accessibility */
   .focus-ring:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 2px;
+    outline: 2px solid var(--ds-focus-ring);
+    outline-offset: 1px;
   }
 
   /* Danger button */
@@ -722,31 +723,15 @@
     background: var(--ds-danger-bg);
     color: var(--ds-danger);
     border-radius: var(--radius-control);
-    font-size: var(--text-body-lg);
+    font-size: var(--text-row); line-height: 20px;
     font-weight: 600;
     border: 1px solid transparent;
     cursor: pointer;
     transition: background-color var(--ds-motion-hover) ease-out;
     white-space: nowrap;
   }
-  .btn-danger:hover {
-    background: var(--ds-danger-bg);
-    filter: brightness(1.25);
-  }
+  .btn-danger:hover { background: var(--ds-danger-bg); }
 
-  /* Shimmer on primary buttons */
-  .btn-primary::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(105deg, transparent 35%, rgba(0,0,0,0.06) 50%, transparent 65%);
-    background-size: 200% 100%;
-    border-radius: inherit;
-    opacity: 0;
-    transition: opacity 0.2s;
-    pointer-events: none;
-  }
-  .btn-primary:hover::after { opacity: 1; }
 
   /* Ambient breathing for active indicators */
   @keyframes breath {

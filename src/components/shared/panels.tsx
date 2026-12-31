@@ -38,7 +38,7 @@ export function SidePanel({
       >
         <div className="h-[var(--ds-topbar-h)] px-4 flex items-center justify-between gap-3 border-b border-[var(--border)] shrink-0">
           <h2 className="text-body-lg font-semibold text-[var(--text-main)] truncate">{title}</h2>
-          <Button variant="quiet" iconOnly aria-label="Close panel" onClick={onClose} icon={<X className="w-4 h-4" aria-hidden />} />
+          <Button variant="quiet" iconOnly aria-label="Close panel" onClick={onClose} className="rounded-full bg-transparent text-[var(--ds-text-secondary)] hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)]" icon={<X className="w-4 h-4" aria-hidden />} />
         </div>
         <div className="flex-1 overflow-y-auto px-4 py-4 min-h-0">{children}</div>
         {footer && (
@@ -86,10 +86,10 @@ export function ConfirmDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="alertdialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-[var(--ds-overlay)] animate-fade-in" onClick={onCancel} />
-      <div className="relative w-full max-w-[420px] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-modal)] shadow-[var(--shadow-luxury)] p-5 animate-modal-in">
-        <h2 className="text-title font-semibold text-[var(--text-main)]">{title}</h2>
-        <div className="mt-2 text-body text-[var(--text-muted)]">{body}</div>
-        <div className="mt-5 flex justify-end gap-2">
+      <div className="relative w-full max-w-[420px] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-modal)] shadow-[var(--shadow-luxury)] px-7 py-6 animate-modal-in">
+        <h2 className="text-[20px] font-semibold leading-6 tracking-tight text-[var(--text-main)]">{title}</h2>
+        <div className="mt-2 text-body leading-[18px] text-[var(--text-muted)]">{body}</div>
+        <div className="mt-6 flex justify-end gap-2">
           <Button variant="quiet" onClick={onCancel}>
             {cancelLabel}
           </Button>
@@ -137,19 +137,18 @@ export function StatCard({
 }) {
   const inner = (
     <>
-      <p className="text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">{label}</p>
+      <p className="text-caption font-medium text-[var(--text-muted)]">{label}</p>
       <p className="mt-1 text-page font-semibold text-[var(--text-main)] tabular-nums">{value}</p>
       {hint && <p className="mt-0.5 text-caption text-[var(--text-muted)]">{hint}</p>}
     </>
   );
-  const cls = onClick
-    ? 'block w-full text-left bg-[var(--ds-button-bg)] border border-transparent rounded-[var(--radius-panel)] px-4 py-3.5'
-    : 'block w-full text-left bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] px-4 py-3.5';
+  const cls =
+    'block w-full text-left bg-[var(--ds-card)] border border-[var(--ds-border)] rounded-[var(--radius-card)] p-4';
   return onClick ? (
     <button
       type="button"
       onClick={onClick}
-      className={cn(cls, 'cursor-pointer hover:bg-[var(--ds-button-hover)] transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]')}
+      className={cn(cls, 'cursor-pointer hover:bg-[var(--ds-raised)] transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)]')}
     >
       {inner}
     </button>
@@ -209,7 +208,7 @@ export function Tag({
     danger: 'bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] border-transparent',
   }[tone];
   const cls = cn(
-    'inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-caption font-medium whitespace-nowrap',
+    'inline-flex h-6 items-center gap-1 px-2.5 rounded-full border text-caption font-medium whitespace-nowrap',
     toneClass,
   );
   const style =
@@ -287,16 +286,16 @@ export function Modal({
         className="relative w-full max-h-[90vh] flex flex-col bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-modal)] shadow-[var(--shadow-luxury)] animate-modal-in overflow-hidden"
         style={{ maxWidth }}
       >
-        <div className="px-4 py-3.5 flex items-start justify-between gap-3 border-b border-[var(--border)] shrink-0">
+        <div className="px-6 pt-5 pb-4 flex items-start justify-between gap-3 border-b border-[var(--border)] shrink-0">
           <div className="min-w-0">
-            <h2 className="text-body-lg font-semibold text-[var(--text-main)]">{title}</h2>
+            <h2 className="text-[20px] font-semibold leading-6 tracking-tight text-[var(--text-main)]">{title}</h2>
             {subtitle && <p className="mt-0.5 text-caption text-[var(--text-muted)]">{subtitle}</p>}
           </div>
-          <Button variant="quiet" iconOnly aria-label="Close" onClick={onClose} icon={<X className="w-4 h-4" aria-hidden />} />
+          <Button variant="quiet" iconOnly aria-label="Close" onClick={onClose} className="rounded-full bg-transparent text-[var(--ds-text-secondary)] hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)]" icon={<X className="w-4 h-4" aria-hidden />} />
         </div>
-        <div className="flex-1 overflow-y-auto px-4 py-4 min-h-0">{children}</div>
+        <div className="flex-1 overflow-y-auto px-6 py-4 min-h-0">{children}</div>
         {footer && (
-          <div className="px-4 py-3 border-t border-[var(--border)] flex items-center justify-between gap-2 shrink-0">
+          <div className="px-6 py-4 border-t border-[var(--border)] flex items-center justify-between gap-2 shrink-0">
             {footer}
           </div>
         )}
@@ -323,12 +322,12 @@ export function BoardCard({
     <div
       onClick={onClick}
       className={cn(
-        'bg-[var(--surface)] border rounded-[var(--radius-panel)] px-3 py-2.5',
+        'bg-[var(--ds-card)] border rounded-[var(--radius-card)] px-3 py-2.5',
         selected ? 'border-[var(--text-muted)]' : 'border-[var(--ds-card-border)]',
-        onClick && 'cursor-pointer hover:bg-[var(--surface-hover)] transition-colors duration-100',
+        onClick && 'cursor-pointer hover:bg-[var(--ds-raised)] transition-colors duration-100',
       )}
     >
-      <div className="text-body font-medium text-[var(--text-main)]">{title}</div>
+      <div className="text-row font-medium text-[var(--text-main)]">{title}</div>
       {meta && <div className="mt-0.5 text-caption text-[var(--text-muted)]">{meta}</div>}
       {footer && <div className="mt-2.5 flex items-center justify-between gap-2">{footer}</div>}
     </div>

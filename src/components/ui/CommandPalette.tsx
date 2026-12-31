@@ -186,7 +186,7 @@ export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; o
             className="w-full h-full bg-transparent border-none outline-none px-3 text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)]"
           />
           {loading && <Loader2 className="w-4 h-4 animate-spin shrink-0 text-[var(--ds-text-muted)]" />}
-          <button onClick={onClose} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-row)] text-[var(--ds-text-muted)] hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)] transition-colors duration-100">
+          <button onClick={onClose} aria-label="Close" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--ds-text-secondary)] hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)] transition-colors duration-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)]">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -195,7 +195,7 @@ export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; o
           {loading && results.length === 0 ? (
             <div aria-hidden>
               {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="flex h-[var(--ds-row-h-lg)] items-center gap-3 px-2.5">
+                <div key={i} className="flex min-h-[44px] items-center gap-2.5 px-2.5">
                   <div className="skeleton h-4 w-4 shrink-0" />
                   <div className="skeleton h-3.5 w-48 max-w-[60%]" />
                 </div>
@@ -213,20 +213,20 @@ export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; o
             results.map((item, i) => (
               <div key={`${item.type}-${item.url}-${i}`}>
               {item.group && item.group !== results[i - 1]?.group && (
-                <p className="px-2.5 pt-3 pb-1 text-caption font-medium text-[var(--ds-text-muted)] first:pt-1">{item.group}</p>
+                <p className="px-2.5 pt-[18px] pb-1.5 text-body font-medium leading-5 tracking-[0.02em] text-[var(--ds-text-secondary)] first:pt-2">{item.group}</p>
               )}
               <button
                 onClick={() => choose(item)}
                 onMouseEnter={() => setActive(i)}
                 role="option"
                 aria-selected={i === active}
-                className={`w-full flex items-center gap-3 px-2.5 min-h-[var(--ds-row-h-lg)] py-1 rounded-[var(--radius-row)] text-left transition-colors duration-100 ${i === active ? 'bg-[var(--ds-selected)]' : 'hover:bg-[var(--ds-hover)]'}`}
+                className={`w-full flex items-center gap-2.5 px-2.5 min-h-[44px] py-1 rounded-[var(--radius-row)] text-left transition-colors duration-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)] ${i === active ? 'bg-[var(--ds-selected)]' : 'hover:bg-[var(--ds-hover)]'}`}
               >
                 <span className="flex w-4 shrink-0 items-center justify-center text-[var(--ds-text-muted)]">
                   <item.icon className="w-4 h-4" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={`block truncate text-body-lg leading-5 ${i === active ? 'font-semibold text-[var(--ds-text)]' : 'font-medium text-[var(--ds-text-secondary)]'}`}>{item.label}</span>
+                  <span className={`block truncate text-row ${i === active ? 'font-medium text-[var(--ds-text)]' : 'font-medium text-[var(--ds-text-secondary)]'}`}>{item.label}</span>
                   <span className="block truncate text-caption text-[var(--ds-text-muted)]">
                     {item.type}{item.subtitle ? ` · ${item.subtitle}` : ''}
                   </span>

@@ -21,7 +21,7 @@ export function McBtn({
     <button
       type="button"
       {...rest}
-      className={`inline-flex items-center justify-center gap-1.5 outline-none transition-colors duration-100 ease-out focus-visible:ring-2 focus-visible:ring-[var(--mc-secondary)] disabled:cursor-not-allowed disabled:opacity-45 ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 outline-none transition-colors duration-100 ease-out focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)] disabled:cursor-not-allowed disabled:opacity-45 ${className}`}
     >
       {children}
     </button>
@@ -189,7 +189,7 @@ export function McMenu({
       style={{ width, maxWidth: 'calc(100vw - 16px)', transform: shiftX ? `translateX(${shiftX}px)` : undefined }}
     >
       {header && (
-        <p className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--mc-muted)]">
+        <p className="px-2.5 pb-1 pt-2 text-[12px] font-medium leading-4 text-[var(--mc-muted)]">
           {header}
         </p>
       )}
@@ -255,7 +255,7 @@ export function TabPill<T extends string>({
           role="tab"
           aria-selected={value === tab.id}
           onClick={() => onChange(tab.id)}
-          className={`h-6 whitespace-nowrap rounded-full px-3 text-[13px] font-medium ${
+          className={`h-6 whitespace-nowrap rounded-full px-3 text-[13.5px] leading-5 font-medium ${
             value === tab.id
               ? 'bg-[var(--mc-border)] text-[var(--mc-text)]'
               : 'text-[var(--mc-secondary)] hover:text-[var(--mc-text)]'
@@ -625,7 +625,7 @@ export function McContextMenu({
             onClose();
             item.onSelect?.();
           }}
-          className={`h-9 w-full !justify-start rounded-[8px] px-2.5 text-left hover:bg-[var(--mc-border)] ${
+          className={`h-8 w-full !justify-start rounded-[8px] px-2.5 text-left hover:bg-[var(--mc-border)] ${
             item.danger ? 'text-[var(--mc-danger)]' : 'text-[var(--mc-text)]'
           }`}
         >

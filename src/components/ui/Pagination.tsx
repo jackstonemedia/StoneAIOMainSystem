@@ -19,12 +19,13 @@ export default function Pagination({ page, totalPages, onPageChange, label = 'Pa
   if (totalPages <= 1) return null;
 
   const btn =
-    'px-2.5 py-1 rounded-[6px] border border-border text-[12px] font-medium text-text-muted ' +
-    'hover:text-text-main hover:bg-surface-hover transition-colors ' +
-    'disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-text-muted';
+    'inline-flex h-7 items-center px-2.5 rounded-[var(--radius-control)] text-caption font-medium text-[var(--ds-text-secondary)] ' +
+    'hover:text-text-main hover:bg-[var(--ds-hover)] transition-colors duration-100 cursor-pointer ' +
+    'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)] ' +
+    'disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-[var(--ds-text-secondary)]';
 
   return (
-    <nav aria-label={label} className={`flex items-center gap-1.5 font-semibold ${className}`}>
+    <nav aria-label={label} className={`flex items-center gap-1 ${className}`}>
       <button
         type="button"
         className={btn}
@@ -42,16 +43,16 @@ export default function Pagination({ page, totalPages, onPageChange, label = 'Pa
             onClick={() => onPageChange(p)}
             aria-label={`Page ${p}`}
             aria-current={p === page ? 'page' : undefined}
-            className={`min-w-[28px] h-7 px-2 rounded-[6px] text-[12px] font-bold transition-colors ${
+            className={`min-w-[28px] h-7 px-2 rounded-[var(--radius-control)] text-caption transition-colors duration-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)] ${
               p === page
-                ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] shadow-sm'
-                : 'border border-border text-text-muted hover:text-text-main hover:bg-surface-hover'
+                ? 'bg-[var(--ds-selected)] text-[var(--ds-text)] font-semibold'
+                : 'font-medium text-[var(--ds-text-secondary)] hover:text-text-main hover:bg-[var(--ds-hover)]'
             }`}
           >
             {p}
           </button>
         ) : (
-          <span key={`gap-${i}`} className="px-1 text-[12px] text-text-muted" aria-hidden="true">
+          <span key={`gap-${i}`} className="px-1 text-caption text-text-muted" aria-hidden="true">
             …
           </span>
         ),

@@ -77,15 +77,15 @@ export function MetricCard({
 
   return (
     <div
-      className="card-surface metric-card-glow p-5 transition-all duration-300 hover:shadow-[var(--shadow-interactive)] group animate-fade-up"
+      className="card-surface p-4 group animate-fade-up"
       style={{ animationDelay: `${delay}ms` }}
     >
-      <div className="flex items-start justify-between mb-4">
-        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${iconBg} shrink-0 transition-transform duration-300 group-hover:scale-110`}>
+      <div className="flex items-start justify-between mb-3">
+        <div className={`w-10 h-10 rounded-[var(--radius-card)] flex items-center justify-center ${iconBg} shrink-0`}>
           <Icon className={`w-5 h-5 ${iconColor}`} />
         </div>
         {change && trend !== 'neutral' && (
-          <span className={`flex items-center gap-0.5 text-xs font-semibold px-2 py-0.5 rounded-full ${
+          <span className={`flex h-6 items-center gap-0.5 text-caption font-semibold px-2.5 rounded-full ${
             trend === 'up'
               ? 'text-[var(--ds-success)] bg-[var(--ds-success-bg)]'
               : 'text-[var(--ds-danger)] bg-[var(--ds-danger-bg)]'
@@ -97,11 +97,11 @@ export function MetricCard({
       </div>
 
       <div className="animate-count-up" style={{ animationDelay: `${delay + 100}ms` }}>
-        <div className="text-2xl font-bold text-text-main tracking-tight mb-0.5">
+        <div className="text-page font-semibold text-text-main tabular-nums mb-0.5">
           {displayValue}
         </div>
         <div className="text-label-caps text-text-muted mb-1">{label}</div>
-        {subtitle && <div className="text-xs text-text-muted/70">{subtitle}</div>}
+        {subtitle && <div className="text-caption text-text-muted">{subtitle}</div>}
       </div>
 
       {sparkline && sparkline.length > 0 && (

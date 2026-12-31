@@ -65,6 +65,33 @@ const stoneDsPlugin = {
         };
       },
     },
+    // Precision sweep 2026-12-31 (SPEC.md §3): section/menu/table labels
+    // are sentence case everywhere except the locked main sidebar.
+    // Error on the shared folder; unmigrated pages are ratcheted by
+    // scripts/design-lint-ratchet.mjs precision counters.
+    'no-uppercase-labels': {
+      meta: {
+        type: 'problem',
+        docs: { description: 'Labels are sentence case, never uppercase micro-labels' },
+        schema: [],
+        messages: {
+          uppercase: 'Uppercase label class — use sentence case (13px medium secondary section header, 12px medium muted group/table header).',
+        },
+      },
+      create(context) {
+        return {
+          JSXAttribute(node) {
+            if (node.name?.name !== 'className') return;
+            for (const value of stringValues(node.value)) {
+              if (/(?:^|[\s"'`:])uppercase(?:$|[\s"'`])/.test(value)) {
+                context.report({ node, messageId: 'uppercase' });
+                return;
+              }
+            }
+          },
+        };
+      },
+    },
     'no-hardcoded-colors': {
       meta: {
         type: 'problem',
@@ -167,6 +194,7 @@ export default tseslint.config(
     plugins: { 'stone-ds': stoneDsPlugin },
     rules: {
       'stone-ds/no-hardcoded-colors': 'error',
+      'stone-ds/no-uppercase-labels': 'error',
       // Barrel + component files export components alongside types/helpers.
       'react-refresh/only-export-components': 'off',
     },

@@ -26,7 +26,7 @@ export function Field({
 }) {
   return (
     <label className={cn('block', className)}>
-      {label && <span className="block mb-1.5 text-caption font-medium text-[var(--text-muted)]">{label}</span>}
+      {label && <span className="block mb-1.5 text-caption font-medium text-[var(--ds-text-secondary)]">{label}</span>}
       {children}
       {error ? (
         <span className="block mt-1.5 text-caption text-[var(--ds-danger)]">{error}</span>
@@ -105,7 +105,7 @@ export function SearchInput({
           type="button"
           aria-label="Clear search"
           onClick={() => onChange('')}
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-[var(--radius-control)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--ds-button-hover)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-[var(--radius-control)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--ds-hover)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)]"
         >
           <X className="w-3.5 h-3.5" aria-hidden />
         </button>
@@ -141,8 +141,8 @@ export function Checkbox({
         'w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 cursor-pointer transition-colors duration-100',
         'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)]',
         filled
-          ? 'bg-[var(--ds-button-bg)] border-transparent text-[var(--ds-button-text)]'
-          : 'bg-transparent border-[var(--border)] text-transparent hover:border-[var(--text-muted)]',
+          ? 'bg-[var(--ds-primary-bg)] border-transparent text-[var(--ds-primary-text)]'
+          : 'bg-transparent border-[var(--border)] text-transparent hover:border-[var(--ds-text-muted)]',
       )}
     >
       {indeterminate && !checked ? (

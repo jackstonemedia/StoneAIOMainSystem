@@ -12,7 +12,7 @@ describe('Macro-audit foundation primitives', () => {
     const btn = screen.getByRole('button', { name: /New/ });
     expect(btn.className).toContain('rounded-[var(--radius-pill)]');
     expect(btn.className).toContain('w-full');
-    expect(btn.className).toContain('h-9');
+    expect(btn.className).toContain('h-[var(--ds-control-h)]');
     fireEvent.click(btn);
     expect(onClick).toHaveBeenCalledOnce();
   });

@@ -5,16 +5,16 @@ import { GO_SHORTCUTS, modKeyLabel } from '../../lib/shortcuts';
 
 /**
  * Shell primitives — the consumable surface for every page lane.
- * Geometry/type/motion come from the --ds-* tokens in index.css.
- * Macro-audit foundation (Jack, 2026-12-31): 56px icon rail on a 44px
- * pitch (layout/Sidebar.tsx), inset rounded workspace panel
- * (layout/AppShell.tsx), no global top bar, Phosphor icons
- * (shared/icons.tsx), Inter + Roboto Slab self-hosted. Sidebar rows
- * are 36px, section headers sentence-case 13px medium secondary,
- * the create action is NewButton (shared/Button.tsx). Radius 8
- * rows+inputs / 12 menus+cards+shell / 16 modals / 24 composer /
- * full pills, hover 100ms background-only, menus fade+scale 120ms,
- * modals 160ms, ease-out, no bounce.
+ * Geometry/type/motion come from the --ds-* tokens in index.css and
+ * the precision spec (macro-precision-sweep-2026-12-31/SPEC.md),
+ * measured on AI Agent / Calendar / Inbox / Conversations: 200px
+ * labeled main sidebar, inset rounded workspace panel, no global
+ * top bar, Phosphor icons, Inter + Roboto Slab. Sidebar rows are
+ * 32px on a 34px pitch with 13.5px labels, section headers
+ * sentence-case 13px medium secondary, the create action is
+ * NewButton (shared/Button.tsx). Radius 8 rows+inputs / 14 menus /
+ * 12 cards+shell / 20 modals / 24 composer / full pills, hover
+ * 100ms background-only, menus 120ms, modals 160ms, ease-out.
  *
  * Page-lane APIs (import from '../shared' or '../shared/shell'):
  *   <SidebarRow icon={<PhIcon icon={EnvelopeSimple} size={18} />}
@@ -52,7 +52,7 @@ export interface ShellRowProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: 'row' | 'lg';
 }
 
-/** One 36px sidebar row (44px with a secondary line): nav, menu, list, palette. */
+/** One 32px sidebar row (44px with a secondary line): nav, menu, list, palette. */
 export function ShellRow({
   icon, label, secondary, meta, hint, selected, checked, unread, danger,
   size = 'row', className, type = 'button', ...rest
@@ -63,14 +63,14 @@ export function ShellRow({
       aria-current={selected ? 'page' : undefined}
       className={cn(
         'group flex w-full items-center gap-2.5 rounded-[var(--radius-row)] px-3 text-left',
-        'text-body-lg leading-5 transition-colors duration-100 cursor-pointer',
-        'focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]',
+        'text-row transition-colors duration-100 cursor-pointer',
+        'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)]',
         'disabled:opacity-45 disabled:cursor-not-allowed',
-        size === 'lg' || secondary ? 'min-h-[44px] py-1' : 'h-[var(--ds-row-h-lg)]',
+        size === 'lg' || secondary ? 'min-h-[44px] py-1' : 'h-[var(--ds-row-h)]',
         selected
-          ? 'bg-[var(--ds-selected)] text-[var(--ds-text)] font-semibold'
+          ? 'bg-[var(--ds-selected)] text-[var(--ds-text)] font-medium'
           : 'text-[var(--ds-text-secondary)] font-medium hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)]',
-        danger && 'font-semibold',
+        danger && 'font-semibold text-[var(--ds-danger)]',
         className,
       )}
       {...rest}
@@ -83,7 +83,7 @@ export function ShellRow({
       <span className="min-w-0 flex-1">
         <span className="block truncate">{label}</span>
         {secondary && (
-          <span className="block truncate text-body leading-[18px] font-normal text-[var(--ds-text-muted)]">
+          <span className="block truncate text-meta-sm font-normal text-[var(--ds-text-muted)]">
             {secondary}
           </span>
         )}
@@ -111,8 +111,8 @@ export interface SectionHeaderProps {
  */
 export function SectionHeader({ label, children, action, className }: SectionHeaderProps) {
   return (
-    <div className={cn('flex items-center gap-2 px-3 pt-5 pb-1.5 first:pt-2', className)}>
-      <p className="min-w-0 flex-1 truncate text-body font-medium leading-[18px] text-[var(--ds-text-secondary)]">
+    <div className={cn('flex items-center gap-2 px-3 pt-[18px] pb-1.5 first:pt-2', className)}>
+      <p className="min-w-0 flex-1 truncate text-body font-medium leading-5 tracking-[0.02em] text-[var(--ds-text-secondary)]">
         {label ?? children}
       </p>
       {action}
@@ -158,7 +158,7 @@ export function Pill({ children, className }: { children: ReactNode; className?:
 
 /**
  * Page skeleton — loading is never a blank screen. Mirrors the shell:
- * 50px header strip + 32px rows. Use as Suspense fallback / list load.
+ * 40px header strip + 36px rows. Use as Suspense fallback / list load.
  */
 export function PageSkeleton({ rows = 8, label = 'Loading' }: { rows?: number; label?: string }) {
   return (
@@ -180,7 +180,7 @@ export function PageSkeleton({ rows = 8, label = 'Loading' }: { rows?: number; l
   );
 }
 
-/** "?" keyboard-shortcut help (modal 16px radius, 160ms). */
+/** "?" keyboard-shortcut help (modal 20px radius, 160ms). */
 export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   if (!open) return null;
   const mod = modKeyLabel();

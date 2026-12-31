@@ -111,9 +111,9 @@ export function PageFrame({
           {showTabs ? (
             <Tabs tabs={tabs} activeId={activeTab ?? tabs[0].id} onChange={(id) => onTabChange?.(id)} />
           ) : title && !assistant ? (
-            <h1 className="font-display text-[17px] font-semibold text-[var(--text-main)] whitespace-nowrap shrink-0">{title}</h1>
+            <h1 className="text-body-lg font-semibold leading-5 text-[var(--text-main)] whitespace-nowrap shrink-0">{title}</h1>
           ) : narrow && hasTabs ? (
-            <h1 className="hidden sm:block font-display text-[17px] font-semibold text-[var(--text-main)] truncate">
+            <h1 className="hidden sm:block text-body-lg font-semibold leading-5 text-[var(--text-main)] truncate">
               {tabs.find((t) => t.id === activeTab)?.label ?? tabs[0].label}
             </h1>
           ) : null}

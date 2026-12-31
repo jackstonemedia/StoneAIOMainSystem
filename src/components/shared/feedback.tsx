@@ -21,11 +21,11 @@ export function LoadingState({ label = 'Loading…' }: { label?: string }) {
 export function SkeletonRows({ rows = 8 }: { rows?: number }) {
   return (
     <div aria-hidden className="flex-1 overflow-hidden">
-      <div className="h-[37px] bg-[var(--surface)] shadow-[0_1px_0_var(--border)]" />
+      <div className="h-9 bg-[var(--ds-app)]" />
       {Array.from({ length: rows }).map((_, i) => (
         <div
           key={i}
-          className="flex items-center gap-4 px-4 py-[13px] border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)]"
+          className="flex items-center gap-4 px-4 py-2.5 border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)]"
         >
           <div className="skeleton w-4 h-4 rounded-[4px] shrink-0" />
           <div className="skeleton h-3.5 w-36 rounded" />
@@ -81,7 +81,7 @@ function ToastItem({ toast, onRemove }: { toast: ToastItemData; onRemove: (id: s
         type="button"
         aria-label="Dismiss"
         onClick={() => onRemove(toast.id)}
-        className="text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors shrink-0 cursor-pointer rounded-[var(--radius-control)] focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]"
+        className="flex h-6 w-6 items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--ds-hover)] transition-colors shrink-0 cursor-pointer rounded-[var(--radius-control)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)]"
       >
         <X className="w-3.5 h-3.5" aria-hidden />
       </button>

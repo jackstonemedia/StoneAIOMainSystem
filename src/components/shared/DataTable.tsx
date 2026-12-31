@@ -76,7 +76,7 @@ export function DataTable<Row>({
                 scope="col"
                 aria-sort={col.sortDirection ? (col.sortDirection === 'asc' ? 'ascending' : 'descending') : undefined}
                 className={cn(
-                  'px-3 py-2.5 text-[length:var(--text-caption)] leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-[var(--sidebar-text-muted)]',
+                  'px-3 py-2.5 text-caption font-medium whitespace-nowrap text-[var(--ds-text-muted)]',
                   i === 0 && !selectable && 'pl-4',
                   i === columns.length - 1 && 'pr-4',
                   col.align === 'right' && 'text-right',
@@ -89,9 +89,9 @@ export function DataTable<Row>({
                     type="button"
                     onClick={col.onSort}
                     className={cn(
-                      'inline-flex items-center gap-1 uppercase tracking-[0.06em] cursor-pointer rounded-[var(--radius-control)]',
-                      'hover:text-[var(--sidebar-text-main)] focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]',
-                      col.sortDirection && 'text-[var(--sidebar-text-main)]',
+                      'inline-flex items-center gap-1 cursor-pointer rounded-[var(--radius-control)]',
+                      'hover:text-[var(--text-main)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ds-focus-ring)]',
+                      col.sortDirection && 'text-[var(--text-main)] font-semibold',
                     )}
                   >
                     {col.label}
@@ -130,7 +130,7 @@ export function DataTable<Row>({
                   <td
                     key={col.key}
                     className={cn(
-                      'px-3 py-2.5 text-[length:var(--text-body)] leading-[18px] text-[var(--text-main)] align-middle',
+                      'px-3 py-2.5 text-row text-[var(--text-main)] align-middle',
                       i === 0 && !selectable && 'pl-4',
                       i === columns.length - 1 && 'pr-4',
                       col.align === 'right' && 'text-right',

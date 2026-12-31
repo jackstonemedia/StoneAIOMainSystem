@@ -59,7 +59,7 @@ describe('shared Button', () => {
       expect(cls).not.toContain('border-[var(--border)]');
       expect(cls).not.toContain('--btn-bg');
       expect(cls).not.toContain('--ds-danger');
-      expect(cls).toContain('text-[length:var(--text-body)]');
+      expect(cls).toContain('text-row');
       expect(cls).toContain('duration-100');
     }
     expect(classes[0]).toContain('font-semibold');
