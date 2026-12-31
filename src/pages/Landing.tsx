@@ -523,9 +523,9 @@ export default function Landing() {
             {PLANS.map((plan) => (
               <div key={plan.name} className="flex flex-col rounded-2xl border p-8 transition-transform hover:-translate-y-1"
                 style={{ background: PAPER, borderColor: plan.name === 'Complete' ? BLUE : 'transparent', boxShadow: plan.name === 'Complete' ? '0 18px 44px rgba(6,109,254,.16)' : 'none' }}>
-                <div className="mb-3 flex h-[26px] items-start">{plan.name === 'Complete' && <p className="inline-flex self-start rounded-full px-3 py-1 text-[12px] font-bold uppercase tracking-widest text-white" style={{ background: BLUE }}>Most complete</p>}</div>
+                {plan.name === 'Complete' && <p className="mb-3 inline-flex self-start rounded-full px-3 py-1 text-[12px] font-bold uppercase tracking-widest text-white" style={{ background: BLUE }}>Most complete</p>}
                 <h3 className="text-[20px] font-semibold">{plan.name}</h3>
-                <p className="mt-1.5 min-h-12 text-[15px] leading-6" style={{ color: MUTED }}>{plan.desc}</p>
+                <p className="mt-1.5 text-[15px] leading-relaxed" style={{ color: MUTED }}>{plan.desc}</p>
                 <p className="mt-6"><span className="text-[42px] font-bold tracking-[-0.04em] tabular-nums">{plan.price}</span><span className="text-[15px]" style={{ color: MUTED }}> {plan.period}</span></p>
                 <ul className="mt-6 flex-1 space-y-2.5 text-[15px]" style={{ color: '#44403c' }}>
                   {plan.features.map((f) => (
@@ -567,7 +567,7 @@ export default function Landing() {
 
       {/* faq */}
       <section id="faq" className="py-24 md:py-32">
-        <div className="mx-auto w-full max-w-[820px] px-5 md:px-8">
+        <div className="mx-auto w-full max-w-[820px] px-5">
           <h2 className={`${h2cls} text-center`}>Straight answers</h2>
           <div className="mt-12 space-y-3">
             {FAQ.map((f) => (

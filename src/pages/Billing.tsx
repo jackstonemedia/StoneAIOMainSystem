@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, CreditCard, Download, Zap, Clock, ExternalLink, Loader2, ShieldCheck } from '../components/shared/icons';
+import { Check, CreditCard, Download, Zap, Clock, ExternalLink, Loader2, Sparkles, ShieldCheck } from '../components/shared/icons';
 import { apiClient } from '../lib/apiClient';
 import {
   accessFetch,
@@ -193,16 +193,18 @@ export default function Billing() {
   const invoices = invoicesData ?? [];
 
   return (
-    <div className="w-full select-none">
+    <div className="flex-1 overflow-y-auto w-full px-6 py-6 relative bg-bg select-none">
       {/* Frosted overlay */}
 
-      <div className="w-full space-y-6">
+      <div className="w-full space-y-8">
         
         {/* Header with Customer Portal button */}
-        <header className="flex flex-wrap items-start justify-between gap-4">
+        <header className="flex flex-wrap items-center justify-between gap-4 pb-2 border-b border-border/40">
           <div>
-            <h2 className="text-title font-semibold text-text-main mb-0.5">Billing &amp; Plans</h2>
-            <p className="text-body text-text-muted">
+            <h1 className="text-page font-semibold tracking-tight text-text-main flex items-center gap-2">
+              <Sparkles className="w-6 h-6 text-text-main" /> Billing &amp; Subscriptions
+            </h1>
+            <p className="text-body text-text-muted mt-0.5">
               Manage your workspace subscription, Stripe payment methods, and live AI token usage.
             </p>
           </div>
@@ -276,7 +278,7 @@ export default function Billing() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           
           {/* AI Token Usage Card (the enforced meter) */}
-          <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-6 ">
+          <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-5 ">
             <div className="flex items-center justify-between text-text-muted mb-3">
               <div className="flex items-center gap-2">
                 <Zap className="w-4 h-4 text-text-main" />
@@ -288,7 +290,7 @@ export default function Billing() {
               {usagePercentage}%
               <span className="text-body-lg font-normal text-text-muted"> of this month's AI allowance</span>
             </div>
-            <div className="w-full bg-surface-hover rounded-full h-1.5 overflow-hidden">
+            <div className="w-full bg-surface-hover border border-border/50 rounded-full h-2 overflow-hidden">
               <div
                 className="bg-[var(--ds-button-bg)] h-full rounded-full transition-all duration-500"
                 style={{ width: `${usagePercentage}%` }}
@@ -297,7 +299,7 @@ export default function Billing() {
           </div>
 
           {/* Billing Cycle Card */}
-          <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-6 ">
+          <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-5 ">
             <div className="flex items-center gap-2 text-text-muted mb-3">
               <Clock className="w-4 h-4 text-text-main" />
               <span className="text-caption font-semibold uppercase tracking-[0.06em]">Current Plan Tier</span>
@@ -318,7 +320,7 @@ export default function Billing() {
           </div>
 
           {/* Payment Method Card */}
-          <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-6 ">
+          <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-5 ">
             <div className="flex items-center justify-between text-text-muted mb-3">
               <div className="flex items-center gap-2">
                 <CreditCard className="w-4 h-4 text-text-main" />
@@ -376,17 +378,17 @@ export default function Billing() {
               return (
                 <div
                   key={plan.id}
-                  className={`bg-surface border rounded-[var(--radius-panel)] p-6 relative transition-all flex flex-col justify-between ${
+                  className={`bg-surface border-2 rounded-[var(--radius-panel)] p-6 relative transition-all flex flex-col justify-between ${
                     isCurrent ? 'border-text-muted' : 'border-border hover:border-text-muted/50'
                   }`}
                 >
                   {isCurrent && (
-                    <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2.5 h-5 inline-flex items-center bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-caption font-medium rounded-full whitespace-nowrap ">
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-caption font-semibold uppercase tracking-wider rounded-full whitespace-nowrap ">
                       {grantActive ? 'Paid Plan' : 'Active Plan'}
                     </div>
                   )}
                   {isBetaEffective && (
-                    <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2.5 h-5 inline-flex items-center bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-caption font-medium rounded-full whitespace-nowrap ">
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-caption font-semibold uppercase tracking-wider rounded-full whitespace-nowrap ">
                       Beta Access · {daysLeftLabel(grantDaysLeft)}
                     </div>
                   )}
@@ -401,8 +403,8 @@ export default function Billing() {
                     
                     <ul className="space-y-2.5 mb-6">
                       {plan.features.map((f, i) => (
-                        <li key={i} className="flex items-start gap-2 text-caption text-text-main">
-                          <Check className="w-3.5 h-3.5 mt-px text-[var(--ds-success)] shrink-0" />
+                        <li key={i} className="flex items-center gap-2 text-caption text-text-main">
+                          <Check className="w-3.5 h-3.5 text-[var(--ds-success)] shrink-0" />
                           <span>{f}</span>
                         </li>
                       ))}
@@ -455,11 +457,11 @@ export default function Billing() {
             <table className="w-full text-left text-body">
               <thead className="bg-[var(--ds-app)] border-b border-border text-text-muted text-caption uppercase tracking-[0.06em] font-semibold">
                 <tr>
-                  <th className="px-3 py-2.5 font-semibold first:pl-6">Invoice Number</th>
-                  <th className="px-3 py-2.5 font-semibold first:pl-6">Billing Date</th>
-                  <th className="px-3 py-2.5 font-semibold first:pl-6">Amount</th>
-                  <th className="px-3 py-2.5 font-semibold first:pl-6">Status</th>
-                  <th className="px-3 py-2.5 pr-6 font-semibold text-right">Receipt</th>
+                  <th className="px-6 py-3 font-semibold">Invoice Number</th>
+                  <th className="px-6 py-3 font-semibold">Billing Date</th>
+                  <th className="px-6 py-3 font-semibold">Amount</th>
+                  <th className="px-6 py-3 font-semibold">Status</th>
+                  <th className="px-6 py-3 font-semibold text-right">Receipt</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -486,15 +488,15 @@ export default function Billing() {
                 )}
                 {invoices.map((inv: any) => (
                   <tr key={inv.id} className="hover:bg-surface-hover/60 transition-colors">
-                    <td className="px-3 py-2.5 pl-6 font-medium font-mono text-caption text-text-main">{inv.id}</td>
-                    <td className="px-3 py-2.5 text-caption tabular-nums">{inv.date}</td>
-                    <td className="px-3 py-2.5 font-semibold text-caption text-text-main tabular-nums">{inv.amount}</td>
-                    <td className="px-3 py-2.5">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-caption font-medium bg-[var(--ds-success-bg)] text-[var(--ds-success)] border border-transparent capitalize">
+                    <td className="px-6 py-4 font-semibold font-mono text-caption text-text-main">{inv.id}</td>
+                    <td className="px-6 py-4 text-caption tabular-nums">{inv.date}</td>
+                    <td className="px-6 py-4 font-semibold text-caption text-text-main tabular-nums">{inv.amount}</td>
+                    <td className="px-6 py-4">
+                      <span className="px-2 py-0.5 rounded-full text-caption font-semibold bg-[var(--ds-success-bg)] text-[var(--ds-success)] border border-transparent uppercase tracking-wider">
                         {inv.status}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 pr-6 text-right">
+                    <td className="px-6 py-4 text-right">
                       {inv.pdfUrl && inv.pdfUrl !== '#' ? (
                         <a
                           href={inv.pdfUrl}

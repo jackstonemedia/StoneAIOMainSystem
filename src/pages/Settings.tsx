@@ -259,11 +259,10 @@ export default function SettingsPage() {
     general: (
       <div className="space-y-6">
         <div>
-          <h2 className="text-title font-semibold text-text-main mb-0.5">General</h2>
           <p className="text-body text-text-muted">Workspace name and basic configuration.</p>
         </div>
         <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
-          <div className="px-6 py-4 border-b border-border bg-surface-hover/20">
+          <div className="px-6 py-5 border-b border-border bg-surface-hover/20">
             <h3 className="text-body font-semibold text-text-main">Workspace</h3>
           </div>
           <div className="p-6 space-y-5">
@@ -299,11 +298,10 @@ export default function SettingsPage() {
     appearance: (
       <div className="space-y-6">
         <div>
-          <h2 className="text-title font-semibold text-text-main mb-0.5">Appearance</h2>
           <p className="text-body text-text-muted">Choose how Stone AIO looks for you.</p>
         </div>
         <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
-          <div className="px-6 py-4 border-b border-border bg-surface-hover/20">
+          <div className="px-6 py-5 border-b border-border bg-surface-hover/20">
             <h3 className="text-body font-semibold text-text-main">Theme</h3>
           </div>
           <div className="p-6">
@@ -339,7 +337,6 @@ export default function SettingsPage() {
     integrations: (
       <div className="space-y-6">
         <div>
-          <h2 className="text-title font-semibold text-text-main mb-0.5">Integrations</h2>
           <p className="text-body text-text-muted">Connect third-party services and email accounts to power your platform.</p>
         </div>
         <div className="space-y-3">
@@ -355,7 +352,7 @@ export default function SettingsPage() {
               <motion.div key={intg.id} className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden"
                 animate={{ borderColor: isOpen ? 'var(--primary-border, rgba(82,103,125,0.5))' : 'var(--border)' }}>
                 <div
-                  className="flex items-center gap-4 px-6 py-4 cursor-pointer  transition-colors"
+                  className="flex items-center gap-4 px-5 py-4 cursor-pointer  transition-colors"
                   onClick={() => setExpandedIntegration(isOpen ? null : intg.id)}
                 >
                   <div className={`w-9 h-9 rounded-[var(--radius-control)] flex items-center justify-center shrink-0 ${intg.bg}`}>
@@ -382,7 +379,7 @@ export default function SettingsPage() {
                 <AnimatePresence>
                   {isOpen && (
                     <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }}>
-                      <div className="px-6 pb-6 border-t border-border space-y-5 pt-4">
+                      <div className="px-5 pb-5 border-t border-border space-y-5 pt-4">
                         {isOAuthProvider ? (
                           <div className="space-y-4">
                             {/* Connected Accounts List */}
@@ -419,7 +416,7 @@ export default function SettingsPage() {
                                 </div>
                               </div>
                             ) : (
-                              <div className="p-6 rounded-[var(--radius-panel)] border border-border bg-bg/60 flex flex-col sm:flex-row items-center justify-between gap-4">
+                              <div className="p-5 rounded-[var(--radius-panel)] border border-border bg-bg/60 flex flex-col sm:flex-row items-center justify-between gap-4">
                                 <div className="flex items-center gap-3.5">
                                   <div className={`w-11 h-11 rounded-[var(--radius-panel)] ${intg.bg} flex items-center justify-center shrink-0`}>
                                     <Icon className={`w-5 h-5 ${intg.color}`} />
@@ -458,7 +455,6 @@ export default function SettingsPage() {
     notifications: (
       <div className="space-y-6">
         <div>
-          <h2 className="text-title font-semibold text-text-main mb-0.5">Notifications</h2>
           <p className="text-body text-text-muted">Control which platform events create notifications.</p>
         </div>
         <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
@@ -495,7 +491,6 @@ export default function SettingsPage() {
     team: (
       <div className="space-y-6">
         <div>
-          <h2 className="text-title font-semibold text-text-main mb-0.5">Team</h2>
           <p className="text-body text-text-muted">Manage workspace members and their roles.</p>
         </div>
         <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
@@ -519,7 +514,7 @@ export default function SettingsPage() {
               </div>
             ))}
             {members.length === 0 && (
-              <div className="px-6 py-16 text-center">
+              <div className="px-6 py-12 text-center">
                 <div className="w-12 h-12 bg-surface-hover rounded-full flex items-center justify-center mx-auto mb-3">
                   <Users className="w-6 h-6 text-text-muted" />
                 </div>
@@ -531,7 +526,7 @@ export default function SettingsPage() {
         </div>
         {pendingInvites.length > 0 && (
           <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
-            <div className="px-6 py-4 border-b border-border bg-surface-hover/20">
+            <div className="px-6 py-5 border-b border-border bg-surface-hover/20">
               <h3 className="text-body font-semibold text-text-main">Pending invites ({pendingInvites.length})</h3>
             </div>
             <div className="divide-y divide-border/40">
@@ -560,19 +555,18 @@ export default function SettingsPage() {
     security: (
       <div className="space-y-6">
         <div>
-          <h2 className="text-title font-semibold text-text-main mb-0.5">Security</h2>
           <p className="text-body text-text-muted">Manage password, 2FA, and active sessions.</p>
         </div>
         <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
           <div className="divide-y divide-border/40">
-            <div className="flex items-center justify-between px-6 py-4  transition-colors">
+            <div className="flex items-center justify-between px-6 py-5  transition-colors">
               <div>
                 <div className="text-body font-semibold text-text-main">Change Password</div>
                 <div className="text-caption text-text-muted mt-0.5">Update your account password</div>
               </div>
               <button onClick={() => setShowPasswordModal(true)} className="inline-flex items-center justify-center px-3 h-[var(--ds-control-h)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-body font-semibold hover:text-text-main hover:border-transparent transition-colors">Change</button>
             </div>
-            <div className="flex items-center justify-between px-6 py-4  transition-colors">
+            <div className="flex items-center justify-between px-6 py-5  transition-colors">
               <div>
                 <div className="text-body font-semibold text-text-main">Two-Factor Authentication {twoFAStatus?.enabled && <span className="text-caption font-medium text-[var(--ds-success)] bg-[var(--ds-success-bg)] px-2 py-0.5 rounded-full ml-1">Enabled</span>}</div>
                 <div className="text-caption text-text-muted mt-0.5">2FA adds an extra layer of security</div>
@@ -583,7 +577,7 @@ export default function SettingsPage() {
                 <button onClick={() => { setTwoFAMode('enable'); apiFetch('/api/settings/2fa/setup').then(r => r.json()).then(d => { setTwoFASetup(d); setShowTwoFAModal(true); }); }} className="inline-flex items-center justify-center px-3 h-[var(--ds-control-h)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-body font-semibold hover:text-text-main hover:border-transparent transition-colors">Enable</button>
               )}
             </div>
-            <div className="flex items-center justify-between px-6 py-4  transition-colors">
+            <div className="flex items-center justify-between px-6 py-5  transition-colors">
               <div>
                 <div className="text-body font-semibold text-text-main">Require two-factor authentication</div>
                 <div className="text-caption text-text-muted mt-0.5">Every member must set up 2FA before they can use the workspace</div>
@@ -597,7 +591,7 @@ export default function SettingsPage() {
                 <span className={`absolute top-[1px] left-[1px] w-5 h-5 bg-[var(--ds-button-bg)] border border-border rounded-full transition-transform ${workspaceData?.requireTwoFactor ? 'translate-x-5' : 'translate-x-0'}`} />
               </button>
             </div>
-            <div className="flex items-center justify-between px-6 py-4  transition-colors">
+            <div className="flex items-center justify-between px-6 py-5  transition-colors">
               <div>
                 <div className="text-body font-semibold text-text-main">Active Sessions</div>
                 <div className="text-caption text-text-muted mt-0.5">Manage where you are logged in</div>
@@ -624,7 +618,7 @@ export default function SettingsPage() {
 
   // ── Modals ────────────────────────────────────────────────────────────────
   const modalBase = 'fixed inset-0 z-50 flex items-center justify-center bg-[var(--ds-overlay)]  p-4';
-  const card = 'relative bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-modal)] shadow-[var(--shadow-luxury)] w-full max-w-[420px] p-5 animate-modal-in';
+  const card = 'relative bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-modal)] shadow-[var(--shadow-luxury)] w-full max-w-md p-6 animate-modal-in';
 
   return (
     <>
@@ -632,7 +626,7 @@ export default function SettingsPage() {
       {showInviteModal && (
         <div className={modalBase} onClick={() => setShowInviteModal(false)}>
           <div className={card} onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between mb-5">
               <h3 className="text-title font-semibold text-text-main">Invite Team Member</h3>
               <button onClick={() => setShowInviteModal(false)} className="text-text-muted hover:text-text-main"><X className="w-4 h-4" /></button>
             </div>
@@ -651,10 +645,10 @@ export default function SettingsPage() {
                 </select>
               </div>
             </div>
-            <div className="flex justify-end gap-2 mt-5">
-              <button onClick={() => setShowInviteModal(false)} className="inline-flex items-center justify-center px-4 h-[var(--ds-control-h)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-body font-semibold">Cancel</button>
+            <div className="flex gap-3 mt-6">
+              <button onClick={() => setShowInviteModal(false)} className="flex-1 inline-flex items-center justify-center px-4 h-[var(--ds-control-h)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-body font-semibold">Cancel</button>
               <button onClick={() => { if (inviteEmail) inviteMember.mutate({ email: inviteEmail, role: inviteRole }); }} disabled={!inviteEmail || inviteMember.isPending}
-                className="px-4 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2">
+                className="flex-1 px-4 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2">
                 {inviteMember.isPending ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Sending...</> : 'Send Invite'}
               </button>
             </div>
@@ -666,7 +660,7 @@ export default function SettingsPage() {
       {showPasswordModal && (
         <div className={modalBase} onClick={() => setShowPasswordModal(false)}>
           <div className={card} onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between mb-5">
               <h3 className="text-title font-semibold text-text-main">Change Password</h3>
               <button onClick={() => setShowPasswordModal(false)} className="text-text-muted hover:text-text-main"><X className="w-4 h-4" /></button>
             </div>
@@ -681,15 +675,15 @@ export default function SettingsPage() {
                 </div>
               ))}
             </div>
-            <div className="flex justify-end gap-2 mt-5">
-              <button onClick={() => setShowPasswordModal(false)} className="inline-flex items-center justify-center px-4 h-[var(--ds-control-h)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-body font-semibold">Cancel</button>
+            <div className="flex gap-3 mt-6">
+              <button onClick={() => setShowPasswordModal(false)} className="flex-1 inline-flex items-center justify-center px-4 h-[var(--ds-control-h)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-body font-semibold">Cancel</button>
               <button
                 onClick={() => {
                   if (pwForm.next !== pwForm.confirm) { toast('error', 'Passwords do not match'); return; }
                   changePassword.mutate({ currentPassword: pwForm.current, newPassword: pwForm.next });
                 }}
                 disabled={!pwForm.current || !pwForm.next || changePassword.isPending}
-                className="px-4 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2">
+                className="flex-1 px-4 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2">
                 {changePassword.isPending ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Updating...</> : 'Update Password'}
               </button>
             </div>
@@ -701,7 +695,7 @@ export default function SettingsPage() {
       {showTwoFAModal && (twoFAMode === 'disable' || twoFASetup) && (
         <div className={modalBase} onClick={() => setShowTwoFAModal(false)}>
           <div className={card} onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between mb-5">
               <h3 className="text-title font-semibold text-text-main">{twoFAMode === 'disable' ? 'Disable Two-Factor Auth' : 'Enable Two-Factor Auth'}</h3>
               <button onClick={() => setShowTwoFAModal(false)} className="text-text-muted hover:text-text-main"><X className="w-4 h-4" /></button>
             </div>
@@ -721,20 +715,20 @@ export default function SettingsPage() {
               <input type="text" maxLength={6} value={twoFACode} onChange={e => setTwoFACode(e.target.value.replace(/\D/g, ''))}
                 placeholder="000000" className="w-full px-3 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-body-lg leading-5 font-mono tracking-widest text-center indent-[0.1em] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed" />
             </div>
-            <div className="flex justify-end gap-2 mt-5">
-              <button onClick={() => setShowTwoFAModal(false)} className="inline-flex items-center justify-center px-4 h-[var(--ds-control-h)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-body font-semibold">Cancel</button>
+            <div className="flex gap-3 mt-6">
+              <button onClick={() => setShowTwoFAModal(false)} className="flex-1 inline-flex items-center justify-center px-4 h-[var(--ds-control-h)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-body font-semibold">Cancel</button>
               {twoFAMode === 'disable' ? (
                 <button
                   onClick={() => apiFetch('/api/settings/2fa', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: twoFACode }) }).then(async r => { const d = await r.json().catch(() => null); if (r.ok && d?.success) { toast('success', '2FA disabled'); setShowTwoFAModal(false); qc.invalidateQueries({ queryKey: ['settings', '2fa-status'] }); } else toast('error', 'Could not disable 2FA', d?.error || 'Invalid code'); })}
                   disabled={twoFACode.length !== 6}
-                  className="inline-flex items-center justify-center px-4 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 disabled:opacity-50">
+                  className="flex-1 inline-flex items-center justify-center px-4 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 disabled:opacity-50">
                   Disable 2FA
                 </button>
               ) : (
                 <button
                   onClick={() => apiFetch('/api/settings/2fa/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: twoFACode }) }).then(async r => { const d = await r.json().catch(() => null); if (r.ok && d?.success) { toast('success', '2FA enabled!'); setShowTwoFAModal(false); qc.invalidateQueries({ queryKey: ['settings', '2fa-status'] }); } else toast('error', 'Invalid code', d?.error || 'Check your authenticator app and try again'); })}
                   disabled={twoFACode.length !== 6}
-                  className="inline-flex items-center justify-center px-4 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 disabled:opacity-50">
+                  className="flex-1 inline-flex items-center justify-center px-4 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 disabled:opacity-50">
                   Verify & Enable
                 </button>
               )}
@@ -747,7 +741,7 @@ export default function SettingsPage() {
       {showSessionsModal && (
         <div className={modalBase} onClick={() => setShowSessionsModal(false)}>
           <div className={card} onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between mb-5">
               <h3 className="text-title font-semibold text-text-main">Active Sessions</h3>
               <button onClick={() => setShowSessionsModal(false)} className="text-text-muted hover:text-text-main"><X className="w-4 h-4" /></button>
             </div>
@@ -772,7 +766,7 @@ export default function SettingsPage() {
                 </div>
               ))}
             </div>
-            <button onClick={() => setShowSessionsModal(false)} className="inline-flex items-center justify-center w-full mt-5 px-4 h-[var(--ds-control-h)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-body font-semibold">Close</button>
+            <button onClick={() => setShowSessionsModal(false)} className="inline-flex items-center justify-center w-full mt-4 px-4 h-[var(--ds-control-h)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] rounded-[var(--radius-control)] text-body font-semibold">Close</button>
           </div>
         </div>
       )}
@@ -791,7 +785,7 @@ export default function SettingsPage() {
                     setActiveTab(tab.id);
                     setSearchParams({ tab: tab.id }, { replace: true });
                   }}
-                  className={`md:w-full shrink-0 flex items-center gap-2.5 px-3 h-8 rounded-[var(--radius-control)] text-body transition-colors text-left whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)] ${
+                  className={`md:w-full shrink-0 flex items-center gap-2.5 px-3 py-2 rounded-[var(--radius-control)] text-body transition-colors text-left whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)] ${
                     activeTab === tab.id
                       ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] font-semibold'
                       : 'text-text-muted hover:bg-[var(--ds-button-hover)] hover:text-text-main'
@@ -807,7 +801,7 @@ export default function SettingsPage() {
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto w-full bg-bg px-6 py-6">
-          <div className={activeTab === 'billing' || activeTab === 'outreach' || activeTab === 'admin-access' || activeTab === 'feedback' ? 'w-full max-w-5xl' : activeTab === 'platform-admin' ? 'w-full' : 'max-w-[680px]'}>
+          <div className={activeTab === 'billing' || activeTab === 'outreach' || activeTab === 'admin-access' || activeTab === 'feedback' ? 'w-full max-w-5xl mx-auto' : activeTab === 'platform-admin' ? 'w-full' : 'max-w-[680px]'}>
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeTab}

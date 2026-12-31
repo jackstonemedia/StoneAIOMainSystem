@@ -108,7 +108,7 @@ export default function FeedbackSettings() {
         {items.map((item) => (
           <div key={item.id} className="px-6 py-4">
             <div className="flex flex-wrap items-center gap-2 text-caption font-semibold">
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[var(--ds-selected)] text-text-main border border-transparent capitalize">
+              <span className="px-2 py-0.5 rounded-full bg-[var(--ds-selected)] text-text-main border border-transparent uppercase tracking-wider">
                 {KIND_LABEL[item.kind] ?? item.kind}
               </span>
               <span className="text-text-muted">{item.source === 'discord' ? 'From Discord' : 'In app'}</span>

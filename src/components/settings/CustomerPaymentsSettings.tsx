@@ -85,9 +85,9 @@ export default function CustomerPaymentsSettings() {
 
   return (
     <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
-      <div className="flex items-center gap-4 px-6 py-4">
+      <div className="flex items-center gap-4 px-5 py-4">
         <div className="w-9 h-9 rounded-[var(--radius-control)] flex items-center justify-center shrink-0 bg-[var(--ds-selected)]">
-          <CreditCard className="w-4 h-4 text-text-main" />
+          <CreditCard className="w-4.5 h-4.5 text-text-main" />
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
@@ -123,7 +123,7 @@ export default function CustomerPaymentsSettings() {
         </div>
       </div>
       {routing && routing.state !== 'not_configured' && (
-        <div className="px-6 pb-6 pt-4 border-t border-border flex flex-wrap gap-2">
+        <div className="px-5 pb-5 pt-4 border-t border-border flex flex-wrap gap-2">
           {routing.state !== 'ready' && (
             <button
               type="button"
