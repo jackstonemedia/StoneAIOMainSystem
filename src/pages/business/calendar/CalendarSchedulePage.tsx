@@ -53,9 +53,9 @@ const CATEGORIES: Record<string, { label: string }> = {
 const catOf = (t?: string) => CATEGORIES[t || 'meeting'] || CATEGORIES.meeting;
 
 const CAL_VARS = {
-  '--cal-bg': '#121212', '--cal-panel': '#171717', '--cal-sidebar': '#121212', '--cal-main': '#171717',
+  '--cal-bg': '#121212', '--cal-panel': '#171717', '--cal-sidebar': '#121212', '--cal-main': '#121212',
   '--cal-raised': '#1F1F1F', '--cal-hover': '#262626', '--cal-border': '#262626', '--cal-grid': '#1E1E1E',
-  '--cal-text': '#FFFFFF', '--cal-sec': '#C7C7C7', '--cal-muted': '#8A8A8A',
+  '--cal-text': '#FFFFFF', '--cal-sec': '#E8E8E8', '--cal-muted': '#A3A3A3',
 } as React.CSSProperties;
 
 const PAGE_CSS = `

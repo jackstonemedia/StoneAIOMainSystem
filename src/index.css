@@ -121,7 +121,7 @@
      main sidebar darkest #0E0E0E, specialized page sidebar shade lighter #121212,
      app background #121212 same as specialized (Jack reference pixels 2026-12-30), panel/composer #171717,
      raised #1B1B1B, selected #1F1F1F, borders #262626, text #FFFFFF,
-     secondary #C7C7C7, muted #818181. White primary actions, black text.
+     secondary #E8E8E8, muted #A3A3A3. White primary actions, black text.
      One Stone accent, used ONLY for focus, active indicator, unread.
      Legacy vars (--bg/--surface/...) map onto the canonical --ds-*
      tokens so every existing page inherits the shell palette. */
@@ -130,7 +130,7 @@
     --ds-panel: #171717; --ds-composer: #171717; --ds-card: #171717;
     --ds-raised: #1B1B1B; --ds-selected: #1F1F1F; --ds-hover: #1B1B1B;
     --ds-border: #262626; --ds-border-subtle: rgba(255,255,255,0.08); --ds-page-sidebar-border: #1A1A1A;
-    --ds-text: #FFFFFF; --ds-text-secondary: #C7C7C7; --ds-text-muted: #818181;
+    --ds-text: #FFFFFF; --ds-text-secondary: #E8E8E8; --ds-text-muted: #A3A3A3;
     --ds-accent: #6B9DFF; --ds-accent-soft: rgba(107,157,255,0.16);
     --ds-primary-bg: #FFFFFF; --ds-primary-hover: #E8E8E8; --ds-primary-text: #000000;
     --bg: var(--ds-app); --surface: var(--ds-panel); --surface-hover: var(--ds-raised);
@@ -142,7 +142,7 @@
     --accent-teal:#14B8A6; --accent-red:#EF4444; --accent-blue:#6B9DFF; --accent-orange:#F97316;
     --glow-color: rgba(255,255,255,0.08); --glow-color-strong: rgba(255,255,255,0.16);
     --sidebar-bg: var(--ds-sidebar); --topbar-bg: var(--ds-app); --sidebar-border: var(--ds-border); --sidebar-active: var(--ds-selected);
-    --sidebar-active-text: #FFFFFF; --sidebar-text-main: #FFFFFF; --sidebar-text-muted: #C7C7C7;
+    --sidebar-active-text: #FFFFFF; --sidebar-text-main: #FFFFFF; --sidebar-text-muted: #E8E8E8;
     --btn-bg: #FFFFFF; --btn-hover: #E8E8E8; --btn-border: transparent; --btn-text: #000000;
     --ds-on-primary: #000000; --ds-danger: #EF4444; --ds-danger-bg: rgba(239,68,68,0.12);
     --ds-success: #22C55E; --ds-success-bg: rgba(34,197,94,0.12);
@@ -166,7 +166,7 @@
     --ds-panel: #171717; --ds-composer: #171717; --ds-card: #171717;
     --ds-raised: #1B1B1B; --ds-selected: #1F1F1F; --ds-hover: #1B1B1B;
     --ds-border: #262626; --ds-border-subtle: rgba(255,255,255,0.08); --ds-page-sidebar-border: #1A1A1A;
-    --ds-text: #FFFFFF; --ds-text-secondary: #C7C7C7; --ds-text-muted: #818181;
+    --ds-text: #FFFFFF; --ds-text-secondary: #E8E8E8; --ds-text-muted: #A3A3A3;
     --ds-accent: #6B9DFF; --ds-accent-soft: rgba(107,157,255,0.16);
     --ds-primary-bg: #FFFFFF; --ds-primary-hover: #E8E8E8; --ds-primary-text: #000000;
     --bg: var(--ds-app); --surface: var(--ds-panel); --surface-hover: var(--ds-raised);
@@ -178,7 +178,7 @@
     --accent-teal:#14B8A6; --accent-red:#EF4444; --accent-blue:#6B9DFF; --accent-orange:#F97316;
     --glow-color: rgba(255,255,255,0.08); --glow-color-strong: rgba(255,255,255,0.16);
     --sidebar-bg: var(--ds-sidebar); --topbar-bg: var(--ds-app); --sidebar-border: var(--ds-border); --sidebar-active: var(--ds-selected);
-    --sidebar-active-text: #FFFFFF; --sidebar-text-main: #FFFFFF; --sidebar-text-muted: #C7C7C7;
+    --sidebar-active-text: #FFFFFF; --sidebar-text-main: #FFFFFF; --sidebar-text-muted: #E8E8E8;
     --btn-bg: #FFFFFF; --btn-hover: #E8E8E8; --btn-border: transparent; --btn-text: #000000;
     --ds-on-primary: #000000; --ds-danger: #EF4444; --ds-danger-bg: rgba(239,68,68,0.14);
     --ds-success: #22C55E; --ds-success-bg: rgba(34,197,94,0.14);

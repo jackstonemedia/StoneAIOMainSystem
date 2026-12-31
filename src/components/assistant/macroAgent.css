@@ -9,8 +9,8 @@
   --ma-raised: var(--macro-raised, #1f1f1f);
   --ma-border: var(--macro-border, #262626);
   --ma-text: var(--macro-text, #ffffff);
-  --ma-secondary: var(--macro-text-secondary, #c7c7c7);
-  --ma-muted: var(--macro-text-muted, #818181);
+  --ma-secondary: var(--ds-text-secondary);
+  --ma-muted: var(--ds-text-muted);
   --ma-primary: var(--macro-primary, #ffffff);
   --ma-on-primary: var(--macro-on-primary, #0e0e0e);
   --ma-hover: var(--macro-hover, #1f1f1f);

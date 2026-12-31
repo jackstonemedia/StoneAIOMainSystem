@@ -1,7 +1,7 @@
 /**
  * Inbox — Macro-standard 1:1 surface, Stone identity (no Macro assets).
  * Page-local dark neutrals (macro-inbox.css): #0E0E0E/#121212/#171717/
- * #1F1F1F, border #262626, text #FFF, secondary #C7C7C7, muted #818181,
+ * #1F1F1F, border #262626, text #FFF, secondary #E8E8E8, muted #A3A3A3,
  * white primary, radius 8/12/24/full. Motion: menu 120ms, modal 160ms,
  * hover 100ms, ease-out, no bounce.
  *

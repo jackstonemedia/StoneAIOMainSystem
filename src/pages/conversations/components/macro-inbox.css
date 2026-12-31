@@ -1,6 +1,6 @@
 /* Macro-standard Inbox — page-local design tokens only.
    Spec: dark neutrals #0E0E0E / #121212 / #171717 / #1F1F1F,
-   border #262626, text #FFFFFF, secondary #C7C7C7, muted #818181,
+   border #262626, text #FFFFFF, secondary #E8E8E8, muted #A3A3A3,
    white primary, radius 8 / 12 / 24 / full.
    Motion: menu 120ms, modal 160ms, hover 100ms, ease-out, no bounce.
    Stone identity only — no Macro assets, names, or copy.
@@ -15,8 +15,8 @@
   --mi-raised: #1f1f1f;
   --mi-border: #262626;
   --mi-text: #ffffff;
-  --mi-secondary: #c7c7c7;
-  --mi-muted: #818181;
+  --mi-secondary: var(--ds-text-secondary);
+  --mi-muted: var(--ds-text-muted);
   --mi-primary: #ffffff;
   --mi-on-primary: #0e0e0e;
   --mi-r8: 8px;
@@ -32,14 +32,14 @@
   --surface-hover: #1f1f1f;
   --border: #262626;
   --text-main: #ffffff;
-  --text-muted: #818181;
+  --text-muted: var(--ds-text-muted);
   --sidebar-bg: #121212;
   --sidebar-text-main: #ffffff;
-  --sidebar-text-muted: #818181;
+  --sidebar-text-muted: var(--ds-text-secondary);
   --ds-button-bg: #1f1f1f;
   --ds-button-text: #ffffff;
   --ds-button-hover: #262626;
-  --ds-focus-ring: #c7c7c7;
+  --ds-focus-ring: var(--ds-text-secondary);
   --ds-warning-bg: #1f1f1f;
   --ds-danger-bg: #1f1f1f;
   --ds-danger: #ffffff;
@@ -123,14 +123,14 @@
 .macro-inbox .mi-new-wide {
   height: 30px; justify-content: flex-start;
   padding: 0 12px; border-radius: 999px;
-  background: #1c1c1c; color: var(--mi-text);
+  background: var(--ds-raised); color: var(--mi-text);
   font-size: 13.5px; font-weight: 500;
   transition: background var(--mi-hover);
 }
 .macro-inbox .mi-new-wide:hover:not(:disabled) { background: #262626; }
 .macro-inbox .mi-new-pill {
   height: 32px; padding: 0 12px; border-radius: 999px;
-  background: #1c1c1c; color: var(--mi-text);
+  background: var(--ds-raised); color: var(--mi-text);
   font-size: 13.5px; font-weight: 500;
   transition: background var(--mi-hover);
 }
@@ -138,13 +138,13 @@
 /* Header circles: filter / reading pane / search */
 .macro-inbox .mi-circle-btn {
   width: 32px; height: 32px; padding: 0; border-radius: 999px;
-  background: #1c1c1c; color: var(--mi-secondary);
+  background: var(--ds-raised); color: var(--mi-secondary);
   transition: background var(--mi-hover), color var(--mi-hover);
 }
 .macro-inbox .mi-circle-btn:hover:not(:disabled) { background: #262626; color: var(--mi-text); }
 .macro-inbox .mi-circle-btn[aria-pressed="true"] { background: #262626; color: var(--mi-text); }
 .macro-inbox .mi-accounts {
-  background: #151515;
+  background: var(--ds-panel);
   border: 1px solid var(--ds-page-sidebar-border, #1a1a1a);
   border-radius: 10px;
 }
@@ -190,7 +190,7 @@
   transition: background var(--mi-hover), color var(--mi-hover);
 }
 .macro-inbox .mi-folder:hover:not(:disabled) { background: var(--mi-card); color: var(--mi-text); }
-.macro-inbox .mi-folder[aria-current="page"] { background: #202020; color: var(--mi-text); font-weight: 600; }
+.macro-inbox .mi-folder[aria-current="page"] { background: var(--ds-selected); color: var(--mi-text); font-weight: 600; }
 .macro-inbox .mi-folder .mi-count { margin-left: auto; color: var(--mi-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .macro-inbox .mi-folder[aria-current="page"] .mi-count { color: var(--mi-secondary); }
 .macro-inbox .mi-section-label {
@@ -511,7 +511,7 @@
 .macro-inbox .mi-view-field::placeholder { color: var(--mi-muted); }
 .macro-inbox .mi-match-chip {
   height: 28px; padding: 0 12px; border-radius: 999px;
-  background: #1c1c1c; color: var(--mi-secondary);
+  background: var(--ds-raised); color: var(--mi-secondary);
   font-size: 12.5px; font-weight: 500;
   transition: background var(--mi-hover), color var(--mi-hover);
 }
@@ -566,7 +566,7 @@
 .macro-inbox .mi-empty-action .mi-btn {
   border-radius: 999px;
   padding: 0 16px;
-  background: #1c1c1c;
+  background: var(--ds-raised);
 }
 .macro-inbox .mi-empty-action .mi-btn:hover:not(:disabled) { background: #262626; }
 /* Account initials disc (grey, like the reference account row) */
@@ -576,4 +576,4 @@
   background: #3a3a3a; color: var(--mi-secondary);
   font-size: 9px; font-weight: 700;
 }
-.macro-inbox .mi-agents-note { background: #1c1c1c; }
+.macro-inbox .mi-agents-note { background: var(--ds-raised); }
