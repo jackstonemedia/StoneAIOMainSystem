@@ -2,7 +2,7 @@ import { Router } from 'express';
 import twilio from 'twilio';
 import { db } from '../../infrastructure/database/client.js';
 import { encryptJson, decryptJson } from '../services/channels/encryption.js';
-import { getGmailAuthUrl, exchangeGmailCode, gmailConfigured } from '../services/channels/gmail.service.js';
+import { getGmailAuthUrl, exchangeGmailCode, gmailConfigured, backfillGmailInbox, fetchGmailHistory } from '../services/channels/gmail.service.js';
 import { getOutlookAuthUrl, exchangeOutlookCode, createOutlookSubscription } from '../services/channels/outlook.service.js';
 import { signOAuthState, verifyOAuthState } from '../services/channels/oauth-state.js';
 import { subscribeToWorkspace } from '../services/channels/realtime.service.js';
@@ -23,6 +23,8 @@ router.get('/connections', async (req, res) => {
         signature: true, autoReply: true, autoReplyText: true,
         archiveOnReply: true, quietHoursEnabled: true,
         allowColdInbound: true, filteredColdCount: true, lastFilteredColdAt: true,
+        lastPolledAt: true, gmailBackfillCompletedAt: true, gmailBackfillImported: true,
+        gmailSyncStatus: true, gmailSyncError: true,
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -43,6 +45,28 @@ router.delete('/connections/:id', async (req, res) => {
     await db.channelConnection.delete({ where: { id: req.params.id } });
     res.json({ success: true });
   } catch (e) { res.status(500).json({ error: String(e) }); }
+});
+
+// ── Manual Gmail sync (backfill if never done, else poll + rescan) ──────
+router.post('/connections/:id/sync', async (req, res) => {
+  try {
+    const conn = await db.channelConnection.findUnique({ where: { id: req.params.id } });
+    if (!conn) return res.status(404).json({ error: 'Not found' });
+    if (conn.workspaceId !== req.workspaceId) return res.status(403).json({ error: 'Forbidden' });
+    if (conn.userId !== req.userId) return res.status(403).json({ error: 'You can only sync your own accounts' });
+    if (conn.provider !== 'gmail') return res.status(400).json({ error: 'Sync is only available for Gmail accounts' });
+    const summary = conn.gmailBackfillCompletedAt
+      ? await backfillGmailInbox(conn.id, { force: true })
+      : await fetchGmailHistory(conn.id);
+    const updated = await db.channelConnection.findUnique({
+      where: { id: conn.id },
+      select: { lastPolledAt: true, gmailBackfillCompletedAt: true, gmailBackfillImported: true, gmailSyncStatus: true, gmailSyncError: true },
+    });
+    res.json({ success: true, ...summary, connection: updated });
+  } catch (e: any) {
+    console.error('[Gmail sync]', e);
+    res.status(500).json({ error: 'Gmail sync failed. Check the connection and try again.', code: 'GMAIL_SYNC_FAILED' });
+  }
 });
 
 // ── Gmail OAuth — start ───────────────────────────────────────────────────────
@@ -128,7 +152,7 @@ router.get('/gmail/callback', async (req, res) => {
       }
     }
 
-    await db.channelConnection.upsert({
+    const connection = await db.channelConnection.upsert({
       where: {
         workspaceId_provider_email: {
           workspaceId: state.workspaceId,
@@ -149,6 +173,10 @@ router.get('/gmail/callback', async (req, res) => {
       },
     });
 
+    // Populate the inbox now (recent mail backfill) instead of waiting
+    // for the next poll; claim-guarded + idempotent if poller races it.
+    void backfillGmailInbox(connection.id, { force: true }).catch(err =>
+      console.error('[Gmail callback] backfill failed (poller will retry):', err));
     res.redirect('/settings?tab=integrations&channel_connected=gmail');
   } catch (e: any) {
     console.error('[Gmail callback]', e);

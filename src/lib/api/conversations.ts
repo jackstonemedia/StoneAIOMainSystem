@@ -139,6 +139,11 @@ export const channelConnectionsApi = {
   disconnect: (id: string) =>
     apiClient.delete(`/channels/connections/${id}`).then((r) => r.data),
 
+  syncGmail: (id: string) =>
+    apiClient.post<{ success: boolean; imported: number; duplicates: number; filtered: number }>(
+      `/channels/connections/${id}/sync`,
+    ).then((r) => r.data),
+
   connectGmail: async () => {
     const res = await apiClient.get<{ url: string }>('/channels/gmail/connect');
     window.location.href = res.data.url;

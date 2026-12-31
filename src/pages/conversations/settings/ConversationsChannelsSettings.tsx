@@ -23,6 +23,18 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
 
   // Channel toggles must never fail silently (Phase 2 Slice 5): a
   // failed save toasts and refetches so the toggle snaps back to truth.
+  const sync = useMutation({
+    mutationFn: (id: string) => channelConnectionsApi.syncGmail(id),
+    onSuccess: (r) => {
+      toast('success', r.imported > 0 ? `Gmail synced — ${r.imported} email${r.imported === 1 ? '' : 's'} imported` : 'Gmail synced — no new email to import');
+      qc.invalidateQueries({ queryKey: queryKeys.conversations.channelConnections() });
+    },
+    onError: (err: any) => {
+      toast('error', err?.response?.data?.error || err?.message || 'Gmail sync failed');
+      qc.invalidateQueries({ queryKey: queryKeys.conversations.channelConnections() });
+    },
+  });
+
   const update = useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<ChannelConnection> }) =>
       channelConnectionsApi.update(id, data),
@@ -68,10 +80,30 @@ function GmailSection({ connections, onDisconnect, onReconnect }: {
                     {isHealthy
                       ? <><CheckCircle2 className="w-3 h-3 text-green" /><span className="text-[11px] text-green font-medium">Connected</span></>
                       : <><AlertCircle className="w-3 h-3 text-red" /><span className="text-[11px] text-red font-medium">Expired</span></>}
+                    {conn.provider === 'gmail' && (
+                      <span className="text-[11px] text-text-muted">
+                        {conn.gmailSyncStatus === 'syncing' || sync.isPending
+                          ? '· Syncing your inbox…'
+                          : conn.gmailSyncStatus === 'error'
+                            ? `· Sync failed${conn.gmailSyncError ? `: ${conn.gmailSyncError}` : ''}`
+                            : conn.gmailBackfillCompletedAt
+                              ? `· ${conn.gmailBackfillImported ?? 0} imported${conn.lastPolledAt ? ` · last synced ${new Date(conn.lastPolledAt).toLocaleString()}` : ''}`
+                              : '· Inbox sync pending'}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
               <div className="flex items-center gap-2">
+                {conn.provider === 'gmail' && isHealthy && (
+                  <button
+                    onClick={() => sync.mutate(conn.id)}
+                    disabled={sync.isPending}
+                    className="flex items-center gap-1.5 px-3 h-8 rounded-full text-[12px] font-semibold border border-border text-text-main hover:bg-surface-hover transition-colors disabled:opacity-60"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${sync.isPending ? 'animate-spin' : ''}`} /> {sync.isPending ? 'Syncing…' : 'Sync now'}
+                  </button>
+                )}
                 {!isHealthy && (
                   <button
                     onClick={() => onReconnect(conn.id)}
