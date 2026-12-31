@@ -35,12 +35,19 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Archive, ArchiveRestore, ArrowLeft, Ban, Bell, Check, CheckSquare,
-  ChevronDown, ChevronRight, Clock, Columns2, Command, FileText, FolderOpen, Globe,
-  Image as ImageIcon, Inbox, Filter, Link2, Mail, MessageCircle, MessageSquare,
+  Archive, ArchiveRestore, ArrowLeft, Check, CheckSquare,
+  ChevronDown, ChevronRight, Clock, Command, FileText, FolderOpen, Globe,
+  Image as ImageIcon, Link2, Mail, MessageCircle, MessageSquare,
   PanelLeft, PanelRight, Paperclip, PenLine, Plus, Reply, Search, Send, ShieldAlert,
-  Sparkles, Star, Tag as TagIcon, Trash2, Users, X,
+  Sparkles, Star, Tag as TagIcon, X,
 } from 'lucide-react';
+import {
+  Archive as PhArchive, Bell as PhBell, Clock as PhClock, Columns as PhColumns,
+  EnvelopeSimple as PhEnvelope, FileText as PhFileText, Funnel as PhFunnel,
+  MagnifyingGlass as PhSearch, PaperPlaneTilt as PhSent, Plus as PhPlus,
+  Prohibit as PhSpam, Star as PhStar, Trash as PhTrash, Tray as PhTray,
+  Users as PhUsers,
+} from '@phosphor-icons/react';
 import { useUser } from '@clerk/react';
 import {
   Button, Menu, SidePanel, TextAreaField, TextField, useToast, type MenuGroup,
@@ -97,7 +104,7 @@ function ChannelIcon({ channel }: { channel: string }) {
   if (channel === 'live_chat') return <Globe className={cls} aria-hidden />;
   if (channel === 'sms') return <MessageSquare className={cls} aria-hidden />;
   if (channel === 'email' || channel === 'gmail' || channel === 'outlook') {
-    return <Mail className={cls} aria-hidden />;
+    return <PhEnvelope size={15} className="shrink-0" aria-hidden />;
   }
   return <MessageCircle className={cls} aria-hidden />;
 }
@@ -940,20 +947,20 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   ];
 
   const folderIcon = (f: MacroFolder) => {
-    const cls = 'h-4 w-4 shrink-0 text-[var(--mi-muted)]';
+    const cls = 'shrink-0 text-[var(--mi-muted)]';
     switch (f) {
-      case 'inbox': return <Inbox className={cls} aria-hidden />;
-      case 'favorites': return <Star className={cls} aria-hidden />;
-      case 'drafts': return <FileText className={cls} aria-hidden />;
-      case 'sent': return <Send className={cls} aria-hidden />;
-      case 'scheduled': return <Clock className={cls} aria-hidden />;
-      case 'reminders': return <Bell className={cls} aria-hidden />;
-      case 'all': return <Mail className={cls} aria-hidden />;
-      case 'archived': return <Archive className={cls} aria-hidden />;
-      case 'shared': return <Users className={cls} aria-hidden />;
-      case 'spam': return <Ban className={cls} aria-hidden />;
-      case 'trash': return <Trash2 className={cls} aria-hidden />;
-      default: return <MessageSquare className={cls} aria-hidden />;
+      case 'inbox': return <PhTray size={16} className={cls} aria-hidden />;
+      case 'favorites': return <PhStar size={16} className={cls} aria-hidden />;
+      case 'drafts': return <PhFileText size={16} className={cls} aria-hidden />;
+      case 'sent': return <PhSent size={16} className={cls} aria-hidden />;
+      case 'scheduled': return <PhClock size={16} className={cls} aria-hidden />;
+      case 'reminders': return <PhBell size={16} className={cls} aria-hidden />;
+      case 'all': return <PhEnvelope size={16} className={cls} aria-hidden />;
+      case 'archived': return <PhArchive size={16} className={cls} aria-hidden />;
+      case 'shared': return <PhUsers size={16} className={cls} aria-hidden />;
+      case 'spam': return <PhSpam size={16} className={cls} aria-hidden />;
+      case 'trash': return <PhTrash size={16} className={cls} aria-hidden />;
+      default: return <MessageSquare className="h-4 w-4 shrink-0 text-[var(--mi-muted)]" aria-hidden />;
     }
   };
 
@@ -999,13 +1006,13 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
       <div className="relative mt-3">
         <Button className="mi-new-wide w-full" aria-haspopup="menu" aria-expanded={menu === 'new'}
           onClick={() => setMenu(menu === 'new' ? null : 'new')}>
-          <Plus className="h-4 w-4" aria-hidden /> New
+          <PhPlus size={15} aria-hidden /> New
         </Button>
         {menu === 'new' && popMenu('New', newMenuItems)}
       </div>
 
       {/* Accounts card */}
-      <div className="mi-accounts relative mt-2.5 px-3 py-2.5">
+      <div className="mi-accounts relative mt-[18px] px-3 py-2.5">
         <p className="mi-section-label !px-0">Accounts</p>
         {mailAccounts.length > 0 ? mailAccounts.map((c: any) => (
           <div key={c.id ?? c.email} className="mt-3 flex items-center gap-2">
@@ -1049,7 +1056,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
       </div>
 
       {/* Main folders */}
-      <nav aria-label="Folders" className="mt-6 space-y-1.5">
+      <nav aria-label="Folders" className="mt-6 space-y-0.5">
         {MAIN_FOLDERS.map(({ id, label }) => (
           <Button key={id} className="mi-folder"
             aria-current={folder === id && !library && !activeView ? 'page' : undefined}
@@ -1065,7 +1072,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
 
       {/* Library */}
       <p className="mi-section-label mt-6">Library</p>
-      <nav aria-label="Library" className="mt-2.5 space-y-1.5">
+      <nav aria-label="Library" className="mt-2.5 space-y-0.5">
         {LIBRARY_FOLDERS.map(({ id, label }) => (
           <Button key={id} className="mi-folder"
             aria-current={folder === id && !library && !activeView ? 'page' : undefined}
@@ -1085,7 +1092,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
           icon={<Plus className="h-4 w-4" aria-hidden />} />
       </div>
       {savedViews.length > 0 && (
-        <nav aria-label="Saved views" className="mt-2.5 space-y-1.5">
+        <nav aria-label="Saved views" className="mt-2.5 space-y-0.5">
           {savedViews.map((v) => (
             <div key={v.id} className="group flex items-center">
               <Button className="mi-folder flex-1"
@@ -1112,7 +1119,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
             Save a set of senders, subjects, or filters to triage first.
           </p>
           <Button className="mi-create-view-btn mt-2" onClick={openCreateView}>
-            <Plus className="h-3.5 w-3.5" aria-hidden /> Create view
+            <PhPlus size={13} aria-hidden /> Create view
           </Button>
         </div>
       )}
@@ -1143,7 +1150,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
       {listQ.isLoading && threads.length === 0 && (
         <div aria-hidden className="space-y-1 px-2">
           {Array.from({ length: 10 }).map((_, i) => (
-            <div key={i} className="mi-skeleton h-[40px]" />
+            <div key={i} className="mi-skeleton h-[44px]" />
           ))}
         </div>
       )}
@@ -1226,7 +1233,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                 ) : null}
               </span>
               <span className={unread ? 'text-[var(--mi-secondary)]' : 'text-[var(--mi-muted)]'}><ChannelIcon channel={t.channel} /></span>
-              <span className="mi-sender flex w-[150px] shrink-0 items-center gap-1.5">
+              <span className="mi-sender flex w-[158px] shrink-0 items-center gap-1.5">
                 {draftThreadKeys.has(key) && <span className="mi-draft-pill">Draft</span>}
                 <span
                   className={`min-w-0 truncate text-[13.5px] ${unread ? 'font-semibold text-[var(--mi-text)]' : 'font-medium text-[var(--mi-secondary)]'}`}
@@ -1788,7 +1795,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                       aria-haspopup="menu" aria-expanded={menu === 'filter'}
                       aria-pressed={view !== 'all' || undefined}
                       onClick={() => setMenu(menu === 'filter' ? null : 'filter')}
-                      icon={<Filter className="h-4 w-4" aria-hidden />} />
+                      icon={<PhFunnel size={16} aria-hidden />} />
                     {menu === 'filter' && popMenu('Filter', [
                       ...([
                         ['all', 'All conversations'],
@@ -1824,19 +1831,19 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                     aria-label="Toggle reading pane" title="Reading pane"
                     aria-pressed={readingPane}
                     onClick={toggleReadingPane}
-                    icon={<Columns2 className="h-4 w-4" aria-hidden />} />
+                    icon={<PhColumns size={16} aria-hidden />} />
                   <span className="relative">
                     <Button className="mi-new-pill" aria-haspopup="menu"
                       aria-expanded={menu === 'new-header'}
                       onClick={() => setMenu(menu === 'new-header' ? null : 'new-header')}>
-                      <Plus className="h-4 w-4" aria-hidden /> New
+                      <PhPlus size={15} aria-hidden /> New
                     </Button>
                     {menu === 'new-header' && popMenu('New', newMenuItems, 'right')}
                   </span>
                   <Button className="mi-circle-btn" iconOnly
                     aria-label="Search conversations" title="Search (/)"
                     onClick={() => setSearchOpen(true)}
-                    icon={<Search className="h-4 w-4" aria-hidden />} />
+                    icon={<PhSearch size={16} aria-hidden />} />
                 </>
               )}
             </div>

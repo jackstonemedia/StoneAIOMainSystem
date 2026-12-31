@@ -119,21 +119,16 @@
   transition: background var(--mi-hover);
 }
 .macro-inbox .mi-title-btn:hover:not(:disabled) { background: var(--mi-card); }
-/* Dark +New (wide in sidebar, pill in header) — never white. */
-.macro-inbox .mi-new-wide {
-  height: 30px; justify-content: flex-start;
-  padding: 0 12px; border-radius: 999px;
-  background: var(--ds-raised); color: var(--mi-text);
-  font-size: 13.5px; font-weight: 500;
-  transition: background var(--mi-hover);
-}
-.macro-inbox .mi-new-wide:hover:not(:disabled) { background: #262626; }
+/* Dark +New — ONE shared style (wide in sidebar, pill in header), never white. */
+.macro-inbox .mi-new-wide,
 .macro-inbox .mi-new-pill {
   height: 32px; padding: 0 12px; border-radius: 999px;
   background: var(--ds-raised); color: var(--mi-text);
   font-size: 13.5px; font-weight: 500;
   transition: background var(--mi-hover);
 }
+.macro-inbox .mi-new-wide { justify-content: flex-start; }
+.macro-inbox .mi-new-wide:hover:not(:disabled),
 .macro-inbox .mi-new-pill:hover:not(:disabled) { background: #262626; }
 /* Header circles: filter / reading pane / search */
 .macro-inbox .mi-circle-btn {
@@ -142,7 +137,9 @@
   transition: background var(--mi-hover), color var(--mi-hover);
 }
 .macro-inbox .mi-circle-btn:hover:not(:disabled) { background: #262626; color: var(--mi-text); }
-.macro-inbox .mi-circle-btn[aria-pressed="true"] { background: #262626; color: var(--mi-text); }
+/* Pressed (reading pane on / filter set) keeps the sibling bg — never stuck-active. */
+.macro-inbox .mi-circle-btn[aria-pressed="true"] { background: var(--ds-raised); color: var(--mi-secondary); }
+.macro-inbox .mi-circle-btn[aria-pressed="true"]:hover:not(:disabled) { background: #262626; color: var(--mi-text); }
 .macro-inbox .mi-accounts {
   background: var(--ds-panel);
   border: 1px solid var(--ds-page-sidebar-border, #1a1a1a);
@@ -156,17 +153,20 @@
 }
 .macro-inbox .mi-connect-link:hover:not(:disabled) { color: var(--mi-text); background: transparent; }
 .macro-inbox .mi-saved-card {
+  /* ~18px narrower than the folder rows: 4px in from the left, 14px right,
+     so the go-to copy wraps to two lines like the reference. */
+  margin-left: 4px; margin-right: 14px;
   border: 1px solid var(--ds-page-sidebar-border, #1a1a1a);
   border-radius: 10px;
   background: transparent;
 }
 .macro-inbox .mi-create-view-btn {
-  height: 28px; padding: 0 12px; border-radius: 999px;
-  background: #171717; color: var(--mi-text);
+  height: 26px; padding: 0 11px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06); color: var(--mi-secondary);
   font-size: 12.5px; font-weight: 500;
-  transition: background var(--mi-hover);
+  transition: background var(--mi-hover), color var(--mi-hover);
 }
-.macro-inbox .mi-create-view-btn:hover:not(:disabled) { background: #262626; }
+.macro-inbox .mi-create-view-btn:hover:not(:disabled) { background: #262626; color: var(--mi-text); }
 .macro-inbox .mi-draft-pill {
   flex-shrink: 0; padding: 1px 7px; border-radius: 999px;
   background: rgba(217, 119, 6, 0.18); color: #eda33c;
@@ -180,7 +180,7 @@
 }
 .macro-inbox .mi-account:hover { background: var(--mi-raised); }
 .macro-inbox .mi-folder {
-  width: 100%; height: 30px;
+  width: 100%; height: 32px;
   justify-content: flex-start;
   padding: 0 12px;
   border-radius: var(--mi-r8);
@@ -190,11 +190,12 @@
   transition: background var(--mi-hover), color var(--mi-hover);
 }
 .macro-inbox .mi-folder:hover:not(:disabled) { background: var(--mi-card); color: var(--mi-text); }
-.macro-inbox .mi-folder[aria-current="page"] { background: var(--ds-selected); color: var(--mi-text); font-weight: 600; }
+/* Active row: highlight + white label only — same weight as siblings. */
+.macro-inbox .mi-folder[aria-current="page"] { background: var(--ds-selected); color: var(--mi-text); font-weight: 500; }
 .macro-inbox .mi-folder .mi-count { margin-left: auto; color: var(--mi-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .macro-inbox .mi-folder[aria-current="page"] .mi-count { color: var(--mi-secondary); }
 .macro-inbox .mi-section-label {
-  padding: 0 12px;
+  padding: 0 12px 0 8px;
   font-size: 12.5px; font-weight: 600;
   color: var(--mi-secondary);
 }
@@ -219,22 +220,25 @@
 .macro-inbox .mi-segmented {
   display: inline-flex;
   background: var(--mi-card);
-  border: 1px solid transparent;
+  border: 1px solid #262626;
   border-radius: 999px;
   padding: 2px;
   gap: 2px;
 }
 .macro-inbox .mi-segment {
-  height: 26px; padding: 0 14px;
+  height: 24px; padding: 0 14px;
   border-radius: 999px;
+  border: 1px solid transparent;
   background: transparent;
-  color: var(--mi-muted);
-  font-size: 13px; font-weight: 500;
-  transition: background var(--mi-hover), color var(--mi-hover);
+  color: var(--mi-secondary);
+  opacity: 0.82;
+  font-size: 13.5px; font-weight: 500;
+  transition: background var(--mi-hover), color var(--mi-hover), opacity var(--mi-hover);
 }
-.macro-inbox .mi-segment:hover:not(:disabled) { color: var(--mi-text); }
+.macro-inbox .mi-segment:hover:not(:disabled) { color: var(--mi-text); opacity: 1; }
 .macro-inbox .mi-segment[aria-pressed="true"] {
-  background: #262626; color: var(--mi-text); font-weight: 600;
+  background: #262626; border-color: #333333;
+  color: var(--mi-text); opacity: 1; font-weight: 600;
 }
 
 /* Inline search replacing the triage pill */
@@ -252,11 +256,11 @@
 .macro-inbox .mi-search:focus { border-color: #3a3a3a; box-shadow: none; }
 .macro-inbox .mi-search::placeholder { color: var(--mi-muted); }
 
-/* ── 40px rows (measured pitch) ── */
+/* ── 44px rows: highlight height = pitch (measured, Inbox refs) ── */
 .macro-inbox .mi-row {
-  height: 40px;
-  margin: 0 8px 4px;
-  padding: 0 6px;
+  height: 44px;
+  margin: 0 8px;
+  padding: 0 10px 0 12px;
   border-radius: var(--mi-r8);
   transition: background var(--mi-hover);
 }
@@ -278,7 +282,7 @@
 .macro-inbox .mi-row-action:hover:not(:disabled) { background: #262626; color: var(--mi-text); }
 .macro-inbox .mi-row-action[aria-pressed="true"] { color: var(--mi-text); }
 .macro-inbox .mi-date-group {
-  padding: 17px 18px 3px 36px;
+  padding: 15px 18px 1px 44px;
   font-size: 12px; font-weight: 500;
   line-height: 20px;
   color: var(--mi-muted);
