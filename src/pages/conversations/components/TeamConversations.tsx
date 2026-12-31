@@ -26,7 +26,7 @@ import { useNavigate } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Archive, ArchiveRestore, ArrowLeft, ArrowUp, AtSign, Bell, Bot, CheckSquare, ChevronDown,
-  Clock, Copy, FileText, Globe, Image as ImageIcon, Link2, Lock, LogOut, Mail,
+  Clock, Copy, FileText, Image as ImageIcon, Info, Link2, Lock, LogOut, Mail,
   MessageSquare, Mic, MoreHorizontal, PanelLeft, PanelRight, Paperclip,
   Pencil, Phone, Pin, Plus, Search, Send, Settings, ShieldAlert, Smile, Sparkles, Star,
   Tag, Upload, UserPlus, Users, X,
@@ -814,6 +814,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
     {
       id: 'mark-unread', label: 'Mark Unread', icon: <Mail className="h-4 w-4" aria-hidden />,
       hint: sel?.kind === 'external' ? undefined : 'Customer only',
+      active: sel?.kind === 'external',
       disabled: sel?.kind !== 'external',
       onSelect: () => markUnread.mutate(),
     },
@@ -864,7 +865,6 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
     {
       id: 'find', label: 'Find in channel', icon: <Search className="h-4 w-4" aria-hidden />,
       shortcut: 'Ctrl + F',
-      hint: sel?.kind === 'external' ? undefined : 'Loaded messages',
       onSelect: () => { setTab('messages'); setFindOpen(true); },
     },
     {
@@ -1213,7 +1213,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
           </div>
 
           {searchOpen && (
-            <div className="mt-2.5 flex h-8 items-center gap-2 rounded-full border border-[var(--mc-border)] bg-[var(--mc-raised)] px-3 focus-within:border-[var(--mc-muted)]">
+            <div className="mt-2.5 flex h-8 items-center gap-2 rounded-full border border-[var(--mc-border)] bg-[var(--mc-raised)] px-3 focus-within:border-[#3a3a3a]">
               <Search className="h-3.5 w-3.5 shrink-0 text-[var(--mc-muted)]" aria-hidden />
               <McInput
                 autoFocus
@@ -1318,37 +1318,18 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                 <p className="mt-2 text-[14px] leading-5 text-[var(--mc-secondary)]">
                   Choose a channel or person from the sidebar to open the conversation here.
                 </p>
-                <span className="relative mt-4 block">
-                  <McBtn
-                    aria-haspopup="menu"
-                    aria-expanded={openMenu === 'empty-new'}
-                    onClick={() => setOpenMenu(openMenu === 'empty-new' ? null : 'empty-new')}
-                    className="rounded-full px-2 py-1 text-[13px] text-[var(--mc-muted)] hover:text-[var(--mc-text)]"
-                  >
-                    <Plus className="h-3.5 w-3.5" aria-hidden /> New conversation
-                  </McBtn>
-                  <McMenu
-                    open={openMenu === 'empty-new'}
-                    onClose={() => setOpenMenu(null)}
-                    placement="up"
-                    items={newMenuItems}
-                    width={264}
-                  />
-                </span>
+                {/* Reference: one pill under the copy. Stone has no
+                    tutorial video yet; help equivalent is the Discord
+                    community (same destination as Support). */}
+                <a
+                  href={SUPPORT_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-4 inline-flex h-8 items-center gap-2 rounded-full bg-[var(--mc-hover)] px-3.5 text-[13.5px] font-medium text-[var(--mc-text)] hover:bg-[var(--mc-border)]"
+                >
+                  <PlayCircle size={16} aria-hidden /> Stone help &amp; tutorials
+                </a>
               </div>
-            </div>
-            {/* Help sits outside the centered empty state, bottom-left.
-                Stone has no tutorial video yet; help equivalent is the
-                Discord community (same destination as Support). */}
-            <div className="shrink-0 px-6 pb-6">
-              <a
-                href={SUPPORT_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-8 items-center gap-2 rounded-full bg-[var(--mc-hover)] px-3.5 text-[13.5px] font-medium text-[var(--mc-text)] hover:bg-[var(--mc-border)]"
-              >
-                <PlayCircle size={16} aria-hidden /> Stone help &amp; tutorials
-              </a>
             </div>
           </>
         ) : (
@@ -1378,7 +1359,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                 )}
                 {header.icon}
                 <p
-                  className={`min-w-0 max-w-[38vw] truncate text-[14px] font-semibold leading-5 tracking-tight ${askOpen || tab !== 'messages' ? 'sm:max-w-[180px] xl:max-w-[260px]' : 'sm:max-w-[340px]'}`}
+                  className="min-w-0 max-w-[38vw] truncate text-[14px] font-semibold leading-5 tracking-tight sm:max-w-[340px]"
                   title={`${header.title} — ${header.sub}`}
                 >
                   {header.title}
@@ -1397,7 +1378,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                     open={openMenu === 'header'}
                     onClose={() => setOpenMenu(null)}
                     items={headerMenuItems}
-                    width={272}
+                    width={256}
                   />
                 </span>
                 <TabPill
@@ -1433,7 +1414,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                   className="h-7 shrink-0 whitespace-nowrap rounded-full bg-[var(--mc-raised)] px-3 text-[13px] font-medium text-[var(--mc-text)] shadow-[inset_0_0_0_1px_var(--mc-border)] hover:bg-[var(--mc-hover)]"
                 >
                   <UserPlus className="h-3.5 w-3.5" aria-hidden />
-                  <span className={askOpen || tab !== 'messages' ? 'hidden' : 'hidden sm:inline'}>{sel.kind === 'external' ? 'Assign' : 'Invite'}</span>
+                  <span className="hidden sm:inline">{sel.kind === 'external' ? 'Assign' : 'Invite'}</span>
                 </McBtn>
                 <McBtn
                   onClick={() => notBuilt('Calls are not built yet', NOT_BUILT.call)}
@@ -1441,7 +1422,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                   className="h-7 shrink-0 whitespace-nowrap rounded-full bg-[var(--mc-raised)] px-3 text-[13px] font-medium text-[var(--mc-text)] shadow-[inset_0_0_0_1px_var(--mc-border)] hover:bg-[var(--mc-hover)]"
                 >
                   <Phone className="h-3.5 w-3.5" aria-hidden />
-                  <span className={askOpen || tab !== 'messages' ? 'hidden' : 'hidden sm:inline'}>Call</span>
+                  <span className="hidden sm:inline">Call</span>
                 </McBtn>
                 {sel.kind === 'external' && (
                   <McBtn
@@ -1455,7 +1436,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                 )}
               </div>
               {findOpen && (
-                <div className="mt-2.5 flex items-center gap-2 rounded-full border border-[var(--mc-border)] bg-[var(--mc-raised)] px-3.5 py-[7px] focus-within:border-[var(--mc-muted)]">
+                <div className="mt-2.5 flex items-center gap-2 rounded-full border border-[var(--mc-border)] bg-[var(--mc-raised)] px-3.5 py-[7px] focus-within:border-[#3a3a3a]">
                   <Search className="h-4 w-4 shrink-0 text-[var(--mc-muted)]" aria-hidden />
                   <McInput
                     autoFocus
@@ -1480,7 +1461,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
               )}
             </header>
 
-                {copilotOutput && sel.kind === 'external' && (
+                {copilotOutput && sel.kind === 'external' && tab === 'messages' && (
                   <div className="mx-4 mt-3 shrink-0 rounded-[14px] border border-[var(--mc-border)] bg-[var(--mc-panel)] p-4 md:mx-6">
                     <div className="flex items-center justify-between gap-2">
                       <p className="flex items-center gap-1.5 text-[13.5px] font-semibold">
@@ -1507,7 +1488,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
 
                 <div
                   ref={streamRef}
-                  className="relative flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4 pt-2 md:px-6"
+                  className={`relative min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4 pt-2 md:px-6 ${tab === 'messages' ? 'flex' : 'hidden'}`}
                   onScroll={(e) => {
                     const el = e.currentTarget;
                     nearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
@@ -1551,7 +1532,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                           {sel.kind === 'team' ? 'Routed customer conversations' : 'Through this channel'}
                           {routedQ.data ? ` · ${routedQ.data.total}` : ''}
                         </span>
-                        <span className="h-px flex-[0.35] bg-[var(--mc-border)]" />
+                        <span className="h-px flex-1 bg-[var(--mc-border)]" />
                       </div>
                       {routedQ.isLoading && <p className="text-[13px] text-[var(--mc-muted)]">Loading…</p>}
                       {routedQ.isError && (
@@ -1637,7 +1618,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                 )}
 
                 {/* Composer */}
-                <div className="shrink-0 px-3 pb-3 pt-1 md:px-6 md:pb-4">
+                <div className={`shrink-0 px-3 pb-3 pt-1 md:px-6 md:pb-4 ${tab === 'messages' ? '' : 'hidden'}`}>
                   <div className="mx-auto max-w-[920px]">
                     {dndBlocked && sel.kind === 'external' && (
                       <p role="alert" className="mb-2 flex items-center gap-1.5 rounded-[12px] border border-[var(--mc-border)] bg-[var(--mc-raised)] px-3.5 py-2.5 text-[13px] text-[var(--mc-secondary)]">
@@ -1673,7 +1654,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
 
                     <div
                       className={`relative flex min-h-[44px] items-end gap-1 rounded-[22px] border border-[var(--mc-border)] bg-[var(--mc-raised)] py-1 pl-2.5 pr-1.5 ${
-                        composerEnabled ? 'focus-within:border-[var(--mc-muted)]' : ''
+                        composerEnabled ? 'focus-within:border-[#3a3a3a]' : ''
                       }`}
                     >
                       <span className="relative shrink-0">
@@ -1814,26 +1795,14 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                 </div>
           </>
         )}
-      </main>
-
-      {/* Attachments / Calls / Participants — right panel over the
-          stream (same rail as Ask Stone), never a centered card. */}
+                {/* Attachments / Calls / Participants — main-area tab
+                    content like the reference, cards centered in the pane. */}
       {sel && header && tab !== 'messages' && (
-        <aside
-          aria-label={tab === 'attachments' ? 'Attachments' : tab === 'calls' ? 'Calls' : 'Participants'}
-          className="fixed inset-y-0 right-0 z-[60] flex w-full max-w-[460px] flex-col border-l border-[var(--mc-border)] bg-[var(--mc-panel)] shadow-[var(--mc-shadow-lg)] lg:static lg:z-auto lg:w-[440px] lg:max-w-none lg:shrink-0 lg:shadow-none xl:w-[500px]"
-        >
-          <div className="flex shrink-0 items-center gap-1 px-3 pt-[60px] lg:pt-3">
-            <McBtn
-              aria-label="Close panel"
-              onClick={() => setTab('messages')}
-              className="h-7 w-7 rounded-full text-[var(--mc-secondary)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]"
-            >
-              <X className="h-4 w-4" aria-hidden />
-            </McBtn>
-            <PanelRight className="h-4 w-4 text-[var(--mc-muted)]" aria-hidden />
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-3">
+                <div
+                  aria-label={tab === 'attachments' ? 'Attachments' : tab === 'calls' ? 'Calls' : 'Participants'}
+                  className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-4 md:px-6"
+                >
+          <div className="mx-auto w-full max-w-[920px]">
             <div className="space-y-3">
             {tab === 'attachments' && (
               <>
@@ -1879,14 +1848,14 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
               <>
                   <section
                     aria-label="Participants"
-                    className="overflow-hidden rounded-[12px] border border-[var(--mc-border)] bg-[var(--mc-panel)]"
+                    className="mx-auto w-full max-w-[800px] overflow-hidden rounded-[12px] border border-[var(--mc-border)] bg-[var(--mc-panel)]"
                   >
                     <p className="border-b border-[var(--mc-border)] px-4 py-3 text-[14px] font-semibold">
                       Participants
                     </p>
                     <div className="border-b border-[var(--mc-border)] px-4 py-3.5">
                       <div className="flex items-center gap-2.5">
-                        <div className="flex h-10 min-w-0 flex-1 items-center rounded-full border border-[var(--mc-border)] bg-[var(--mc-raised)] px-4 focus-within:border-[var(--mc-muted)]">
+                        <div className="flex h-10 min-w-0 flex-1 items-center rounded-full border border-[var(--mc-border)] bg-[var(--mc-raised)] px-4 focus-within:border-[#3a3a3a]">
                           <McInput
                             value={addParticipant}
                             onChange={(e) => setAddParticipant(e.target.value)}
@@ -2014,7 +1983,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
 
                   <section
                     aria-label="Bots"
-                    className="overflow-hidden rounded-[12px] border border-[var(--mc-border)] bg-[var(--mc-panel)]"
+                    className="mx-auto w-full max-w-[800px] overflow-hidden rounded-[12px] border border-[var(--mc-border)] bg-[var(--mc-panel)]"
                   >
                     <div className="flex items-start gap-3 border-b border-[var(--mc-border)] px-4 py-3">
                       <div className="min-w-0 flex-1">
@@ -2063,15 +2032,16 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
 
             </div>
           </div>
-        </aside>
-      )}
+                </div>
+                )}
+      </main>
 
       {/* Ask Stone panel (reference right rail; real copilot actions
           on customer conversations, honest elsewhere) */}
       {askOpen && sel && header && (
         <aside
           aria-label="Ask Stone"
-          className="fixed inset-y-0 right-0 z-[60] flex w-full max-w-[460px] flex-col border-l border-[var(--mc-border)] bg-[var(--mc-panel)] shadow-[var(--mc-shadow-lg)] lg:static lg:z-auto lg:w-[440px] lg:max-w-none lg:shrink-0 lg:shadow-none xl:w-[500px]"
+          className="fixed inset-y-0 right-0 z-[60] flex w-full max-w-[460px] flex-col border-l border-[var(--mc-border)] bg-[var(--mc-panel)] shadow-[var(--mc-shadow-lg)] lg:static lg:z-auto lg:w-[520px] lg:max-w-none lg:shrink-0 lg:shadow-none xl:w-[600px]"
         >
           <div className="flex shrink-0 items-center gap-1 px-3 pt-[60px] lg:pt-3">
             <McBtn
@@ -2085,7 +2055,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
           </div>
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-6">
             <div className="mt-auto" aria-hidden />
-            <p className="flex items-center justify-center gap-2.5 text-center text-[24px] font-medium tracking-tight">
+            <p className="flex items-center justify-center gap-2.5 text-center text-[26px] font-medium tracking-tight [font-family:var(--font-display)]">
               <Sparkles className="h-6 w-6 shrink-0" aria-hidden />
               What should we work on?
             </p>
@@ -2218,13 +2188,14 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
       {wizard && (
         <McDialog
           wide
+          align="top"
           title={wizard.step === 3 ? `Add people or agents to # ${wizard.name}` : 'Create a channel'}
           onClose={() => setWizard(null)}
         >
           {wizard.step === 1 && (
             <>
               <p className="mb-2 mt-5 text-[14px] font-medium">Name</p>
-              <div className="flex h-11 items-center gap-2 rounded-full border border-[var(--mc-border)] bg-[var(--mc-hover)] px-4 focus-within:border-[var(--mc-muted)]">
+              <div className="flex h-11 items-center gap-2 rounded-full border border-[var(--mc-border)] bg-[var(--mc-hover)] px-4 focus-within:border-[#3a3a3a]">
                 <HashIcon size={16} className="shrink-0 text-[#93a8bc]" aria-hidden />
                 <McInput
                   autoFocus
@@ -2278,7 +2249,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                 <McBtn
                   disabled={!wizard.name.trim()}
                   onClick={() => setWizard({ ...wizard, step: 2 })}
-                  className={`h-9 rounded-full px-4 text-[13.5px] font-semibold ${wizard.name.trim() ? 'bg-[var(--mc-primary)] text-[var(--mc-on-primary)] hover:opacity-90' : 'bg-[var(--mc-border)] text-[var(--mc-muted)]'}`}
+                  className={`h-9 rounded-full px-4 text-[13.5px] font-semibold ${wizard.name.trim() ? 'bg-[var(--mc-primary)] text-[var(--mc-on-primary)] hover:opacity-90' : 'bg-[#9a9a9a] text-[#171717] disabled:!opacity-100'}`}
                 >
                   Next
                 </McBtn>
@@ -2342,7 +2313,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
           )}
           {wizard.step === 3 && (
             <>
-              <div className="mt-4 flex h-11 items-center gap-2 rounded-full border border-[var(--mc-border)] bg-[var(--mc-hover)] px-4 focus-within:border-[var(--mc-muted)]">
+              <div className="mt-4 flex h-11 items-center gap-2 rounded-full border border-[var(--mc-border)] bg-[var(--mc-hover)] px-4 focus-within:border-[#3a3a3a]">
                 <McInput
                   autoFocus
                   value={wizard.query}
@@ -2391,7 +2362,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                     className={`h-5 w-5 rounded-full transition-transform ${
                       wizard.autoAdd
                         ? 'translate-x-5 bg-[var(--mc-on-primary)]'
-                        : 'bg-[var(--mc-secondary)]'
+                        : 'bg-[var(--mc-muted)]'
                     }`}
                   />
                 </McBtn>
@@ -2413,7 +2384,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
               </div>
               <div className="mx-[-28px] mb-[-24px] mt-6 rounded-b-[20px] border-t border-[var(--mc-border)] bg-[var(--mc-panel)] px-7 py-4">
                 <p className="flex gap-2.5 text-[13.5px] leading-5 text-[var(--mc-secondary)]">
-                  <Globe className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                  <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                   <span>
                     <span className="font-semibold text-[var(--mc-text)]">
                       Team channels are always discoverable.
@@ -2594,7 +2565,7 @@ function MessageStream({
               <div className="my-5 flex items-center gap-4" aria-hidden>
                 <span className="h-px flex-1 bg-[var(--mc-border)]" />
                 <span className="text-[12px] font-medium text-[var(--mc-secondary)]">{day}</span>
-                <span className="h-px flex-[0.35] bg-[var(--mc-border)]" />
+                <span className="h-px flex-1 bg-[var(--mc-border)]" />
               </div>
             )}
             <div
