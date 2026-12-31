@@ -442,10 +442,10 @@ export default function InterviewFlow({
   if (pickList && !draft) {
     return (
       <div className="flex-1 flex items-center justify-center p-6 w-full h-full">
-        <div className="w-full max-w-xl p-7 rounded-[18px] bg-[var(--surface)] border border-border/70 backdrop-blur-xl space-y-5 animate-in fade-in duration-300">
+        <div className="w-full max-w-xl px-4 py-3.5 rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] space-y-4">
           <div className="pb-3 border-b border-[var(--border)]">
             <h3 className="text-base font-semibold text-text-main">{createWithAiCopy.flow.resume}</h3>
-            <p className="text-xs text-text-muted">{createWithAiCopy.flow.resumeHint}</p>
+            <p className="text-caption text-text-muted">{createWithAiCopy.flow.resumeHint}</p>
           </div>
 
           <div className="space-y-2.5 max-h-60 overflow-y-auto">
@@ -456,12 +456,12 @@ export default function InterviewFlow({
                 <div key={d.id} className="flex items-center justify-between gap-3 p-3.5 rounded-[12px] bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--text-muted)] transition-colors">
                   {confirming ? (
                     <div className="min-w-0 flex-1">
-                      <span className="text-xs text-text-main font-semibold block">Delete this draft?</span>
+                      <span className="text-caption text-text-main font-semibold block">Delete this draft?</span>
                       <span className="text-caption text-text-muted">It can&apos;t be undone.</span>
                     </div>
                   ) : (
                     <div className="min-w-0">
-                      <span className="text-xs text-text-main font-semibold block truncate">{summary}</span>
+                      <span className="text-caption text-text-main font-semibold block truncate">{summary}</span>
                       <span className="text-caption text-text-muted">
                         Phase {d.currentPhase}
                         {relativeEdited(d.updatedAt) ? ` · ${relativeEdited(d.updatedAt)}` : ''}
@@ -473,11 +473,11 @@ export default function InterviewFlow({
                       <Button
                         type="button"
                         onClick={() => handleDeleteDraft(d.id)}
-                        className="px-3 py-1.5 rounded-lg bg-[var(--ds-danger-bg)] border border-transparent text-[var(--ds-danger)] text-xs font-semibold hover:bg-[var(--ds-danger-bg)] transition-colors cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg bg-[var(--ds-danger-bg)] border border-transparent text-[var(--ds-danger)] text-caption font-semibold hover:bg-[var(--ds-danger-bg)] transition-colors"
                       >
                         Delete
                       </Button>
-                      <Button type="button" onClick={() => setConfirmDeleteId(null)} className="btn-secondary text-xs cursor-pointer">
+                      <Button type="button" onClick={() => setConfirmDeleteId(null)} className="">
                         Keep it
                       </Button>
                     </div>
@@ -487,7 +487,7 @@ export default function InterviewFlow({
                         ariaLabel={`Options for draft: ${summary}`}
                         items={[{ label: 'Delete draft', onClick: () => setConfirmDeleteId(d.id) }]}
                       />
-                      <Button type="button" onClick={() => setDraft(d)} className="btn-primary text-xs shrink-0 cursor-pointer">
+                      <Button type="button" onClick={() => setDraft(d)} variant="primary" className=" shrink-0">
                         Resume
                       </Button>
                     </div>
@@ -498,8 +498,8 @@ export default function InterviewFlow({
           </div>
 
           <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between">
-            <span className="text-xs text-text-muted">{createWithAiCopy.flow.startNewHint}</span>
-            <Button type="button" onClick={startNew} className="btn-primary text-xs cursor-pointer">
+            <span className="text-caption text-text-muted">{createWithAiCopy.flow.startNewHint}</span>
+            <Button type="button" onClick={startNew} variant="primary" className="">
               {createWithAiCopy.flow.startNew}
             </Button>
           </div>
@@ -638,7 +638,7 @@ export default function InterviewFlow({
       <div className="flex-1 flex flex-col overflow-hidden min-h-0 w-full h-full bg-[var(--bg)]">
         {/* Step bar */}
         <div className="px-5 py-3 border-b border-[var(--border)] shrink-0">
-          <span className="text-xs font-semibold text-[var(--text-muted)]">
+          <span className="text-caption font-semibold text-[var(--text-muted)]">
             {sequenceView ? 'Step 3 of 3 — Sequence' : 'Step 2 of 3 — Your email'}
           </span>
         </div>
@@ -649,24 +649,24 @@ export default function InterviewFlow({
               artifactOpen ? 'w-[400px] xl:w-[440px] border-r border-[var(--border)]' : 'flex-1'
             } shrink-0 flex flex-col h-full min-h-0 overflow-hidden`}
           >
-            <div className="flex-1 overflow-y-auto p-5 space-y-5">
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
               {!artifactOpen && (
                 <div className="rounded-xl bg-[var(--surface)] border border-[var(--border)] p-4 space-y-2">
                   <p className="text-sm font-semibold text-[var(--text-main)]">Your email is ready</p>
-                  <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                  <p className="text-caption text-[var(--text-muted)] leading-relaxed">
                     The interview is done — your email is drafted and waiting in the panel.
                   </p>
-                  <Button type="button" onClick={() => setArtifactOpen(true)} className="btn-primary text-xs">
+                  <Button type="button" onClick={() => setArtifactOpen(true)} variant="primary">
                     Open email
                   </Button>
                 </div>
               )}
 
               <div className="rounded-xl bg-[var(--surface)] border border-[var(--border)] p-4 space-y-2">
-                <h4 className="text-xs font-semibold text-[var(--text-main)] uppercase tracking-wider">
+                <h4 className="text-caption font-semibold text-[var(--text-main)] uppercase tracking-wider">
                   Confirmed Campaign Brief
                 </h4>
-                <p className="text-xs text-[var(--text-main)] leading-relaxed whitespace-pre-line">
+                <p className="text-caption text-[var(--text-main)] leading-relaxed whitespace-pre-line">
                   {typeof (draft.brief as any)?.text === 'string'
                     ? (draft.brief as any).text
                     : 'Campaign brief synthesized from your interview answers.'}
@@ -682,7 +682,7 @@ export default function InterviewFlow({
           {artifactOpen && (
             <div className="flex-1 min-w-0 flex flex-col h-full bg-[var(--bg)] min-h-0 overflow-hidden animate-in slide-in-from-right-4 duration-200">
               <div className="px-5 py-3 border-b border-[var(--border)] bg-[var(--bg)] flex items-center justify-between shrink-0">
-                <span className="text-xs font-semibold text-[var(--text-main)]">Your email</span>
+                <span className="text-caption font-semibold text-[var(--text-main)]">Your email</span>
                 <div className="flex items-center gap-2">
                   <OverflowMenu
                     ariaLabel="Email options"
@@ -696,7 +696,7 @@ export default function InterviewFlow({
                   <Button
                     type="button"
                     onClick={() => setArtifactOpen(false)}
-                    className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                    className="text-caption text-[var(--text-muted)] hover:text-[var(--text-main)]"
                   >
                     Close
                   </Button>
@@ -726,7 +726,7 @@ export default function InterviewFlow({
     <div className="flex-1 flex flex-col overflow-hidden min-h-0 w-full h-full bg-[var(--bg)]">
       {/* Step bar */}
       <div className="px-5 py-3 border-b border-[var(--border)] shrink-0">
-        <span className="text-xs font-semibold text-[var(--text-muted)]">Step 1 of 3 — Questions</span>
+        <span className="text-caption font-semibold text-[var(--text-muted)]">Step 1 of 3 — Questions</span>
       </div>
       <div className="flex-1 flex overflow-hidden min-h-0 w-full">
         <InterviewChat

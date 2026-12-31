@@ -164,20 +164,20 @@ export default function SequenceReview({
                 <span className="font-semibold text-text-main">Email {e.order}</span>
                 <span className="text-text-muted"> — {e.subjectVariants[e.subjectSelected] || e.name} · {e.status}</span>
                 {!launched && (
-                  <Button type="button" onClick={() => handleChecks(e)} className="btn-secondary text-xs ml-2" disabled={busy}>
+                  <Button type="button" onClick={() => handleChecks(e)} className=" ml-2" disabled={busy}>
                     Run checks
                   </Button>
                 )}
                 {c && (
                   <div className="mt-1 ml-4 space-y-1">
                     {c.blocking.map((b, i) => (
-                      <p key={i} className="text-xs text-[var(--ds-danger)]">Blocking: {b}</p>
+                      <p key={i} className="text-caption text-[var(--ds-danger)]">Blocking: {b}</p>
                     ))}
                     {c.warnings.map((w, i) => (
-                      <p key={i} className="text-xs text-[var(--ds-warning)]">Warning: {w}</p>
+                      <p key={i} className="text-caption text-[var(--ds-warning)]">Warning: {w}</p>
                     ))}
                     {c.blocking.length === 0 && c.warnings.length === 0 && (
-                      <p className="text-xs text-[var(--ds-success)]">Checks pass.</p>
+                      <p className="text-caption text-[var(--ds-success)]">Checks pass.</p>
                     )}
                   </div>
                 )}
@@ -200,7 +200,7 @@ export default function SequenceReview({
               aria-label="CSV upload"
               placeholder="email,first_name,last_name"
             />
-            <Button type="button" onClick={handleResolve} className="btn-secondary text-sm" disabled={busy || !csvText.trim()}>
+            <Button type="button" onClick={handleResolve} className="" disabled={busy || !csvText.trim()}>
               Resolve recipients
             </Button>
             {resolution && (
@@ -248,10 +248,10 @@ export default function SequenceReview({
               />
             )}
             <div className="flex gap-2">
-              <Button type="button" onClick={handleConfirm} className="btn-primary text-sm" disabled={busy || !resolution}>
+              <Button type="button" onClick={handleConfirm} variant="primary" className="" disabled={busy || !resolution}>
                 Confirm all emails
               </Button>
-              <Button type="button" onClick={onBack} className="btn-secondary text-sm">
+              <Button type="button" onClick={onBack} className="">
                 Back to drafts
               </Button>
             </div>
@@ -265,16 +265,16 @@ export default function SequenceReview({
             Sequence launched — campaign {statusData.campaign?.status || 'unknown'}
           </p>
           <div className="flex gap-2">
-            <Button type="button" onClick={() => handleCampaignAction('pause')} className="btn-secondary text-sm" disabled={busy}>
+            <Button type="button" onClick={() => handleCampaignAction('pause')} className="" disabled={busy}>
               Pause
             </Button>
-            <Button type="button" onClick={() => handleCampaignAction('resume')} className="btn-secondary text-sm" disabled={busy}>
+            <Button type="button" onClick={() => handleCampaignAction('resume')} className="" disabled={busy}>
               Resume
             </Button>
-            <Button type="button" onClick={() => handleCampaignAction('cancel')} className="btn-secondary text-sm" disabled={busy}>
+            <Button type="button" onClick={() => handleCampaignAction('cancel')} className="" disabled={busy}>
               Cancel
             </Button>
-            <Button type="button" onClick={loadStatus} className="btn-secondary text-sm" disabled={busy}>
+            <Button type="button" onClick={loadStatus} className="" disabled={busy}>
               Refresh progress
             </Button>
           </div>
@@ -291,14 +291,14 @@ export default function SequenceReview({
                     <select
                       value={exitReason[s.contactId] || 'replied'}
                       onChange={(e) => setExitReason((prev) => ({ ...prev, [s.contactId]: e.target.value as 'replied' | 'booked' | 'unsubscribed' }))}
-                      className="border border-border rounded-lg p-1 bg-surface text-xs text-text-main"
+                      className="border border-border rounded-lg p-1 bg-surface text-caption text-text-main"
                       aria-label="Exit reason"
                     >
                       <option value="replied">replied</option>
                       <option value="booked">booked</option>
                       <option value="unsubscribed">unsubscribed</option>
                     </select>
-                    <Button type="button" onClick={() => handleExit(s.contactId)} className="btn-secondary text-xs" disabled={busy}>
+                    <Button type="button" onClick={() => handleExit(s.contactId)}  disabled={busy}>
                       Exit contact
                     </Button>
                   </>
@@ -313,7 +313,7 @@ export default function SequenceReview({
           {statusData.campaign?.id && (
             <CampaignResults campaignId={statusData.campaign.id} sampleContent={emails[0]?.bodyText || undefined} />
           )}
-          <Button type="button" onClick={onBack} className="btn-secondary text-sm">
+          <Button type="button" onClick={onBack} className="">
             Back to drafts
           </Button>
         </div>

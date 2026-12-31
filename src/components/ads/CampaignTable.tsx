@@ -92,7 +92,7 @@ function statusConfig(status: AdCampaignStatus) {
 }
 
 function deliveryIcon(status: AdCampaignStatus) {
-  if (status === 'ACTIVE')   return <span className="w-2.5 h-2.5 rounded-full bg-[var(--ds-success)] shadow-[0_0_6px_2px_rgba(34,197,94,0.5)] animate-pulse" />;
+  if (status === 'ACTIVE')   return <span className="w-2.5 h-2.5 rounded-full bg-[var(--ds-success)] " />;
   if (status === 'PAUSED')   return <span className="w-2.5 h-2.5 rounded-full bg-[var(--ds-warning)]" />;
   if (status === 'REJECTED') return <AlertCircle className="w-4 h-4 text-[var(--ds-danger)]" />;
   return <span className="w-2.5 h-2.5 rounded-full bg-[var(--ds-selected)]" />;
@@ -100,13 +100,13 @@ function deliveryIcon(status: AdCampaignStatus) {
 
 function platformBadge(platform: string) {
   if (platform === 'GOOGLE') return (
-    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold">
+    <span className="inline-flex items-center gap-1.5 text-body font-medium text-text-main">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
       Google
     </span>
   );
   return (
-    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold">
+    <span className="inline-flex items-center gap-1.5 text-body font-medium text-text-main">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="#1877F2"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
       Meta
     </span>
@@ -124,10 +124,10 @@ function formatCompact(n: number | undefined): string {
 
 function SkeletonRow({ cols }: { cols: number }) {
   return (
-    <tr className="border-b border-border/50">
+    <tr className="border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)]">
       {Array.from({ length: cols }).map((_, i) => (
-        <td key={i} className="px-3 py-3">
-          <div className="h-4 rounded bg-border/60 animate-pulse" style={{ width: `${50 + (i % 3) * 20}%` }} />
+        <td key={i} className="px-3 py-2.5">
+          <div className="h-4 rounded-[var(--radius-row)] bg-[var(--surface-hover)] animate-pulse" style={{ width: `${50 + (i % 3) * 20}%` }} />
         </td>
       ))}
     </tr>
@@ -220,10 +220,10 @@ export default function CampaignTable({
 
   function SortIcon({ col }: { col: Column }) {
     if (!col.sortKey) return null;
-    if (sortKey !== col.sortKey) return <ChevronsUpDown className="w-3 h-3 opacity-30 ml-1" />;
+    if (sortKey !== col.sortKey) return <ChevronsUpDown className="w-3.5 h-3.5 text-text-muted ml-1" aria-hidden />;
     return sortDir === 'asc'
-      ? <ChevronUp className="w-3 h-3 ml-1 text-primary" />
-      : <ChevronDown className="w-3 h-3 ml-1 text-primary" />;
+      ? <ChevronUp className="w-3.5 h-3.5 ml-1 text-text-main" aria-hidden />
+      : <ChevronDown className="w-3.5 h-3.5 ml-1 text-text-main" aria-hidden />;
   }
 
   function cellValue(col: Column, c: ExtendedCampaign): React.ReactNode {
@@ -241,8 +241,8 @@ export default function CampaignTable({
       case 'delivery':    return <div className="flex items-center justify-center">{deliveryIcon(c.status)}</div>;
       case 'name':        return (
         <div className="flex flex-col min-w-0">
-          <span className="font-semibold text-text-main truncate text-[13px] max-w-[220px]">{c.name}</span>
-          <span className="text-[11px] text-text-muted mt-0.5">
+          <span className="font-medium text-text-main truncate text-body max-w-[220px]">{c.name}</span>
+          <span className="text-caption text-text-muted mt-0.5">
             {c.adType.replace('_', ' ').toLowerCase().replace(/\b\w/g, l => l.toUpperCase())}
           </span>
         </div>
@@ -251,7 +251,7 @@ export default function CampaignTable({
       case 'status': {
         const s = statusConfig(c.status);
         return (
-          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold ${s.bg} ${s.text}`}>
+          <span className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-caption font-medium ${s.bg} ${s.text}`}>
             <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
             {s.label}
           </span>
@@ -275,17 +275,17 @@ export default function CampaignTable({
   return (
     <div className="flex flex-col h-full">
       {/* ── Table ───────────────────────────────────────────────────────── */}
-      <div className="flex-1 overflow-auto mx-8 mt-6 mb-6 rounded-[8px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 relative" onClick={() => { setOpenMenu(null); }}>
+      <div className="flex-1 overflow-auto relative min-h-0" onClick={() => { setOpenMenu(null); }}>
         <table className="w-full text-left">
-          <thead className="sticky top-0 z-10 border-b border-border/50 bg-surface/80 backdrop-blur-md shadow-sm">
+          <thead className="sticky top-0 z-10 bg-[var(--ds-app)]">
             <tr>
               {/* Checkbox */}
-              <th className="w-10 px-3 py-2.5">
+              <th className="w-11 pl-4 pr-1 py-2.5">
                 <button onClick={e => { e.stopPropagation(); toggleAll(); }}>
                   {allSelected
-                    ? <CheckSquare className="w-4 h-4 text-primary" />
+                    ? <CheckSquare className="w-4 h-4 text-text-main" aria-hidden />
                     : someSelected
-                      ? <span className="w-4 h-4 border-2 border-primary rounded flex items-center justify-center"><span className="w-2 h-0.5 bg-primary" /></span>
+                      ? <span className="w-4 h-4 border border-[var(--text-muted)] rounded-[4px] flex items-center justify-center"><span className="w-2 h-0.5 bg-[var(--text-main)]" /></span>
                       : <Square className="w-4 h-4 text-text-muted" />
                   }
                 </button>
@@ -294,12 +294,12 @@ export default function CampaignTable({
               {colsToShow.map(col => (
                 <th
                   key={col.key}
-                  className={`px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted whitespace-nowrap ${col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'}`}
+                  className={`px-3 py-2.5 text-caption font-semibold uppercase tracking-[0.06em] text-[var(--sidebar-text-muted)] whitespace-nowrap ${col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'}`}
                   style={col.width ? { width: col.width, minWidth: col.width } : {}}
                 >
                   {col.sortKey ? (
                     <button
-                      className="inline-flex items-center gap-0.5 hover:text-text-main transition-colors"
+                      className="inline-flex items-center gap-0.5 hover:text-text-main transition-colors duration-100 cursor-pointer uppercase tracking-[0.06em]"
                       onClick={e => { e.stopPropagation(); toggleSort(col.sortKey!); }}
                     >
                       {col.label}
@@ -321,8 +321,8 @@ export default function CampaignTable({
                 <td colSpan={colsToShow.length + 1} className="px-4 py-16 text-center">
                   <div className="flex flex-col items-center gap-2">
                     <Search className="w-8 h-8 text-text-muted/40" />
-                    <p className="text-sm font-medium text-text-muted">No campaigns found</p>
-                    <p className="text-xs text-text-muted/60">Try adjusting your filters or search query</p>
+                    <p className="text-body font-medium text-text-main">No campaigns found</p>
+                    <p className="text-body text-text-muted">Try adjusting your filters or search.</p>
                   </div>
                 </td>
               </tr>
@@ -336,15 +336,15 @@ export default function CampaignTable({
               return (
                 <tr
                   key={c.id}
-                  className={`border-b border-border/50 transition-colors cursor-pointer ${
-                    isSelected ? 'bg-primary/5' : 'hover:bg-surface-hover/50'
+                  className={`group border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)] transition-colors duration-100 cursor-pointer ${
+                    isSelected ? 'bg-[var(--ds-selected)] shadow-[inset_2px_0_0_var(--text-main)]' : 'hover:bg-[var(--surface-hover)]'
                   }`}
                   onClick={() => navigate(`/ads/campaigns/${c.id}`)}
                 >
                   {/* Checkbox */}
-                  <td className="w-10 px-3 py-2.5" onClick={e => { e.stopPropagation(); toggleOne(c.id); }}>
+                  <td className="w-11 pl-4 pr-1 py-2.5 align-middle" onClick={e => { e.stopPropagation(); toggleOne(c.id); }}>
                     {isSelected
-                      ? <CheckSquare className="w-4 h-4 text-primary" />
+                      ? <CheckSquare className="w-4 h-4 text-text-main" aria-hidden />
                       : <Square className="w-4 h-4 text-text-muted opacity-0 group-hover:opacity-100 transition-opacity" />
                     }
                   </td>
@@ -352,7 +352,7 @@ export default function CampaignTable({
                   {colsToShow.map(col => (
                     <td
                       key={col.key}
-                      className={`px-3 py-2.5 text-[13px] text-text-main whitespace-nowrap ${col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'}`}
+                      className={`px-3 py-2.5 text-body text-text-main whitespace-nowrap align-middle ${col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'}`}
                     >
                       {col.key === 'actions' ? (
                         <div className="relative flex items-center justify-end" onClick={e => e.stopPropagation()}>
@@ -361,45 +361,45 @@ export default function CampaignTable({
                             <button
                               onClick={() => onPause(c.id)}
                               title="Pause campaign"
-                              className="p-1.5 rounded text-text-muted hover:text-[var(--ds-warning)] hover:bg-[var(--ds-warning-bg)] transition-colors mr-1 opacity-0 group-hover:opacity-100"
+                              className="w-8 h-8 inline-flex items-center justify-center rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-text-muted hover:text-text-main transition-colors duration-100 cursor-pointer mr-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                             >
-                              <Pause className="w-3.5 h-3.5" />
+                              <Pause className="w-4 h-4" aria-hidden />
                             </button>
                           )}
                           {c.status === 'PAUSED' && (
                             <button
                               onClick={() => onResume(c.id)}
                               title="Resume campaign"
-                              className="p-1.5 rounded text-text-muted hover:text-[var(--ds-success)] hover:bg-[var(--ds-success-bg)] transition-colors mr-1 opacity-0 group-hover:opacity-100"
+                              className="w-8 h-8 inline-flex items-center justify-center rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-text-muted hover:text-text-main transition-colors duration-100 cursor-pointer mr-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                             >
-                              <Play className="w-3.5 h-3.5" />
+                              <Play className="w-4 h-4" aria-hidden />
                             </button>
                           )}
                           <button
                             onClick={() => setOpenMenu(isMenuOpen ? null : c.id)}
-                            className="p-1.5 rounded text-text-muted hover:text-text-main hover:bg-border/60 transition-colors opacity-0 group-hover:opacity-100"
+                            className="w-8 h-8 inline-flex items-center justify-center rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-text-muted hover:text-text-main transition-colors duration-100 cursor-pointer opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                           >
-                            <MoreHorizontal className="w-4 h-4" />
+                            <MoreHorizontal className="w-4 h-4" aria-hidden />
                           </button>
 
                           {/* Dropdown menu */}
                           {isMenuOpen && (
-                            <div className="absolute right-0 top-8 z-50 bg-surface border border-border rounded-xl shadow-xl py-1.5 w-48">
+                            <div className="absolute right-0 top-full mt-1.5 z-50 bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-menu)] shadow-[var(--shadow-luxury)] animate-menu-in p-1.5 min-w-[236px]">
                               <button
-                                className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] text-text-main hover:bg-border/50 transition-colors"
+                                className="w-full flex items-center gap-2.5 px-2.5 h-[var(--ds-row-h)] rounded-[var(--radius-row)] text-body font-medium text-text-main hover:bg-[var(--ds-hover)] transition-colors duration-100 cursor-pointer"
                                 onClick={() => { navigate(`/ads/campaigns/${c.id}`); setOpenMenu(null); }}
                               >
-                                <ExternalLink className="w-4 h-4 text-text-muted" /> View Campaign
+                                <ExternalLink className="w-4 h-4 text-text-muted" /> View campaign
                               </button>
                               <button
-                                className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] text-text-main hover:bg-border/50 transition-colors"
+                                className="w-full flex items-center gap-2.5 px-2.5 h-[var(--ds-row-h)] rounded-[var(--radius-row)] text-body font-medium text-text-main hover:bg-[var(--ds-hover)] transition-colors duration-100 cursor-pointer"
                                 onClick={() => { navigate(`/ads/campaigns/${c.id}/edit`); setOpenMenu(null); }}
                               >
                                 <Settings2 className="w-4 h-4 text-text-muted" /> Edit
                               </button>
                               {c.status === 'ACTIVE' && (
                                 <button
-                                  className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] text-[var(--ds-warning)] hover:bg-[var(--ds-warning-bg)] transition-colors"
+                                  className="w-full flex items-center gap-2.5 px-2.5 h-[var(--ds-row-h)] rounded-[var(--radius-row)] text-body font-medium text-[var(--ds-warning)] hover:bg-[var(--ds-hover)] transition-colors duration-100 cursor-pointer"
                                   onClick={() => { onPause(c.id); setOpenMenu(null); }}
                                 >
                                   <Pause className="w-4 h-4" /> Pause
@@ -407,21 +407,21 @@ export default function CampaignTable({
                               )}
                               {c.status === 'PAUSED' && (
                                 <button
-                                  className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] text-[var(--ds-success)] hover:bg-[var(--ds-success-bg)] transition-colors"
+                                  className="w-full flex items-center gap-2.5 px-2.5 h-[var(--ds-row-h)] rounded-[var(--radius-row)] text-body font-medium text-[var(--ds-success)] hover:bg-[var(--ds-hover)] transition-colors duration-100 cursor-pointer"
                                   onClick={() => { onResume(c.id); setOpenMenu(null); }}
                                 >
                                   <Play className="w-4 h-4" /> Resume
                                 </button>
                               )}
                               <button
-                                className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] text-text-main hover:bg-border/50 transition-colors"
+                                className="w-full flex items-center gap-2.5 px-2.5 h-[var(--ds-row-h)] rounded-[var(--radius-row)] text-body font-medium text-text-main hover:bg-[var(--ds-hover)] transition-colors duration-100 cursor-pointer"
                                 onClick={() => { onDuplicate(c.id); setOpenMenu(null); }}
                               >
                                 <Copy className="w-4 h-4 text-text-muted" /> Duplicate
                               </button>
-                              <div className="my-1 border-t border-border" />
+                              <div className="my-1.5 border-t border-[var(--ds-border)]" />
                               <button
-                                className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] transition-colors"
+                                className="w-full flex items-center gap-2.5 px-2.5 h-[var(--ds-row-h)] rounded-[var(--radius-row)] text-body font-medium text-[var(--ds-danger)] hover:bg-[var(--ds-hover)] transition-colors duration-100 cursor-pointer"
                                 onClick={() => { onDelete(c.id); setOpenMenu(null); }}
                               >
                                 <Trash2 className="w-4 h-4" /> Delete
@@ -442,23 +442,23 @@ export default function CampaignTable({
       </div>
 
       {/* Footer Paginator */}
-      <div className="px-8 py-4 border-t border-border bg-surface flex items-center justify-between text-[13px] shrink-0 z-10 sticky bottom-0">
-        <div className="font-semibold text-text-muted flex items-center gap-3">
+      <div className="px-4 py-2.5 border-t border-[var(--border)] flex items-center justify-between text-body shrink-0 z-10">
+        <div className="text-caption text-text-muted tabular-nums flex items-center gap-3">
           Page {paged.page} of {paged.totalPages}
           <div className="w-[1px] h-4 bg-border"></div>
-          <span className="px-2.5 py-0.5 rounded-lg text-[13px] font-medium bg-bg text-text-main shadow-sm border border-border flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-primary/60"></span>
-            {paged.totalItems === 0 ? '0 Campaigns' : `Showing ${paged.from}–${paged.to} of ${paged.totalItems} Campaigns`}
+          <span className="h-6 px-2.5 rounded-full text-caption font-medium bg-[var(--ds-raised)] text-text-main flex items-center gap-1.5 tabular-nums">
+            
+            {paged.totalItems === 0 ? '0 campaigns' : `Showing ${paged.from}–${paged.to} of ${paged.totalItems} campaigns`}
           </span>
-          <span className="text-[11px] text-text-muted/60 hidden lg:inline">Showing 30-day metrics · sorted by {sortKey.replace(/([A-Z])/g, ' $1').toLowerCase()}</span>
+          <span className="text-caption text-text-muted hidden lg:inline">Showing 30-day metrics · sorted by {sortKey.replace(/([A-Z])/g, ' $1').toLowerCase()}</span>
         </div>
         <div className="flex items-center gap-5">
-          <label className="flex items-center gap-1.5 border border-border rounded-lg px-2.5 py-1.5 font-semibold hover:border-primary/50 transition-colors bg-bg text-text-main">
+          <label className="flex items-center h-[var(--ds-control-h)] border border-[var(--ds-border)] rounded-[var(--radius-input)] px-3 bg-[var(--ds-panel)] text-text-main">
             <span className="sr-only">Campaigns per page</span>
             <select
               value={pageSize}
               onChange={e => setPageSize(Number(e.target.value))}
-              className="bg-transparent focus:outline-none cursor-pointer text-[13px] font-semibold"
+              className="h-full bg-transparent focus:outline-none cursor-pointer text-body-lg"
               aria-label="Campaigns per page"
             >
               {[10, 20, 50].map(sz => (
@@ -472,12 +472,12 @@ export default function CampaignTable({
 
       {/* ── Bulk confirm dialog ──────────────────────────────────────────── */}
       {bulkConfirm && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center backdrop-blur-sm" onClick={() => setBulkConfirm(null)}>
-          <div className="bg-surface border border-border rounded-2xl shadow-2xl p-6 w-[400px]" onClick={e => e.stopPropagation()}>
-            <h3 className="font-bold text-text-main text-lg mb-2">
-              {bulkConfirm === 'delete' ? 'Delete Campaigns?' : bulkConfirm === 'pause' ? 'Pause Campaigns?' : 'Resume Campaigns?'}
+        <div className="fixed inset-0 z-50 bg-[var(--ds-overlay)] flex items-center justify-center p-4" onClick={() => setBulkConfirm(null)}>
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-modal)] shadow-[var(--shadow-luxury)] animate-modal-in p-4 w-full max-w-[400px] space-y-4" onClick={e => e.stopPropagation()}>
+            <h3 className="font-semibold text-text-main text-body-lg">
+              {bulkConfirm === 'delete' ? 'Delete campaigns?' : bulkConfirm === 'pause' ? 'Pause campaigns?' : 'Resume campaigns?'}
             </h3>
-            <p className="text-sm text-text-muted mb-6">
+            <p className="text-body text-text-muted">
               {bulkConfirm === 'delete'
                 ? `This will permanently delete ${selectedCount} campaign${selectedCount !== 1 ? 's' : ''}. Active campaigns will be paused on the platform first. This can't be undone.`
                 : bulkConfirm === 'pause'
@@ -485,10 +485,10 @@ export default function CampaignTable({
                   : `This will resume ${selectedCount} campaign${selectedCount !== 1 ? 's' : ''} across all connected platforms.`
               }
             </p>
-            <div className="flex items-center gap-3 justify-end">
+            <div className="flex items-center gap-2 justify-end">
               <button
                 onClick={() => setBulkConfirm(null)}
-                className="px-4 py-2 bg-background border border-border rounded-lg text-sm font-medium hover:bg-border/50 transition-colors"
+                className="h-[var(--ds-control-h)] px-3 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-body font-medium text-text-main hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer"
               >
                 Cancel
               </button>
@@ -501,9 +501,7 @@ export default function CampaignTable({
                   setSelected(new Set());
                   setBulkConfirm(null);
                 }}
-                className={`px-4 py-2 rounded-lg text-sm font-semibold text-white transition-colors ${
-                  bulkConfirm === 'delete' ? 'bg-[var(--ds-danger)] hover:bg-[var(--ds-danger)]' : 'bg-primary hover:bg-primary/90'
-                }`}
+                className={`h-[var(--ds-control-h)] px-3 rounded-[var(--radius-control)] text-body font-semibold text-white transition-colors duration-100 cursor-pointer ${bulkConfirm === 'delete' ? 'bg-[var(--ds-danger)]' : 'bg-[var(--ds-primary)] hover:bg-[var(--ds-primary-hover)]'}`}
               >
                 {bulkConfirm === 'delete' ? `Delete ${selectedCount}` : bulkConfirm === 'pause' ? `Pause ${selectedCount}` : `Resume ${selectedCount}`}
               </button>

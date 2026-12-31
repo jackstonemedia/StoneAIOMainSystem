@@ -56,7 +56,7 @@ export default function BusinessProfilePage() {
   return (
     <PageFrame title="Profile" count="Sender identity, postal address, and writing samples">
       <div className="flex-1 overflow-y-auto min-h-0 pb-12">
-      <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-6">
+      <div className="w-full">
         <ProfileForm
           initial={profileToFormValues(data?.profile || null)}
           onSave={save}
@@ -65,12 +65,12 @@ export default function BusinessProfilePage() {
         />
 
         {data?.profile && (
-          <div className="mt-10 pt-8 border-t border-border/60">
+          <div className="w-full max-w-5xl mx-auto px-4 mt-4 pt-4 border-t border-[var(--border)]">
             <MyBestEmails samples={data.samples} onRefresh={refresh} />
           </div>
         )}
         {!data?.profile && (
-          <p className="text-sm text-text-muted mt-4 text-center">
+          <p className="text-body text-text-muted mt-4 text-center">
             Save your profile first — writing samples attach to it afterwards.
           </p>
         )}

@@ -20,6 +20,7 @@ import {
 } from '../../lib/landingPageSections';
 import SectionRenderer from '../../components/landing-pages/SectionRenderer';
 import { useToast } from '../../components/ui/Toast';
+import { Button } from '../../components/shared/Button';
 import type { PageSection } from '../../types';
 import { ArrowLeft, ArrowUp, ArrowDown, Trash2, Plus, GripVertical, Loader2, ExternalLink } from '../../components/shared/icons';
 
@@ -164,58 +165,49 @@ export default function LandingPageBuilder() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 p-6 text-text-muted">
+      <p className="px-4 py-10 text-body text-[var(--text-muted)] flex items-center gap-2">
         <Loader2 className="w-4 h-4 animate-spin" /> Loading page…
-      </div>
+      </p>
     );
   }
   if (error || !page) {
     return (
-      <div className="p-6">
+      <div className="p-4">
         <p className="text-[var(--ds-danger)] mb-4">
           Could not load this page: {error instanceof Error ? error.message : 'Unknown error'}
         </p>
-        <button className="btn-secondary" onClick={() => navigate('/email-marketing/landing-pages')}>
-          Back to landing pages
-        </button>
+        <Button onClick={() => navigate('/email-marketing/landing-pages')}>Back to landing pages</Button>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col h-full w-full text-sm font-sans bg-bg text-text-main">
+    <div className="flex flex-col h-full w-full bg-bg text-text-main">
       {/* Top bar */}
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
-        <button
-          className="p-1.5 rounded hover:bg-surface-hover"
-          title="Back to landing pages"
-          onClick={() => navigate('/email-marketing/landing-pages')}
-        >
-          <ArrowLeft className="w-4 h-4" />
-        </button>
+      <div className="flex items-center gap-3 px-4 min-h-[var(--ds-topbar-h)] bg-[var(--topbar-bg)] border-b border-[var(--border)] shrink-0">
+        <Button iconOnly aria-label="Back to landing pages" title="Back to landing pages" onClick={() => navigate('/email-marketing/landing-pages')} icon={<ArrowLeft className="w-4 h-4" aria-hidden />} />
         <input
-          className="bg-transparent font-semibold text-base flex-1 min-w-0 outline-none"
+          className="bg-transparent font-semibold text-body-lg leading-5 h-[var(--ds-control-h)] flex-1 min-w-0 outline-none px-1.5 border-b border-transparent hover:border-[var(--border)] focus:border-[var(--text-muted)] transition-colors duration-100"
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Page name"
         />
         {page.status === 'published' ? (
-          <span className="text-[var(--ds-success)] shrink-0">Published</span>
+          <span className="text-body text-[var(--ds-success)] shrink-0">Published</span>
         ) : (
-          <span className="text-text-muted shrink-0">Draft</span>
+          <span className="text-body text-text-muted shrink-0">Draft</span>
         )}
-        <span className="text-text-muted shrink-0 hidden md:inline">
+        <span className="text-caption text-text-muted shrink-0 hidden md:inline tabular-nums">
           {page.stats.views} views · {page.stats.submissions} submissions ·{' '}
           {page.stats.conversion === null ? '—' : `${page.stats.conversion}%`} conversion
         </span>
-        {dirty && <span className="text-[var(--ds-warning)] shrink-0">Unsaved changes</span>}
-        <button
-          className="btn-primary shrink-0"
+        {dirty && <span className="text-body text-[var(--ds-warning)] shrink-0">Unsaved changes</span>}
+        <Button variant="primary" className="shrink-0"
           disabled={!dirty || saveMutation.isPending}
           onClick={() => saveMutation.mutate()}
         >
           {saveMutation.isPending ? 'Saving…' : 'Save'}
-        </button>
+        </Button>
         {page.status === 'published' ? (
           <>
             <a
@@ -226,26 +218,23 @@ export default function LandingPageBuilder() {
             >
               <ExternalLink className="w-4 h-4" /> View live
             </a>
-            <button className="btn-secondary shrink-0" onClick={() => unpublishMutation.mutate()}>
-              Unpublish
-            </button>
+            <Button className="shrink-0" onClick={() => unpublishMutation.mutate()}>Unpublish</Button>
           </>
         ) : (
-          <button
-            className="px-3 py-1.5 rounded bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] shrink-0 disabled:opacity-50"
+          <Button className="shrink-0"
             disabled={publishMutation.isPending}
             onClick={() => publishMutation.mutate()}
           >
             Publish
-          </button>
+          </Button>
         )}
       </div>
 
       <div className="flex flex-1 min-h-0">
         {/* Left: sections + editor + page settings */}
-        <div className="w-80 shrink-0 border-r border-border overflow-y-auto p-4 flex flex-col gap-5">
+        <div className="w-80 shrink-0 border-r border-[var(--border)] overflow-y-auto p-4 flex flex-col gap-4 bg-[var(--surface)]">
           <div>
-            <h2 className="font-semibold mb-2">Sections</h2>
+            <h2 className="text-body-lg font-semibold text-text-main mb-2">Sections</h2>
             {sections.length === 0 && (
               <p className="text-text-muted mb-2">No sections yet — add one below.</p>
             )}
@@ -258,7 +247,7 @@ export default function LandingPageBuilder() {
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={() => dropOn(section.id)}
                   onClick={() => setSelectedId(section.id)}
-                  className={`flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer border ${
+                  className={`flex items-center gap-2 px-2.5 py-2 rounded-[var(--radius-row)] cursor-pointer border ${
                     selectedId === section.id
                       ? 'border-primary bg-surface'
                       : 'border-transparent hover:bg-surface-hover'
@@ -309,24 +298,22 @@ export default function LandingPageBuilder() {
             </div>
             <div className="flex flex-wrap gap-1 mt-3">
               {SECTION_TYPES.map((type) => (
-                <button key={type} className="btn-secondary text-xs" onClick={() => addSection(type)}>
-                  <Plus className="w-3.5 h-3.5" /> {SECTION_LABELS[type]}
-                </button>
+                <Button key={type} onClick={() => addSection(type)}><Plus className="w-3.5 h-3.5" /> {SECTION_LABELS[type]}</Button>
               ))}
             </div>
-            <p className="text-text-muted text-xs mt-2">Drag a section to reorder, or use the arrows.</p>
+            <p className="text-text-muted text-caption mt-2">Drag a section to reorder, or use the arrows.</p>
           </div>
 
           {selected && (
             <div>
-              <h2 className="font-semibold mb-2">Edit {SECTION_LABELS[selected.type]}</h2>
+              <h2 className="text-body-lg font-semibold text-text-main mb-2">Edit {SECTION_LABELS[selected.type]}</h2>
               <div className="flex flex-col gap-3">
                 {fieldKeys(selected.type).map((key) => (
                   <label key={key} className="block">
-                    <span className="text-xs text-text-muted">{FIELD_LABELS[key]}</span>
+                    <span className="text-caption text-text-muted">{FIELD_LABELS[key]}</span>
                     {key === 'body' ? (
                       <textarea
-                        className="w-full bg-bg border border-border rounded px-3 py-2 mt-1"
+                        className="w-full min-h-[var(--ds-control-h)] px-3 py-[5px] mt-1.5 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-[var(--ds-text)] text-body-lg leading-5 placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                         rows={4}
                         value={typeof selected.config[key] === 'string' ? (selected.config[key] as string) : ''}
                         onChange={(e) =>
@@ -335,7 +322,7 @@ export default function LandingPageBuilder() {
                       />
                     ) : (
                       <input
-                        className="w-full bg-bg border border-border rounded px-3 py-2 mt-1"
+                        className="w-full min-h-[var(--ds-control-h)] px-3 py-[5px] mt-1.5 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-[var(--ds-text)] text-body-lg leading-5 placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                         value={typeof selected.config[key] === 'string' ? (selected.config[key] as string) : ''}
                         onChange={(e) =>
                           setSections((prev) => updateSectionConfig(prev, selected.id, { [key]: e.target.value }))
@@ -349,11 +336,11 @@ export default function LandingPageBuilder() {
           )}
 
           <div>
-            <h2 className="font-semibold mb-2">Page settings</h2>
+            <h2 className="text-body-lg font-semibold text-text-main mb-2">Page settings</h2>
             <label className="block mb-3">
-              <span className="text-xs text-text-muted">URL slug</span>
+              <span className="text-caption text-text-muted">URL slug</span>
               <input
-                className="w-full bg-bg border border-border rounded px-3 py-2 mt-1"
+                className="w-full min-h-[var(--ds-control-h)] px-3 py-[5px] mt-1.5 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-[var(--ds-text)] text-body-lg leading-5 placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
                 disabled={page.status === 'published'}
@@ -363,24 +350,24 @@ export default function LandingPageBuilder() {
                     : 'Lowercase letters, numbers, and hyphens.'
                 }
               />
-              <span className="text-xs text-text-muted">
+              <span className="text-caption text-text-muted">
                 Public URL: {publicPageUrl(slug)}
                 {page.status === 'published' ? '' : ' (draft — not live yet)'}
               </span>
             </label>
             <label className="block mb-3">
-              <span className="text-xs text-text-muted">SEO title</span>
+              <span className="text-caption text-text-muted">SEO title</span>
               <input
-                className="w-full bg-bg border border-border rounded px-3 py-2 mt-1"
+                className="w-full min-h-[var(--ds-control-h)] px-3 py-[5px] mt-1.5 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-[var(--ds-text)] text-body-lg leading-5 placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                 value={seoTitle}
                 onChange={(e) => setSeoTitle(e.target.value)}
                 placeholder="Shown in search results and the browser tab"
               />
             </label>
             <label className="block">
-              <span className="text-xs text-text-muted">SEO description</span>
+              <span className="text-caption text-text-muted">SEO description</span>
               <textarea
-                className="w-full bg-bg border border-border rounded px-3 py-2 mt-1"
+                className="w-full min-h-[var(--ds-control-h)] px-3 py-[5px] mt-1.5 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-[var(--ds-text)] text-body-lg leading-5 placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                 rows={2}
                 value={seoDesc}
                 onChange={(e) => setSeoDesc(e.target.value)}
@@ -390,7 +377,7 @@ export default function LandingPageBuilder() {
           </div>
 
           <div>
-            <h2 className="font-semibold mb-2">
+            <h2 className="text-body-lg font-semibold text-text-main mb-2">
               Submissions ({responses.length})
             </h2>
             {responses.length === 0 ? (
@@ -404,12 +391,12 @@ export default function LandingPageBuilder() {
                     <div className="font-medium">
                       {r.contact ? `${r.contact.firstName} ${r.contact.lastName}`.trim() : 'Unknown'}
                     </div>
-                    <div className="text-text-muted text-xs">{r.contact?.email ?? 'No email'}</div>
-                    <div className="text-text-muted text-xs">
+                    <div className="text-text-muted text-caption">{r.contact?.email ?? 'No email'}</div>
+                    <div className="text-text-muted text-caption">
                       {new Date(r.submittedAt).toLocaleString()}
                     </div>
                     {typeof r.answers.message === 'string' && r.answers.message && (
-                      <div className="text-xs mt-1 whitespace-pre-wrap">{r.answers.message}</div>
+                      <div className="text-caption mt-1 whitespace-pre-wrap">{r.answers.message}</div>
                     )}
                   </div>
                 ))}

@@ -180,10 +180,10 @@ export default function CampaignAnalytics() {
       ) : (
       <>
       {/* Main Dashboard Content */}
-      <div className="flex-1 overflow-auto p-4 sm:p-6 space-y-4 overflow-auto">
+      <div className="flex-1 overflow-auto"><div className="px-4 py-4 space-y-4 max-w-[1600px] mx-auto w-full">
         
         {/* Active Campaign Overview Banner */}
-        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               {isAbTest ? (
@@ -201,7 +201,7 @@ export default function CampaignAnalytics() {
                 </span>
               )}
             </div>
-            <h2 className="text-xl font-semibold text-text-main tracking-tight">
+            <h2 className="font-display text-[17px] font-semibold text-text-main">
               {activeCampaign?.name || 'Campaign Overview'}
             </h2>
             <p className="text-body text-text-muted">
@@ -214,30 +214,30 @@ export default function CampaignAnalytics() {
               table below opens a campaign's report.) */}
         </div>
 
-        {/* ── A/B SPLIT TEST COMPARATIVE PERFORMANCE SECTION ── */}
+        {/* ── A/B split TEST COMPARATIVE PERFORMANCE SECTION ── */}
         {isAbTest && ab && (
           <div className="space-y-4">
             {/* A/B Header Banner & Winner Status */}
-            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] p-6 space-y-4">
+            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-4">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-caption font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent">
+                    <span className="text-caption font-medium px-2 py-0.5 rounded-full bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent">
                       {ab.isCompleted ? 'Test Completed' : 'A/B Test Active'}
                     </span>
-                    <span className="text-xs text-text-muted">
+                    <span className="text-caption text-text-muted">
                       Goal: <strong className="text-[var(--text-main)] uppercase">{ab.metricUsed === 'open_rate' ? 'Open Rate' : 'Click Rate'}</strong>
                     </span>
                     {ab.heldCount > 0 && (
-                      <span className="text-xs text-text-muted bg-[var(--surface)] border border-[var(--border)] px-2 py-0.5 rounded-full font-semibold">
+                      <span className="text-caption text-text-muted bg-[var(--surface)] border border-[var(--border)] px-2 py-0.5 rounded-full font-semibold">
                         {ab.heldCount} Contacts Held for Rollout
                       </span>
                     )}
                   </div>
-                  <h3 className="text-lg font-semibold text-white">
+                  <h3 className="text-body-lg font-semibold text-text-main">
                     A/B Split Comparative Analysis
                   </h3>
-                  <p className="text-xs text-text-muted">
+                  <p className="text-caption text-text-muted">
                     {ab.significance?.recommendation || 'Comparing engagement between Variant A and Variant B.'}
                   </p>
                 </div>
@@ -245,7 +245,7 @@ export default function CampaignAnalytics() {
                 {/* Winner Status / Rollout Button */}
                 <div className="flex items-center gap-3">
                   {ab.declaredWinner ? (
-                    <div className="flex items-center gap-2 bg-[var(--ds-success-bg)] border border-transparent px-4 py-2 rounded-xl text-[var(--ds-success)] text-xs font-semibold">
+                    <div className="flex items-center gap-2 bg-[var(--ds-success-bg)] border border-transparent px-4 py-2 rounded-[var(--radius-control)] text-[var(--ds-success)] text-caption font-semibold">
                       <span>Winner Declared: <strong>Variant {ab.declaredWinner}</strong></span>
                     </div>
                   ) : (
@@ -255,7 +255,7 @@ export default function CampaignAnalytics() {
                           setSelectedWinnerVariant('A');
                           setShowWinnerConfirmModal(true);
                         }}
-                        className="btn-primary text-xs"
+                        variant="primary"
                       >
                         Pick Variant A
                       </Button>
@@ -264,7 +264,7 @@ export default function CampaignAnalytics() {
                           setSelectedWinnerVariant('B');
                           setShowWinnerConfirmModal(true);
                         }}
-                        className="btn-secondary text-xs"
+                        
                       >
                         Pick Variant B
                       </Button>
@@ -274,8 +274,8 @@ export default function CampaignAnalytics() {
               </div>
 
               {/* Statistical Significance Meter */}
-              <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4 space-y-2">
-                <div className="flex items-center justify-between text-xs font-semibold">
+              <div className="bg-[var(--bg)] border border-[var(--border)] rounded-[var(--radius-control)] px-3 py-2.5 space-y-2">
+                <div className="flex items-center justify-between text-caption font-semibold">
                   <span className="text-text-muted">
                     Statistical Significance Confidence
                   </span>
@@ -283,9 +283,9 @@ export default function CampaignAnalytics() {
                     {ab.significance?.confidenceScore ?? 50}% Confidence {ab.significance?.isSignificant ? '(Statistically Significant)' : '(Gathering More Data)'}
                   </span>
                 </div>
-                <div className="w-full bg-surface-hover rounded-full h-2 overflow-hidden">
+                <div className="w-full bg-surface-hover rounded-full h-1.5 overflow-hidden">
                   <div
-                    className={`h-full rounded-full transition-all duration-700 ${
+                    className={`h-full rounded-full transition-[width] duration-300 ${
                       ab.significance?.isSignificant ? 'bg-[var(--ds-success)]' : 'bg-[var(--ds-button-bg)]'
                     }`}
                     style={{ width: `${Math.min(ab.significance?.confidenceScore ?? 50, 100)}%` }}
@@ -295,9 +295,9 @@ export default function CampaignAnalytics() {
             </div>
 
             {/* Side-by-Side Variant A vs Variant B Comparison Cards */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* ── Variant A Card ── */}
-              <div className={`bg-[var(--surface)] border rounded-[var(--radius-panel)] p-6 space-y-5 transition-all ${
+              <div className={`bg-[var(--surface)] border rounded-[var(--radius-card)] px-4 py-3.5 space-y-5 transition-colors duration-100 ${
                 ab.declaredWinner === 'A' || ab.significance?.winner === 'A'
                   ? 'border-transparent ring-2 ring-transparent bg-[var(--surface-hover)]'
                   : 'border-[var(--border)]'
@@ -305,17 +305,17 @@ export default function CampaignAnalytics() {
                 <div className="flex items-start justify-between">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-lg bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] font-semibold text-xs flex items-center justify-center">
+                      <span className="w-6 h-6 rounded-lg bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] font-semibold text-caption flex items-center justify-center">
                         A
                       </span>
-                      <h4 className="font-semibold text-text-main text-base">Variant A (Control)</h4>
+                      <h4 className="text-body-lg font-semibold text-text-main">Variant A (Control)</h4>
                       {(ab.declaredWinner === 'A' || (!ab.declaredWinner && ab.significance?.winner === 'A')) && (
-                        <span className="text-caption font-semibold uppercase px-2 py-0.5 rounded-full bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent">
+                        <span className="text-caption font-medium px-2 py-0.5 rounded-full bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent">
                           Winner
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-text-muted font-medium truncate max-w-sm">
+                    <p className="text-caption text-text-muted font-medium truncate max-w-sm">
                       Subject: <span className="text-text-main font-semibold">{ab.variantA?.subject || activeCampaign?.subject}</span>
                     </p>
                   </div>
@@ -323,36 +323,36 @@ export default function CampaignAnalytics() {
 
                 {/* Key Metrics Grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div className="bg-[var(--surface)] border border-[var(--border)] p-3 rounded-xl">
-                    <div className="text-caption font-semibold text-text-muted uppercase">Delivered</div>
-                    <div className="text-lg font-semibold text-text-main">{ab.variantA?.delivered?.toLocaleString() || 0}</div>
+                  <div className="bg-[var(--bg)] border border-[var(--border)] px-3 py-2.5 rounded-[var(--radius-control)]">
+                    <div className="text-caption font-medium text-text-muted">Delivered</div>
+                    <div className="text-title font-semibold tabular-nums text-text-main">{ab.variantA?.delivered?.toLocaleString() || 0}</div>
                   </div>
-                  <div className="bg-[var(--surface)] border border-[var(--border)] p-3 rounded-xl">
-                    <div className="text-caption font-semibold text-text-muted uppercase">Open Rate</div>
-                    <div className="text-lg font-semibold text-[var(--ds-success)]">{pct(ab.variantA?.openRate)}</div>
+                  <div className="bg-[var(--bg)] border border-[var(--border)] px-3 py-2.5 rounded-[var(--radius-control)]">
+                    <div className="text-caption font-medium text-text-muted">Open Rate</div>
+                    <div className="text-title font-semibold tabular-nums text-[var(--ds-success)]">{pct(ab.variantA?.openRate)}</div>
                     <div className="text-caption text-text-muted">{ab.variantA?.uniqueOpens || 0} opens</div>
                   </div>
-                  <div className="bg-[var(--surface)] border border-[var(--border)] p-3 rounded-xl">
-                    <div className="text-caption font-semibold text-text-muted uppercase">Click Rate</div>
-                    <div className="text-lg font-semibold text-text-main">{pct(ab.variantA?.clickRate)}</div>
+                  <div className="bg-[var(--bg)] border border-[var(--border)] px-3 py-2.5 rounded-[var(--radius-control)]">
+                    <div className="text-caption font-medium text-text-muted">Click Rate</div>
+                    <div className="text-title font-semibold tabular-nums text-text-main">{pct(ab.variantA?.clickRate)}</div>
                     <div className="text-caption text-text-muted">{ab.variantA?.uniqueClicks || 0} clicks</div>
                   </div>
                 </div>
 
                 {/* Progress Visualizer */}
                 <div className="space-y-2 pt-2 border-t border-[var(--border)]">
-                  <div className="flex justify-between text-xs text-text-muted font-semibold">
+                  <div className="flex justify-between text-caption text-text-muted font-semibold">
                     <span>Open Conversion</span>
                     <span className="text-text-main">{pct(ab.variantA?.openRate)}</span>
                   </div>
-                  <div className="w-full bg-surface-hover rounded-full h-2 overflow-hidden">
+                  <div className="w-full bg-surface-hover rounded-full h-1.5 overflow-hidden">
                     <div className="bg-[var(--text-muted)] h-full rounded-full" style={{ width: `${Math.min((ab.variantA?.openRate || 0) * 100, 100)}%` }} />
                   </div>
                 </div>
               </div>
 
               {/* ── Variant B Card ── */}
-              <div className={`bg-[var(--surface)] border rounded-[var(--radius-panel)] p-6 space-y-5 transition-all ${
+              <div className={`bg-[var(--surface)] border rounded-[var(--radius-card)] px-4 py-3.5 space-y-5 transition-colors duration-100 ${
                 ab.declaredWinner === 'B' || ab.significance?.winner === 'B'
                   ? 'border-transparent ring-2 ring-transparent bg-[var(--surface-hover)]'
                   : 'border-[var(--border)]'
@@ -360,17 +360,17 @@ export default function CampaignAnalytics() {
                 <div className="flex items-start justify-between">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-lg bg-[var(--surface-hover)] text-white font-semibold text-xs flex items-center justify-center">
+                      <span className="w-6 h-6 rounded-lg bg-[var(--surface-hover)] text-text-main font-semibold text-caption flex items-center justify-center">
                         B
                       </span>
-                      <h4 className="font-semibold text-text-main text-base">Variant B (Test Variation)</h4>
+                      <h4 className="text-body-lg font-semibold text-text-main">Variant B (Test Variation)</h4>
                       {(ab.declaredWinner === 'B' || (!ab.declaredWinner && ab.significance?.winner === 'B')) && (
-                        <span className="text-caption font-semibold uppercase px-2 py-0.5 rounded-full bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent">
+                        <span className="text-caption font-medium px-2 py-0.5 rounded-full bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent">
                           Winner
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-text-muted font-medium truncate max-w-sm">
+                    <p className="text-caption text-text-muted font-medium truncate max-w-sm">
                       Subject: <span className="text-text-main font-semibold">{ab.variantB?.subject || 'Variant B Subject'}</span>
                     </p>
                   </div>
@@ -378,29 +378,29 @@ export default function CampaignAnalytics() {
 
                 {/* Key Metrics Grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div className="bg-[var(--surface)] border border-[var(--border)] p-3 rounded-xl">
-                    <div className="text-caption font-semibold text-text-muted uppercase">Delivered</div>
-                    <div className="text-lg font-semibold text-text-main">{ab.variantB?.delivered?.toLocaleString() || 0}</div>
+                  <div className="bg-[var(--bg)] border border-[var(--border)] px-3 py-2.5 rounded-[var(--radius-control)]">
+                    <div className="text-caption font-medium text-text-muted">Delivered</div>
+                    <div className="text-title font-semibold tabular-nums text-text-main">{ab.variantB?.delivered?.toLocaleString() || 0}</div>
                   </div>
-                  <div className="bg-[var(--surface)] border border-[var(--border)] p-3 rounded-xl">
-                    <div className="text-caption font-semibold text-text-muted uppercase">Open Rate</div>
-                    <div className="text-lg font-semibold text-[var(--ds-success)]">{pct(ab.variantB?.openRate)}</div>
+                  <div className="bg-[var(--bg)] border border-[var(--border)] px-3 py-2.5 rounded-[var(--radius-control)]">
+                    <div className="text-caption font-medium text-text-muted">Open Rate</div>
+                    <div className="text-title font-semibold tabular-nums text-[var(--ds-success)]">{pct(ab.variantB?.openRate)}</div>
                     <div className="text-caption text-text-muted">{ab.variantB?.uniqueOpens || 0} opens</div>
                   </div>
-                  <div className="bg-[var(--surface)] border border-[var(--border)] p-3 rounded-xl">
-                    <div className="text-caption font-semibold text-text-muted uppercase">Click Rate</div>
-                    <div className="text-lg font-semibold text-text-main">{pct(ab.variantB?.clickRate)}</div>
+                  <div className="bg-[var(--bg)] border border-[var(--border)] px-3 py-2.5 rounded-[var(--radius-control)]">
+                    <div className="text-caption font-medium text-text-muted">Click Rate</div>
+                    <div className="text-title font-semibold tabular-nums text-text-main">{pct(ab.variantB?.clickRate)}</div>
                     <div className="text-caption text-text-muted">{ab.variantB?.uniqueClicks || 0} clicks</div>
                   </div>
                 </div>
 
                 {/* Progress Visualizer */}
                 <div className="space-y-2 pt-2 border-t border-[var(--border)]">
-                  <div className="flex justify-between text-xs text-text-muted font-semibold">
+                  <div className="flex justify-between text-caption text-text-muted font-semibold">
                     <span>Open Conversion</span>
                     <span className="text-text-main">{pct(ab.variantB?.openRate)}</span>
                   </div>
-                  <div className="w-full bg-surface-hover rounded-full h-2 overflow-hidden">
+                  <div className="w-full bg-surface-hover rounded-full h-1.5 overflow-hidden">
                     <div className="bg-[var(--surface-hover)] h-full rounded-full" style={{ width: `${Math.min((ab.variantB?.openRate || 0) * 100, 100)}%` }} />
                   </div>
                 </div>
@@ -412,36 +412,36 @@ export default function CampaignAnalytics() {
         {/* ── OVERALL DASHBOARD KPI STAT CARDS ── */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {/* Total Delivered */}
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-5 space-y-2">
-            <span className="text-caption font-semibold text-text-muted uppercase tracking-wider">Delivered (estimate)</span>
-            <div className="text-2xl font-semibold text-text-main">{m.delivered.toLocaleString()}</div>
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-1">
+            <span className="text-caption font-medium text-text-muted">Delivered (estimate)</span>
+            <div className="text-page font-semibold text-text-main tabular-nums">{m.delivered.toLocaleString()}</div>
             <div className="text-caption text-text-muted flex items-center gap-1">
               Sent minus bounced — Gmail does not confirm delivery. Out of <span className="font-semibold text-text-main">{m.sent.toLocaleString()}</span> total sent
             </div>
           </div>
 
           {/* Open Rate */}
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-5 space-y-2">
-            <span className="text-caption font-semibold text-text-muted uppercase tracking-wider">Open Rate</span>
-            <div className="text-2xl font-semibold text-text-main">{pct(m.openRate)}</div>
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-1">
+            <span className="text-caption font-medium text-text-muted">Open Rate</span>
+            <div className="text-page font-semibold text-text-main tabular-nums">{pct(m.openRate)}</div>
             <div className="text-caption text-text-muted flex items-center gap-1">
               <span className="font-semibold text-text-main">{m.uniqueOpens.toLocaleString()}</span> unique opens ({m.totalOpens.toLocaleString()} total)
             </div>
           </div>
 
           {/* Click Rate */}
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-5 space-y-2">
-            <span className="text-caption font-semibold text-text-muted uppercase tracking-wider">Click Rate</span>
-            <div className="text-2xl font-semibold text-text-main">{pct(m.clickRate)}</div>
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-1">
+            <span className="text-caption font-medium text-text-muted">Click Rate</span>
+            <div className="text-page font-semibold text-text-main tabular-nums">{pct(m.clickRate)}</div>
             <div className="text-caption text-text-muted flex items-center gap-1">
               <span className="font-semibold text-text-main">{m.uniqueClicks.toLocaleString()}</span> unique clicks ({m.totalClicks.toLocaleString()} total)
             </div>
           </div>
 
           {/* Unsubscribes / Bounces */}
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-5 space-y-2">
-            <span className="text-caption font-semibold text-text-muted uppercase tracking-wider">Unsubscribes</span>
-            <div className="text-2xl font-semibold text-text-main">{m.unsubscribes.toLocaleString()}</div>
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-1">
+            <span className="text-caption font-medium text-text-muted">Unsubscribes</span>
+            <div className="text-page font-semibold text-text-main tabular-nums">{m.unsubscribes.toLocaleString()}</div>
             <div className="text-caption text-text-muted flex items-center gap-1">
               Bounces: <span className="font-semibold text-text-main">{(m.hardBounces ?? m.bouncesHard ?? 0) + (m.softBounces ?? m.bouncesSoft ?? 0)}</span>
               {' · '}Replied: <span className="font-semibold text-text-main">{m.replied ?? 0}</span>
@@ -451,7 +451,7 @@ export default function CampaignAnalytics() {
         </div>
 
         {/* ── Engagement Funnel Panel ── */}
-        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] p-6 space-y-5">
+        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-5">
           <h3 className="text-body-lg font-semibold text-text-main">
             Engagement funnel
           </h3>
@@ -459,13 +459,13 @@ export default function CampaignAnalytics() {
           <div className="space-y-4">
             {/* Delivery Progress Bar */}
             <div>
-              <div className="flex justify-between text-xs font-semibold mb-1.5">
+              <div className="flex justify-between text-caption font-semibold mb-1.5">
                 <span className="text-text-muted">Delivered estimate (sent − bounced)</span>
                 <span className="text-text-main">{m.sent > 0 ? pct(m.delivered / m.sent) : '0.0%'}</span>
               </div>
-              <div className="w-full bg-surface-hover rounded-full h-2.5 overflow-hidden">
+              <div className="w-full bg-surface-hover rounded-full h-1.5 overflow-hidden">
                 <div 
-                  className="bg-[var(--text-muted)] h-full rounded-full transition-all duration-500" 
+                  className="bg-[var(--text-muted)] h-full rounded-full transition-[width] duration-300" 
                   style={{ width: m.sent > 0 ? `${(m.delivered / m.sent) * 100}%` : '0%' }}
                 />
               </div>
@@ -473,13 +473,13 @@ export default function CampaignAnalytics() {
 
             {/* Open Rate Progress Bar */}
             <div>
-              <div className="flex justify-between text-xs font-semibold mb-1.5">
+              <div className="flex justify-between text-caption font-semibold mb-1.5">
                 <span className="text-text-muted">Open Rate</span>
                 <span className="text-text-main">{pct(m.openRate)}</span>
               </div>
-              <div className="w-full bg-surface-hover rounded-full h-2.5 overflow-hidden">
+              <div className="w-full bg-surface-hover rounded-full h-1.5 overflow-hidden">
                 <div 
-                  className="bg-[var(--text-muted)] h-full rounded-full transition-all duration-500" 
+                  className="bg-[var(--text-muted)] h-full rounded-full transition-[width] duration-300" 
                   style={{ width: `${Math.min(m.openRate * 100, 100)}%` }}
                 />
               </div>
@@ -487,13 +487,13 @@ export default function CampaignAnalytics() {
 
             {/* Click-to-Open Progress Bar */}
             <div>
-              <div className="flex justify-between text-xs font-semibold mb-1.5">
+              <div className="flex justify-between text-caption font-semibold mb-1.5">
                 <span className="text-text-muted">Click-To-Open (CTOR)</span>
                 <span className="text-text-main">{pct(m.clickToOpenRate)}</span>
               </div>
-              <div className="w-full bg-surface-hover rounded-full h-2.5 overflow-hidden">
+              <div className="w-full bg-surface-hover rounded-full h-1.5 overflow-hidden">
                 <div 
-                  className="bg-[var(--text-muted)] h-full rounded-full transition-all duration-500" 
+                  className="bg-[var(--text-muted)] h-full rounded-full transition-[width] duration-300" 
                   style={{ width: `${Math.min(m.clickToOpenRate * 100, 100)}%` }}
                 />
               </div>
@@ -503,61 +503,61 @@ export default function CampaignAnalytics() {
 
         {/* ── Multi-Step Follow-Up Sequence & Response Tracker ── */}
         {sequenceOverview && sequenceOverview.steps.length > 1 && (
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] p-6 space-y-6">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2 border-b border-[var(--border)] pb-4">
               <div>
                 <h3 className="text-body-lg font-semibold text-text-main">
                   Sequence steps & non-responders
                 </h3>
-                <p className="text-xs text-text-muted mt-0.5">
+                <p className="text-caption text-text-muted mt-0.5">
                   Automated drip progression: halts next steps on reply, and delivers follow-ups only to non-responders.
                 </p>
               </div>
-              <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--surface)] text-text-muted border border-[var(--border)]">
+              <span className="px-2.5 py-1 rounded-full text-caption font-semibold bg-[var(--surface)] text-text-muted border border-[var(--border)]">
                 {sequenceOverview.steps.length}-Step Active Sequence
               </span>
             </div>
 
             {/* Sequence Summary Metrics */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-3.5 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)] space-y-1">
-                <span className="text-caption font-semibold uppercase text-text-muted">Total Enrolled</span>
-                <div className="text-xl font-semibold text-text-main">{sequenceOverview.totalEnrolled}</div>
+              <div className="px-3 py-2.5 rounded-[var(--radius-control)] bg-[var(--surface-hover)] border border-[var(--border)] space-y-1">
+                <span className="text-caption font-medium text-text-muted">Total Enrolled</span>
+                <div className="text-title font-semibold tabular-nums text-text-main">{sequenceOverview.totalEnrolled}</div>
                 <div className="text-caption text-text-muted">All contacts targeted</div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)] space-y-1">
-                <span className="text-caption font-semibold uppercase text-text-muted">Active in Sequence</span>
-                <div className="text-xl font-semibold text-[var(--text-main)]">{sequenceOverview.activeInSequence}</div>
+              <div className="px-3 py-2.5 rounded-[var(--radius-control)] bg-[var(--surface-hover)] border border-[var(--border)] space-y-1">
+                <span className="text-caption font-medium text-text-muted">Active in Sequence</span>
+                <div className="text-title font-semibold tabular-nums text-[var(--text-main)]">{sequenceOverview.activeInSequence}</div>
                 <div className="text-caption text-text-muted">Awaiting replies or next step</div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[var(--ds-success-bg)] border border-transparent space-y-1">
-                <span className="text-caption font-semibold uppercase text-[var(--ds-success)]">Stopped on Reply</span>
-                <div className="text-xl font-semibold text-[var(--ds-success)]">{sequenceOverview.stoppedOnReply}</div>
+              <div className="px-3 py-2.5 rounded-[var(--radius-control)] bg-[var(--ds-success-bg)] border border-transparent space-y-1">
+                <span className="text-caption font-medium text-[var(--ds-success)]">Stopped on Reply</span>
+                <div className="text-title font-semibold tabular-nums text-[var(--ds-success)]">{sequenceOverview.stoppedOnReply}</div>
                 <div className="text-caption text-[var(--ds-success)]">Replied & safely exited</div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[var(--surface-hover)] border border-[var(--border)] space-y-1">
-                <span className="text-caption font-semibold uppercase text-text-muted">Completed All Steps</span>
-                <div className="text-xl font-semibold text-text-main">{sequenceOverview.completedSequence}</div>
+              <div className="px-3 py-2.5 rounded-[var(--radius-control)] bg-[var(--surface-hover)] border border-[var(--border)] space-y-1">
+                <span className="text-caption font-medium text-text-muted">Completed All Steps</span>
+                <div className="text-title font-semibold tabular-nums text-text-main">{sequenceOverview.completedSequence}</div>
                 <div className="text-caption text-text-muted">Finished cadence</div>
               </div>
             </div>
 
             {/* Step-by-Step Cadence Funnel */}
             <div className="space-y-3">
-              <h4 className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+              <h4 className="text-body-lg font-semibold text-text-main">
                 Step-by-Step Delivery & Response Funnel
               </h4>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {sequenceOverview.steps.map((st: any, idx: number) => (
                   <div
                     key={st.stepNumber}
-                    className="p-4 rounded-xl bg-surface border border-[var(--border)] space-y-3"
+                    className="px-4 py-3.5 rounded-[var(--radius-card)] bg-surface border border-[var(--border)] space-y-3"
                   >
                     <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
-                      <span className="w-6 h-6 rounded-full bg-[var(--surface-hover)] text-[var(--text-main)] font-semibold text-xs flex items-center justify-center">
+                      <span className="w-6 h-6 rounded-full bg-[var(--surface-hover)] text-[var(--text-main)] font-semibold text-caption flex items-center justify-center">
                         {st.stepNumber}
                       </span>
                       <span className="text-caption text-text-muted font-medium">
@@ -565,11 +565,11 @@ export default function CampaignAnalytics() {
                       </span>
                     </div>
 
-                    <div className="font-semibold text-xs text-text-main line-clamp-1" title={st.subject}>
+                    <div className="font-semibold text-caption text-text-main line-clamp-1" title={st.subject}>
                       {st.subject}
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 text-center text-xs pt-1 border-t border-[var(--border)]">
+                    <div className="grid grid-cols-3 gap-2 text-center text-caption pt-1 border-t border-[var(--border)]">
                       <div>
                         <div className="text-caption text-text-muted">Sent</div>
                         <div className="font-semibold text-text-main">{st.sentCount}</div>
@@ -592,7 +592,7 @@ export default function CampaignAnalytics() {
             {sequenceOverview.nonResponders && sequenceOverview.nonResponders.length > 0 && (
               <div className="space-y-3 pt-4 border-t border-[var(--border)]">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+                  <h4 className="text-body-lg font-semibold text-text-main">
                     Non-Responder Cadence Queue ({sequenceOverview.nonResponders.length})
                   </h4>
                   <span className="text-caption text-text-muted">
@@ -600,35 +600,35 @@ export default function CampaignAnalytics() {
                   </span>
                 </div>
 
-                <div className="rounded-xl border border-[var(--border)] overflow-hidden">
-                  <table className="w-full text-left text-xs">
+                <div className="rounded-[var(--radius-control)] border border-[var(--border)] overflow-hidden">
+                  <table className="w-full text-left">
                     <thead className="sticky top-0 z-10 bg-[var(--ds-app)] text-[var(--sidebar-text-muted)]">
                       <tr>
-                        <th className="p-2.5 pl-4">Contact</th>
-                        <th className="p-2.5">Email</th>
-                        <th className="p-2.5">Current Step</th>
-                        <th className="p-2.5">Days Since Last Touch</th>
-                        <th className="p-2.5 pr-4 text-right">Actions</th>
+                        <th className="px-3 pl-4 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap">Contact</th>
+                        <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap">Email</th>
+                        <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap">Current Step</th>
+                        <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap">Days Since Last Touch</th>
+                        <th className="px-3 pr-4 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
                       {sequenceOverview.nonResponders.slice(0, 10).map((nr: any) => (
-                        <tr key={nr.contactId} className="border-b border-[var(--border)] hover:bg-[var(--surface-hover)] transition-colors">
-                          <td className="p-2.5 pl-4 font-medium text-text-main">{nr.name}</td>
-                          <td className="p-2.5 text-text-muted">{nr.email}</td>
-                          <td className="p-2.5">
+                        <tr key={nr.contactId} className="border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)] hover:bg-[var(--surface-hover)] transition-colors duration-100">
+                          <td className="px-3 pl-4 py-2.5 text-body align-middle font-medium text-text-main">{nr.name}</td>
+                          <td className="px-3 py-2.5 text-body align-middle text-text-muted">{nr.email}</td>
+                          <td className="px-3 py-2.5 text-body align-middle">
                             <span className="px-2 py-0.5 rounded text-caption font-semibold bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent">
                               Step {nr.currentStep} of {sequenceOverview.steps.length}
                             </span>
                           </td>
-                          <td className="p-2.5 text-text-muted">
+                          <td className="px-3 py-2.5 text-body align-middle text-text-muted">
                             {nr.daysSinceLastTouch === 0 ? 'Today' : `${nr.daysSinceLastTouch} day${nr.daysSinceLastTouch !== 1 ? 's' : ''} ago`}
                           </td>
-                          <td className="p-2.5 pr-4 text-right">
+                          <td className="px-3 pr-4 py-2.5 text-body align-middle text-right">
                             <Button
                               onClick={() => markReplyMutation.mutate(nr.contactId)}
                               disabled={markReplyMutation.isPending}
-                              className="px-2.5 py-1 rounded-lg bg-[var(--ds-success-bg)] hover:bg-[var(--ds-success-bg)] text-[var(--ds-success)] border border-transparent text-caption font-semibold transition-all"
+                              className="px-2.5 py-1 rounded-lg bg-[var(--ds-success-bg)] hover:bg-[var(--ds-success-bg)] text-[var(--ds-success)] border border-transparent text-caption font-semibold transition-colors duration-100"
                               title="Mark as replied to stop future sequence follow-ups"
                             >
                               Mark Replied
@@ -646,14 +646,14 @@ export default function CampaignAnalytics() {
 
         {/* ── Recipient Activity Log with Variant Filter ── */}
         {recipientActivity.length > 0 && (
-          <div className="bg-transparent border-t border-[var(--border)] overflow-hidden flex flex-col">
-            <div className="px-6 py-4 border-b border-[var(--border)] bg-[var(--surface)] flex items-center justify-between flex-wrap gap-3">
-              <span className="text-body font-semibold text-text-main uppercase tracking-wider">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] overflow-hidden flex flex-col">
+            <div className="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between flex-wrap gap-3">
+              <span className="text-body-lg font-semibold text-text-main">
                 Recipients
               </span>
 
               {isAbTest && (
-                <div className="flex items-center gap-1 bg-[var(--surface-hover)] p-1 rounded-xl border border-[var(--border)] text-xs">
+                <div className="flex items-center gap-1 bg-[var(--surface-hover)] p-1 rounded-[var(--radius-control)] text-caption">
                   {[
                     { id: 'ALL', label: 'All Recipients' },
                     { id: 'A', label: 'Variant A' },
@@ -663,7 +663,7 @@ export default function CampaignAnalytics() {
                     <Button
                       key={f.id}
                       onClick={() => setRecipientVariantFilter(f.id as any)}
-                      className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+                      className={`px-3 py-1 rounded-lg text-caption font-semibold transition-colors duration-100 ${
                         recipientVariantFilter === f.id
                           ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)]'
                           : 'text-text-muted hover:text-text-main'
@@ -679,19 +679,19 @@ export default function CampaignAnalytics() {
             <table className="w-full text-left">
               <thead className="sticky top-0 z-10 bg-[var(--ds-app)] text-[var(--sidebar-text-muted)]">
                 <tr>
-                  <th className="p-3 pl-6">Recipient ID</th>
-                  {isAbTest && <th className="p-3">Variant</th>}
-                  <th className="p-3">Status</th>
-                  <th className="p-3">Opened</th>
-                  <th className="p-3 pr-6">Clicked</th>
+                  <th className="px-3 pl-4 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap">Recipient ID</th>
+                  {isAbTest && <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap">Variant</th>}
+                  <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap">Status</th>
+                  <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap">Opened</th>
+                  <th className="px-3 pr-4 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap">Clicked</th>
                 </tr>
               </thead>
               <tbody>
                 {pagedRecipients.rows.map((r: any) => (
-                  <tr key={r.id} className="border-b border-[var(--border)] text-body hover:bg-[var(--surface-hover)] transition-colors">
-                    <td className="p-3 pl-6 font-mono text-xs text-text-muted">{r.contactId.slice(0, 16)}...</td>
+                  <tr key={r.id} className="border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)] text-body hover:bg-[var(--surface-hover)] transition-colors duration-100">
+                    <td className="px-3 pl-4 py-2.5 align-middle font-mono text-caption text-text-muted">{r.contactId.slice(0, 16)}...</td>
                     {isAbTest && (
-                      <td className="p-3">
+                      <td className="px-3 py-2.5 align-middle">
                         {r.status === 'HOLD' ? (
                           <span className="px-2 py-0.5 rounded text-caption font-semibold bg-surface-hover text-text-muted border border-[var(--border)]">
                             HELD
@@ -705,29 +705,29 @@ export default function CampaignAnalytics() {
                         )}
                       </td>
                     )}
-                    <td className="p-3">
+                    <td className="px-3 py-2.5 align-middle">
                       <span className={`px-2 py-0.5 rounded text-caption font-semibold ${
                         r.status === 'SENT' ? 'text-[var(--ds-success)] bg-[var(--ds-success-bg)]' : 'text-text-muted bg-surface-hover'
                       }`}>
                         {r.status}
                       </span>
                     </td>
-                    <td className="p-3">
+                    <td className="px-3 py-2.5 align-middle">
                       {r.opened ? (
-                        <span className="text-[var(--ds-success)] text-xs font-semibold">
+                        <span className="text-[var(--ds-success)] text-caption font-semibold">
                           Opened
                         </span>
                       ) : (
-                        <span className="text-text-muted text-xs">—</span>
+                        <span className="text-text-muted text-caption">—</span>
                       )}
                     </td>
-                    <td className="p-3 pr-6">
+                    <td className="px-3 pr-4 py-2.5 align-middle">
                       {r.clicked ? (
-                        <span className="text-text-main text-xs font-semibold">
+                        <span className="text-text-main text-caption font-semibold">
                           Clicked
                         </span>
                       ) : (
-                        <span className="text-text-muted text-xs">—</span>
+                        <span className="text-text-muted text-caption">—</span>
                       )}
                     </td>
                   </tr>
@@ -735,7 +735,7 @@ export default function CampaignAnalytics() {
               </tbody>
             </table>
             {pagedRecipients.totalPages > 1 && (
-              <div className="px-6 py-3 border-t border-[var(--border)] flex items-center justify-between">
+              <div className="px-4 py-3 border-t border-[var(--border)] flex items-center justify-between">
                 <span className="text-caption text-text-muted">
                   Showing {pagedRecipients.from}–{pagedRecipients.to} of {pagedRecipients.totalItems} recipients
                 </span>
@@ -746,9 +746,9 @@ export default function CampaignAnalytics() {
         )}
 
         {/* ── Sent Campaigns Overview Table Container ── */}
-        <div className="bg-transparent border-t border-[var(--border)] overflow-hidden flex flex-col">
-          <div className="px-6 py-4 border-b border-[var(--border)] bg-[var(--surface)] flex items-center justify-between">
-            <span className="text-body font-semibold text-text-main uppercase tracking-wider">
+        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] overflow-hidden flex flex-col">
+          <div className="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">
+            <span className="text-body-lg font-semibold text-text-main">
               All Sent Campaigns
             </span>
             <span className="text-caption text-text-muted font-medium">
@@ -761,13 +761,13 @@ export default function CampaignAnalytics() {
           <table className="w-full text-left">
             <thead className="sticky top-0 z-10 bg-[var(--ds-app)] text-[var(--sidebar-text-muted)]">
               <tr>
-                <th className="p-3 pl-6">Campaign</th>
-                <th className="p-3">Type</th>
-                <th className="p-3">Delivered est.</th>
-                <th className="p-3">Unique Opens</th>
-                <th className="p-3">Open Rate</th>
-                <th className="p-3">Click Rate</th>
-                <th className="p-3 pr-6 text-right">Actions</th>
+                <th className="px-3 pl-4 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap">Campaign</th>
+                <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap">Type</th>
+                <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-right">Delivered est.</th>
+                <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-right">Unique Opens</th>
+                <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-right">Open Rate</th>
+                <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-right">Click Rate</th>
+                <th className="px-3 pr-4 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -783,28 +783,28 @@ export default function CampaignAnalytics() {
                   <tr 
                     key={c.id} 
                     onClick={() => setSearchParams({ campaign: c.id })}
-                    className={`border-b border-[var(--border)] text-body transition-colors cursor-pointer ${isSelected ? 'bg-[var(--surface-hover)]' : 'hover:bg-[var(--surface-hover)]'}`}
+                    className={`border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)] text-body transition-colors duration-100 cursor-pointer ${isSelected ? 'bg-[var(--surface-hover)]' : 'hover:bg-[var(--surface-hover)]'}`}
                   >
-                    <td className="p-3 pl-6 font-semibold text-text-main">{c.name}</td>
-                    <td className="p-3">
+                    <td className="px-3 pl-4 py-2.5 align-middle font-semibold text-text-main">{c.name}</td>
+                    <td className="px-3 py-2.5 align-middle">
                       {hasAb ? (
                         <span className="px-2 py-0.5 rounded text-caption font-semibold bg-[var(--surface-hover)] text-[var(--text-main)] border border-transparent">
-                          A/B SPLIT
+                          A/B split
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded text-caption font-semibold bg-surface-hover text-text-muted">
-                          BROADCAST
+                          Broadcast
                         </span>
                       )}
                     </td>
-                    <td className="p-3 text-text-muted">{delivered.toLocaleString()}</td>
-                    <td className="p-3 text-text-muted">{uniqueOpens.toLocaleString()}</td>
-                    <td className="p-3 font-semibold text-[var(--ds-success)]">{pct(openRate)}</td>
-                    <td className="p-3 font-semibold text-text-main">{pct(clickRate)}</td>
-                    <td className="p-3 pr-6 text-right">
+                    <td className="px-3 py-2.5 align-middle text-text-muted text-right tabular-nums">{delivered.toLocaleString()}</td>
+                    <td className="px-3 py-2.5 align-middle text-text-muted text-right tabular-nums">{uniqueOpens.toLocaleString()}</td>
+                    <td className="px-3 py-2.5 align-middle font-semibold text-[var(--ds-success)] text-right tabular-nums">{pct(openRate)}</td>
+                    <td className="px-3 py-2.5 align-middle font-semibold text-text-main text-right tabular-nums">{pct(clickRate)}</td>
+                    <td className="px-3 pr-4 py-2.5 align-middle text-right">
                       <Button 
                         onClick={() => setSearchParams({ campaign: c.id })}
-                        className="px-3 py-1 bg-[var(--surface-hover)] border border-transparent text-[var(--text-main)] rounded-lg text-xs font-semibold hover:bg-[var(--surface-hover)] transition-all"
+                        
                       >
                         View Report
                       </Button>
@@ -815,26 +815,24 @@ export default function CampaignAnalytics() {
             </tbody>
           </table>
         </div>
-      </div>
+      </div></div>
       </>
       )}
 
       {/* ── WINNER SELECTION CONFIRMATION MODAL ── */}
       {showWinnerConfirmModal && (
         <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4">
-          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-panel)] w-full max-w-md p-6 space-y-5">
+          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-modal)] w-full max-w-md p-4 space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
               <div className="flex items-center gap-2">
-                <h3 className="font-semibold text-text-main text-base">
+                <h3 className="text-body-lg font-semibold text-text-main">
                   Declare Variant {selectedWinnerVariant} as Winner?
                 </h3>
               </div>
-              <Button onClick={() => setShowWinnerConfirmModal(false)} className="text-text-muted hover:text-text-main">
-                <X className="w-5 h-5" />
-              </Button>
+              <Button onClick={() => setShowWinnerConfirmModal(false)} iconOnly aria-label="Close" title="Close" icon={<X className="w-4 h-4" aria-hidden />} />
             </div>
 
-            <p className="text-xs text-text-muted leading-relaxed">
+            <p className="text-body text-text-muted">
               Variant {selectedWinnerVariant} will be marked as the winning email.
               {ab?.heldCount > 0 ? (
                 <> The <strong>{ab.heldCount} contacts held in reserve</strong> will immediately be sent Variant {selectedWinnerVariant}.</>
@@ -844,13 +842,13 @@ export default function CampaignAnalytics() {
             </p>
 
             <div className="flex justify-end gap-2 pt-2">
-              <Button onClick={() => setShowWinnerConfirmModal(false)} className="btn-secondary text-xs">
+              <Button onClick={() => setShowWinnerConfirmModal(false)} >
                 Cancel
               </Button>
               <Button
                 onClick={() => selectWinnerMutation.mutate(selectedWinnerVariant)}
                 disabled={selectWinnerMutation.isPending}
-                className="btn-primary text-xs"
+                variant="primary"
               >
                 {selectWinnerMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
                 Confirm & Rollout Winner

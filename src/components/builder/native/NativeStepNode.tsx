@@ -96,7 +96,7 @@ export const NativeStepNode = memo(({ data, selected }: NodeProps) => {
 
   if (!node || !node.type) {
     return (
-      <div style={{ width: 220, padding: '12px 14px', borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--border)', opacity: 0.5 }}>
+      <div style={{ width: 208, padding: '14px 16px', borderRadius: 12, background: 'var(--surface)', border: '1px solid var(--border)', opacity: 0.5 }}>
         <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: 0 }}>Loading…</p>
         <Handle type="source" position={Position.Bottom} style={{ width: 8, height: 8 }} />
       </div>
@@ -118,8 +118,8 @@ export const NativeStepNode = memo(({ data, selected }: NodeProps) => {
   return (
     <div
       style={{
-        width: 220,
-        borderRadius: 10,
+        width: 208,
+        borderRadius: 12,
         background: selected ? 'var(--surface-hover)' : 'var(--surface)',
         border: selected
           ? `1px solid ${color}60`
@@ -137,7 +137,7 @@ export const NativeStepNode = memo(({ data, selected }: NodeProps) => {
       {!isTrigger && <TargetHandle color={color} />}
 
       {/* Body */}
-      <div style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 10 }}>
         {/* Icon */}
         <div
           style={{
@@ -157,13 +157,11 @@ export const NativeStepNode = memo(({ data, selected }: NodeProps) => {
         {/* Text */}
         <div style={{ flex: 1, minWidth: 0 }}>
           <p style={{
-            fontSize: 10,
+            fontSize: 12,
             fontWeight: 500,
             color: 'var(--text-muted)',
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
             margin: '0 0 2px 0',
-            lineHeight: 1,
+            lineHeight: '16px',
           }}>
             {category}
           </p>
@@ -172,7 +170,7 @@ export const NativeStepNode = memo(({ data, selected }: NodeProps) => {
             fontWeight: 500,
             color: 'var(--text-main)',
             margin: 0,
-            lineHeight: 1.3,
+            lineHeight: '18px',
             whiteSpace: 'nowrap',
             overflow: 'hidden',
             textOverflow: 'ellipsis',

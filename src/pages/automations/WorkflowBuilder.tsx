@@ -227,8 +227,8 @@ export default function WorkflowBuilder() {
         type: 'smoothstep',
         label,
         animated: false,
-        markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: '#475569' },
-        style: { stroke: '#334155', strokeWidth: 1.5 },
+        markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: 'var(--text-muted)' },
+        style: { stroke: 'var(--text-muted)', strokeWidth: 1.5 },
         labelStyle: { fill: '#64748b', fontSize: 10, fontWeight: 600 },
         labelBgStyle: { fill: '#0f111a', fillOpacity: 1, rx: 4 },
         labelBgPadding: [4, 6] as [number, number],
@@ -492,7 +492,7 @@ export default function WorkflowBuilder() {
           color, one height token, subtle divider, solid borderless
           same-color buttons, no AI button, no engine badge. Canvas
           drag/connect/run-history behavior below is unchanged. */}
-      <div className="h-[var(--ds-topbar-h)] shrink-0 flex items-center justify-between gap-2 px-3 sm:px-4 bg-[var(--ds-app)] border-b border-[var(--border)] relative z-20">
+      <div className="h-[var(--ds-topbar-h)] shrink-0 flex items-center justify-between gap-2 px-4 bg-[var(--topbar-bg)] border-b border-[var(--border)] relative z-20">
         <div className="flex items-center gap-2 min-w-0">
           <Button
             iconOnly
@@ -615,24 +615,25 @@ export default function WorkflowBuilder() {
             snapToGrid={true}
             snapGrid={[20, 20]}
             fitView
-            fitViewOptions={{ padding: 0.3 }}
+            fitViewOptions={{ padding: 0.3, maxZoom: 1 }}
+            style={{ ['--xy-controls-button-background-color' as any]: 'var(--surface)', ['--xy-controls-button-background-color-hover' as any]: 'var(--surface-hover)', ['--xy-controls-button-color' as any]: 'var(--text-muted)', ['--xy-controls-button-color-hover' as any]: 'var(--text-main)', ['--xy-controls-button-border-color' as any]: 'var(--border)', ['--xy-controls-box-shadow' as any]: 'none', ['--xy-minimap-background-color' as any]: 'var(--surface)' }}
             deleteKeyCode="Delete"
             multiSelectionKeyCode="Shift"
             connectionLineType={ConnectionLineType.SmoothStep}
             connectionLineStyle={{
-              stroke: '#334155',
+              stroke: 'var(--text-muted)',
               strokeWidth: 1.5,
             }}
             defaultEdgeOptions={{
               type: 'smoothstep',
               animated: false,
-              markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: '#475569' },
-              style: { stroke: '#334155', strokeWidth: 1.5 },
+              markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: 'var(--text-muted)' },
+              style: { stroke: 'var(--text-muted)', strokeWidth: 1.5 },
             }}
           >
             <Background variant={BackgroundVariant.Dots} gap={20} color="var(--color-border)" />
-            <Controls className="!bg-surface !border-border" />
-            <MiniMap className="!bg-surface !border-border" nodeColor="var(--color-accent)" />
+            <Controls className="!border !border-[var(--border)] !shadow-none !rounded-[var(--radius-control)] overflow-hidden" />
+            <MiniMap className="!bg-[var(--surface)] !border !border-[var(--border)] !rounded-[var(--radius-control)]" nodeColor="var(--text-muted)" maskColor="rgba(0,0,0,0.55)" />
           </ReactFlow>
 
           {nodes.length === 0 && (

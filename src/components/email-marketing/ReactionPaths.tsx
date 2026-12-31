@@ -102,8 +102,8 @@ export default function ReactionPaths({ draftId, emails }: { draftId: string; em
                 onClick={() => setPicked(s.scenario)}
                 className={
                   picked === s.scenario
-                    ? 'px-3 py-1 rounded-full bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs font-semibold'
-                    : 'px-3 py-1 rounded-full bg-surface text-text-main text-xs'
+                    ? 'px-3 py-1 rounded-full bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-caption font-semibold'
+                    : 'px-3 py-1 rounded-full bg-surface text-text-main text-caption'
                 }
               >
                 {SCENARIO_LABELS[s.scenario] || s.scenario}
@@ -118,14 +118,14 @@ export default function ReactionPaths({ draftId, emails }: { draftId: string; em
             ))}
           </ol>
           <p className="text-sm text-text-muted">Final state: {current.finalState}</p>
-          <p className="text-xs text-text-muted">
+          <p className="text-caption text-text-muted">
             The simulator runs the same rules as the live tick. Unsubscribe exits behave like replied; booked exits
             behave like replied when an appointment is recorded. Complaints have no Gmail equivalent — see the
             campaign notes for that gap.
           </p>
         </div>
       )}
-      <Button type="button" onClick={load} className="btn-secondary text-xs">
+      <Button type="button" onClick={load} >
         Refresh paths
       </Button>
     </div>

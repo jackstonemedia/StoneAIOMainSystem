@@ -9,10 +9,10 @@ import type { AdsPlatform, AdsPreset } from './AdsLayout';
 
 const DATE_RANGES = [
   { label: 'Today',      value: 'TODAY' },
-  { label: 'Last 7d',   value: 'LAST_7' },
-  { label: 'Last 30d',  value: 'LAST_30' },
-  { label: 'This Month', value: 'THIS_MONTH' },
-  { label: 'Last Month', value: 'LAST_MONTH' },
+  { label: 'Last 7 days', value: 'LAST_7' },
+  { label: 'Last 30 days', value: 'LAST_30' },
+  { label: 'This month', value: 'THIS_MONTH' },
+  { label: 'Last month', value: 'LAST_MONTH' },
 ];
 
 
@@ -72,7 +72,7 @@ function AreaChart({
       {/* Y labels */}
       {ticks.map((t, i) => (
         <text key={i} x={pad.l - 6} y={t.y + 4} textAnchor="end"
-          fontSize={9} fill="currentColor" fillOpacity={0.4}
+          fontSize={11} fill="currentColor" fillOpacity={0.4}
           className="font-mono"
         >
           {t.val >= 100 ? `$${(t.val / 100).toFixed(0)}` : t.val.toFixed(0)}
@@ -82,7 +82,7 @@ function AreaChart({
       {/* X labels */}
       {xLabels.map(({ i, label }) => (
         <text key={i} x={toX(i)} y={H - 6} textAnchor="middle"
-          fontSize={8.5} fill="currentColor" fillOpacity={0.4}
+          fontSize={11} fill="currentColor" fillOpacity={0.4}
         >{label}</text>
       ))}
 
@@ -168,30 +168,30 @@ function KPICard({
   const deltaGood = isSpend ? negative : positive;
 
   return (
-    <div className="rounded-[8px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 overflow-hidden flex flex-col h-full">
+    <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] overflow-hidden flex flex-col h-full">
       {/* Top band */}
-      <div className="px-4 py-3 border-b border-border/50 bg-surface/80 backdrop-blur-md flex items-center gap-2.5 shrink-0">
-        <div className="w-6 h-6 rounded-md bg-bg border border-border/50 flex items-center justify-center shrink-0 text-text-muted">
+      <div className="px-4 pt-3.5 flex items-center gap-2 shrink-0">
+        <div className="w-6 h-6 rounded-[var(--radius-control)] bg-[var(--surface-hover)] flex items-center justify-center shrink-0 text-text-muted">
           <Icon className="w-3.5 h-3.5" />
         </div>
-        <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">{label}</span>
+        <span className="text-caption font-medium text-text-muted">{label}</span>
       </div>
 
       {/* Card body */}
-      <div className="px-4 pt-4 pb-4 flex-1 flex flex-col justify-between">
+      <div className="px-4 pt-2 pb-3.5 flex-1 flex flex-col justify-between">
         {isLoading
           ? <div className="h-7 w-20 bg-border/40 rounded animate-pulse" />
-          : <div className="text-[28px] font-bold tracking-tight text-text-main leading-none">{value}</div>
+          : <div className="text-page font-semibold text-text-main tabular-nums">{value}</div>
         }
         <div className="mt-2">
           {delta === undefined ? (
-            <span className="text-[11px] font-medium text-text-muted">{sublabel}</span>
+            <span className="text-caption text-text-muted">{sublabel}</span>
           ) : delta == null ? (
-            <span className="text-[11px] font-medium text-text-muted">No prior period to compare</span>
+            <span className="text-caption text-text-muted">No prior period to compare</span>
           ) : delta === 0 ? (
-            <span className="text-[11px] font-medium text-text-muted">No change vs prior period</span>
+            <span className="text-caption text-text-muted">No change vs prior period</span>
           ) : (
-            <span className={`text-[11px] font-medium flex items-center gap-1.5 ${
+            <span className={`text-caption font-medium flex items-center gap-1.5 ${
               deltaGood ? 'text-[var(--ds-success)]' : 'text-[var(--ds-danger)]'
             }`}>
               {positive ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
@@ -260,33 +260,33 @@ export default function AdsDashboard() {
     <div className="flex flex-col h-full w-full relative bg-bg">
       {/* ── Scrollable content ───────────────────────────────────────── */}
       <div className="flex-1 overflow-y-auto">
-        <div className="mx-8 mt-6 mb-8 space-y-5">
+        <div className="px-4 py-4 space-y-4 max-w-[1600px] mx-auto w-full">
 
       {/* ── KPI Cards ────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
         <KPICard
-          label="Amount Spent"
+          label="Amount spent"
           value={metrics?.totalSpendCents ? formatCurrency(metrics.totalSpendCents / 100) : '$0.00'}
           delta={metrics?.spendDeltaPct ?? null}
           icon={DollarSign}
           isLoading={isMetricsLoading}
         />
         <KPICard
-          label="Total Leads"
+          label="Total leads"
           value={String(metrics?.totalLeads ?? 0)}
           delta={metrics?.leadsDeltaPct ?? null}
           icon={Users}
           isLoading={isMetricsLoading}
         />
         <KPICard
-          label="Cost per Lead"
+          label="Cost per lead"
           value={metrics?.costPerLeadCents ? formatCurrency(metrics.costPerLeadCents / 100) : '—'}
           sublabel="Spend ÷ leads"
           icon={MousePointerClick}
           isLoading={isMetricsLoading}
         />
         <KPICard
-          label="Active Campaigns"
+          label="Active campaigns"
           value={String(metrics?.activeCampaigns ?? 0)}
           sublabel="Running now"
           icon={Activity}
@@ -300,7 +300,7 @@ export default function AdsDashboard() {
           isLoading={isMetricsLoading}
         />
         <KPICard
-          label="Avg. CTR"
+          label="Average CTR"
           value={totalImpressions > 0 ? `${(avgCtr * 100).toFixed(2)}%` : '—'}
           sublabel="Clicks ÷ impressions · last 30 days"
           icon={TrendingUp}
@@ -309,43 +309,39 @@ export default function AdsDashboard() {
       </div>
 
       {/* ── Main chart + platform split ─────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
 
         {/* Time series chart */}
-        <div className="lg:col-span-3 rounded-[8px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 overflow-hidden flex flex-col">
-          <div className="px-5 py-4 border-b border-border/50 bg-surface/80 backdrop-blur-md flex items-center justify-between shrink-0">
+        <div className="lg:col-span-3 rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] overflow-hidden flex flex-col">
+          <div className="px-4 py-3.5 border-b border-[var(--border)] flex items-center justify-between shrink-0">
             <div>
-              <h3 className="text-[15px] font-semibold tracking-tight text-text-main">Performance Over Time</h3>
-              <p className="text-[12px] text-text-muted mt-0.5">Google + Meta combined · {DATE_RANGES.find(d => d.value === preset)?.label}</p>
+              <h3 className="text-body-lg font-semibold text-text-main">Performance over time</h3>
+              <p className="text-caption text-text-muted mt-0.5">Google + Meta combined · {DATE_RANGES.find(d => d.value === preset)?.label}</p>
             </div>
-            <div className="flex items-center gap-0.5 bg-bg border border-border rounded-lg p-0.5">
+            <div className="flex items-center gap-0.5 bg-[var(--surface-hover)] rounded-[var(--radius-control)] p-0.5">
               <button
                 onClick={() => setChartMetric('spend')}
-                className={`px-3 py-1 rounded-md text-[11px] font-semibold transition-colors ${
-                  chartMetric === 'spend' ? 'bg-surface text-text-main shadow-sm' : 'text-text-muted hover:text-text-main'
-                }`}
+                className={`h-7 px-2.5 rounded-[6px] text-body font-medium transition-colors duration-100 cursor-pointer ${chartMetric === 'spend' ? 'bg-[var(--ds-selected)] text-text-main font-semibold' : 'text-text-muted hover:text-text-main'}`}
               >
                 Spend
               </button>
               <button
                 onClick={() => setChartMetric('leads')}
-                className={`px-3 py-1 rounded-md text-[11px] font-semibold transition-colors ${
-                  chartMetric === 'leads' ? 'bg-surface text-text-main shadow-sm' : 'text-text-muted hover:text-text-main'
-                }`}
+                className={`h-7 px-2.5 rounded-[6px] text-body font-medium transition-colors duration-100 cursor-pointer ${chartMetric === 'leads' ? 'bg-[var(--ds-selected)] text-text-main font-semibold' : 'text-text-muted hover:text-text-main'}`}
               >
                 Leads
               </button>
             </div>
           </div>
 
-          <div className="p-5 flex-1">
+          <div className="p-4 flex-1">
             {isChartLoading ? (
               <div className="h-[200px] flex items-center justify-center">
                 <div className="w-6 h-6 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
               </div>
             ) : chartData.length === 0 || chartData.every((d: any) => chartSeries.keys.every(k => !(Number(d[k]) > 0))) ? (
               <div className="h-[200px] flex items-center justify-center">
-                <p className="text-[13px] text-text-muted">No ad performance in this period yet.</p>
+                <p className="text-body text-text-muted">No ad performance in this period yet.</p>
               </div>
             ) : (
               <AreaChart
@@ -359,13 +355,13 @@ export default function AdsDashboard() {
         </div>
 
         {/* Platform split */}
-        <div className="rounded-[8px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 overflow-hidden flex flex-col">
-          <div className="px-5 py-4 border-b border-border/50 bg-surface/80 backdrop-blur-md shrink-0">
-            <h3 className="text-[15px] font-semibold tracking-tight text-text-main">Platform Split</h3>
-            <p className="text-[12px] text-text-muted mt-0.5">Spend distribution</p>
+        <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] overflow-hidden flex flex-col">
+          <div className="px-4 py-3.5 border-b border-[var(--border)] shrink-0">
+            <h3 className="text-body-lg font-semibold text-text-main">Platform split</h3>
+            <p className="text-caption text-text-muted mt-0.5">Spend distribution</p>
           </div>
 
-          <div className="p-5 flex flex-col gap-4">
+          <div className="p-4 flex flex-col gap-4">
             <div className="flex items-center justify-center">
             <DonutChart
               size={100}
@@ -388,17 +384,17 @@ export default function AdsDashboard() {
                   <div className="flex items-center justify-between mb-1">
                     <div className="flex items-center gap-1.5">
                       <span className={`w-2 h-2 rounded-full ${p.colorClass}`} />
-                      <span className="text-[12px] font-medium text-text-main">{p.platform}</span>
+                      <span className="text-body font-medium text-text-main">{p.platform}</span>
                     </div>
-                    <span className="text-[12px] text-text-muted tabular-nums">{pct != null ? `${pct}%` : '—'}</span>
+                    <span className="text-caption text-text-muted tabular-nums">{pct != null ? `${pct}%` : '—'}</span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-border overflow-hidden">
+                  <div className="h-1.5 rounded-full bg-[var(--surface-hover)] overflow-hidden">
                     <div
-                      className="h-full rounded-full transition-all duration-700"
+                      className="h-full rounded-full transition-[width] duration-300"
                       style={{ width: `${pct ?? 0}%`, background: p.color }}
                     />
                   </div>
-                  <div className="text-[11px] text-text-muted mt-1 tabular-nums">
+                  <div className="text-caption text-text-muted mt-1 tabular-nums">
                     {formatCurrency(p.spend / 100)}
                   </div>
                 </div>
@@ -410,30 +406,30 @@ export default function AdsDashboard() {
       </div>
 
       {/* ── Active campaigns strip ──────────────────────────────────── */}
-      <div className="rounded-[8px] bg-surface/30 backdrop-blur-xl border border-border/50 shadow-luxury ring-1 ring-white/5 overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-border/50 bg-surface/80 backdrop-blur-md">
-          <h3 className="text-[15px] font-semibold tracking-tight text-text-main">Active Campaigns</h3>
+      <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3.5 border-b border-[var(--border)]">
+          <h3 className="text-body-lg font-semibold text-text-main">Active campaigns</h3>
           <button
             onClick={() => navigate('/ads/campaigns')}
-            className="text-[12px] text-primary font-medium hover:underline underline-offset-2"
+            className="text-body text-text-main font-medium hover:underline underline-offset-4"
           >
-            View all campaigns →
+            View all campaigns
           </button>
         </div>
 
         {activeCampaigns.length === 0 ? (
-          <div className="px-5 py-10 text-center">
+          <div className="px-4 py-10 text-center">
             <BarChart3 className="w-8 h-8 text-text-muted/30 mx-auto mb-2" />
-            <p className="text-sm text-text-muted">No active campaigns</p>
+            <p className="text-body font-medium text-text-main">No active campaigns</p>
             <button
               onClick={() => navigate('/ads/campaigns/new')}
-              className="mt-3 text-[12px] text-primary font-medium hover:underline underline-offset-2"
+              className="mt-1 text-body text-text-main font-medium hover:underline underline-offset-4"
             >
               Create your first campaign
             </button>
           </div>
         ) : (
-          <div className="divide-y divide-border/50">
+          <div className="divide-y divide-[color-mix(in_srgb,var(--border)_55%,transparent)]">
             {activeCampaigns.slice(0, 5).map((c: any) => {
               const totalSpendAll = activeCampaigns.reduce((s: number, x: any) => s + x.cachedSpend30dCents, 0) || 1;
               const pct = Math.min(100, (c.cachedSpend30dCents / totalSpendAll) * 100);
@@ -442,7 +438,7 @@ export default function AdsDashboard() {
               return (
                 <div
                   key={c.id}
-                  className="flex items-center gap-4 px-5 py-3 hover:bg-background/50 transition-colors cursor-pointer"
+                  className="flex items-center gap-4 px-4 py-2.5 hover:bg-[var(--surface-hover)] transition-colors duration-100 cursor-pointer"
                   onClick={() => navigate(`/ads/campaigns/${c.id}`)}
                 >
                   {/* Platform dot */}
@@ -450,8 +446,8 @@ export default function AdsDashboard() {
 
                   {/* Name + type */}
                   <div className="flex-1 min-w-0">
-                    <p className="text-[13px] font-semibold text-text-main truncate">{c.name}</p>
-                    <p className="text-[11px] text-text-muted">
+                    <p className="text-body font-semibold text-text-main truncate">{c.name}</p>
+                    <p className="text-caption text-text-muted">
                       {isGoogle ? 'Google' : 'Meta'} · {c.adType.replace('_', ' ').toLowerCase().replace(/\b\w/g, (l: string) => l.toUpperCase())}
                     </p>
                   </div>
@@ -459,10 +455,10 @@ export default function AdsDashboard() {
                   {/* Spend bar */}
                   <div className="w-32 hidden sm:block">
                     <div className="flex items-center justify-between mb-0.5">
-                      <span className="text-[10px] text-text-muted">Spend</span>
-                      <span className="text-[10px] text-text-muted">{pct.toFixed(0)}%</span>
+                      <span className="text-caption text-text-muted">Spend</span>
+                      <span className="text-caption text-text-muted">{pct.toFixed(0)}%</span>
                     </div>
-                    <div className="h-1.5 rounded-full bg-border overflow-hidden">
+                    <div className="h-1.5 rounded-full bg-[var(--surface-hover)] overflow-hidden">
                       <div
                         className="h-full rounded-full"
                         style={{ width: `${pct}%`, background: isGoogle ? '#4285F4' : '#1877F2' }}
@@ -472,10 +468,10 @@ export default function AdsDashboard() {
 
                   {/* Metrics */}
                   <div className="text-right shrink-0">
-                    <p className="text-[13px] font-bold text-text-main tabular-nums">
+                    <p className="text-body font-semibold text-text-main tabular-nums">
                       {formatCurrency(c.cachedSpend30dCents / 100)}
                     </p>
-                    <p className="text-[11px] text-text-muted tabular-nums">
+                    <p className="text-caption text-text-muted tabular-nums">
                       {c.cachedLeads30d} leads · {(c.cachedCtr30d * 100).toFixed(2)}% CTR
                     </p>
                   </div>

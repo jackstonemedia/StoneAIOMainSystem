@@ -55,10 +55,10 @@ export function NativeNodeLibrary({ onAddNode }: { onAddNode: (nodeImpl: any) =>
   })).filter(group => group.nodes.length > 0);
 
   return (
-    <div className="w-64 border-l border-border bg-surface flex flex-col h-full z-10 shrink-0 overflow-hidden">
+    <div className="w-64 border-l border-[var(--border)] bg-[var(--surface)] flex flex-col h-full z-10 shrink-0 overflow-hidden">
       {/* Header */}
-      <div className="px-3 pt-3 pb-2 border-b border-border shrink-0">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted mb-2">Node Library</p>
+      <div className="px-3 pt-3 pb-3 border-b border-[var(--border)] shrink-0">
+        <p className="text-body-lg font-semibold text-text-main mb-2">Node library</p>
         <div className="relative">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-text-muted pointer-events-none" />
           <input
@@ -66,7 +66,7 @@ export function NativeNodeLibrary({ onAddNode }: { onAddNode: (nodeImpl: any) =>
             placeholder="Search..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-8 pr-3 py-1.5 bg-bg border border-border rounded-lg text-xs text-text-main placeholder:text-text-muted focus:outline-none focus:border-primary transition-colors"
+            className="w-full h-[var(--ds-control-h)] pl-8 pr-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-[var(--ds-text)] text-body-lg leading-5 placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
           />
         </div>
       </div>
@@ -76,13 +76,13 @@ export function NativeNodeLibrary({ onAddNode }: { onAddNode: (nodeImpl: any) =>
         {isLoading ? (
           <div className="flex flex-col gap-2 px-3 pt-2">
             {[...Array(5)].map((_, i) => (
-              <div key={i} className="h-10 bg-bg rounded-lg animate-pulse" />
+              <div key={i} className="h-10 bg-[var(--bg)] rounded-[var(--radius-control)] animate-pulse" />
             ))}
           </div>
         ) : filteredCatalog.length === 0 ? (
           <div className="text-center py-10 px-4">
             <Box className="w-6 h-6 text-text-muted mx-auto mb-2 opacity-50" />
-            <p className="text-xs text-text-muted">No nodes match</p>
+            <p className="text-body text-text-muted">No nodes match</p>
           </div>
         ) : (
           filteredCatalog.map(group => {
@@ -95,7 +95,7 @@ export function NativeNodeLibrary({ onAddNode }: { onAddNode: (nodeImpl: any) =>
                 {/* Category Header */}
                 <button
                   onClick={() => toggleCategory(group.category)}
-                  className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-bg/60 transition-colors group"
+                  className="w-full flex items-center gap-2 px-3 h-[var(--ds-row-h)] hover:bg-[var(--ds-hover)] rounded-[var(--radius-row)] transition-colors duration-100 group"
                 >
                   <div
                     className="w-5 h-5 rounded flex items-center justify-center shrink-0"
@@ -103,10 +103,10 @@ export function NativeNodeLibrary({ onAddNode }: { onAddNode: (nodeImpl: any) =>
                   >
                     <Icon className="w-3 h-3" style={{ color }} />
                   </div>
-                  <span className="text-[11px] font-semibold text-text-main capitalize flex-1 text-left">
+                  <span className="text-body font-medium text-text-main capitalize flex-1 text-left">
                     {group.category}
                   </span>
-                  <span className="text-[10px] text-text-muted mr-1">{group.nodes.length}</span>
+                  <span className="text-caption text-text-muted mr-1 tabular-nums">{group.nodes.length}</span>
                   {isCollapsed
                     ? <ChevronRight className="w-3 h-3 text-text-muted" />
                     : <ChevronDown className="w-3 h-3 text-text-muted" />
@@ -122,12 +122,12 @@ export function NativeNodeLibrary({ onAddNode }: { onAddNode: (nodeImpl: any) =>
                         draggable
                         onDragStart={(e) => onDragStart(e, nodeImpl)}
                         onClick={() => onAddNode(nodeImpl)}
-                        className="group flex items-center gap-2.5 px-2.5 py-2 rounded-lg bg-bg/0 hover:bg-bg border border-transparent hover:border-border cursor-grab active:cursor-grabbing transition-all"
+                        className="group flex items-center gap-2.5 px-2.5 py-2 rounded-[var(--radius-row)] hover:bg-[var(--ds-hover)] cursor-grab active:cursor-grabbing transition-colors duration-100"
                         title={nodeImpl.description}
                       >
                         {/* Icon dot */}
                         <div
-                          className="w-6 h-6 rounded-md flex items-center justify-center shrink-0"
+                          className="w-6 h-6 rounded-[var(--radius-control)] flex items-center justify-center shrink-0"
                           style={{ backgroundColor: nodeImpl.color || color }}
                         >
                           {nodeImpl.type.startsWith('trigger.')
@@ -138,11 +138,11 @@ export function NativeNodeLibrary({ onAddNode }: { onAddNode: (nodeImpl: any) =>
 
                         {/* Label */}
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs font-medium text-text-main truncate leading-tight group-hover:text-primary transition-colors">
+                          <p className="text-body font-medium text-text-main truncate">
                             {nodeImpl.displayName}
                           </p>
                           {nodeImpl.description && (
-                            <p className="text-[10px] text-text-muted truncate leading-tight mt-0.5">
+                            <p className="text-caption text-text-muted truncate mt-0.5">
                               {nodeImpl.description}
                             </p>
                           )}
@@ -159,7 +159,7 @@ export function NativeNodeLibrary({ onAddNode }: { onAddNode: (nodeImpl: any) =>
 
       {/* Footer hint */}
       <div className="px-3 py-2 border-t border-border shrink-0">
-        <p className="text-[10px] text-text-muted text-center">
+        <p className="text-caption text-text-muted text-center">
           Click or drag to add nodes
         </p>
       </div>

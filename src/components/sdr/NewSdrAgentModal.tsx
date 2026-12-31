@@ -9,6 +9,7 @@
  */
 
 import React, { useState } from 'react';
+import { Button } from '../shared/Button';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../lib/apiClient';
 import { useToast } from '../ui/Toast';
@@ -82,95 +83,90 @@ export function NewSdrAgentModal({ isOpen, onClose, onSuccess }: NewSdrAgentModa
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fade-in">
-      <div className="bg-surface border border-border/80 rounded-3xl w-full max-w-2xl shadow-luxury overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--ds-overlay)]">
+      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-modal)] shadow-[var(--shadow-luxury)] animate-modal-in w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="p-6 border-b border-border/60 flex items-center justify-between bg-surface-hover/30">
+        <div className="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-primary flex items-center justify-center text-white shadow-sm">
-              <Target className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-[var(--radius-control)] bg-[var(--surface-hover)] flex items-center justify-center text-text-muted shrink-0">
+              <Target className="w-5 h-5" aria-hidden />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-text-main">Deploy Autonomous AI SDR</h2>
-              <p className="text-xs text-text-muted">Step {step} of 4 — {
+              <h2 className="text-body-lg font-semibold text-text-main">Deploy AI SDR</h2>
+              <p className="text-caption text-text-muted tabular-nums">Step {step} of 4 · {
                 step === 1 ? 'Target ICP' :
                 step === 2 ? 'Value Proposition & Offer' :
                 step === 3 ? 'Cadence & Guardrails' : 'Autopilot Mode'
               }</p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 rounded-xl text-text-muted hover:text-text-main hover:bg-surface-hover transition-all"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <Button iconOnly aria-label="Close" icon={<X className="w-4 h-4" aria-hidden />} onClick={onClose} />
         </div>
 
         {/* Step Progress Bar */}
-        <div className="w-full bg-border/40 h-1">
+        <div className="w-full bg-[var(--surface-hover)] h-1.5">
           <div
-            className="bg-primary h-full transition-all duration-300"
+            className="bg-[var(--text-muted)] h-full transition-[width] duration-300"
             style={{ width: `${(step / 4) * 100}%` }}
           />
         </div>
 
         {/* Body Form */}
-        <div className="p-8 overflow-y-auto space-y-6 flex-1">
+        <div className="px-4 py-4 overflow-y-auto space-y-4 flex-1">
           {step === 1 && (
-            <div className="space-y-4 animate-fade-in">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-text-main uppercase tracking-wider">Agent Identifier</label>
+            <div className="space-y-4">
+              <div>
+                <label className="text-caption font-medium text-[var(--text-muted)] mb-1.5 flex items-center gap-1.5">Agent name</label>
                 <input
                   value={name}
                   onChange={e => setName(e.target.value)}
                   placeholder="e.g. Austin HVAC Outbound SDR"
-                  className="w-full px-4 py-2.5 bg-surface border border-border rounded-xl text-sm text-text-main font-medium focus:border-primary outline-none"
+                  className="w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-text-main flex items-center gap-1">
-                    <Building2 className="w-3.5 h-3.5 text-primary" /> Target Niche / Industry
+                <div>
+                  <label className="text-caption font-medium text-[var(--text-muted)] mb-1.5 flex items-center gap-1.5">
+                    <Building2 className="w-3.5 h-3.5 text-text-muted" aria-hidden /> Target niche / industry
                   </label>
                   <input
                     value={niche}
                     onChange={e => setNiche(e.target.value)}
                     placeholder="e.g. Dental Clinics, Roofing, SaaS"
-                    className="w-full px-4 py-2.5 bg-surface border border-border rounded-xl text-sm text-text-main outline-none focus:border-primary"
+                    className="w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-text-main flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-primary" /> Geographic Target
+                <div>
+                  <label className="text-caption font-medium text-[var(--text-muted)] mb-1.5 flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-text-muted" aria-hidden /> Geographic target
                   </label>
                   <input
                     value={location}
                     onChange={e => setLocation(e.target.value)}
                     placeholder="e.g. Austin, TX or United States"
-                    className="w-full px-4 py-2.5 bg-surface border border-border rounded-xl text-sm text-text-main outline-none focus:border-primary"
+                    className="w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-text-main">Company Size</label>
+                <div>
+                  <label className="text-caption font-medium text-[var(--text-muted)] mb-1.5 flex items-center gap-1.5">Company size</label>
                   <input
                     value={companySize}
                     onChange={e => setCompanySize(e.target.value)}
                     placeholder="e.g. 1-10, 11-50 employees"
-                    className="w-full px-4 py-2.5 bg-surface border border-border rounded-xl text-sm text-text-main outline-none focus:border-primary"
+                    className="w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-text-main">Decision Maker Job Titles</label>
+                <div>
+                  <label className="text-caption font-medium text-[var(--text-muted)] mb-1.5 flex items-center gap-1.5">Decision-maker job titles</label>
                   <input
                     value={targetTitles}
                     onChange={e => setTargetTitles(e.target.value)}
                     placeholder="Owner, CEO, VP Marketing"
-                    className="w-full px-4 py-2.5 bg-surface border border-border rounded-xl text-sm text-text-main outline-none focus:border-primary"
+                    className="w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                   />
                 </div>
               </div>
@@ -178,65 +174,65 @@ export function NewSdrAgentModal({ isOpen, onClose, onSuccess }: NewSdrAgentModa
           )}
 
           {step === 2 && (
-            <div className="space-y-4 animate-fade-in">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-text-main flex items-center gap-1">
-                  <Sparkles className="w-3.5 h-3.5 text-primary" /> Core Value Proposition
+            <div className="space-y-4">
+              <div>
+                <label className="text-caption font-medium text-[var(--text-muted)] mb-1.5 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-text-muted" aria-hidden /> Core value proposition
                 </label>
                 <textarea
                   rows={2}
                   value={valueProposition}
                   onChange={e => setValueProposition(e.target.value)}
                   placeholder="What specific outcome or efficiency do you deliver for them?"
-                  className="w-full px-4 py-2.5 bg-surface border border-border rounded-xl text-sm text-text-main outline-none focus:border-primary resize-none"
+                  className="w-full min-h-[var(--ds-control-h)] px-3 py-[5px] rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] resize-none"
                 />
-                <p className="text-[11px] text-text-muted">The AI will seamlessly weave this into bespoke icebreakers.</p>
+                <p className="text-caption text-text-muted mt-1.5">The AI will seamlessly weave this into bespoke icebreakers.</p>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-text-main flex items-center gap-1">
-                  <Flame className="w-3.5 h-3.5 text-[var(--ds-warning)]" /> Primary Call to Action / Pitch
+              <div>
+                <label className="text-caption font-medium text-[var(--text-muted)] mb-1.5 flex items-center gap-1.5">
+                  <Flame className="w-3.5 h-3.5 text-text-muted" aria-hidden /> Primary call to action / pitch
                 </label>
                 <textarea
                   rows={2}
                   value={primaryOffer}
                   onChange={e => setPrimaryOffer(e.target.value)}
                   placeholder="e.g. Free 14-day pipeline audit, 15 qualified meetings guarantee"
-                  className="w-full px-4 py-2.5 bg-surface border border-border rounded-xl text-sm text-text-main outline-none focus:border-primary resize-none"
+                  className="w-full min-h-[var(--ds-control-h)] px-3 py-[5px] rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] resize-none"
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-text-main flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-accent-green" /> Calendar Booking URL
+              <div>
+                <label className="text-caption font-medium text-[var(--text-muted)] mb-1.5 flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-text-muted" aria-hidden /> Calendar booking URL
                 </label>
                 <input
                   value={calendarUrl}
                   onChange={e => setCalendarUrl(e.target.value)}
                   placeholder="https://calendar.stoneaio.com/your-team"
-                  className="w-full px-4 py-2.5 bg-surface border border-border rounded-xl text-sm text-text-main outline-none focus:border-primary"
+                  className="w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                 />
               </div>
             </div>
           )}
 
           {step === 3 && (
-            <div className="space-y-5 animate-fade-in">
-              <div className="p-4 rounded-2xl bg-surface-hover/50 border border-border/60 space-y-3">
-                <h4 className="text-xs font-bold text-text-main uppercase tracking-wider flex items-center gap-1.5">
-                  <Clock className="w-4 h-4 text-primary" /> Automated Sequence Timeline
+            <div className="space-y-4">
+              <div className="px-4 py-3.5 rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] space-y-3">
+                <h4 className="text-body-lg font-semibold text-text-main flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-text-muted" aria-hidden /> Automated sequence timeline
                 </h4>
-                <div className="space-y-2 text-xs text-text-muted">
+                <div className="space-y-2 text-body text-text-muted">
                   <div className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-primary/20 text-primary font-bold text-[11px] flex items-center justify-center">1</span>
+                    <span className="w-6 h-6 rounded-full bg-[var(--ds-raised)] text-text-main font-medium text-caption tabular-nums flex items-center justify-center shrink-0">1</span>
                     <span><strong>Step 1 (Day 0)</strong>: Bespoke Website Icebreaker + Value Angle</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-primary/20 text-text-main font-bold text-[11px] flex items-center justify-center">2</span>
+                    <span className="w-6 h-6 rounded-full bg-[var(--ds-raised)] text-text-main font-medium text-caption tabular-nums flex items-center justify-center shrink-0">2</span>
                     <span><strong>Step 2 (Day 3)</strong>: Low-friction context bump</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] font-bold text-[11px] flex items-center justify-center">3</span>
+                    <span className="w-6 h-6 rounded-full bg-[var(--ds-raised)] text-text-main font-medium text-caption tabular-nums flex items-center justify-center shrink-0">3</span>
                     <span><strong>Step 3 (Day 7)</strong>: Respectful closing loop + Calendar URL</span>
                   </div>
                 </div>
@@ -244,8 +240,8 @@ export function NewSdrAgentModal({ isOpen, onClose, onSuccess }: NewSdrAgentModa
 
               <div className="space-y-2">
                 <div className="flex justify-between items-center">
-                  <label className="text-xs font-bold text-text-main">Daily Outreach Cap</label>
-                  <span className="text-xs font-bold text-primary">{dailyLimit} emails / day</span>
+                  <label className="text-caption font-medium text-[var(--text-muted)] mb-1.5 flex items-center gap-1.5">Daily outreach cap</label>
+                  <span className="text-body font-medium text-text-main tabular-nums">{dailyLimit} emails / day</span>
                 </div>
                 <input
                   type="range"
@@ -254,34 +250,30 @@ export function NewSdrAgentModal({ isOpen, onClose, onSuccess }: NewSdrAgentModa
                   step={5}
                   value={dailyLimit}
                   onChange={e => setDailyLimit(Number(e.target.value))}
-                  className="w-full accent-primary"
+                  className="w-full accent-[var(--text-main)]"
                 />
-                <p className="text-[11px] text-text-muted">Keeps domain reputation pristine with humanized sending jitter.</p>
+                <p className="text-caption text-text-muted mt-1.5">Keeps domain reputation pristine with humanized sending jitter.</p>
               </div>
             </div>
           )}
 
           {step === 4 && (
-            <div className="space-y-4 animate-fade-in">
-              <h3 className="text-sm font-bold text-text-main">Select Operational Mode</h3>
+            <div className="space-y-4">
+              <h3 className="text-body-lg font-semibold text-text-main">Select operational mode</h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Copilot Card */}
                 <div
                   onClick={() => setMode('COPILOT')}
-                  className={`p-5 rounded-2xl border-2 cursor-pointer transition-all ${
-                    mode === 'COPILOT'
-                      ? 'border-primary bg-primary/10 ring-2 ring-primary/20'
-                      : 'border-border/60 bg-surface hover:border-border'
-                  }`}
+                  className={`px-4 py-3.5 rounded-[var(--radius-card)] border cursor-pointer transition-colors duration-100 ${mode === 'COPILOT' ? 'border-[var(--border)] bg-[var(--ds-selected)] shadow-[inset_2px_0_0_var(--text-main)]' : 'border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-hover)]'}`}
                 >
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-black uppercase text-primary tracking-wider flex items-center gap-1.5">
-                      <ShieldCheck className="w-4 h-4" /> Copilot (Recommended)
+                    <span className="text-body font-medium text-text-main flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-text-muted" aria-hidden /> Copilot (recommended)
                     </span>
-                    {mode === 'COPILOT' && <Check className="w-4 h-4 text-primary" />}
+                    {mode === 'COPILOT' && <Check className="w-4 h-4 text-text-muted" aria-hidden />}
                   </div>
-                  <p className="text-xs text-text-muted leading-relaxed">
+                  <p className="text-body text-text-muted">
                     AI researches leads and writes 1-to-1 drafts, then queues them in your dashboard for <strong>1-click batch review</strong> before dispatching.
                   </p>
                 </div>
@@ -289,19 +281,15 @@ export function NewSdrAgentModal({ isOpen, onClose, onSuccess }: NewSdrAgentModa
                 {/* Autopilot Card */}
                 <div
                   onClick={() => setMode('AUTOPILOT')}
-                  className={`p-5 rounded-2xl border-2 cursor-pointer transition-all ${
-                    mode === 'AUTOPILOT'
-                      ? 'border-primary bg-primary/10 ring-2 ring-primary/20'
-                      : 'border-border/60 bg-surface hover:border-border'
-                  }`}
+                  className={`px-4 py-3.5 rounded-[var(--radius-card)] border cursor-pointer transition-colors duration-100 ${mode === 'AUTOPILOT' ? 'border-[var(--border)] bg-[var(--ds-selected)] shadow-[inset_2px_0_0_var(--text-main)]' : 'border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-hover)]'}`}
                 >
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-black uppercase text-text-main tracking-wider flex items-center gap-1.5">
-                      <Bot className="w-4 h-4" /> Autopilot (Full Auto)
+                    <span className="text-body font-medium text-text-main flex items-center gap-1.5">
+                      <Bot className="w-4 h-4 text-text-muted" aria-hidden /> Autopilot (full auto)
                     </span>
-                    {mode === 'AUTOPILOT' && <Check className="w-4 h-4 text-text-main" />}
+                    {mode === 'AUTOPILOT' && <Check className="w-4 h-4 text-text-main" aria-hidden />}
                   </div>
-                  <p className="text-xs text-text-muted leading-relaxed">
+                  <p className="text-body text-text-muted">
                     Self-driving outreach. AI continuously finds prospects, drafts personalized emails, and dispatches them automatically on schedule.
                   </p>
                 </div>
@@ -311,36 +299,18 @@ export function NewSdrAgentModal({ isOpen, onClose, onSuccess }: NewSdrAgentModa
         </div>
 
         {/* Footer Navigation */}
-        <div className="p-6 border-t border-border/60 flex items-center justify-between bg-surface-hover/30">
+        <div className="px-4 py-3 border-t border-[var(--border)] flex items-center justify-between gap-4">
           {step > 1 ? (
-            <button
-              onClick={() => setStep(s => s - 1)}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-text-muted hover:text-text-main flex items-center gap-1.5 transition-colors"
-            >
-              <ChevronLeft className="w-4 h-4" /> Back
-            </button>
+            <Button icon={<ChevronLeft className="w-4 h-4" aria-hidden />} onClick={() => setStep(s => s - 1)}>Back</Button>
           ) : <div />}
 
           {step < 4 ? (
-            <button
-              onClick={() => setStep(s => s + 1)}
-              className="px-5 py-2.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all shadow-interactive"
-            >
-              Next Step <ChevronRight className="w-4 h-4" />
-            </button>
+            <Button variant="primary" onClick={() => setStep(s => s + 1)}>Next step <ChevronRight className="w-4 h-4" aria-hidden /></Button>
           ) : (
-            <button
-              onClick={() => createMutation.mutate()}
-              disabled={createMutation.isPending}
-              className="px-6 py-2.5 bg-primary hover:opacity-90 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-interactive cursor-pointer"
-            >
-              {createMutation.isPending ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Check className="w-4 h-4" />
-              )}
-              Deploy Autonomous AI SDR
-            </button>
+            <Button variant="primary" icon={createMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <Check className="w-4 h-4" aria-hidden />}
+              onClick={() => createMutation.mutate()} disabled={createMutation.isPending}>
+              Deploy AI SDR
+            </Button>
           )}
         </div>
       </div>

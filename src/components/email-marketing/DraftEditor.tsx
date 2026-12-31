@@ -156,7 +156,7 @@ export default function DraftEditor({
       {email.placeholders.length > 0 && (
         <div className="border border-transparent rounded-lg p-3 bg-[var(--ds-warning-bg)]">
           <p className="text-sm text-[var(--ds-warning)]">{copy.placeholderNote}</p>
-          <p className="text-xs text-text-muted mt-1">{email.placeholders.join(', ')}</p>
+          <p className="text-caption text-text-muted mt-1">{email.placeholders.join(', ')}</p>
         </div>
       )}
 
@@ -169,7 +169,7 @@ export default function DraftEditor({
           <Button
             type="button"
             onClick={() => run(() => acceptFactsDraftEmail(email.id, email.newClaims))}
-            className="btn-primary text-xs"
+            variant="primary"
             disabled={busy}
           >
             Add to Brief
@@ -180,7 +180,7 @@ export default function DraftEditor({
       {email.removedClaims.length > 0 && (
         <div className="border border-border rounded-lg p-3 bg-surface/30">
           <p className="text-sm text-text-main">{copy.removedNote}</p>
-          <ul className="text-xs text-text-muted mt-1 list-disc pl-4">
+          <ul className="text-caption text-text-muted mt-1 list-disc pl-4">
             {email.removedClaims.map((r, i) => (
               <li key={i}>{r.claim} ({r.where})</li>
             ))}
@@ -192,7 +192,7 @@ export default function DraftEditor({
       <div className="border border-border rounded-lg p-3 space-y-2">
         <p className="text-sm font-semibold text-text-main">{copy.subjectLabel}</p>
         {email.subjectVariants.map((s, i) => (
-          <label key={i} className="flex items-start gap-2 text-sm cursor-pointer">
+          <label key={i} className="flex items-start gap-2 text-sm">
             <input
               type="radio"
               name={`subject-${email.id}`}
@@ -202,7 +202,7 @@ export default function DraftEditor({
               className="mt-1"
             />
             <span className="text-text-main">{s}</span>
-            <span className="text-xs text-text-muted">({s.length} chars)</span>
+            <span className="text-caption text-text-muted">({s.length} chars)</span>
           </label>
         ))}
         <label className="block text-sm mt-2">
@@ -219,23 +219,23 @@ export default function DraftEditor({
 
       {/* Preview toggles */}
       <div className="flex gap-2 items-center">
-        <Button type="button" onClick={() => setView('desktop')} className={view === 'desktop' ? 'btn-primary text-xs' : 'btn-secondary text-xs'}>
+        <Button type="button" onClick={() => setView('desktop')} className={view === 'desktop' ? 'bg-[var(--ds-selected)] font-semibold' : 'bg-transparent text-[var(--text-muted)] hover:bg-[var(--ds-hover)] hover:text-[var(--text-main)]'}>
           {copy.desktop}
         </Button>
-        <Button type="button" onClick={() => setView('mobile')} className={view === 'mobile' ? 'btn-primary text-xs' : 'btn-secondary text-xs'}>
+        <Button type="button" onClick={() => setView('mobile')} className={view === 'mobile' ? 'bg-[var(--ds-selected)] font-semibold' : 'bg-transparent text-[var(--text-muted)] hover:bg-[var(--ds-hover)] hover:text-[var(--text-main)]'}>
           {copy.mobile}
         </Button>
-        <Button type="button" onClick={() => setView('text')} className={view === 'text' ? 'btn-primary text-xs' : 'btn-secondary text-xs'}>
+        <Button type="button" onClick={() => setView('text')} className={view === 'text' ? 'bg-[var(--ds-selected)] font-semibold' : 'bg-transparent text-[var(--text-muted)] hover:bg-[var(--ds-hover)] hover:text-[var(--text-main)]'}>
           {copy.plainText}
         </Button>
-        <Button type="button" onClick={() => setEditing((v) => !v)} className="btn-secondary text-xs">
+        <Button type="button" onClick={() => setEditing((v) => !v)} >
           {editing ? 'Done editing' : 'Edit directly'}
         </Button>
       </div>
 
       {/* Preview / edit area */}
       <div className="border border-border rounded-lg p-3 bg-surface/30">
-        <p className="text-xs text-text-muted mb-2">{copy.samplePreview}</p>
+        <p className="text-caption text-text-muted mb-2">{copy.samplePreview}</p>
         {view === 'text' ? (
           editing ? (
             <textarea
@@ -264,7 +264,7 @@ export default function DraftEditor({
           />
         )}
         {/* Locked footer (display only — never editable, spec §17). */}
-        <div className="mt-4 border-t border-border pt-3 text-xs text-text-muted" data-testid="locked-footer">
+        <div className="mt-4 border-t border-border pt-3 text-caption text-text-muted" data-testid="locked-footer">
           <p>{copy.footerLocked}</p>
           <p className="mt-1">
             {profile.businessName} · {profile.physicalAddress}
@@ -289,24 +289,24 @@ export default function DraftEditor({
               key={s.key}
               type="button"
               onClick={() => setScope(s.key)}
-              className={scope === s.key ? 'btn-primary text-xs' : 'btn-secondary text-xs'}
+              className={scope === s.key ? 'bg-[var(--ds-selected)] font-semibold' : 'bg-transparent text-[var(--text-muted)] hover:bg-[var(--ds-hover)] hover:text-[var(--text-main)]'}
             >
               {s.label}
             </Button>
           ))}
-          <Button type="button" onClick={handleRefine} className="btn-primary text-xs" disabled={!instruction.trim() || busy}>
+          <Button type="button" onClick={handleRefine} variant="primary" disabled={!instruction.trim() || busy}>
             {copy.refine}
           </Button>
-          <Button type="button" onClick={handleUndo} className="btn-secondary text-xs" disabled={busy || email.versions.length === 0}>
+          <Button type="button" onClick={handleUndo}  disabled={busy || email.versions.length === 0}>
             {copy.undo}
           </Button>
-          <Button type="button" onClick={handleConsistency} className="btn-secondary text-xs" disabled={busy}>
+          <Button type="button" onClick={handleConsistency}  disabled={busy}>
             {copy.consistencyCheck}
           </Button>
-          <Button type="button" onClick={() => setShowVersions((v) => !v)} className="btn-secondary text-xs">
+          <Button type="button" onClick={() => setShowVersions((v) => !v)} >
             {copy.versions} ({email.versions.length})
           </Button>
-          <Button type="button" onClick={() => setShowFacts((v) => !v)} className="btn-secondary text-xs">
+          <Button type="button" onClick={() => setShowFacts((v) => !v)} >
             {copy.factMapLabel}
           </Button>
         </div>
@@ -324,7 +324,7 @@ export default function DraftEditor({
           </div>
         )}
         {showVersions && (
-          <div className="text-xs text-text-muted space-y-1">
+          <div className="text-caption text-text-muted space-y-1">
             {email.versions.length === 0 && <p>No earlier versions yet.</p>}
             {email.versions.map((v, i) => (
               <p key={i}>
@@ -334,7 +334,7 @@ export default function DraftEditor({
           </div>
         )}
         {showFacts && (
-          <div className="text-xs text-text-muted space-y-1">
+          <div className="text-caption text-text-muted space-y-1">
             {email.factMap.length === 0 && <p>No fact map recorded for this draft.</p>}
             {email.factMap.map((f, i) => (
               <p key={i}>
@@ -346,7 +346,7 @@ export default function DraftEditor({
       </div>
 
       <div className="flex gap-2">
-        <Button type="button" onClick={onContinue} className="btn-primary text-sm" disabled={busy}>
+        <Button type="button" onClick={onContinue} variant="primary" className="" disabled={busy}>
           Continue to Review and Send
         </Button>
       </div>

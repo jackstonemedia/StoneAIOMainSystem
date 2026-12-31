@@ -10,7 +10,9 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { landingPagesApi, publicPageUrl, type LandingPage } from '../../lib/api/landingPages';
 import { useToast } from '../../components/ui/Toast';
-import { HeaderPortal } from '../../components/layout/HeaderPortal';
+import { PageFrame } from '../../components/shared/PageFrame';
+import { Button } from '../../components/shared/Button';
+import { EmptyState } from '../../components/shared/panels';
 import { ConfirmDelete } from '../../components/ui/ConfirmDelete';
 import { Plus, Eye, Copy, Trash2, ExternalLink, Loader2 } from '../../components/shared/icons';
 
@@ -94,18 +96,13 @@ export default function LandingPagesList() {
   });
 
   return (
-    <div className="flex flex-col h-full w-full text-sm font-sans bg-bg text-text-main">
-      <HeaderPortal>
-        <div className="flex items-center gap-2">
-          <h1 className="text-lg font-semibold">Landing Pages</h1>
-          <span className="text-text-muted">{pages.length} {pages.length === 1 ? 'page' : 'pages'}</span>
-        </div>
-        <button className="btn-primary" onClick={() => setShowCreate(true)}>
-          <Plus className="w-4 h-4" /> New page
-        </button>
-      </HeaderPortal>
+    <PageFrame
+      title="Landing pages"
+      count={`${pages.length} ${pages.length === 1 ? 'page' : 'pages'}`}
+      mainAction={<Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => setShowCreate(true)}>New page</Button>}
+    >
 
-      <div className="flex-1 overflow-auto p-4">
+      <div className="flex-1 overflow-auto min-h-0">
         {isLoading ? (
           <div className="flex items-center gap-2 text-text-muted">
             <Loader2 className="w-4 h-4 animate-spin" /> Loading pages…
@@ -115,55 +112,47 @@ export default function LandingPagesList() {
             Could not load landing pages: {error instanceof Error ? error.message : 'Unknown error'}
           </div>
         ) : pages.length === 0 ? (
-          <div className="border border-border rounded-lg bg-surface p-8 text-center">
-            <p className="font-semibold mb-1">No landing pages yet</p>
-            <p className="text-text-muted mb-4">
-              Build a page from a template, publish it, and collect leads at a public URL.
-            </p>
-            <button className="btn-primary" onClick={() => setShowCreate(true)}>
-              <Plus className="w-4 h-4" /> Create your first page
-            </button>
-          </div>
+          <EmptyState title="No landing pages yet" description="Build a page from a template, publish it, and collect leads at a public URL." action={<Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => setShowCreate(true)}>Create your first page</Button>} />
         ) : (
-          <table className="w-full border border-border rounded-lg bg-surface overflow-hidden">
+          <table className="w-full text-left">
             <thead>
-              <tr className="text-left text-text-muted border-b border-border">
-                <th className="px-4 py-2 font-medium">Page</th>
-                <th className="px-4 py-2 font-medium">Status</th>
-                <th className="px-4 py-2 font-medium text-right">Views</th>
-                <th className="px-4 py-2 font-medium text-right">Submissions</th>
-                <th className="px-4 py-2 font-medium text-right">Conversion</th>
-                <th className="px-4 py-2 font-medium text-right">Actions</th>
+              <tr className="bg-[var(--ds-app)]">
+                <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-[var(--sidebar-text-muted)] first:pl-4">Page</th>
+                <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-[var(--sidebar-text-muted)] first:pl-4">Status</th>
+                <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-[var(--sidebar-text-muted)] text-right last:pr-4">Views</th>
+                <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-[var(--sidebar-text-muted)] text-right last:pr-4">Submissions</th>
+                <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-[var(--sidebar-text-muted)] text-right last:pr-4">Conversion</th>
+                <th className="px-3 py-2.5 text-caption leading-[16px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap text-[var(--sidebar-text-muted)] text-right last:pr-4">Actions</th>
               </tr>
             </thead>
             <tbody>
               {pages.map((page) => (
-                <tr key={page.id} className="border-b border-border last:border-b-0 hover:bg-surface-hover">
-                  <td className="px-4 py-2">
+                <tr key={page.id} className="border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)] text-body transition-colors duration-100 hover:bg-[var(--surface-hover)]">
+                  <td className="px-3 py-2.5 align-middle first:pl-4">
                     <button
                       className="font-medium hover:underline text-left"
                       onClick={() => navigate(`/email-marketing/landing-pages/${page.id}`)}
                     >
                       {page.name}
                     </button>
-                    <div className="text-text-muted text-xs">/{page.slug}</div>
+                    <div className="text-caption text-text-muted">/{page.slug}</div>
                   </td>
-                  <td className="px-4 py-2">
+                  <td className="px-3 py-2.5 align-middle first:pl-4">
                     {page.status === 'published' ? (
                       <span className="text-[var(--ds-success)]">Published</span>
                     ) : (
                       <span className="text-text-muted">Draft</span>
                     )}
                   </td>
-                  <td className="px-4 py-2 text-right">{page.stats.views}</td>
-                  <td className="px-4 py-2 text-right">{page.stats.submissions}</td>
-                  <td className="px-4 py-2 text-right">{conversionLabel(page)}</td>
-                  <td className="px-4 py-2">
+                  <td className="px-3 py-2.5 align-middle text-right tabular-nums">{page.stats.views}</td>
+                  <td className="px-3 py-2.5 align-middle text-right tabular-nums">{page.stats.submissions}</td>
+                  <td className="px-3 py-2.5 align-middle text-right tabular-nums">{conversionLabel(page)}</td>
+                  <td className="px-3 py-2.5 align-middle first:pl-4">
                     <div className="flex items-center justify-end gap-1">
                       {page.status === 'published' ? (
                         <>
                           <a
-                            className="p-1.5 rounded hover:bg-surface-hover"
+                            className="inline-flex items-center justify-center w-[var(--ds-control-h)] h-[var(--ds-control-h)] rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors duration-100"
                             href={publicPageUrl(page.slug)}
                             target="_blank"
                             rel="noreferrer"
@@ -172,7 +161,7 @@ export default function LandingPagesList() {
                             <ExternalLink className="w-4 h-4" />
                           </a>
                           <button
-                            className="p-1.5 rounded hover:bg-surface-hover"
+                            className="inline-flex items-center justify-center w-[var(--ds-control-h)] h-[var(--ds-control-h)] rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors duration-100"
                             title="Unpublish"
                             onClick={() => unpublishMutation.mutate(page.id)}
                           >
@@ -180,22 +169,17 @@ export default function LandingPagesList() {
                           </button>
                         </>
                       ) : (
-                        <button
-                          className="px-2 py-1 rounded bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-xs"
-                          onClick={() => publishMutation.mutate(page.id)}
-                        >
-                          Publish
-                        </button>
+                        <Button onClick={() => publishMutation.mutate(page.id)}>Publish</Button>
                       )}
                       <button
-                        className="p-1.5 rounded hover:bg-surface-hover"
+                        className="inline-flex items-center justify-center w-[var(--ds-control-h)] h-[var(--ds-control-h)] rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors duration-100"
                         title="Duplicate"
                         onClick={() => duplicateMutation.mutate(page.id)}
                       >
                         <Copy className="w-4 h-4" />
                       </button>
                       <button
-                        className="p-1.5 rounded hover:bg-surface-hover text-[var(--ds-danger)]"
+                        className="inline-flex items-center justify-center w-[var(--ds-control-h)] h-[var(--ds-control-h)] rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors duration-100"
                         title="Delete"
                         onClick={() => setDeleteTarget(page)}
                       >
@@ -211,20 +195,20 @@ export default function LandingPagesList() {
       </div>
 
       {showCreate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="bg-surface border border-border rounded-lg p-6 w-full max-w-md">
-            <h2 className="text-base font-semibold mb-4">New landing page</h2>
-            <label className="block text-sm mb-1">Page name</label>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--ds-overlay)] p-4">
+          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-modal)] p-4 w-full max-w-md space-y-4">
+            <h2 className="text-body-lg font-semibold text-text-main">New landing page</h2>
+            <label className="block text-caption font-medium text-[var(--text-muted)] mb-1.5">Page name</label>
             <input
-              className="w-full bg-bg border border-border rounded px-3 py-2 mb-4"
+              className="w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-[var(--ds-text)] text-body-lg leading-5 placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
               placeholder="e.g. Free Guide"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               autoFocus
             />
-            <label className="block text-sm mb-1">Start from a template</label>
+            <label className="block text-caption font-medium text-[var(--text-muted)] mb-1.5">Start from a template</label>
             <select
-              className="w-full bg-bg border border-border rounded px-3 py-2 mb-4"
+              className="w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-[var(--ds-text)] text-body-lg leading-5 placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
               value={newTemplate}
               onChange={(e) => setNewTemplate(e.target.value)}
             >
@@ -235,16 +219,13 @@ export default function LandingPagesList() {
               ))}
             </select>
             <div className="flex justify-end gap-2">
-              <button className="btn-secondary" onClick={() => setShowCreate(false)}>
-                Cancel
-              </button>
-              <button
-                className="btn-primary"
+              <Button onClick={() => setShowCreate(false)}>Cancel</Button>
+              <Button variant="primary"
                 disabled={!newName.trim() || createMutation.isPending}
                 onClick={() => createMutation.mutate({ name: newName.trim(), templateId: newTemplate })}
               >
                 {createMutation.isPending ? 'Creating…' : 'Create page'}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -259,6 +240,6 @@ export default function LandingPagesList() {
           message={`"${deleteTarget.name}" and its views and form responses will be permanently deleted. A published page's public URL will stop working.`}
         />
       )}
-    </div>
+    </PageFrame>
   );
 }

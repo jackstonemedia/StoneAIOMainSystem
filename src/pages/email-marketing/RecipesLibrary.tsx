@@ -53,7 +53,7 @@ function Modal({ title, subtitle, onClose, children }: {
     <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4" onClick={onClose}>
       <div className="absolute inset-0 bg-[var(--ds-overlay)]" />
       <div
-        className="relative w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-xl border border-border bg-surface shadow-2xl p-5"
+        className="relative w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-[var(--radius-modal)] border border-border bg-surface shadow-2xl p-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -61,9 +61,7 @@ function Modal({ title, subtitle, onClose, children }: {
             <h3 className="text-body-lg font-semibold text-text-main">{title}</h3>
             {subtitle && <p className="text-caption text-text-muted mt-0.5">{subtitle}</p>}
           </div>
-          <Button onClick={onClose} className="p-1 text-text-muted hover:text-text-main rounded-[6px]" title="Close">
-            <X className="w-4 h-4" />
-          </Button>
+          <Button onClick={onClose} iconOnly aria-label="Close" title="Close" icon={<X className="w-4 h-4" aria-hidden />} />
         </div>
         {children}
       </div>
@@ -79,7 +77,7 @@ function EmailPreviews({ previews }: { previews: { automationName: string; email
         <div key={p.automationName} className="space-y-3">
           {previews.length > 1 && <p className="text-body font-semibold text-text-main">{p.automationName}</p>}
           {p.emails.map((e, i) => (
-            <div key={i} className="rounded-lg border border-border bg-[var(--surface-hover)] p-3">
+            <div key={i} className="rounded-[var(--radius-control)] border border-border bg-[var(--surface-hover)] p-3">
               <p className="text-body font-semibold text-text-main">{e.subject}</p>
               <p className="mt-1.5 text-body text-text-muted whitespace-pre-wrap">{e.body}</p>
             </div>
@@ -168,7 +166,7 @@ export function RecipesLibrary() {
   if (isLoading) return null;
   if (error) {
     return (
-      <div className="mx-6 mt-5 p-4 rounded-xl bg-[var(--ds-danger-bg)] border border-transparent text-[var(--ds-danger)] flex items-center gap-3 text-body relative z-10">
+      <div className="mx-4 mt-4 px-4 py-3 rounded-[var(--radius-card)] bg-[var(--ds-danger-bg)] border border-transparent text-[var(--ds-danger)] flex items-center gap-3 text-body relative z-10">
         <AlertCircle className="w-5 h-5 shrink-0" />
         Failed to load recipes. {extractApiError(error)}
       </div>
@@ -179,7 +177,7 @@ export function RecipesLibrary() {
   const preflight = data?.preflight;
 
   return (
-    <div className="px-6 pt-5 relative z-10">
+    <div className="px-4 pt-4 relative z-10">
       <div className="flex items-baseline justify-between gap-3 flex-wrap">
         <h2 className="text-body-lg font-semibold text-text-main">Recipes</h2>
         <p className="text-caption text-text-muted">
@@ -188,7 +186,7 @@ export function RecipesLibrary() {
       </div>
 
       {preflight && (!preflight.planOk || !preflight.mailboxOk) && (
-        <div className="mt-3 p-3 rounded-xl bg-[var(--ds-warning-bg)] border border-transparent text-[var(--ds-warning)] flex items-start gap-2.5 text-body">
+        <div className="mt-3 px-4 py-3 rounded-[var(--radius-card)] bg-[var(--ds-warning-bg)] border border-transparent text-[var(--ds-warning)] flex items-start gap-2.5 text-body">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>
             {!preflight.planOk && <>Recipes need the {preflight.requiredPlan} plan. </>}
@@ -197,11 +195,11 @@ export function RecipesLibrary() {
         </div>
       )}
 
-      <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="mt-3 grid gap-4 md:grid-cols-2 xl:grid-cols-3 pb-4">
         {recipes.map((recipe) => (
-          <div key={recipe.key} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col">
+          <div key={recipe.key} className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 flex flex-col">
             <div className="flex items-start justify-between gap-2">
-              <p className="text-[14px] font-semibold text-text-main">{recipe.name}</p>
+              <p className="text-body-lg font-semibold text-text-main">{recipe.name}</p>
               {recipe.installed && (
                 <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-caption font-semibold border shrink-0 ${
                   recipe.installed.status === 'ACTIVE'
@@ -231,7 +229,7 @@ export function RecipesLibrary() {
                     setConfig(defaults);
                     setActivateTarget(recipe);
                   }}
-                  className="flex items-center gap-1 px-2.5 py-1 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-[6px] text-caption font-semibold transition-all"
+                  variant="primary"
                 >
                   <Play className="w-3 h-3" /> Activate
                 </Button>
@@ -240,21 +238,21 @@ export function RecipesLibrary() {
                   {recipe.installed.status === 'ACTIVE' ? (
                     <Button
                       onClick={() => statusMutation.mutate({ ids: recipe.installed!.automationIds, status: 'PAUSED' })}
-                      className="flex items-center gap-1 px-2.5 py-1 border border-border bg-surface-hover hover:bg-surface text-text-main rounded-[6px] text-caption font-semibold transition-all"
+                      
                     >
                       <Pause className="w-3 h-3 text-[var(--ds-warning)]" /> Pause
                     </Button>
                   ) : (
                     <Button
                       onClick={() => statusMutation.mutate({ ids: recipe.installed!.automationIds, status: 'ACTIVE' })}
-                      className="flex items-center gap-1 px-2.5 py-1 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-[6px] text-caption font-semibold transition-all"
+                      variant="primary"
                     >
                       <Play className="w-3 h-3" /> Activate
                     </Button>
                   )}
                   <Button
                     onClick={() => navigate(`/email-marketing/automations/${recipe.installed!.automationIds[0]}`)}
-                    className="px-2.5 py-1 border border-border bg-surface-hover hover:bg-surface text-text-main rounded-[6px] text-caption font-semibold transition-all"
+                    
                   >
                     Edit steps
                   </Button>
@@ -262,7 +260,7 @@ export function RecipesLibrary() {
                     onClick={() => sendTestMutation.mutate(recipe.installed!.automationIds[0])}
                     disabled={sendTestMutation.isPending}
                     title="Sends the first email, labeled [TEST], to your own connected inbox"
-                    className="px-2.5 py-1 border border-border bg-surface-hover hover:bg-surface text-text-main rounded-[6px] text-caption font-semibold transition-all disabled:opacity-50"
+                    
                   >
                     Send test to me
                   </Button>
@@ -270,7 +268,7 @@ export function RecipesLibrary() {
               )}
               <Button
                 onClick={() => previewMutation.mutate(recipe)}
-                className="flex items-center gap-1 px-2.5 py-1 border border-border bg-surface-hover hover:bg-surface text-text-main rounded-[6px] text-caption font-semibold transition-all"
+                
               >
                 <Eye className="w-3 h-3" /> Preview emails
               </Button>
@@ -326,7 +324,7 @@ export function RecipesLibrary() {
               <Button
                 onClick={() => activateMutation.mutate({ key: activateTarget.key, cfg: config })}
                 disabled={activateMutation.isPending}
-                className="px-3 py-1.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-[6px] text-caption font-semibold transition-all disabled:opacity-50"
+                variant="primary"
               >
                 {activateMutation.isPending ? 'Activating…' : 'Activate recipe'}
               </Button>
@@ -339,7 +337,7 @@ export function RecipesLibrary() {
                     toast('error', 'Preview failed', extractApiError(err));
                   }
                 }}
-                className="px-3 py-1.5 border border-border bg-surface-hover hover:bg-surface text-text-main rounded-[6px] text-caption font-semibold transition-all"
+                
               >
                 Preview emails first
               </Button>
@@ -402,7 +400,7 @@ export function EnrollmentsModal({ automation, onClose }: { automation: any; onC
                 <p className="text-body text-text-muted py-3 text-center">Nobody has entered this automation yet.</p>
               )}
               {data.enrollments.map((e: any) => (
-                <div key={e.id} className="rounded-lg border border-border bg-[var(--surface-hover)] p-3">
+                <div key={e.id} className="rounded-[var(--radius-control)] border border-border bg-[var(--surface-hover)] p-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-body font-medium text-text-main">{e.contactName || e.contactEmail || e.contactId}</p>
                     <span className="text-caption font-semibold text-text-muted uppercase">{e.status}</span>
@@ -476,7 +474,7 @@ export function BulkEnrollModal({ automation, onClose }: { automation: any; onCl
         <Button
           onClick={() => mutation.mutate()}
           disabled={!tag.trim() || mutation.isPending}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] rounded-[6px] text-caption font-semibold transition-all disabled:opacity-50"
+          variant="primary"
         >
           <Users className="w-3.5 h-3.5" /> {mutation.isPending ? 'Enrolling…' : 'Enroll everyone with this tag'}
         </Button>

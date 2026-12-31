@@ -38,7 +38,7 @@ function MiniAreaChart({
   height?: number;
   valueKey?: string;
 }) {
-  if (!data.length) return <div className="h-[120px] flex items-center justify-center text-text-muted text-sm">No data</div>;
+  if (!data.length) return <div className="h-[120px] flex items-center justify-center text-text-muted text-body">No data</div>;
   const vals   = data.map(d => Number(d[valueKey]) || 0);
   const maxVal = Math.max(...vals, 1);
   const W = 600;
@@ -74,9 +74,9 @@ function MiniAreaChart({
 function MetricItem({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-[11px] text-text-muted font-medium uppercase tracking-wider">{label}</span>
-      <span className="text-xl font-black text-text-main tabular-nums">{value}</span>
-      {sub && <span className="text-[11px] text-text-muted">{sub}</span>}
+      <span className="text-caption text-text-muted font-medium">{label}</span>
+      <span className="text-title font-semibold text-text-main tabular-nums">{value}</span>
+      {sub && <span className="text-caption text-text-muted">{sub}</span>}
     </div>
   );
 }
@@ -96,29 +96,29 @@ function AdPreview({ campaign }: { campaign: any }) {
   if (isGoogle) {
     return (
       <div className="max-w-lg">
-        <p className="text-[11px] text-text-muted mb-2 font-semibold uppercase tracking-wider">Google Search Ad Preview</p>
-        <div className="p-4 border border-border rounded-xl bg-background font-['Arial',sans-serif]">
+        <p className="text-caption text-text-muted mb-2 font-medium">Google search ad preview</p>
+        <div className="px-4 py-3.5 border border-[var(--border)] rounded-[var(--radius-card)] bg-[var(--surface)]">
           {/* URL bar */}
           <div className="flex items-center gap-1.5 mb-1">
-            <span className="text-[10px] bg-border/80 text-text-muted px-1.5 py-0.5 rounded font-semibold">Ad</span>
-            <span className="text-[12px] text-[var(--ds-success)]">{domain}</span>
+            <span className="h-6 inline-flex items-center text-caption bg-[var(--ds-raised)] text-text-muted px-2.5 rounded-full font-medium">Ad</span>
+            <span className="text-caption text-[var(--ds-success)]">{domain}</span>
           </div>
           {/* Headline */}
-          <div className="text-[18px] text-[var(--ds-accent)] font-medium leading-snug mb-1">
+          <div className="text-title text-text-main font-medium mb-1">
             {headlines.slice(0, 3).join(' | ') || 'Ad Headline'}
           </div>
           {/* Description */}
-          <div className="text-[13px] text-text-main leading-relaxed">
+          <div className="text-body text-text-main ">
             {descs[0] || 'Ad description text.'} {descs[1] || ''}
           </div>
         </div>
         <div className="mt-3 space-y-2">
           {headlines.map((h: string, i: number) => (
             <div key={i} className="flex items-start gap-2">
-              <span className="text-[11px] bg-border/60 px-1.5 py-0.5 rounded text-text-muted font-mono">H{i+1}</span>
+              <span className="h-6 inline-flex items-center text-caption bg-[var(--ds-raised)] px-2.5 rounded-full text-text-muted font-medium tabular-nums shrink-0">H{i+1}</span>
               <div>
-                <span className={`text-[12px] text-text-main ${h.length > 30 ? 'text-[var(--ds-danger)]' : ''}`}>{h}</span>
-                <span className={`text-[11px] ml-2 ${h.length > 30 ? 'text-[var(--ds-danger)] font-semibold' : 'text-text-muted'}`}>
+                <span className={`text-caption text-text-main ${h.length > 30 ? 'text-[var(--ds-danger)]' : ''}`}>{h}</span>
+                <span className={`text-caption ml-2 ${h.length > 30 ? 'text-[var(--ds-danger)] font-semibold' : 'text-text-muted'}`}>
                   {h.length}/30
                 </span>
               </div>
@@ -126,10 +126,10 @@ function AdPreview({ campaign }: { campaign: any }) {
           ))}
           {descs.map((d: string, i: number) => (
             <div key={i} className="flex items-start gap-2">
-              <span className="text-[11px] bg-border/60 px-1.5 py-0.5 rounded text-text-muted font-mono">D{i+1}</span>
+              <span className="h-6 inline-flex items-center text-caption bg-[var(--ds-raised)] px-2.5 rounded-full text-text-muted font-medium tabular-nums shrink-0">D{i+1}</span>
               <div>
-                <span className={`text-[12px] text-text-main ${d.length > 90 ? 'text-[var(--ds-danger)]' : ''}`}>{d}</span>
-                <span className={`text-[11px] ml-2 ${d.length > 90 ? 'text-[var(--ds-danger)] font-semibold' : 'text-text-muted'}`}>
+                <span className={`text-caption text-text-main ${d.length > 90 ? 'text-[var(--ds-danger)]' : ''}`}>{d}</span>
+                <span className={`text-caption ml-2 ${d.length > 90 ? 'text-[var(--ds-danger)] font-semibold' : 'text-text-muted'}`}>
                   {d.length}/90
                 </span>
               </div>
@@ -143,37 +143,37 @@ function AdPreview({ campaign }: { campaign: any }) {
   // Facebook preview
   return (
     <div className="max-w-sm">
-      <p className="text-[11px] text-text-muted mb-2 font-semibold uppercase tracking-wider">Meta Feed Ad Preview</p>
-      <div className="border border-border rounded-xl overflow-hidden bg-white dark:bg-surface">
+      <p className="text-caption text-text-muted mb-2 font-medium">Meta feed ad preview</p>
+      <div className="border border-[var(--border)] rounded-[var(--radius-card)] overflow-hidden bg-[var(--surface)]">
         {/* Header */}
-        <div className="flex items-center gap-2 p-3 border-b border-border/50">
-          <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-sm">S</div>
+        <div className="flex items-center gap-2 p-3 border-b border-[var(--border)]">
+          <div className="w-8 h-8 rounded-full bg-[var(--surface-hover)] flex items-center justify-center text-text-main font-medium text-body">S</div>
           <div>
-            <p className="text-[12px] font-semibold text-text-main">Stone AIO</p>
-            <p className="text-[10px] text-text-muted">Sponsored</p>
+            <p className="text-body font-medium text-text-main">Stone AIO</p>
+            <p className="text-caption text-text-muted">Sponsored</p>
           </div>
         </div>
         {/* Primary text */}
         {primaryTxt && (
           <div className="px-3 pt-2 pb-2">
-            <p className="text-[13px] text-text-main leading-relaxed">{primaryTxt}</p>
+            <p className="text-body text-text-main ">{primaryTxt}</p>
           </div>
         )}
         {/* Image placeholder */}
-        <div className="h-44 bg-gradient-to-br from-primary/10 to-primary/30 flex items-center justify-center">
+        <div className="h-44 bg-[var(--surface-hover)] flex items-center justify-center">
           <div className="flex flex-col items-center gap-2 text-text-muted">
             <Image className="w-8 h-8 opacity-40" />
-            <span className="text-[11px]">Ad image</span>
+            <span className="text-caption">Ad image</span>
           </div>
         </div>
         {/* Bottom */}
-        <div className="flex items-center justify-between p-3 border-t border-border/50 bg-background/50">
+        <div className="flex items-center justify-between px-4 py-3.5 border-t border-[var(--border)]">
           <div>
-            <p className="text-[11px] text-text-muted">{domain}</p>
-            <p className="text-[13px] font-semibold text-text-main">{headlines[0] || 'Ad Headline'}</p>
-            {descs[0] && <p className="text-[11px] text-text-muted mt-0.5">{descs[0]}</p>}
+            <p className="text-caption text-text-muted">{domain}</p>
+            <p className="text-body font-medium text-text-main">{headlines[0] || 'Ad headline'}</p>
+            {descs[0] && <p className="text-caption text-text-muted mt-0.5">{descs[0]}</p>}
           </div>
-          <button className="shrink-0 px-3 py-1.5 bg-primary/10 text-primary rounded-lg text-[12px] font-semibold border border-primary/30">
+          <button className="shrink-0 h-[var(--ds-control-h)] px-3 bg-[var(--ds-button-bg)] text-text-main rounded-[var(--radius-control)] text-body font-medium hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer">
             {cta}
           </button>
         </div>
@@ -191,9 +191,9 @@ function LeadsTab({ campaignId }: { campaignId: string }) {
   const leads = leadsData?.data || [];
 
   function syncBadge(status: string) {
-    if (status === 'SYNCED')  return <span className="flex items-center gap-1 text-[11px] font-semibold text-[var(--ds-success)]"><CheckCircle className="w-3.5 h-3.5" />Synced</span>;
-    if (status === 'PENDING') return <span className="flex items-center gap-1 text-[11px] font-semibold text-[var(--ds-warning)]"><Clock className="w-3.5 h-3.5" />Pending</span>;
-    return <span className="flex items-center gap-1 text-[11px] font-semibold text-[var(--ds-danger)]"><XCircle className="w-3.5 h-3.5" />Failed</span>;
+    if (status === 'SYNCED')  return <span className="flex items-center gap-1 text-caption font-medium text-[var(--ds-success)]"><CheckCircle className="w-3.5 h-3.5" />Synced</span>;
+    if (status === 'PENDING') return <span className="flex items-center gap-1 text-caption font-medium text-[var(--ds-warning)]"><Clock className="w-3.5 h-3.5" />Pending</span>;
+    return <span className="flex items-center gap-1 text-caption font-medium text-[var(--ds-danger)]"><XCircle className="w-3.5 h-3.5" />Failed</span>;
   }
 
   function timeAgo(iso: string) {
@@ -206,63 +206,63 @@ function LeadsTab({ campaignId }: { campaignId: string }) {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex items-center justify-between mb-4 gap-4">
         <div>
-          <h3 className="text-[14px] font-bold text-text-main">Captured Leads</h3>
-          <p className="text-[12px] text-text-muted mt-0.5">{leads.length} leads · all time</p>
+          <h3 className="text-body-lg font-semibold text-text-main">Captured leads</h3>
+          <p className="text-caption text-text-muted mt-0.5">{leads.length} leads · all time</p>
         </div>
         <button
           type="button"
           onClick={() => bulkRetry(campaignId)}
           disabled={isSyncingAll}
-          className="flex items-center gap-1.5 h-8 px-3 bg-background border border-border rounded-lg text-[12px] font-medium hover:bg-border/50 disabled:opacity-50 transition-colors"
+          className="flex items-center gap-2 h-[var(--ds-control-h)] px-3 bg-[var(--ds-button-bg)] text-text-main rounded-[var(--radius-control)] text-body font-medium hover:bg-[var(--ds-button-bg-hover)] disabled:opacity-45 transition-colors duration-100 cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isSyncingAll ? 'animate-spin' : ''}`} />
           <span>{isSyncingAll ? 'Syncing...' : 'Sync Leads'}</span>
         </button>
       </div>
 
-      <div className="border border-border rounded-xl overflow-hidden bg-surface">
+      <div className="border border-[var(--border)] rounded-[var(--radius-card)] overflow-hidden bg-[var(--surface)]">
         {isLoading ? (
-          <div className="flex items-center justify-center p-12 text-text-muted text-sm">
+          <div className="flex items-center justify-center px-4 py-10 text-text-muted text-body">
             <RefreshCw className="w-4 h-4 animate-spin mr-2" /> Loading leads...
           </div>
         ) : leads.length === 0 ? (
-          <div className="flex flex-col items-center justify-center p-12 text-center">
+          <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
             <Users className="w-8 h-8 text-text-muted/40 mb-2" />
-            <p className="text-[13px] font-medium text-text-main">No leads captured yet</p>
-            <p className="text-[11px] text-text-muted mt-0.5">Leads submitted through your ad forms will appear here automatically.</p>
+            <p className="text-body font-medium text-text-main">No leads captured yet</p>
+            <p className="text-caption text-text-muted mt-0.5">Leads submitted through your ad forms will appear here automatically.</p>
           </div>
         ) : (
           <table className="w-full text-left">
-            <thead className="bg-background/60 border-b border-border">
+            <thead className="bg-[var(--ds-app)]">
               <tr>
-                <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">Name</th>
-                <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">Email</th>
-                <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">Phone</th>
-                <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">CRM Status</th>
-                <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">Captured</th>
-                <th className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted"></th>
+                <th className="px-3 py-2.5 text-caption font-semibold uppercase tracking-[0.06em] text-[var(--sidebar-text-muted)]">Name</th>
+                <th className="px-3 py-2.5 text-caption font-semibold uppercase tracking-[0.06em] text-[var(--sidebar-text-muted)]">Email</th>
+                <th className="px-3 py-2.5 text-caption font-semibold uppercase tracking-[0.06em] text-[var(--sidebar-text-muted)]">Phone</th>
+                <th className="px-3 py-2.5 text-caption font-semibold uppercase tracking-[0.06em] text-[var(--sidebar-text-muted)]">CRM Status</th>
+                <th className="px-3 py-2.5 text-caption font-semibold uppercase tracking-[0.06em] text-[var(--sidebar-text-muted)]">Captured</th>
+                <th className="px-3 py-2.5 text-caption font-semibold uppercase tracking-[0.06em] text-[var(--sidebar-text-muted)]"></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/50">
+            <tbody className="divide-y divide-[color-mix(in_srgb,var(--border)_55%,transparent)]">
               {leads.map((lead: any) => (
-                <tr key={lead.id} className="hover:bg-surface/60 transition-colors">
-                  <td className="px-4 py-3">
+                <tr key={lead.id} className="hover:bg-[var(--surface-hover)] transition-colors duration-100">
+                  <td className="px-3 py-2.5 align-middle">
                     <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-primary text-[11px] font-bold shrink-0">
+                      <div className="w-7 h-7 rounded-full bg-[var(--surface-hover)] flex items-center justify-center text-text-main text-caption font-medium shrink-0">
                         {(lead.leadName || '?')[0].toUpperCase()}
                       </div>
-                      <span className="text-[13px] font-medium text-text-main">{lead.leadName || '—'}</span>
+                      <span className="text-body font-medium text-text-main">{lead.leadName || '—'}</span>
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-[13px] text-text-muted">{lead.leadEmail || '—'}</td>
-                  <td className="px-4 py-3 text-[13px] text-text-muted">{lead.leadPhone || '—'}</td>
-                  <td className="px-4 py-3">{syncBadge(lead.syncStatus)}</td>
-                  <td className="px-4 py-3 text-[12px] text-text-muted">{timeAgo(lead.capturedAt)}</td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-3 py-2.5 align-middle text-body text-text-muted">{lead.leadEmail || '—'}</td>
+                  <td className="px-3 py-2.5 align-middle text-body text-text-muted">{lead.leadPhone || '—'}</td>
+                  <td className="px-3 py-2.5 align-middle">{syncBadge(lead.syncStatus)}</td>
+                  <td className="px-3 py-2.5 align-middle text-body text-text-muted tabular-nums">{timeAgo(lead.capturedAt)}</td>
+                  <td className="px-3 py-2.5 align-middle text-right">
                     {lead.syncStatus === 'SYNCED' && (
-                      <a href={`/crm/contacts`} className="inline-flex items-center gap-1 text-[11px] text-primary font-medium hover:underline underline-offset-2">
+                      <a href={`/crm/contacts`} className="inline-flex items-center gap-1 text-body text-text-main font-medium hover:underline underline-offset-4">
                         <ExternalLink className="w-3.5 h-3.5" /> CRM
                       </a>
                     )}
@@ -271,7 +271,7 @@ function LeadsTab({ campaignId }: { campaignId: string }) {
                         type="button"
                         onClick={() => retrySync(lead.id)}
                         disabled={isRetrying}
-                        className="text-[11px] text-[var(--ds-danger)] font-medium hover:underline underline-offset-2 disabled:opacity-50"
+                        className="text-body text-[var(--ds-danger)] font-medium hover:underline underline-offset-4 disabled:opacity-45 cursor-pointer"
                       >
                         Retry
                       </button>
@@ -343,23 +343,23 @@ function SettingsTab({ campaign }: { campaign: any }) {
   };
 
   return (
-    <div className="max-w-lg space-y-6">
+    <div className="max-w-lg space-y-4">
       {/* Budget */}
-      <div className="p-5 border border-border rounded-xl bg-surface space-y-4">
-        <h4 className="text-[13px] font-bold text-text-main">Budget</h4>
+      <div className="px-4 py-3.5 border border-[var(--border)] rounded-[var(--radius-card)] bg-[var(--surface)] space-y-4">
+        <h4 className="text-body-lg font-semibold text-text-main">Budget</h4>
         <div>
-          <label className="text-[12px] text-text-muted font-medium block mb-1.5">
+          <label className="text-caption font-medium text-[var(--text-muted)] block mb-1.5">
             {campaign.budgetType === 'DAILY' ? 'Daily budget' : 'Lifetime budget'}
           </label>
           <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-sm">$</span>
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-body">$</span>
             <input
               type="number"
               min="1"
               step="0.01"
               value={budgetVal}
               onChange={e => setBudgetVal(e.target.value)}
-              className="w-full pl-7 pr-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+              className="w-full h-[var(--ds-control-h)] pl-7 pr-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
             />
           </div>
         </div>
@@ -367,7 +367,7 @@ function SettingsTab({ campaign }: { campaign: any }) {
           type="button"
           onClick={handleSaveBudget}
           disabled={isUpdating}
-          className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center gap-2"
+          className="h-[var(--ds-control-h)] px-3 bg-[var(--ds-primary)] text-white rounded-[var(--radius-control)] text-body font-semibold hover:bg-[var(--ds-primary-hover)] disabled:opacity-45 transition-colors duration-100 cursor-pointer inline-flex items-center gap-2"
         >
           {budgetSaved ? (
             <>
@@ -382,25 +382,25 @@ function SettingsTab({ campaign }: { campaign: any }) {
       </div>
 
       {/* Schedule */}
-      <div className="p-5 border border-border rounded-xl bg-surface space-y-4">
-        <h4 className="text-[13px] font-bold text-text-main">Schedule</h4>
+      <div className="px-4 py-3.5 border border-[var(--border)] rounded-[var(--radius-card)] bg-[var(--surface)] space-y-4">
+        <h4 className="text-body-lg font-semibold text-text-main">Schedule</h4>
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="text-[12px] text-text-muted font-medium block mb-1.5">Start date</label>
+            <label className="text-caption font-medium text-[var(--text-muted)] block mb-1.5">Start date</label>
             <input
               type="date"
               value={startDate}
               onChange={e => setStartDate(e.target.value)}
-              className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+              className="w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
             />
           </div>
           <div>
-            <label className="text-[12px] text-text-muted font-medium block mb-1.5">End date (optional)</label>
+            <label className="text-caption font-medium text-[var(--text-muted)] block mb-1.5">End date (optional)</label>
             <input
               type="date"
               value={endDate}
               onChange={e => setEndDate(e.target.value)}
-              className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+              className="w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
             />
           </div>
         </div>
@@ -408,7 +408,7 @@ function SettingsTab({ campaign }: { campaign: any }) {
           type="button"
           onClick={handleSaveSchedule}
           disabled={isUpdating}
-          className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center gap-2"
+          className="h-[var(--ds-control-h)] px-3 bg-[var(--ds-primary)] text-white rounded-[var(--radius-control)] text-body font-semibold hover:bg-[var(--ds-primary-hover)] disabled:opacity-45 transition-colors duration-100 cursor-pointer inline-flex items-center gap-2"
         >
           {scheduleSaved ? (
             <>
@@ -423,14 +423,14 @@ function SettingsTab({ campaign }: { campaign: any }) {
       </div>
 
       {/* Danger Zone */}
-      <div className="p-5 border border-[var(--ds-danger-bg)] rounded-xl bg-[var(--ds-danger-bg)] space-y-3">
-        <h4 className="text-[13px] font-bold text-[var(--ds-danger)]">Danger Zone</h4>
-        <p className="text-[12px] text-text-muted">Deleting this campaign is permanent. Active campaigns will be paused on the ad platform first.</p>
+      <div className="px-4 py-3.5 border border-transparent rounded-[var(--radius-card)] bg-[var(--ds-danger-bg)] space-y-3">
+        <h4 className="text-body-lg font-semibold text-[var(--ds-danger)]">Danger zone</h4>
+        <p className="text-body text-text-muted">Deleting this campaign is permanent. Active campaigns will be paused on the ad platform first.</p>
         <button
           type="button"
           onClick={handleDelete}
           disabled={isDeleting}
-          className="px-4 py-2 bg-[var(--ds-danger)] text-white rounded-lg text-sm font-semibold hover:bg-[var(--ds-danger)] disabled:opacity-50 transition-colors flex items-center gap-2"
+          className="h-[var(--ds-control-h)] px-3 bg-[var(--ds-danger)] text-white rounded-[var(--radius-control)] text-body font-semibold disabled:opacity-45 transition-colors duration-100 cursor-pointer inline-flex items-center gap-2"
         >
           <Trash2 className="w-4 h-4" />
           {isDeleting ? 'Deleting...' : 'Delete Campaign'}
@@ -468,7 +468,7 @@ export default function CampaignDetail() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-full">
-        <div className="w-6 h-6 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+        <div className="w-6 h-6 border-2 border-[var(--border)] border-t-[var(--text-muted)] rounded-full animate-spin" />
       </div>
     );
   }
@@ -476,8 +476,8 @@ export default function CampaignDetail() {
     return (
       <div className="flex flex-col items-center justify-center h-full gap-3">
         <AlertCircle className="w-10 h-10 text-text-muted/40" />
-        <p className="text-text-muted">Campaign not found</p>
-        <button onClick={() => navigate('/ads/campaigns')} className="text-primary text-sm font-medium hover:underline">
+        <p className="text-body font-medium text-text-main">Campaign not found</p>
+        <button onClick={() => navigate('/ads/campaigns')} className="text-text-main text-body font-medium hover:underline underline-offset-4 cursor-pointer">
           Back to Campaigns
         </button>
       </div>
@@ -509,25 +509,25 @@ export default function CampaignDetail() {
   const recentLeads = recentLeadsData?.data || [];
 
   return (
-    <div className="flex flex-col h-full bg-background">
+    <div className="flex flex-col h-full">
 
       {/* ── Sticky header ─────────────────────────────────────────────── */}
-      <div className="shrink-0 bg-surface border-b border-border sticky top-0 z-20">
-        <div className="px-6 pt-4 pb-0">
+      <div className="shrink-0 bg-[var(--topbar-bg)] border-b border-[var(--border)] sticky top-0 z-20">
+        <div className="px-4 pt-3 pb-0">
           {/* Breadcrumb */}
-          <div className="flex items-center gap-1.5 text-[12px] text-text-muted mb-3">
-            <button onClick={() => navigate('/ads/campaigns')} className="hover:text-text-main transition-colors flex items-center gap-1">
-              <ArrowLeft className="w-3.5 h-3.5" /> Campaigns
+          <div className="flex items-center gap-1.5 text-caption text-text-muted mb-2">
+            <button onClick={() => navigate('/ads/campaigns')} className="hover:text-text-main transition-colors duration-100 flex items-center gap-1 cursor-pointer">
+              <ArrowLeft className="w-4 h-4" aria-hidden /> Campaigns
             </button>
-            <ChevronRight className="w-3 h-3 opacity-40" />
+            <span aria-hidden>·</span>
             <span className="text-text-main font-medium truncate max-w-[300px]">{campaign.name}</span>
           </div>
 
-          <div className="flex items-start justify-between mb-4">
+          <div className="flex items-start justify-between gap-4 mb-3">
             {/* Title + badges */}
             <div className="flex items-center gap-3 flex-wrap">
               {/* Platform badge */}
-              <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+              <div className={`flex items-center gap-1.5 h-6 px-2.5 rounded-full text-caption font-medium border ${
                 isGoogle
                   ? 'bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] border-[var(--ds-danger-bg)]'
                   : 'bg-[var(--ds-accent-soft)] text-[var(--ds-accent)] border-[var(--ds-accent-soft)]'
@@ -539,9 +539,9 @@ export default function CampaignDetail() {
                 )}
                 {isGoogle ? 'Google Ads' : 'Meta Ads'}
               </div>
-              <h1 className="text-[17px] font-black text-text-main">{campaign.name}</h1>
-              <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${sc.bg} ${sc.text} ${sc.border}`}>
-                <span className={`w-1.5 h-1.5 rounded-full ${sc.dot} ${sc.pulse ? 'animate-pulse' : ''}`} />
+              <h1 className="font-display text-[17px] font-semibold text-text-main">{campaign.name}</h1>
+              <span className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-caption font-medium ${sc.bg} ${sc.text}`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${sc.dot} ''`} />
                 {sc.label}
               </span>
             </div>
@@ -552,33 +552,33 @@ export default function CampaignDetail() {
                 <button
                   type="button"
                   onClick={() => pause(campaign.id)}
-                  className="flex items-center gap-1.5 h-8 px-3 bg-background border border-border rounded-lg text-[12px] font-medium hover:bg-[var(--ds-warning-bg)] hover:text-[var(--ds-warning)] hover:border-[var(--ds-warning-bg)] transition-colors"
+                  className="flex items-center gap-2 h-[var(--ds-control-h)] px-3 bg-[var(--ds-button-bg)] text-text-main rounded-[var(--radius-control)] text-body font-medium hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer"
                 >
-                  <Pause className="w-3.5 h-3.5" /> Pause
+                  <Pause className="w-4 h-4" aria-hidden /> Pause
                 </button>
               )}
               {campaign.status === 'PAUSED' && (
                 <button
                   type="button"
                   onClick={() => resume(campaign.id)}
-                  className="flex items-center gap-1.5 h-8 px-3 bg-background border border-border rounded-lg text-[12px] font-medium hover:bg-[var(--ds-success-bg)] hover:text-[var(--ds-success)] hover:border-[var(--ds-success-bg)] transition-colors"
+                  className="flex items-center gap-2 h-[var(--ds-control-h)] px-3 bg-[var(--ds-button-bg)] text-text-main rounded-[var(--radius-control)] text-body font-medium hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer"
                 >
-                  <Play className="w-3.5 h-3.5" /> Resume
+                  <Play className="w-4 h-4" aria-hidden /> Resume
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => navigate(`/ads/campaigns/${campaign.id}/edit`)}
-                className="flex items-center gap-1.5 h-8 px-3 bg-background border border-border rounded-lg text-[12px] font-medium hover:bg-border/50 transition-colors"
+                className="flex items-center gap-2 h-[var(--ds-control-h)] px-3 bg-[var(--ds-button-bg)] text-text-main rounded-[var(--radius-control)] text-body font-medium hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer"
               >
-                <Edit3 className="w-3.5 h-3.5" /> Edit
+                <Edit3 className="w-4 h-4" aria-hidden /> Edit
               </button>
               <button
                 type="button"
                 onClick={() => duplicate(campaign.id)}
-                className="flex items-center gap-1.5 h-8 px-3 bg-background border border-border rounded-lg text-[12px] font-medium hover:bg-border/50 transition-colors"
+                className="flex items-center gap-2 h-[var(--ds-control-h)] px-3 bg-[var(--ds-button-bg)] text-text-main rounded-[var(--radius-control)] text-body font-medium hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer"
               >
-                <Copy className="w-3.5 h-3.5" /> Duplicate
+                <Copy className="w-4 h-4" aria-hidden /> Duplicate
               </button>
               <button
                 type="button"
@@ -589,7 +589,7 @@ export default function CampaignDetail() {
                     });
                   }
                 }}
-                className="flex items-center gap-1.5 h-8 px-3 bg-background border border-[var(--ds-danger-bg)] text-[var(--ds-danger)] rounded-lg text-[12px] font-medium hover:bg-[var(--ds-danger-bg)] transition-colors"
+                className="flex items-center gap-2 h-[var(--ds-control-h)] px-3 bg-[var(--ds-button-bg)] text-text-main rounded-[var(--radius-control)] text-body font-medium hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -597,22 +597,22 @@ export default function CampaignDetail() {
           </div>
 
           {/* Tabs */}
-          <nav className="flex gap-1 -mb-px">
+          <nav className="flex gap-1 -mb-px overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {TABS.map(t => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`flex items-center gap-2 px-4 py-2.5 text-[13px] font-semibold border-b-2 transition-colors ${
+                className={`flex items-center gap-2 h-10 px-3 text-body border-b-2 transition-colors duration-100 cursor-pointer whitespace-nowrap ${
                   tab === t.id
                     ? 'border-primary text-primary'
                     : 'border-transparent text-text-muted hover:text-text-main hover:border-border'
                 }`}
               >
-                <t.icon className="w-3.5 h-3.5" />
+                <t.icon className="w-4 h-4" aria-hidden />
                 {t.label}
                 {t.id === 'leads' && leads > 0 && (
-                  <span className="ml-1 px-1.5 py-0.5 bg-primary/10 text-primary rounded-full text-[10px] font-bold">
+                  <span className="ml-1 h-6 inline-flex items-center px-2.5 bg-[var(--ds-raised)] text-text-muted rounded-full text-caption font-medium tabular-nums">
                     {leads}
                   </span>
                 )}
@@ -624,13 +624,13 @@ export default function CampaignDetail() {
 
       {/* ── Tab content ───────────────────────────────────────────────── */}
       <div className="flex-1 overflow-y-auto">
-        <div className="p-6 max-w-[1200px] mx-auto">
+        <div className="px-4 py-4 space-y-4 max-w-[1600px] mx-auto w-full">
 
           {/* Overview tab */}
           {tab === 'overview' && (
-            <div className="space-y-6">
+            <div className="space-y-4">
               {/* KPI metrics bar */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4 p-5 bg-surface border border-border rounded-xl">
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4 px-4 py-3.5 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)]">
                 <MetricItem label="Spend (30d)" value={spend > 0 ? formatCurrency(spend / 100) : '—'} />
                 <MetricItem label="Leads (30d)" value={leads > 0 ? String(leads) : '—'} />
                 <MetricItem label="Impressions" value={impressions > 0 ? impressions >= 1000 ? `${(impressions/1000).toFixed(1)}K` : String(impressions) : '—'} />
@@ -641,9 +641,9 @@ export default function CampaignDetail() {
               </div>
 
               {/* Charts row */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="p-5 bg-surface border border-border rounded-xl">
-                  <h3 className="text-[13px] font-bold text-text-main mb-4">Daily Spend (30d)</h3>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="px-4 py-3.5 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)]">
+                  <h3 className="text-body-lg font-semibold text-text-main mb-3">Daily spend (30d)</h3>
                   <MiniAreaChart
                     data={chartData}
                     color={isGoogle ? '#4285F4' : '#1877F2'}
@@ -651,8 +651,8 @@ export default function CampaignDetail() {
                     valueKey="spend"
                   />
                 </div>
-                <div className="p-5 bg-surface border border-border rounded-xl">
-                  <h3 className="text-[13px] font-bold text-text-main mb-4">Daily Leads (30d)</h3>
+                <div className="px-4 py-3.5 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)]">
+                  <h3 className="text-body-lg font-semibold text-text-main mb-3">Daily leads (30d)</h3>
                   <MiniAreaChart
                     data={chartData}
                     color="#10b981"
@@ -663,11 +663,11 @@ export default function CampaignDetail() {
               </div>
 
               {/* Campaign info grid */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                 {/* Config */}
-                <div className="p-5 bg-surface border border-border rounded-xl space-y-4">
-                  <h3 className="text-[13px] font-bold text-text-main">Configuration</h3>
-                  <dl className="space-y-3">
+                <div className="px-4 py-3.5 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] space-y-4">
+                  <h3 className="text-body-lg font-semibold text-text-main">Configuration</h3>
+                  <dl className="space-y-2">
                     {[
                       { term: 'Objective',     val: campaign.objective?.replace('_', ' ').toLowerCase().replace(/\b\w/g, (l: string) => l.toUpperCase()) },
                       { term: 'Budget',        val: `${formatCurrency(campaign.budgetAmountCents / 100)} / ${campaign.budgetType?.toLowerCase()}` },
@@ -678,23 +678,23 @@ export default function CampaignDetail() {
                       { term: 'Platform Ad ID', val: campaign.platformAdId || '—' },
                     ].map(row => (
                       <div key={row.term} className="flex items-start justify-between gap-2">
-                        <dt className="text-[12px] text-text-muted shrink-0">{row.term}</dt>
-                        <dd className="text-[12px] font-medium text-text-main text-right truncate max-w-[180px]" title={String(row.val)}>{row.val}</dd>
+                        <dt className="text-body text-text-muted shrink-0">{row.term}</dt>
+                        <dd className="text-body font-medium text-text-main text-right truncate max-w-[180px] tabular-nums" title={String(row.val)}>{row.val}</dd>
                       </div>
                     ))}
                   </dl>
                 </div>
 
                 {/* Targeting */}
-                <div className="p-5 bg-surface border border-border rounded-xl space-y-4">
-                  <h3 className="text-[13px] font-bold text-text-main">Targeting</h3>
-                  <div className="space-y-3">
+                <div className="px-4 py-3.5 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] space-y-4">
+                  <h3 className="text-body-lg font-semibold text-text-main">Targeting</h3>
+                  <div className="space-y-2">
                     {campaign.targeting?.locations?.length > 0 && (
                       <div>
-                        <p className="text-[11px] text-text-muted font-semibold uppercase tracking-wider mb-1.5">Locations</p>
+                        <p className="text-caption font-medium text-[var(--text-muted)] mb-1.5">Locations</p>
                         <div className="flex flex-wrap gap-1.5">
                           {campaign.targeting.locations.map((l: string, i: number) => (
-                            <span key={i} className="px-2 py-0.5 bg-background border border-border rounded-md text-[11px] text-text-main">
+                            <span key={i} className="h-6 inline-flex items-center px-2.5 bg-[var(--ds-raised)] rounded-full text-caption font-medium text-text-main">
                               {l}
                             </span>
                           ))}
@@ -703,26 +703,26 @@ export default function CampaignDetail() {
                     )}
                     {campaign.targeting?.ageMin && (
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] text-text-muted">Age range</span>
-                        <span className="text-[12px] font-medium text-text-main">{campaign.targeting.ageMin}–{campaign.targeting.ageMax ?? '65+'}</span>
+                        <span className="text-body text-text-muted">Age range</span>
+                        <span className="text-body font-medium text-text-main tabular-nums">{campaign.targeting.ageMin}–{campaign.targeting.ageMax ?? '65+'}</span>
                       </div>
                     )}
                     {campaign.targeting?.genders?.length > 0 && (
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] text-text-muted">Genders</span>
-                        <span className="text-[12px] font-medium text-text-main">
+                        <span className="text-body text-text-muted">Genders</span>
+                        <span className="text-body font-medium text-text-main tabular-nums">
                           {campaign.targeting.genders.join(', ').replace('MALE', 'Male').replace('FEMALE', 'Female').replace('ALL', 'All')}
                         </span>
                       </div>
                     )}
                     {campaign.targeting?.keywords?.length > 0 && (
                       <div>
-                        <p className="text-[11px] text-text-muted font-semibold uppercase tracking-wider mb-1.5">
+                        <p className="text-caption font-medium text-[var(--text-muted)] mb-1.5">
                           Keywords ({campaign.targeting.keywords.length})
                         </p>
                         <div className="flex flex-wrap gap-1.5">
                           {campaign.targeting.keywords.slice(0, 6).map((k: any, i: number) => (
-                            <span key={i} className={`px-1.5 py-0.5 rounded text-[10px] font-medium border ${
+                            <span key={i} className={`h-6 inline-flex items-center px-2.5 rounded-full text-caption font-medium ${
                               k.matchType === 'EXACT'  ? 'bg-[var(--ds-accent-soft)] text-[var(--ds-accent)] border-[var(--ds-accent-soft)]' :
                               k.matchType === 'PHRASE' ? 'bg-[var(--ds-accent-soft)] text-[var(--ds-accent)] border-[var(--ds-accent-soft)]' :
                               'bg-border text-text-muted border-border'
@@ -731,7 +731,7 @@ export default function CampaignDetail() {
                             </span>
                           ))}
                           {campaign.targeting.keywords.length > 6 && (
-                            <span className="text-[11px] text-text-muted px-1.5 py-0.5">+{campaign.targeting.keywords.length - 6} more</span>
+                            <span className="text-caption text-text-muted tabular-nums">+{campaign.targeting.keywords.length - 6} more</span>
                           )}
                         </div>
                       </div>
@@ -740,28 +740,28 @@ export default function CampaignDetail() {
                 </div>
 
                 {/* Recent leads preview */}
-                <div className="p-5 bg-surface border border-border rounded-xl space-y-4">
+                <div className="px-4 py-3.5 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] space-y-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-[13px] font-bold text-text-main">Recent Leads</h3>
-                    <button type="button" onClick={() => setTab('leads')} className="text-[12px] text-primary font-medium hover:underline underline-offset-2">
+                    <h3 className="text-body-lg font-semibold text-text-main">Recent leads</h3>
+                    <button type="button" onClick={() => setTab('leads')} className="text-body text-text-main font-medium hover:underline underline-offset-4 cursor-pointer">
                       See all →
                     </button>
                   </div>
                   <div className="space-y-2.5">
                     {recentLeads.length === 0 ? (
-                      <p className="text-[12px] text-text-muted py-4 text-center">No leads recorded yet</p>
+                      <p className="text-body text-text-muted py-2 text-center">No leads recorded yet.</p>
                     ) : (
                       recentLeads.map((l: any, i: number) => (
                         <div key={l.id || i} className="flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-primary text-[11px] font-bold shrink-0">
+                          <div className="w-7 h-7 rounded-full bg-[var(--surface-hover)] flex items-center justify-center text-text-main text-caption font-medium shrink-0">
                             {(l.leadName || '?')[0].toUpperCase()}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="text-[12px] font-medium text-text-main truncate">{l.leadName || 'Anonymous'}</p>
-                            <p className="text-[11px] text-text-muted truncate">{l.leadEmail || l.leadPhone || '—'}</p>
+                            <p className="text-body font-medium text-text-main truncate">{l.leadName || 'Anonymous'}</p>
+                            <p className="text-caption text-text-muted truncate">{l.leadEmail || l.leadPhone || '—'}</p>
                           </div>
                           <div className="text-right shrink-0">
-                            <span className={`text-[10px] font-semibold ${l.syncStatus === 'SYNCED' ? 'text-[var(--ds-success)]' : l.syncStatus === 'PENDING' ? 'text-[var(--ds-warning)]' : 'text-[var(--ds-danger)]'}`}>
+                            <span className={`text-caption font-medium ${l.syncStatus === 'SYNCED' ? 'text-[var(--ds-success)]' : l.syncStatus === 'PENDING' ? 'text-[var(--ds-warning)]' : 'text-[var(--ds-danger)]'}`}>
                               {l.syncStatus === 'SYNCED' ? '✓ CRM' : l.syncStatus === 'PENDING' ? 'Pending' : 'Failed'}
                             </span>
                           </div>
@@ -776,38 +776,38 @@ export default function CampaignDetail() {
 
           {/* Creatives tab */}
           {tab === 'creatives' && (
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div>
-                  <h3 className="text-[14px] font-bold text-text-main mb-4">Live Ad Preview</h3>
+                  <h3 className="text-body-lg font-semibold text-text-main mb-3">Live ad preview</h3>
                   <AdPreview campaign={campaign} />
                 </div>
                 <div>
-                  <h3 className="text-[14px] font-bold text-text-main mb-4">Creative Assets</h3>
+                  <h3 className="text-body-lg font-semibold text-text-main mb-3">Creative assets</h3>
                   {campaign.creative?.imageUrls?.length > 0 ? (
                     <div className="grid grid-cols-2 gap-3">
                       {campaign.creative.imageUrls.map((url: string, i: number) => (
-                        <div key={i} className="aspect-video rounded-xl overflow-hidden border border-border bg-background">
+                        <div key={i} className="aspect-video rounded-[var(--radius-card)] overflow-hidden border border-[var(--border)] bg-[var(--surface)]">
                           <img src={url} alt={`Creative ${i+1}`} className="w-full h-full object-cover" />
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <div className="h-44 border border-border border-dashed rounded-xl flex items-center justify-center">
+                    <div className="h-44 border border-[var(--border)] border-dashed rounded-[var(--radius-card)] flex items-center justify-center">
                       <div className="text-center">
                         <Image className="w-8 h-8 text-text-muted/30 mx-auto mb-2" />
-                        <p className="text-sm text-text-muted">No images uploaded</p>
+                        <p className="text-body text-text-muted">No images uploaded</p>
                       </div>
                     </div>
                   )}
 
-                  <div className="mt-6">
+                  <div className="mt-4">
                     <button
                       type="button"
                       onClick={() => navigate(`/ads/campaigns/${campaign.id}/edit`)}
-                      className="flex items-center gap-2 px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-sm font-semibold hover:bg-primary/90 transition-colors"
+                      className="flex items-center gap-2 h-[var(--ds-control-h)] px-3 bg-[var(--ds-button-bg)] text-text-main rounded-[var(--radius-control)] text-body font-medium hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer"
                     >
-                      <Edit3 className="w-4 h-4" /> Edit Creative
+                      <Edit3 className="w-4 h-4" /> Edit creative
                     </button>
                   </div>
                 </div>

@@ -41,19 +41,19 @@ export default function KeywordGenerator({ description, seedKeywords, onAddKeywo
   };
 
   return (
-    <div className="space-y-4 border border-border rounded-xl p-5 bg-surface">
+    <div className="space-y-4 border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 bg-[var(--surface)]">
       <div className="flex items-center justify-between">
         <div>
-          <h4 className="font-semibold text-text-main flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-primary" /> Keyword AI
+          <h4 className="text-body-lg font-semibold text-text-main flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-text-main" /> Keyword suggestions
           </h4>
-          <p className="text-sm text-text-muted">Generate high-intent keywords based on your ad description.</p>
+          <p className="text-body text-text-muted">Generate high-intent keywords based on your ad description.</p>
         </div>
         <button
           type="button"
           onClick={handleGenerate}
           disabled={isPending || !description}
-          className="flex items-center gap-2 px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="flex items-center gap-2 h-[var(--ds-control-h)] px-3 bg-[var(--ds-primary)] text-white rounded-[var(--radius-control)] text-body font-semibold hover:bg-[var(--ds-primary-hover)] transition-colors duration-100 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
         >
           {isPending ? 'Generating...' : 'Generate Ideas'}
         </button>
@@ -66,14 +66,14 @@ export default function KeywordGenerator({ description, seedKeywords, onAddKeywo
               <div
                 key={idx}
                 onClick={() => toggleSelect(idx)}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium border cursor-pointer transition-colors ${
+                className={`flex items-center gap-2 h-6 px-2.5 rounded-full text-caption font-medium cursor-pointer transition-colors duration-100 ${
                   selected.has(idx) 
-                    ? 'bg-primary/10 border-primary text-primary' 
-                    : 'bg-background border-border text-text-muted hover:border-text-muted'
+                    ? 'bg-[var(--surface-hover)] border-primary text-text-main' 
+                    : 'bg-[var(--ds-panel)] border-[var(--border)] text-text-muted hover:border-text-muted'
                 }`}
               >
                 <span>{s.text}</span>
-                <span className="text-[10px] uppercase opacity-60 bg-black/10 dark:bg-white/10 px-1.5 py-0.5 rounded">
+                <span className="text-caption text-text-muted tabular-nums">
                   {s.matchType}
                 </span>
               </div>
@@ -85,9 +85,9 @@ export default function KeywordGenerator({ description, seedKeywords, onAddKeywo
               <button
                 type="button"
                 onClick={handleAddSelected}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-background border border-border rounded-lg text-sm font-medium text-text-main hover:bg-border/50"
+                className="flex items-center gap-2 h-[var(--ds-control-h)] px-3 bg-[var(--ds-button-bg)] rounded-[var(--radius-control)] text-body font-medium text-text-main hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer"
               >
-                <Plus className="w-4 h-4" /> Add {selected.size} Keywords
+                <Plus className="w-4 h-4" /> Add {selected.size} keywords
               </button>
             </div>
           )}

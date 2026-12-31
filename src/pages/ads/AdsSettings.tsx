@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Button } from '../../components/shared/Button';
 import { useSearchParams } from 'react-router-dom';
 import { Bell, BellOff, Wand2 } from '../../components/shared/icons';
 import { useAdAccounts, useInitAdOAuth, useDisconnectAdAccount, useCompleteAdOAuth } from '../../hooks/useAdAccounts';
@@ -59,73 +60,65 @@ export default function AdsSettings() {
   };
 
   if (isLoadingAccounts || isLoadingSettings) {
-    return <div className="p-8 text-center text-text-muted animate-pulse">Loading settings...</div>;
+    return <div className="px-4 py-10 text-center text-body text-text-muted">Loading settings…</div>;
   }
 
   const googleAccount = accounts.find(a => a.platform === 'GOOGLE');
   const fbAccount = accounts.find(a => a.platform === 'FACEBOOK');
 
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-8 pb-20">
+    <div className="px-4 py-4 space-y-4 max-w-[1600px] mx-auto w-full">
       <div>
-        <h2 className="text-xl font-bold text-text-main">Connected Accounts</h2>
-        <p className="text-sm text-text-muted mt-1">Connect your ad platforms to launch campaigns and track performance.</p>
+        <h2 className="text-body-lg font-semibold text-text-main">Connected accounts</h2>
+        <p className="text-body text-text-muted mt-0.5">Connect your ad platforms to launch campaigns and track performance.</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {googleAccount && googleAccount.status !== 'DISCONNECTED' ? (
           <AdAccountCard account={googleAccount} onDisconnect={disconnect} isDisconnecting={isDisconnecting} />
         ) : (
-          <div className="p-6 border border-border border-dashed rounded-xl flex flex-col items-center justify-center text-center space-y-4 bg-surface/50 hover:bg-surface transition-colors">
-            <div className="w-12 h-12 rounded-full bg-[var(--ds-danger-bg)] flex items-center justify-center text-[var(--ds-danger)] font-bold text-xl">G</div>
+          <div className="px-4 py-3.5 border border-[var(--border)] border-dashed rounded-[var(--radius-card)] flex flex-col items-center justify-center text-center space-y-3 bg-[var(--surface)]">
+            <div className="w-10 h-10 rounded-full bg-[var(--surface-hover)] flex items-center justify-center text-text-main font-semibold text-body-lg" aria-hidden>G</div>
             <div>
-              <h3 className="font-semibold text-text-main">Google Ads</h3>
-              <p className="text-sm text-text-muted mt-1">Connect to launch search and display ads.</p>
+              <h3 className="text-body-lg font-semibold text-text-main">Google Ads</h3>
+              <p className="text-body text-text-muted mt-0.5">Connect to launch search and display ads.</p>
             </div>
-            <button 
-              onClick={() => initOAuth('google')}
-              disabled={isOAuthPending}
-              className="px-4 py-2 bg-background border border-border rounded-lg text-sm font-medium hover:bg-border/50 transition-colors"
-            >
-              {isOAuthPending ? 'Connecting...' : 'Connect Google'}
-            </button>
+            <Button onClick={() => initOAuth('google')} disabled={isOAuthPending}>
+              {isOAuthPending ? 'Connecting…' : 'Connect Google'}
+            </Button>
           </div>
         )}
 
         {fbAccount && fbAccount.status !== 'DISCONNECTED' ? (
           <AdAccountCard account={fbAccount} onDisconnect={disconnect} isDisconnecting={isDisconnecting} />
         ) : (
-          <div className="p-6 border border-border border-dashed rounded-xl flex flex-col items-center justify-center text-center space-y-4 bg-surface/50 hover:bg-surface transition-colors">
-            <div className="w-12 h-12 rounded-full bg-[var(--ds-accent-soft)] flex items-center justify-center text-[var(--ds-accent)] font-bold text-xl">f</div>
+          <div className="px-4 py-3.5 border border-[var(--border)] border-dashed rounded-[var(--radius-card)] flex flex-col items-center justify-center text-center space-y-3 bg-[var(--surface)]">
+            <div className="w-10 h-10 rounded-full bg-[var(--surface-hover)] flex items-center justify-center text-text-main font-semibold text-body-lg" aria-hidden>f</div>
             <div>
-              <h3 className="font-semibold text-text-main">Meta Ads</h3>
-              <p className="text-sm text-text-muted mt-1">Connect to launch Facebook and Instagram ads.</p>
+              <h3 className="text-body-lg font-semibold text-text-main">Meta Ads</h3>
+              <p className="text-body text-text-muted mt-0.5">Connect to launch Facebook and Instagram ads.</p>
             </div>
-            <button 
-              onClick={() => initOAuth('facebook')}
-              disabled={isOAuthPending}
-              className="px-4 py-2 bg-background border border-border rounded-lg text-sm font-medium hover:bg-border/50 transition-colors"
-            >
-              {isOAuthPending ? 'Connecting...' : 'Connect Meta'}
-            </button>
+            <Button onClick={() => initOAuth('facebook')} disabled={isOAuthPending}>
+              {isOAuthPending ? 'Connecting…' : 'Connect Meta'}
+            </Button>
           </div>
         )}
       </div>
 
-      <hr className="border-border" />
+      <hr className="border-[var(--border)]" />
 
       <div>
-        <h2 className="text-xl font-bold text-text-main mb-6">Preferences</h2>
+        <h2 className="text-body-lg font-semibold text-text-main mb-4">Preferences</h2>
         
-        <div className="space-y-6">
-          <div className="p-5 border border-border rounded-xl bg-surface flex items-start justify-between">
-            <div className="flex items-start gap-4">
-              <div className={`p-2.5 rounded-lg ${notifEnabled ? 'bg-primary/10 text-primary' : 'bg-background text-text-muted'}`}>
+        <div className="space-y-4">
+          <div className="px-4 py-3.5 border border-[var(--border)] rounded-[var(--radius-card)] bg-[var(--surface)] flex items-start justify-between gap-4">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-8 h-8 rounded-[var(--radius-control)] bg-[var(--surface-hover)] text-text-muted flex items-center justify-center shrink-0">
                 {notifEnabled ? <Bell className="w-5 h-5" /> : <BellOff className="w-5 h-5" />}
               </div>
               <div>
-                <h4 className="font-medium text-text-main">Lead Notifications</h4>
-                <p className="text-sm text-text-muted mt-1">Receive alerts when new ad leads are captured.</p>
+                <h4 className="text-body font-medium text-text-main">Lead notifications</h4>
+                <p className="text-body text-text-muted mt-0.5">Receive alerts when new ad leads are captured.</p>
                 {notifEnabled && (
                   <select 
                     value={notifMode}
@@ -133,17 +126,17 @@ export default function AdsSettings() {
                       setNotifMode(e.target.value); 
                       handleSaveSettings({ leadNotificationMode: e.target.value }); 
                     }}
-                    className="mt-3 bg-background border border-border rounded-lg px-3 py-1.5 text-sm"
+                    className="mt-3 h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                   >
-                    <option value="IN_APP">In-App Only</option>
+                    <option value="IN_APP">In-app only</option>
                     <option value="EMAIL">Email</option>
                     <option value="SMS">SMS</option>
-                    <option value="ALL">All Channels</option>
+                    <option value="ALL">All channels</option>
                   </select>
                 )}
               </div>
             </div>
-            <label className="relative inline-flex items-center cursor-pointer mt-2">
+            <label className="relative inline-flex items-center cursor-pointer shrink-0">
               <input 
                 type="checkbox" 
                 className="sr-only peer" 
@@ -153,21 +146,21 @@ export default function AdsSettings() {
                   handleSaveSettings({ leadNotificationsEnabled: e.target.checked }); 
                 }} 
               />
-              <div className="w-11 h-6 bg-border peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[var(--ds-border)] after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+              <div className="w-11 h-6 bg-[var(--ds-selected)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-transform duration-100 peer-checked:bg-[var(--ds-primary)]"></div>
             </label>
           </div>
 
-          <div className="p-5 border border-border rounded-xl bg-surface flex items-start justify-between">
-            <div className="flex items-start gap-4">
-              <div className={`p-2.5 rounded-lg ${aiEnabled ? 'bg-primary/10 text-text-main' : 'bg-background text-text-muted'}`}>
+          <div className="px-4 py-3.5 border border-[var(--border)] rounded-[var(--radius-card)] bg-[var(--surface)] flex items-start justify-between gap-4">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-8 h-8 rounded-[var(--radius-control)] bg-[var(--surface-hover)] text-text-muted flex items-center justify-center shrink-0">
                 <Wand2 className="w-5 h-5" />
               </div>
               <div>
-                <h4 className="font-medium text-text-main">AI Assisted Creative</h4>
-                <p className="text-sm text-text-muted mt-1">Use Stone AIO AI for ad copy generation.</p>
+                <h4 className="text-body font-medium text-text-main">AI-assisted creative</h4>
+                <p className="text-body text-text-muted mt-0.5">Use Stone AIO AI for ad copy generation.</p>
               </div>
             </div>
-            <label className="relative inline-flex items-center cursor-pointer mt-2">
+            <label className="relative inline-flex items-center cursor-pointer shrink-0">
               <input 
                 type="checkbox" 
                 className="sr-only peer" 
@@ -177,17 +170,17 @@ export default function AdsSettings() {
                   handleSaveSettings({ aiAssistedCreativeDefault: e.target.checked }); 
                 }} 
               />
-              <div className="w-11 h-6 bg-border peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[var(--ds-border)] after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+              <div className="w-11 h-6 bg-[var(--ds-selected)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-transform duration-100 peer-checked:bg-[var(--ds-primary)]"></div>
             </label>
           </div>
         </div>
       </div>
 
       {oauthPicker && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
-          <div className="bg-surface border border-border rounded-xl w-full max-w-md p-6 space-y-4">
-            <h3 className="text-lg font-bold text-text-main">Select {oauthPicker.platform === 'google' ? 'Google' : 'Facebook'} Ad Account</h3>
-            <p className="text-sm text-text-muted">Choose the ad account you want to connect to StoneAIO.</p>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--ds-overlay)] p-4">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-modal)] shadow-[var(--shadow-luxury)] animate-modal-in w-full max-w-md p-4 space-y-4">
+            <h3 className="text-body-lg font-semibold text-text-main">Select {oauthPicker.platform === 'google' ? 'Google' : 'Facebook'} ad account</h3>
+            <p className="text-body text-text-muted">Choose the ad account you want to connect to Stone AIO.</p>
             <div className="space-y-2 max-h-60 overflow-y-auto">
               {oauthPicker.accounts.map(acc => (
                 <button
@@ -204,25 +197,20 @@ export default function AdsSettings() {
                     });
                   }}
                   disabled={isCompletingOAuth}
-                  className="w-full text-left p-3 rounded-lg border border-border hover:bg-border/50 transition-colors flex flex-col"
+                  className="w-full text-left px-3 py-2.5 rounded-[var(--radius-row)] bg-transparent hover:bg-[var(--ds-hover)] transition-colors duration-100 cursor-pointer flex flex-col disabled:opacity-45"
                 >
-                  <span className="font-medium text-text-main">{acc.name}</span>
-                  <span className="text-xs text-text-muted">ID: {acc.id}</span>
+                  <span className="text-body font-medium text-text-main">{acc.name}</span>
+                  <span className="text-caption text-text-muted tabular-nums">ID: {acc.id}</span>
                 </button>
               ))}
               {oauthPicker.accounts.length === 0 && (
-                <div className="p-4 text-center text-sm text-text-muted border border-dashed border-border rounded-lg">
+                <div className="px-4 py-3.5 text-center text-body text-text-muted border border-dashed border-[var(--border)] rounded-[var(--radius-card)]">
                   No ad accounts found.
                 </div>
               )}
             </div>
-            <div className="pt-4 flex justify-end">
-              <button
-                onClick={() => setOauthPicker(null)}
-                className="px-4 py-2 text-sm text-text-muted hover:text-text-main transition-colors"
-              >
-                Cancel
-              </button>
+            <div className="flex justify-end">
+              <Button onClick={() => setOauthPicker(null)}>Cancel</Button>
             </div>
           </div>
         </div>

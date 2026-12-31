@@ -121,7 +121,7 @@ const GOOGLE_OBJECTIVES: Objective[] = [
   {
     id: 'google_traffic',
     platform: 'GOOGLE',
-    name: 'Website Traffic',
+    name: 'Website traffic',
     description: 'Get the right people to visit your website.',
     Icon: CursorIcon,
     subtypes: ['Search', 'Display', 'Shopping', 'Video'],
@@ -129,7 +129,7 @@ const GOOGLE_OBJECTIVES: Objective[] = [
   {
     id: 'google_app',
     platform: 'GOOGLE',
-    name: 'App Promotion',
+    name: 'App promotion',
     description: 'Get more installs and interactions for your app.',
     Icon: SmartphoneIcon,
     subtypes: ['App Installs', 'App Engagement', 'App Pre-Registration'],
@@ -137,7 +137,7 @@ const GOOGLE_OBJECTIVES: Objective[] = [
   {
     id: 'google_awareness',
     platform: 'GOOGLE',
-    name: 'Brand Awareness',
+    name: 'Brand awareness',
     description: 'Reach a broad audience and build brand recognition.',
     Icon: EyeIcon,
     subtypes: ['Display', 'Video', 'YouTube Masthead'],
@@ -145,7 +145,7 @@ const GOOGLE_OBJECTIVES: Objective[] = [
   {
     id: 'google_local',
     platform: 'GOOGLE',
-    name: 'Local Store Visits',
+    name: 'Local store visits',
     description: 'Drive visits to physical stores and promote local offers.',
     Icon: MapPinIcon,
     subtypes: ['Local', 'Performance Max (Local)', 'Smart'],
@@ -159,7 +159,7 @@ const META_OBJECTIVES: Objective[] = [
     name: 'Awareness',
     description: 'Show ads to people most likely to remember them. Reach, brand recall.',
     Icon: MegaphoneIcon,
-    subtypes: ['Brand Awareness', 'Reach', 'Video Views', 'Store Location Awareness'],
+    subtypes: ['Brand awareness', 'Reach', 'Video Views', 'Store Location Awareness'],
   },
   {
     id: 'meta_traffic',
@@ -189,7 +189,7 @@ const META_OBJECTIVES: Objective[] = [
   {
     id: 'meta_app',
     platform: 'META',
-    name: 'App Promotion',
+    name: 'App promotion',
     description: 'Find new people to install your app and continue using it.',
     Icon: SmartphoneIcon,
     subtypes: ['App Installs', 'App Events', 'App Ads'],
@@ -216,59 +216,42 @@ function ObjectiveCard({ obj, onSelect }: { obj: Objective; onSelect: () => void
   return (
     <button
       onClick={onSelect}
-      className="group w-full text-left p-5 rounded-[16px] border border-white/5 bg-surface/40 backdrop-blur-md transition-all duration-300 hover:-translate-y-[2px] focus:outline-none relative overflow-hidden"
-      style={{ boxShadow: '0 4px 20px -8px rgba(0,0,0,0.3)' }}
+      className="group w-full text-left px-4 py-3.5 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-hover)] transition-colors duration-100 cursor-pointer relative"
     >
-      {/* Dynamic Glow Border on Hover */}
-      <div 
-        className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none rounded-[16px]"
-        style={{ boxShadow: `inset 0 0 0 1.5px ${brandColor}` }}
-      />
-      {/* Subtle Background Glow */}
-      <div 
-        className="absolute -inset-4 opacity-0 group-hover:opacity-20 transition-opacity duration-500 blur-2xl pointer-events-none"
-        style={{ background: `radial-gradient(circle at right bottom, ${brandColor}, transparent 60%)` }}
-      />
 
       {obj.recommended && (
         <span 
-          className="absolute top-4 right-4 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5 animate-in fade-in"
+          className="absolute top-3.5 right-4 h-6 px-2.5 rounded-full text-caption font-medium flex items-center gap-1.5"
           style={{ background: brandColorBg, color: brandColor, border: `1px solid ${isGoogle ? 'rgba(66,133,244,0.3)' : 'rgba(24,119,242,0.3)'}` }}
         >
-          <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: brandColor }} />
+          <span className="w-1.5 h-1.5 rounded-full" style={{ background: brandColor }} />
           Popular
         </span>
       )}
 
-      <div className="flex items-start gap-4 relative z-10">
+      <div className="flex items-start gap-3">
         <div
-          className="shrink-0 w-12 h-12 rounded-xl flex items-center justify-center transition-transform duration-300 group-hover:scale-110 shadow-sm"
+          className="shrink-0 w-10 h-10 rounded-[var(--radius-control)] flex items-center justify-center"
           style={{ background: brandColorBg, border: `1px solid ${isGoogle ? 'rgba(66,133,244,0.2)' : 'rgba(24,119,242,0.2)'}` }}
         >
-          <Icon className="w-6 h-6" style={{ color: brandColor }} />
+          <Icon className="w-5 h-5" style={{ color: brandColor }} />
         </div>
 
-        <div className="flex-1 min-w-0 pt-0.5">
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="text-[15px] font-black tracking-tight text-text-main transition-colors">
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-0.5">
+            <span className="text-body-lg font-semibold text-text-main transition-colors">
               {obj.name}
             </span>
           </div>
-          <p className="text-[13px] text-text-muted leading-relaxed mb-4 pr-6 line-clamp-2">
+          <p className="text-body text-text-muted mb-3 pr-6 line-clamp-2">
             {obj.description}
           </p>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {obj.subtypes.map((st) => (
               <span
                 key={st}
-                className="px-2.5 py-1 rounded-[6px] text-[10.5px] font-bold tracking-wide transition-colors"
-                style={{
-                  background: 'rgba(255,255,255,0.03)',
-                  borderColor: 'rgba(255,255,255,0.05)',
-                  borderWidth: '1px',
-                  color: 'var(--text-muted)'
-                }}
+                className="h-6 inline-flex items-center px-2.5 rounded-full text-caption font-medium bg-[var(--ds-raised)] text-text-muted"
               >
                 {st}
               </span>
@@ -276,7 +259,7 @@ function ObjectiveCard({ obj, onSelect }: { obj: Objective; onSelect: () => void
           </div>
         </div>
 
-        <ChevronRight className="w-5 h-5 shrink-0 mt-3.5 opacity-0 group-hover:opacity-100 transition-all duration-300 -translate-x-2 group-hover:translate-x-0" style={{ color: brandColor }} />
+        <ChevronRight className="w-4 h-4 shrink-0 mt-1 text-text-muted opacity-0 group-hover:opacity-100 transition-opacity duration-100" aria-hidden />
       </div>
     </button>
   );
@@ -289,45 +272,31 @@ function PlatformSection({ platform, objectives, onSelect }: { platform: 'GOOGLE
   const brandColor = isGoogle ? '#4285F4' : '#1877F2';
 
   return (
-    <div className="flex flex-col gap-5 relative">
-      {/* Giant subtle background glow behind the entire column */}
-      <div 
-        className="absolute top-10 left-1/2 -translate-x-1/2 w-3/4 h-full blur-[100px] opacity-[0.03] pointer-events-none rounded-full"
-        style={{ background: brandColor }}
-      />
+    <div className="flex flex-col gap-4">
 
       {/* Platform header */}
-      <div className="flex items-center gap-3.5 mb-2 relative z-10 px-2">
+      <div className="flex items-center gap-3">
         <div
-          className="w-10 h-10 rounded-[10px] flex items-center justify-center shrink-0 shadow-lg ring-1 ring-white/10"
+          className="w-10 h-10 rounded-[var(--radius-control)] flex items-center justify-center shrink-0"
           style={{ background: isGoogle ? 'rgba(234,67,53,0.15)' : 'rgba(24,119,242,0.15)' }}
         >
           {isGoogle ? <GoogleLogo size={20} /> : <MetaLogo size={20} />}
         </div>
         <div>
-          <h2 className="text-[17px] font-black text-text-main tracking-tight flex items-center gap-2">
+          <h2 className="text-body-lg font-semibold text-text-main">
             {isGoogle ? 'Google Ads' : 'Meta Ads'}
           </h2>
-          <p className="text-[12px] font-medium text-text-muted/80 mt-0.5">
+          <p className="text-caption text-text-muted mt-0.5">
             {isGoogle
-              ? 'Search, Display, Shopping & Video'
-              : 'Facebook, Instagram & Messenger'}
+              ? 'Search, display, shopping and video'
+              : 'Facebook, Instagram and Messenger'}
           </p>
         </div>
-        <div
-          className="ml-auto px-2.5 py-1 rounded-md text-[10px] font-black tracking-widest uppercase border"
-          style={{
-            background: isGoogle ? 'rgba(234,67,53,0.1)' : 'rgba(24,119,242,0.1)',
-            borderColor: isGoogle ? 'rgba(234,67,53,0.2)' : 'rgba(24,119,242,0.2)',
-            color: isGoogle ? '#EA4335' : '#1877F2',
-          }}
-        >
-          {objectives.length} Goals
-        </div>
+        <span className="ml-auto text-caption text-text-muted tabular-nums">{objectives.length} goals</span>
       </div>
 
       {/* Objective cards */}
-      <div className="grid grid-cols-1 gap-3 relative z-10">
+      <div className="grid grid-cols-1 gap-4">
         {objectives.map((obj) => (
           <ObjectiveCard key={obj.id} obj={obj} onSelect={() => onSelect(obj.id)} />
         ))}
@@ -346,51 +315,44 @@ export default function CampaignTypePickerPage() {
   };
 
   return (
-    <div className="flex flex-col min-h-screen relative" style={{ background: 'var(--bg)' }}>
+    <div className="flex flex-col min-h-full bg-[var(--bg)]">
       {/* Background ambient light */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-primary/5 blur-[120px] rounded-full pointer-events-none" />
-
+      
       {/* Sticky header */}
-      <header
-        className="shrink-0 sticky top-0 z-30 border-b backdrop-blur-2xl"
-        style={{ background: 'rgba(15,26,43,0.6)', borderColor: 'var(--border)' }}
-      >
-        <div className="px-8 h-16 flex items-center gap-5">
+      <header className="shrink-0 sticky top-0 z-30 h-[var(--ds-topbar-h)] bg-[var(--topbar-bg)] border-b border-[var(--border)]">
+        <div className="px-4 h-full flex items-center gap-2">
           <button
             onClick={() => navigate('/ads/campaigns')}
-            className="flex items-center gap-2 text-text-muted hover:text-text-main transition-colors text-[13px] font-bold uppercase tracking-wider"
+            className="h-[var(--ds-control-h)] px-3 inline-flex items-center gap-2 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-text-main hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer text-body font-medium"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4" aria-hidden />
             Cancel
           </button>
-          <div
-            className="w-px h-6 shrink-0"
-            style={{ background: 'var(--border)' }}
-          />
+          
           <div>
-            <span className="text-[14px] font-black text-text-main tracking-tight">New Campaign</span>
-            <span className="mx-2.5 text-text-muted opacity-40">/</span>
-            <span className="text-[13px] font-bold text-text-muted">Choose Objective</span>
+            <span className="font-display text-[17px] font-semibold text-text-main">New campaign</span>
+            <span className="mx-1 text-caption text-text-muted">·</span>
+            <span className="text-caption text-text-muted">Choose objective</span>
           </div>
         </div>
       </header>
 
       {/* Content */}
-      <div className="flex-1 py-12 px-8 relative z-10">
-        <div className="max-w-5xl mx-auto">
+      <div className="flex-1 px-4 py-4">
+        <div className="max-w-[1600px] mx-auto w-full space-y-4">
           {/* Page title */}
-          <div className="mb-12 text-center max-w-2xl mx-auto">
-            <h1 className="text-[36px] font-black text-text-main tracking-tight mb-3">
+          <div className="max-w-2xl">
+            <h1 className="text-page font-semibold text-text-main mb-1">
               What do you want to achieve?
             </h1>
-            <p className="text-[15px] font-medium text-text-muted leading-relaxed">
+            <p className="text-body text-text-muted">
               Your objective determines which campaign types, bidding strategies, and ad formats are available.
               Choose the goal that perfectly aligns with your business outcomes.
             </p>
           </div>
 
           {/* Two-column platform grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <PlatformSection
               platform="GOOGLE"
               objectives={GOOGLE_OBJECTIVES}
@@ -404,17 +366,17 @@ export default function CampaignTypePickerPage() {
           </div>
 
           {/* Bottom guidance card */}
-          <div className="mt-16 relative cursor-default">
-            <div className="relative p-6 rounded-2xl border border-white/10 bg-surface/80 backdrop-blur-xl flex items-start gap-5">
-              <div className="p-3 rounded-xl shrink-0 bg-primary/10 ring-1 ring-white/10 shadow-inner">
-                <svg className="w-6 h-6 text-text-main" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+          <div>
+            <div className="px-4 py-3.5 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] flex items-start gap-3">
+              <div className="w-8 h-8 rounded-[var(--radius-control)] shrink-0 bg-[var(--surface-hover)] flex items-center justify-center">
+                <svg className="w-4 h-4 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                   <circle cx="12" cy="12" r="10"/>
                   <path d="M12 16v-4M12 8h.01"/>
                 </svg>
               </div>
-              <div className="pt-0.5">
-                <p className="text-[15px] font-black text-text-main tracking-tight mb-1.5">Pro Tip: Not sure which to pick?</p>
-                <p className="text-[13.5px] font-medium text-text-muted leading-relaxed max-w-3xl">
+              <div className="min-w-0">
+                <p className="text-body-lg font-semibold text-text-main mb-0.5">Not sure which to pick?</p>
+                <p className="text-body text-text-muted max-w-3xl">
                   For most small businesses capturing local leads: we strongly recommend <strong className="text-text-main">Meta Leads</strong> (which uses high-converting instant forms with no landing page needed) 
                   or <strong className="text-text-main">Google Search (Leads)</strong> if you have a landing page and want high-intent search traffic. 
                   Both sync captured leads directly into your CRM.
