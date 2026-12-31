@@ -1,9 +1,10 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  Search, Command, X, Users, Briefcase, Plus, Building2, CheckSquare,
-  MessageSquare, Calendar, FileText, Loader2,
-} from 'lucide-react';
+  MagnifyingGlass as Search, Command, X, Users, FolderSimple as Briefcase, Plus,
+  Buildings as Building2, CheckSquare, ChatCircle as MessageSquare,
+  CalendarBlank as Calendar, FileText, CircleNotch as Loader2,
+} from '../shared/icons';
 import { apiFetch } from '../../lib/apiClient';
 
 interface PaletteItem {
@@ -167,7 +168,7 @@ export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; o
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center px-4 h-[var(--ds-header-h)] border-b border-[var(--ds-border)] shrink-0">
-          <Search className="w-[18px] h-[18px] shrink-0 text-[var(--ds-text-muted)]" strokeWidth={1.75} />
+          <Search className="w-[18px] h-[18px] shrink-0 text-[var(--ds-text-muted)]" />
           <input
             autoFocus
             type="text"
@@ -222,7 +223,7 @@ export default function CommandPalette({ isOpen, onClose }: { isOpen: boolean; o
                 className={`w-full flex items-center gap-3 px-2.5 min-h-[var(--ds-row-h-lg)] py-1 rounded-[var(--radius-row)] text-left transition-colors duration-100 ${i === active ? 'bg-[var(--ds-selected)]' : 'hover:bg-[var(--ds-hover)]'}`}
               >
                 <span className="flex w-4 shrink-0 items-center justify-center text-[var(--ds-text-muted)]">
-                  <item.icon className="w-4 h-4" strokeWidth={1.75} />
+                  <item.icon className="w-4 h-4" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className={`block truncate text-body-lg leading-5 ${i === active ? 'font-semibold text-[var(--ds-text)]' : 'font-medium text-[var(--ds-text-secondary)]'}`}>{item.label}</span>

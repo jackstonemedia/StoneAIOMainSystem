@@ -1,9 +1,11 @@
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  X, CheckCircle2, AlertCircle, Info, BellRing, UserPlus, Mail,
-  CheckSquare, CalendarCheck2, Zap, CreditCard, MessageSquare, Clock,
-} from 'lucide-react';
+  X, CheckCircle as CheckCircle2, WarningCircle as AlertCircle, Info,
+  BellRinging as BellRing, UserPlus, EnvelopeSimple as Mail, CheckSquare,
+  CalendarCheck as CalendarCheck2, Lightning as Zap, CreditCard,
+  ChatCircle as MessageSquare, Clock,
+} from '../shared/icons';
 import { apiFetch } from '../../lib/apiClient';
 
 /**

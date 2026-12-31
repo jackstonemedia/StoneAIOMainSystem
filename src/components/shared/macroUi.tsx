@@ -7,7 +7,7 @@
  * three primitives below (design-lint ratchet counts raw elements).
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { SlidersHorizontal, Star, X } from 'lucide-react';
+import { SlidersHorizontal, Star, X } from './icons';
 import { initials } from '../../pages/conversations/components/inboxShared';
 
 /* Palette vars (--mc-*) are page-local: see macroTree.MC_VARS. */
@@ -413,7 +413,7 @@ export function TreeRow({
               : 'text-[var(--mc-muted)] opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
           }`}
         >
-          <Star className="h-3 w-3" aria-hidden fill={favorite ? 'currentColor' : 'none'} />
+          <Star className="h-3 w-3" aria-hidden weight={favorite ? 'fill' : 'regular'} />
         </McBtn>
       )}
     </div>

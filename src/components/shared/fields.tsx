@@ -1,5 +1,5 @@
 import { forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
-import { Check, ChevronDown, Search, X } from 'lucide-react';
+import { Check, CaretDown as ChevronDown, MagnifyingGlass as Search, X } from './icons';
 import { cn } from '../../lib/utils';
 
 /** Form fields (Outline Step 2.3) — one look for every form in the product. */
@@ -148,7 +148,7 @@ export function Checkbox({
       {indeterminate && !checked ? (
         <span aria-hidden className="w-2 h-[2px] rounded-full bg-current" />
       ) : (
-        <Check className="w-3 h-3" strokeWidth={3} aria-hidden />
+        <Check className="w-3 h-3" weight="bold" aria-hidden />
       )}
     </button>
   );

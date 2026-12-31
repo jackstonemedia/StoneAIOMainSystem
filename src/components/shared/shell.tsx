@@ -1,16 +1,27 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { Check } from 'lucide-react';
+import { Check } from './icons';
 import { cn } from '../../lib/utils';
 import { GO_SHORTCUTS, modKeyLabel } from '../../lib/shortcuts';
 
 /**
- * Phase 1 shell primitives — the consumable surface for every stream.
- * Geometry/type/motion come from the --ds-* tokens in index.css:
- * 50px rail, 220px sidebar, 50px header, 32/36px rows, 14px UI /
- * 13px secondary / 12px meta, radius 8 rows+inputs / 12 menus+cards /
- * 16 modals / 24 composer / full pills, hover 100ms background-only,
- * menus fade+scale 120ms, modals 160ms, ease-out, no bounce. One Stone accent
- * (--ds-accent) for focus, active indicator, and unread only.
+ * Shell primitives — the consumable surface for every page lane.
+ * Geometry/type/motion come from the --ds-* tokens in index.css.
+ * Macro-audit foundation (Jack, 2026-12-31): 56px icon rail on a 44px
+ * pitch (layout/Sidebar.tsx), inset rounded workspace panel
+ * (layout/AppShell.tsx), no global top bar, Phosphor icons
+ * (shared/icons.tsx), Inter + Roboto Slab self-hosted. Sidebar rows
+ * are 36px, section headers sentence-case 13px medium secondary,
+ * the create action is NewButton (shared/Button.tsx). Radius 8
+ * rows+inputs / 12 menus+cards+shell / 16 modals / 24 composer /
+ * full pills, hover 100ms background-only, menus fade+scale 120ms,
+ * modals 160ms, ease-out, no bounce.
+ *
+ * Page-lane APIs (import from '../shared' or '../shared/shell'):
+ *   <SidebarRow icon={<PhIcon icon={EnvelopeSimple} size={18} />}
+ *               label="Inbox" selected unread onClick={…} />
+ *   <SectionHeader label="Library" action={…} />
+ *   <NewButton onClick={…} />            (shared/Button.tsx)
+ * ShellRow / ShellSectionLabel are the original names, kept as aliases.
  */
 
 /** Muted shortcut hint, right-aligned in menus/rows/palette. */
@@ -41,7 +52,7 @@ export interface ShellRowProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: 'row' | 'lg';
 }
 
-/** One 32px (or 36px) shell row: nav, menu, list, palette. */
+/** One 36px sidebar row (44px with a secondary line): nav, menu, list, palette. */
 export function ShellRow({
   icon, label, secondary, meta, hint, selected, checked, unread, danger,
   size = 'row', className, type = 'button', ...rest
@@ -51,11 +62,11 @@ export function ShellRow({
       type={type}
       aria-current={selected ? 'page' : undefined}
       className={cn(
-        'group flex w-full items-center gap-2.5 rounded-[var(--radius-row)] px-2.5 text-left',
+        'group flex w-full items-center gap-2.5 rounded-[var(--radius-row)] px-3 text-left',
         'text-body-lg leading-5 transition-colors duration-100 cursor-pointer',
         'focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]',
         'disabled:opacity-45 disabled:cursor-not-allowed',
-        size === 'lg' || secondary ? 'min-h-[var(--ds-row-h-lg)] py-1' : 'h-[var(--ds-row-h)]',
+        size === 'lg' || secondary ? 'min-h-[44px] py-1' : 'h-[var(--ds-row-h-lg)]',
         selected
           ? 'bg-[var(--ds-selected)] text-[var(--ds-text)] font-semibold'
           : 'text-[var(--ds-text-secondary)] font-medium hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)]',
@@ -66,7 +77,7 @@ export function ShellRow({
     >
       {(icon || checked != null) && (
         <span className="flex w-4 shrink-0 items-center justify-center text-[var(--ds-text-muted)]">
-          {checked ? <Check className="h-4 w-4 text-[var(--ds-text)]" aria-hidden /> : icon}
+          {checked ? <Check size={16} weight="bold" className="text-[var(--ds-text)]" aria-hidden /> : icon}
         </span>
       )}
       <span className="min-w-0 flex-1">
@@ -84,14 +95,35 @@ export function ShellRow({
   );
 }
 
-/** 12px muted section label for sidebar/menu groups. */
-export function ShellSectionLabel({ children, className }: { children: ReactNode; className?: string }) {
+export interface SectionHeaderProps {
+  /** Sentence-case section name, e.g. "Library", "Saved views". */
+  label?: ReactNode;
+  children?: ReactNode;
+  /** Right-aligned quiet action (e.g. a Plus icon button). */
+  action?: ReactNode;
+  className?: string;
+}
+
+/**
+ * The one sidebar section header: sentence-case 13px medium secondary
+ * text (never uppercase micro-labels), optional right action.
+ * `<SectionHeader label="Library" />` or children as the label.
+ */
+export function SectionHeader({ label, children, action, className }: SectionHeaderProps) {
   return (
-    <p className={cn('px-2.5 pt-4 pb-1 text-caption font-medium text-[var(--ds-text-muted)] first:pt-1', className)}>
-      {children}
-    </p>
+    <div className={cn('flex items-center gap-2 px-3 pt-5 pb-1.5 first:pt-2', className)}>
+      <p className="min-w-0 flex-1 truncate text-body font-medium leading-[18px] text-[var(--ds-text-secondary)]">
+        {label ?? children}
+      </p>
+      {action}
+    </div>
   );
 }
+
+/** Original name, kept for existing callers — same component. */
+export const ShellSectionLabel = SectionHeader;
+/** Sidebar-row name for page lanes — same component as ShellRow. */
+export const SidebarRow = ShellRow;
 
 /** Composer surface: 24px radius, panel fill, accent focus ring. */
 export function ComposerShell({ children, className }: { children: ReactNode; className?: string }) {

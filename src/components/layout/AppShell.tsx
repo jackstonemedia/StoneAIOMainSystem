@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, Suspense } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import { ThemeProvider } from '../../context/ThemeContext';
-import { Menu, X } from 'lucide-react';
 import { Show, RedirectToSignIn } from '@clerk/react';
 import { IS_DEV_AUTH_BYPASS } from '../../lib/clerkConfig';
 import BetaAccessBanner from './BetaAccessBanner';
@@ -21,7 +20,6 @@ function ContentFallback() {
 }
 
 export default function AppShell() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [notificationPanelOpen, setNotificationPanelOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -89,53 +87,28 @@ export default function AppShell() {
   const content = (
     <ToastProvider>
       <ThemeProvider>
+          {/* Macro-audit shell (Jack 2026-12-31): darkest rail surface
+              (--ds-rail #0E0E0E) with the 56px icon rail, then ONE inset
+              rounded bordered workspace panel (--ds-app #121212, 8px
+              inset top/right/bottom, flush to the rail, 12px radius,
+              #262626 border) holding every screen. No global top bar
+              on any screen size — the rail is always visible, Search
+              and notifications are rail items. Page lanes render
+              inside the panel and must not add their own outer inset,
+              border, or top bar. */}
           <div
-            className="flex h-screen overflow-hidden relative"
-            style={{ background: 'var(--bg)' }}
+            className="flex h-dvh overflow-hidden relative"
+            style={{ background: 'var(--ds-rail)' }}
           >
-          {/* Mobile Header */}
-          <div
-            className="md:hidden h-[var(--ds-topbar-h)] flex items-center px-4 justify-between shrink-0 absolute top-0 left-0 right-0 z-40 border-b border-[var(--border)]"
-            style={{ background: 'var(--sidebar-bg)' }}
-          >
-            <div className="flex items-center gap-2">
-              <img
-                src="https://res.cloudinary.com/dbdrkehcp/image/upload/v1779753173/ChatGPT_Image_May_25_2026_07_51_34_PM_shkd53.png"
-                alt="Stone AIO"
-                className="w-9 h-9 object-contain shrink-0"
-                style={{ filter: 'invert(1)', mixBlendMode: 'screen' }}
-                onError={(e) => { e.currentTarget.style.display = 'none'; }}
-              />
-              <span
-                className="font-bold text-[14.5px] tracking-tight"
-                style={{ color: 'var(--sidebar-text-main, var(--text-main))' }}
-              >
-                Stone AIO
-              </span>
-            </div>
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-1.5 rounded-lg transition-colors"
-              style={{ color: 'var(--sidebar-text-muted, var(--text-muted))' }}
-            >
-              {mobileMenuOpen
-                ? <X className="w-5 h-5" />
-                : <Menu className="w-5 h-5" />
-              }
-            </button>
-          </div>
+          <Sidebar />
 
-          {/* Sidebar */}
-          <Sidebar mobileOpen={mobileMenuOpen} setMobileOpen={setMobileMenuOpen} />
-
-          {/* Main Content */}
           <main
-            className="flex-1 flex flex-col overflow-hidden pt-[var(--ds-topbar-h)] md:pt-0"
-            style={{ background: 'var(--bg)' }}
+            className="flex-1 flex flex-col min-w-0 overflow-hidden border border-[var(--ds-border)] rounded-[var(--radius-shell)] my-[var(--ds-shell-inset)] mr-[var(--ds-shell-inset)]"
+            style={{ background: 'var(--ds-app)' }}
           >
             <BetaAccessBanner />
             <Suspense fallback={<ContentFallback />}>
-              <div key={location.pathname.split('/').slice(0, 2).join('/')} className="flex flex-col h-full w-full" style={{ animation: 'appShellFadeIn 0.18s cubic-bezier(0.16,1,0.3,1) both' }}>
+              <div key={location.pathname.split('/').slice(0, 2).join('/')} className="flex flex-col h-full w-full min-h-0" style={{ animation: 'appShellFadeIn 0.18s cubic-bezier(0.16,1,0.3,1) both' }}>
                 {/* 2FA gate (Tranche A fix 17): blocks the shell until this
                     sign-in session passes the TOTP challenge, when 2FA is
                     enabled or the workspace requires it. */}

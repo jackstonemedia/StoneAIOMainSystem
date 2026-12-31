@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, Menu as MenuIcon } from 'lucide-react';
+import { Check, List as MenuIcon } from './icons';
 import { Button } from './Button';
 import { cn } from '../../lib/utils';
 

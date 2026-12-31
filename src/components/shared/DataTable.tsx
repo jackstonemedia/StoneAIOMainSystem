@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp } from './icons';
 import { Checkbox } from './fields';
 import { cn } from '../../lib/utils';
 

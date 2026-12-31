@@ -1,9 +1,11 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300;0,14..32,400;0,14..32,500;0,14..32,600;0,14..32,700;0,14..32,800;1,14..32,400&family=JetBrains+Mono:wght@400;500&display=swap');
+/* Fonts are self-hosted via Fontsource (src/main.tsx): Inter Variable
+   (UI), Roboto Slab (display/headings), JetBrains Mono. No Google CDN. */
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Roboto Slab", Georgia, "Times New Roman", serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
   --color-primary:        var(--primary);
@@ -71,10 +73,19 @@
 /* Control height: 32px desktop, at least 40px on phones (Step 2.2). */
 :root {
   --ds-control-h: 32px;
-  /* Stone sidebar structure/search (Jack 2026-12-30): 200px sidebar
-     collapsing to 60px, darker than page sidebars. Top bar is Macro
-     exact: 50px header on the app background (--topbar-bg), hairline
-     border, NOT the Stone sidebar-color strip. */
+  /* Macro-audit shell (Jack 2026-12-31): 56px icon rail, 40px items on
+     a 44px pitch, same on every screen (replaces the 200px labeled
+     sidebar and the Agents 60px collapse). No global top bar. The
+     workspace is one inset rounded bordered panel: 8px inset on
+     top/right/bottom, flush against the rail, 12px radius. Rail sits
+     on the darkest surface (--ds-rail #0E0E0E); the panel is
+     --ds-app #121212; page sidebars/panels #171717. --ds-topbar-h is
+     now only the in-page PageFrame header height. */
+  --ds-rail-w: 56px;
+  --ds-rail-item: 40px;
+  --ds-rail-pitch: 44px;
+  --ds-shell-inset: 8px;
+  --radius-shell: 12px;
   --ds-topbar-h: 50px;
   --ds-header-h: 50px;
   --ds-row-h: 32px;
@@ -126,7 +137,7 @@
      Legacy vars (--bg/--surface/...) map onto the canonical --ds-*
      tokens so every existing page inherits the shell palette. */
   :root, .theme-graphite-dark {
-    --ds-rail: #0E0E0E; --ds-app: #121212; --ds-sidebar: #0E0E0E; --ds-page-sidebar: #121212;
+    --ds-rail: #0E0E0E; --ds-rail-active: #161616; --ds-app: #121212; --ds-sidebar: #0E0E0E; --ds-page-sidebar: #121212;
     --ds-panel: #171717; --ds-composer: #171717; --ds-card: #171717;
     --ds-raised: #1B1B1B; --ds-selected: #1F1F1F; --ds-hover: #1B1B1B;
     --ds-border: #262626; --ds-border-subtle: rgba(255,255,255,0.08); --ds-page-sidebar-border: #1A1A1A;
@@ -162,7 +173,7 @@
   /* Inbox Dark keeps its name/setting; values now follow the same
      Phase 1 dark spec (one dark shell, no second palette). */
   .theme-inbox-dark {
-    --ds-rail: #0E0E0E; --ds-app: #121212; --ds-sidebar: #0E0E0E; --ds-page-sidebar: #121212;
+    --ds-rail: #0E0E0E; --ds-rail-active: #161616; --ds-app: #121212; --ds-sidebar: #0E0E0E; --ds-page-sidebar: #121212;
     --ds-panel: #171717; --ds-composer: #171717; --ds-card: #171717;
     --ds-raised: #1B1B1B; --ds-selected: #1F1F1F; --ds-hover: #1B1B1B;
     --ds-border: #262626; --ds-border-subtle: rgba(255,255,255,0.08); --ds-page-sidebar-border: #1A1A1A;
@@ -199,7 +210,7 @@
      selected #EEEEEE, text #0D0D0D. Primary action inverts (near-black
      bg, white text) so it stays the strongest surface. */
   .theme-graphite-light {
-    --ds-rail: #F5F5F5; --ds-app: #FCFCFC; --ds-sidebar: #F5F5F5; --ds-page-sidebar: #F5F5F5;
+    --ds-rail: #F5F5F5; --ds-rail-active: #E8E8E8; --ds-app: #FCFCFC; --ds-sidebar: #F5F5F5; --ds-page-sidebar: #F5F5F5;
     --ds-panel: #F5F5F5; --ds-composer: #F5F5F5; --ds-card: #FFFFFF;
     --ds-raised: #F5F5F5; --ds-selected: #EEEEEE; --ds-hover: #F5F5F5;
     --ds-border: #E5E5E5; --ds-border-subtle: rgba(13,13,13,0.08); --ds-page-sidebar-border: #EDEDED;
@@ -256,6 +267,11 @@
   }
 
   /* Flat shell surfaces only — no texture/gradient on the app bg. */
+
+  /* Roboto Slab display type: page titles / headings. Tailwind's
+     font-display utility comes from --font-display above; this class
+     covers plain-CSS contexts. */
+  .ds-display { font-family: var(--font-display); letter-spacing: -0.01em; }
 
   #root {
     position: relative;

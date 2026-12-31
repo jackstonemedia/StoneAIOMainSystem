@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
-import { AlertTriangle, CheckCircle, Info, Loader2, X, XCircle } from 'lucide-react';
+import { Warning as AlertTriangle, CheckCircle, Info, CircleNotch as Loader2, X, XCircle } from './icons';
 import { cn } from '../../lib/utils';
 
 /** Loading state + message toast (Outline Step 2.3). */
