@@ -315,7 +315,7 @@ export default function AutomationCanvas() {
   return (
     <div className="flex flex-col h-full w-full text-text-main">
       {/* Top Bar / Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 min-h-[var(--ds-topbar-h)] bg-[var(--topbar-bg)] border-b border-[var(--border)] shrink-0 z-20">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 min-h-[var(--ds-topbar-h)] py-1.5 bg-[var(--topbar-bg)] border-b border-[var(--border)] shrink-0 z-20">
         <div className="flex items-center gap-3 min-w-0">
           <Button onClick={() => navigate('/email-marketing/automations')} iconOnly aria-label="Back to automations" title="Back to automations" icon={<ArrowLeft className="w-4 h-4" aria-hidden />} />
 
@@ -379,8 +379,8 @@ export default function AutomationCanvas() {
           <MiniMap className="!bg-[var(--surface)] !border !border-[var(--border)] !rounded-[var(--radius-control)]" nodeColor="var(--text-muted)" maskColor="rgba(0,0,0,0.55)" />
 
           {/* Step type palette panel */}
-          <Panel position="top-left" className="!left-4 !top-4">
-            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-3 w-56">
+          <Panel position="top-left" className="!left-5 !top-5">
+            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-4 w-56">
               <div className="text-body-lg font-semibold text-text-main mb-2 flex items-center justify-between">
                 <span>Add step</span>
                 

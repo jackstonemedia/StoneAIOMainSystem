@@ -334,7 +334,7 @@ export default function TemplatesList() {
     >
       {/* Error state */}
       {error && (
-        <div className="mx-4 mt-4 px-4 py-3 rounded-[var(--radius-card)] bg-[var(--ds-danger-bg)] border border-transparent text-[var(--ds-danger)] flex items-center gap-3 text-body">
+        <div className="mx-6 mt-6 p-4 rounded-[var(--radius-card)] bg-[var(--ds-danger-bg)] border border-transparent text-[var(--ds-danger)] flex items-center gap-3 text-body">
           <AlertCircle className="w-5 h-5 shrink-0" />
           Failed to load templates. Please refresh or try again.
         </div>
@@ -347,11 +347,11 @@ export default function TemplatesList() {
             <EmptyState title="No templates match" description="Try a different search or category." />
           ) : viewMode === 'grid' ? (
             /* ── GRID CARD GALLERY ── */
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 px-4 py-4 max-w-[1600px] mx-auto w-full">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-4">
               {processedTemplates.map(tpl => (
                 <div
                   key={tpl.id}
-                  className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 transition-colors duration-100 group flex flex-col justify-between"
+                  className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-5 transition-colors duration-100 group flex flex-col justify-between"
                 >
                   <div>
                     {/* Header */}

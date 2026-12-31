@@ -103,7 +103,7 @@ export default function EmailMarketingOverview() {
         { id: 'ai', label: 'Create with AI', onSelect: () => navigate('/email-marketing/create-with-ai') },
       ]}]}
     >
-      <div className="flex-1 overflow-auto w-full bg-bg relative z-10"><div className="px-3 sm:px-4 py-4 space-y-4 max-w-[1600px] mx-auto w-full">
+      <div className="flex-1 overflow-auto w-full bg-bg px-6 py-6 space-y-6 relative z-10">
         {/* Next step — the one thing to do next */}
         {nextStep && (
           <div className="flex items-center justify-between gap-4 px-4 py-3 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)]">
@@ -137,8 +137,8 @@ export default function EmailMarketingOverview() {
         ))}
 
         {/* Quick actions + Recent campaigns */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-4">
             <h2 className="text-body-lg font-semibold text-[var(--text-main)] mb-3">Quick actions</h2>
             <div className="space-y-2">
               {[
@@ -162,7 +162,7 @@ export default function EmailMarketingOverview() {
             </div>
           </div>
 
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-4">
             <h2 className="text-body-lg font-semibold text-[var(--text-main)] mb-3">Recent campaigns</h2>
             {campaignsLoading ? (
               <p className="text-body text-text-muted">Loading…</p>
@@ -203,7 +203,7 @@ export default function EmailMarketingOverview() {
             )}
           </div>
         </div>
-      </div></div>
+      </div>
     </PageFrame>
   );
 }

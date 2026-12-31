@@ -932,7 +932,7 @@ export default function CampaignBuilder() {
 
         {/* ── Top Header Bar ─────────────────────────────────────────────── */}
         <div
-          className="flex flex-wrap items-center justify-between px-4 min-h-[var(--ds-topbar-h)] border-b border-[var(--border)] shrink-0 gap-x-3 gap-y-2 sticky top-0 z-20"
+          className="flex flex-wrap items-center justify-between px-3 sm:px-4 min-h-[var(--ds-topbar-h)] py-1.5 border-b border-[var(--border)] shrink-0 gap-x-3 gap-y-2 sticky top-0 z-20"
           style={{
             background: 'var(--topbar-bg)',
           } as React.CSSProperties}

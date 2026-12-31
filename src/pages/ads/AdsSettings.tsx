@@ -67,9 +67,9 @@ export default function AdsSettings() {
   const fbAccount = accounts.find(a => a.platform === 'FACEBOOK');
 
   return (
-    <div className="px-4 py-4 space-y-4 max-w-[1600px] mx-auto w-full">
+    <div className="p-6 max-w-4xl mx-auto space-y-8 pb-20">
       <div>
-        <h2 className="text-body-lg font-semibold text-text-main">Connected accounts</h2>
+        <h2 className="font-display text-xl font-semibold text-text-main">Connected accounts</h2>
         <p className="text-body text-text-muted mt-0.5">Connect your ad platforms to launch campaigns and track performance.</p>
       </div>
 
@@ -108,7 +108,7 @@ export default function AdsSettings() {
       <hr className="border-[var(--border)]" />
 
       <div>
-        <h2 className="text-body-lg font-semibold text-text-main mb-4">Preferences</h2>
+        <h2 className="font-display text-xl font-semibold text-text-main mb-6">Preferences</h2>
         
         <div className="space-y-4">
           <div className="px-4 py-3.5 border border-[var(--border)] rounded-[var(--radius-card)] bg-[var(--surface)] flex items-start justify-between gap-4">

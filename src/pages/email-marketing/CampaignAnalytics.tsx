@@ -180,10 +180,10 @@ export default function CampaignAnalytics() {
       ) : (
       <>
       {/* Main Dashboard Content */}
-      <div className="flex-1 overflow-auto"><div className="px-4 py-4 space-y-4 max-w-[1600px] mx-auto w-full">
+      <div className="flex-1 overflow-auto p-4 sm:p-6 space-y-4">
         
         {/* Active Campaign Overview Banner */}
-        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               {isAbTest ? (
@@ -218,7 +218,7 @@ export default function CampaignAnalytics() {
         {isAbTest && ab && (
           <div className="space-y-4">
             {/* A/B Header Banner & Winner Status */}
-            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-4">
+            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-6 space-y-4">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
@@ -297,7 +297,7 @@ export default function CampaignAnalytics() {
             {/* Side-by-Side Variant A vs Variant B Comparison Cards */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* ── Variant A Card ── */}
-              <div className={`bg-[var(--surface)] border rounded-[var(--radius-card)] px-4 py-3.5 space-y-5 transition-colors duration-100 ${
+              <div className={`bg-[var(--surface)] border rounded-[var(--radius-card)] p-6 space-y-5 transition-colors duration-100 ${
                 ab.declaredWinner === 'A' || ab.significance?.winner === 'A'
                   ? 'border-transparent ring-2 ring-transparent bg-[var(--surface-hover)]'
                   : 'border-[var(--border)]'
@@ -352,7 +352,7 @@ export default function CampaignAnalytics() {
               </div>
 
               {/* ── Variant B Card ── */}
-              <div className={`bg-[var(--surface)] border rounded-[var(--radius-card)] px-4 py-3.5 space-y-5 transition-colors duration-100 ${
+              <div className={`bg-[var(--surface)] border rounded-[var(--radius-card)] p-6 space-y-5 transition-colors duration-100 ${
                 ab.declaredWinner === 'B' || ab.significance?.winner === 'B'
                   ? 'border-transparent ring-2 ring-transparent bg-[var(--surface-hover)]'
                   : 'border-[var(--border)]'
@@ -412,36 +412,36 @@ export default function CampaignAnalytics() {
         {/* ── OVERALL DASHBOARD KPI STAT CARDS ── */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {/* Total Delivered */}
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-1">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-6 space-y-1">
             <span className="text-caption font-medium text-text-muted">Delivered (estimate)</span>
-            <div className="text-page font-semibold text-text-main tabular-nums">{m.delivered.toLocaleString()}</div>
+            <div className="text-2xl font-semibold text-text-main tabular-nums">{m.delivered.toLocaleString()}</div>
             <div className="text-caption text-text-muted flex items-center gap-1">
               Sent minus bounced — Gmail does not confirm delivery. Out of <span className="font-semibold text-text-main">{m.sent.toLocaleString()}</span> total sent
             </div>
           </div>
 
           {/* Open Rate */}
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-1">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-6 space-y-1">
             <span className="text-caption font-medium text-text-muted">Open Rate</span>
-            <div className="text-page font-semibold text-text-main tabular-nums">{pct(m.openRate)}</div>
+            <div className="text-2xl font-semibold text-text-main tabular-nums">{pct(m.openRate)}</div>
             <div className="text-caption text-text-muted flex items-center gap-1">
               <span className="font-semibold text-text-main">{m.uniqueOpens.toLocaleString()}</span> unique opens ({m.totalOpens.toLocaleString()} total)
             </div>
           </div>
 
           {/* Click Rate */}
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-1">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-6 space-y-1">
             <span className="text-caption font-medium text-text-muted">Click Rate</span>
-            <div className="text-page font-semibold text-text-main tabular-nums">{pct(m.clickRate)}</div>
+            <div className="text-2xl font-semibold text-text-main tabular-nums">{pct(m.clickRate)}</div>
             <div className="text-caption text-text-muted flex items-center gap-1">
               <span className="font-semibold text-text-main">{m.uniqueClicks.toLocaleString()}</span> unique clicks ({m.totalClicks.toLocaleString()} total)
             </div>
           </div>
 
           {/* Unsubscribes / Bounces */}
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-1">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-6 space-y-1">
             <span className="text-caption font-medium text-text-muted">Unsubscribes</span>
-            <div className="text-page font-semibold text-text-main tabular-nums">{m.unsubscribes.toLocaleString()}</div>
+            <div className="text-2xl font-semibold text-text-main tabular-nums">{m.unsubscribes.toLocaleString()}</div>
             <div className="text-caption text-text-muted flex items-center gap-1">
               Bounces: <span className="font-semibold text-text-main">{(m.hardBounces ?? m.bouncesHard ?? 0) + (m.softBounces ?? m.bouncesSoft ?? 0)}</span>
               {' · '}Replied: <span className="font-semibold text-text-main">{m.replied ?? 0}</span>
@@ -451,7 +451,7 @@ export default function CampaignAnalytics() {
         </div>
 
         {/* ── Engagement Funnel Panel ── */}
-        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-5">
+        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-6 space-y-5">
           <h3 className="text-body-lg font-semibold text-text-main">
             Engagement funnel
           </h3>
@@ -503,7 +503,7 @@ export default function CampaignAnalytics() {
 
         {/* ── Multi-Step Follow-Up Sequence & Response Tracker ── */}
         {sequenceOverview && sequenceOverview.steps.length > 1 && (
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-4">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-6 space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2 border-b border-[var(--border)] pb-4">
               <div>
                 <h3 className="text-body-lg font-semibold text-text-main">
@@ -815,7 +815,7 @@ export default function CampaignAnalytics() {
             </tbody>
           </table>
         </div>
-      </div></div>
+      </div>
       </>
       )}
 

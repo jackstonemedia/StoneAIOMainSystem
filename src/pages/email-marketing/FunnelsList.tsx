@@ -97,7 +97,7 @@ export default function FunnelsList() {
       mainAction={<Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => setShowCreate(true)}>New funnel</Button>}
     >
 
-      <div className="flex-1 overflow-auto min-h-0">
+      <div className="flex-1 overflow-auto min-h-0 p-4">
         {isLoading ? (
           <div className="flex items-center gap-2 text-text-muted">
             <Loader2 className="w-4 h-4 animate-spin" /> Loading funnels…

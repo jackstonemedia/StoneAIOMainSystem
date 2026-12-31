@@ -247,7 +247,7 @@ export default function AutomationsList() {
         <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4" onClick={() => setEnrollTarget(null)}>
           <div className="absolute inset-0 bg-[var(--ds-overlay)]" />
           <div
-            className="relative w-full max-w-md rounded-[var(--radius-modal)] border border-border bg-surface shadow-2xl p-4"
+            className="relative w-full max-w-md rounded-[var(--radius-modal)] border border-border bg-surface shadow-2xl p-5"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">

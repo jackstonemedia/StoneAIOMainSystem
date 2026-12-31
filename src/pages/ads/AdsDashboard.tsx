@@ -260,7 +260,7 @@ export default function AdsDashboard() {
     <div className="flex flex-col h-full w-full relative bg-bg">
       {/* ── Scrollable content ───────────────────────────────────────── */}
       <div className="flex-1 overflow-y-auto">
-        <div className="px-4 py-4 space-y-4 max-w-[1600px] mx-auto w-full">
+        <div className="mx-8 mt-6 mb-8 space-y-5">
 
       {/* ── KPI Cards ────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">

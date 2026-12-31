@@ -76,7 +76,7 @@ interface KpiCardProps {
 
 const KpiCard: React.FC<KpiCardProps> = ({ label, value, sub, icon: Icon, color, bg, trend, trendPct, delay = 0 }) => {
   return (
-    <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5">
+    <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-5">
       <div className="flex items-start justify-between mb-2">
         <div className="w-8 h-8 rounded-[var(--radius-control)] bg-[var(--surface-hover)] text-text-muted flex items-center justify-center">
           <Icon className="w-4 h-4" aria-hidden />
@@ -152,10 +152,11 @@ export default function Analytics() {
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden">
       {/* Header */}
-      <div className="h-[var(--ds-topbar-h)] px-4 border-b border-[var(--border)] bg-[var(--topbar-bg)] flex items-center gap-2 shrink-0">
-        <h1 className="font-display text-[17px] font-semibold text-text-main whitespace-nowrap">Analytics</h1>
-        <span className="text-caption text-text-muted tabular-nums whitespace-nowrap">· Last {range} days</span>
-        <div className="flex-1" />
+      <div className="px-8 border-b border-[var(--border)] bg-[var(--topbar-bg)] flex items-center justify-between gap-4 shrink-0 h-[68px]">
+        <div>
+          <h1 className="font-display text-[20px] font-semibold text-text-main">Analytics</h1>
+          <p className="text-[12px] text-text-muted mt-0.5">Real-time performance across all modules</p>
+        </div>
         <div className="flex items-center gap-2 min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {/* Range selector */}
           <div className="flex gap-0.5 bg-[var(--surface-hover)] rounded-[var(--radius-control)] p-0.5">
@@ -171,7 +172,7 @@ export default function Analytics() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto"><div className="px-4 py-4 space-y-4 max-w-[1600px] mx-auto w-full">
+      <div className="flex-1 overflow-y-auto p-8 space-y-8">
         {isError ? (
           <div className="rounded-[var(--radius-card)] border border-transparent bg-[var(--ds-danger-bg)] px-4 py-10 text-center">
             <p className="text-body font-medium text-text-main">Analytics could not be loaded</p>
@@ -183,7 +184,7 @@ export default function Analytics() {
         ) : isLoading ? (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 h-[120px] animate-pulse">
+              <div key={i} className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-5 h-[120px] animate-pulse">
                 <div className="w-8 h-8 bg-[var(--surface-hover)] rounded-[var(--radius-control)] mb-3" />
                 <div className="h-6 bg-[var(--surface-hover)] rounded-[var(--radius-row)] w-1/2 mb-2" />
                 <div className="h-3 bg-[var(--surface-hover)] rounded-[var(--radius-row)] w-3/4" />
@@ -198,9 +199,9 @@ export default function Analytics() {
             </div>
 
             {/* Charts row */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Monthly Revenue */}
-              <div className="lg:col-span-2 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5">
+              <div className="lg:col-span-2 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-5">
                 <div className="flex items-center justify-between gap-4 mb-3">
                   <div>
                     <h3 className="text-body-lg font-semibold text-text-main">Revenue by month</h3>
@@ -221,7 +222,7 @@ export default function Analytics() {
               </div>
 
               {/* Pipeline Funnel */}
-              <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5">
+              <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-5">
                 <h3 className="text-body-lg font-semibold text-text-main">Pipeline stages</h3>
                 <p className="text-caption text-text-muted mb-3 tabular-nums">{totalStageDeals} total deals</p>
                 {stageData.length > 0 ? (
@@ -288,7 +289,7 @@ export default function Analytics() {
             </div>
           </>
         )}
-      </div></div>
+      </div>
     </div>
   );
 }

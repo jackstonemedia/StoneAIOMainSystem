@@ -8,7 +8,6 @@ import { apiClient } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
 import { NewSdrAgentModal } from '../../components/sdr/NewSdrAgentModal';
 import { Button } from '../../components/shared/Button';
-import { LEGACY_PAGE_HEADER_CLASS } from '../../components/shared/PageFrame';
 import {
   Target, Sparkles, Bot, Play, Pause, Plus,
   RefreshCw, CheckCircle2, Calendar, TrendingUp,
@@ -189,12 +188,20 @@ export default function AutonomousSdrDashboard() {
 
   return (
     <div className="flex flex-col h-full w-full relative overflow-hidden">
-      {/* Legacy header strip (Dec 23 arrangement, new tokens) — hybrid restore 2026-12-31 */}
-      <div className={LEGACY_PAGE_HEADER_CLASS}>
-        <h1 className="font-display text-[17px] font-semibold text-[var(--text-main)] whitespace-nowrap">AI SDR</h1>
-        <span className="text-caption text-[var(--text-muted)] tabular-nums whitespace-nowrap">· {agents.length} {agents.length === 1 ? 'agent' : 'agents'}</span>
-        <div className="flex-1" />
-        <div className="flex items-center gap-2 min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex-1 overflow-auto p-6 space-y-5">
+        {/* Page header — old in-page arrangement (icon tile +
+            title/subtitle left, controls right), new Macro style */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-[var(--radius-card)] bg-[var(--ds-selected)] flex items-center justify-center text-text-main shrink-0">
+              <Target className="w-5 h-5" aria-hidden />
+            </div>
+            <div>
+              <h1 className="font-display text-xl font-semibold text-text-main tracking-tight">Autonomous AI SDR</h1>
+              <p className="text-[11px] text-text-muted">Self-driving outbound prospecting engine</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {agents.length > 1 && (
               <div className="relative">
                 <select
@@ -213,18 +220,15 @@ export default function AutonomousSdrDashboard() {
             )}
             <Button iconOnly aria-label="Refresh" title="Refresh" icon={<RefreshCw className={`w-4 h-4 ${isLoadingDossiers ? 'animate-spin' : ''}`} aria-hidden />} onClick={() => refetch()} disabled={isLoadingDossiers} />
             <Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => setIsNewAgentModalOpen(true)}>New agent</Button>
+          </div>
         </div>
-      </div>
-
-      <div className="flex-1 overflow-auto">
-      <div className="px-4 py-4 space-y-4 max-w-[1600px] mx-auto w-full">
 
         {/* Empty State if No Agents Exist */}
         {!isLoadingAgents && agents.length === 0 && (
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-10 text-center max-w-xl mx-auto space-y-3">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-12 text-center max-w-xl mx-auto space-y-4">
             <Target className="w-8 h-8 text-text-muted mx-auto" aria-hidden />
             <div className="space-y-1">
-              <h2 className="text-body-lg font-semibold text-text-main">No AI SDR agents yet</h2>
+              <h2 className="font-display text-xl font-semibold text-text-main">No AI SDR agents yet</h2>
               <p className="text-body text-text-muted">
                 Deploy an AI SDR to automatically research prospect websites, craft bespoke 1-to-1 cold outreach sequences, and book qualified meetings on your calendar.
               </p>
@@ -235,7 +239,7 @@ export default function AutonomousSdrDashboard() {
 
         {/* Active Agent Command Header */}
         {activeAgent && (
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="space-y-2 min-w-0">
               <div className="flex items-center gap-2.5">
                 <span className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-caption font-medium ${activeAgent.status === 'ACTIVE' ? 'bg-[var(--ds-success-bg)] text-[var(--ds-success)]' : 'bg-[var(--ds-raised)] text-text-muted'}`}>
@@ -250,7 +254,7 @@ export default function AutonomousSdrDashboard() {
                 <span className="text-body text-text-muted">Target: <span className="text-text-main font-medium">{activeAgent.targetIcp?.niche || 'General'}</span></span>
               </div>
 
-              <h2 className="text-body-lg font-semibold text-text-main">{activeAgent.name}</h2>
+              <h2 className="font-display text-2xl font-semibold text-text-main tracking-tight flex items-center gap-2"><Target className="w-6 h-6 text-text-muted" aria-hidden /> {activeAgent.name}</h2>
 
               <p className="text-body text-text-muted max-w-2xl">
                 Offer: <span className="text-text-main font-medium">{activeAgent.primaryOffer}</span>
@@ -292,39 +296,39 @@ export default function AutonomousSdrDashboard() {
         {/* ── 4 Top KPI Cards ── */}
         {activeAgent && (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-1">
+            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-5 space-y-1">
               <div className="flex items-center justify-between">
                 <span className="text-caption font-medium text-text-muted">Prospects researched</span>
                 <Globe className="w-4 h-4 text-text-muted" aria-hidden />
               </div>
-              <div className="text-page font-semibold text-text-main tabular-nums">{stats.totalResearched}</div>
+              <div className="text-2xl font-semibold text-text-main tabular-nums">{stats.totalResearched}</div>
               <p className="text-caption text-text-muted tabular-nums">Deep website dossiers generated</p>
             </div>
 
-            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-1">
+            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-5 space-y-1">
               <div className="flex items-center justify-between">
                 <span className="text-caption font-medium text-text-muted">Outreach dispatched</span>
                 <Send className="w-4 h-4 text-text-muted" aria-hidden />
               </div>
-              <div className="text-page font-semibold text-text-main tabular-nums">{stats.approvedAndSending}</div>
+              <div className="text-2xl font-semibold text-text-main tabular-nums">{stats.approvedAndSending}</div>
               <p className="text-caption text-text-muted tabular-nums">Multi-touch sequences in flight</p>
             </div>
 
-            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-1">
+            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-5 space-y-1">
               <div className="flex items-center justify-between">
                 <span className="text-caption font-medium text-text-muted">Positive reply rate</span>
                 <TrendingUp className="w-4 h-4 text-text-muted" aria-hidden />
               </div>
-              <div className="text-page font-semibold text-text-main tabular-nums">{stats.positiveReplyRate}%</div>
+              <div className="text-2xl font-semibold text-text-main tabular-nums">{stats.positiveReplyRate}%</div>
               <p className="text-caption text-text-muted tabular-nums">{stats.engagedReplies} engaged prospect conversations</p>
             </div>
 
-            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-1">
+            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-5 space-y-1">
               <div className="flex items-center justify-between">
                 <span className="text-caption font-medium text-text-muted">Meetings booked</span>
                 <Calendar className="w-4 h-4 text-text-muted" aria-hidden />
               </div>
-              <div className="text-page font-semibold text-text-main tabular-nums">{stats.meetingsBooked}</div>
+              <div className="text-2xl font-semibold text-text-main tabular-nums">{stats.meetingsBooked}</div>
               <p className="text-caption text-text-muted tabular-nums">Calendar opportunities secured</p>
             </div>
           </div>
@@ -477,7 +481,7 @@ export default function AutonomousSdrDashboard() {
 
         {/* ── Live Activity Terminal Stream ── */}
         {activeAgent && (
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-3">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-5 space-y-3">
             <div className="flex items-center justify-between gap-4">
               <span className="text-body-lg font-semibold text-text-main flex items-center gap-2">
                 <Terminal className="w-4 h-4 text-text-muted" aria-hidden /> Activity stream
@@ -500,7 +504,6 @@ export default function AutonomousSdrDashboard() {
           </div>
         )}
       </div>
-      </div>
 
       {/* ── Lead dossier drawer ── */}
       {selectedDossier && (
@@ -520,7 +523,7 @@ export default function AutonomousSdrDashboard() {
             {/* Drawer Content */}
             <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
               {/* Website Breakdown Card */}
-              <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-3">
+              <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-5 space-y-3">
                 <div className="flex items-center justify-between gap-4 text-body-lg font-semibold text-text-main">
                   <span className="flex items-center gap-1.5">
                     <Globe className="w-4 h-4 text-text-muted" aria-hidden /> Website research

@@ -358,7 +358,7 @@ export default function ListsAndSegments() {
       {/* Create List Modal */}
       {showNewListModal && (
         <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4">
-          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-modal)] w-full max-w-md p-4 space-y-4">
+          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-modal)] w-full max-w-md p-6 space-y-4">
             <h3 className="text-body-lg font-semibold text-text-main">Create New Contact List</h3>
             <TextField
               value={newListName}
@@ -383,7 +383,7 @@ export default function ListsAndSegments() {
       {/* Create Sending Domain Modal */}
       {showNewDomainModal && (
         <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4">
-          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-modal)] w-full max-w-md p-4 space-y-4">
+          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-modal)] w-full max-w-md p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
               <div className="flex items-center gap-2">
                 <Globe className="w-5 h-5 text-[var(--text-main)]" />
@@ -421,7 +421,7 @@ export default function ListsAndSegments() {
       {/* View DNS Records Modal */}
       {viewingDomainDns && (
         <div className="fixed inset-0 bg-[var(--ds-overlay)] z-50 flex items-center justify-center p-4">
-          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-modal)] w-full max-w-2xl p-4 space-y-4 max-h-[85vh] flex flex-col">
+          <div className="bg-surface border border-[var(--border)] rounded-[var(--radius-modal)] w-full max-w-2xl p-6 space-y-4 max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3 shrink-0">
               <div className="flex items-center gap-2">
                 <Globe className="w-5 h-5 text-[var(--text-main)]" />

@@ -66,7 +66,7 @@ export default function AdsCampaigns() {
     <div className="flex flex-col h-full w-full relative bg-bg">
 
       {/* ── Unified Toolbar ────────────────────────────────────────────────── */}
-      <div className="px-4 py-2 flex items-center justify-between border-b border-[var(--border)] relative shrink-0">
+      <div className="px-8 flex items-center justify-between border-b border-[var(--border)] relative shrink-0 h-[73px]">
         <div className="flex items-center justify-between w-full">
           <div className="flex items-center gap-2">
             {/* All tab */}
@@ -161,7 +161,7 @@ export default function AdsCampaigns() {
 
       {/* ── No accounts banner ───────────────────────────────────────────── */}
       {neitherConnected && (
-        <div className="shrink-0 mx-4 mt-4 flex items-start gap-3 px-4 py-3 bg-[var(--ds-warning-bg)] border border-transparent rounded-[var(--radius-card)] relative z-10">
+        <div className="shrink-0 mx-8 mt-6 flex items-start gap-3 p-4 bg-[var(--ds-warning-bg)] border border-transparent rounded-[var(--radius-card)] relative z-10">
           <AlertTriangle className="w-5 h-5 text-[var(--ds-warning)] shrink-0 mt-0.5" />
           <div>
             <p className="text-body font-medium text-text-main">No ad accounts connected</p>

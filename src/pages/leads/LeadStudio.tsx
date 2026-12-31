@@ -9,7 +9,6 @@ import {
 import { apiClient } from '../../lib/apiClient';
 import { ImportContactsModal } from '../crm/components/ImportContactsModal';
 import { Button } from '../../components/shared/Button';
-import { LEGACY_PAGE_HEADER_CLASS } from '../../components/shared/PageFrame';
 import { SearchInput } from '../../components/shared/fields';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -130,7 +129,7 @@ function LeadRow({ lead, idx }: { lead: Lead; idx: number }) {
   return (
     <tr className="group border-b border-[color-mix(in_srgb,var(--border)_55%,transparent)] hover:bg-[var(--surface-hover)] transition-colors duration-100">
       <td className="pl-4 pr-1 py-2.5 align-middle text-body text-text-muted tabular-nums w-11">{idx + 1}</td>
-      <td className="px-3 py-2.5 align-middle">
+      <td className="px-4 py-3 align-middle">
         <div className="flex items-center gap-2 min-w-0">
           <div className="w-7 h-7 rounded-[var(--radius-control)] bg-[var(--surface-hover)] flex items-center justify-center shrink-0">
             <Building2 className="w-4 h-4 text-text-muted" aria-hidden />
@@ -143,7 +142,7 @@ function LeadRow({ lead, idx }: { lead: Lead; idx: number }) {
           </div>
         </div>
       </td>
-      <td className="px-3 py-2.5 align-middle">
+      <td className="px-4 py-3 align-middle">
         {lead.phone ? (
           <button
             onClick={copyPhone}
@@ -157,7 +156,7 @@ function LeadRow({ lead, idx }: { lead: Lead; idx: number }) {
           </button>
         ) : <span className="text-text-muted text-body">—</span>}
       </td>
-      <td className="px-3 py-2.5 align-middle">
+      <td className="px-4 py-3 align-middle">
         {lead.email ? (
           <a href={`mailto:${lead.email}`} className="flex items-center gap-1.5 text-body text-text-main hover:underline underline-offset-4 transition-colors duration-100">
             <Mail className="w-4 h-4 text-text-muted shrink-0" aria-hidden />
@@ -165,7 +164,7 @@ function LeadRow({ lead, idx }: { lead: Lead; idx: number }) {
           </a>
         ) : <span className="text-text-muted text-body">—</span>}
       </td>
-      <td className="px-3 py-2.5 align-middle">
+      <td className="px-4 py-3 align-middle">
         {lead.city && (
           <div className="flex items-center gap-1.5 text-body text-text-main whitespace-nowrap">
             <MapPin className="w-4 h-4 text-text-muted shrink-0" aria-hidden />
@@ -173,7 +172,7 @@ function LeadRow({ lead, idx }: { lead: Lead; idx: number }) {
           </div>
         )}
       </td>
-      <td className="px-3 py-2.5 align-middle">
+      <td className="px-4 py-3 align-middle">
         {lead.website ? (
           <a href={lead.website} target="_blank" rel="noopener noreferrer"
              className="flex items-center gap-1.5 text-body text-text-muted hover:text-text-main hover:underline underline-offset-4 transition-colors duration-100 truncate max-w-[140px]">
@@ -362,20 +361,27 @@ export default function LeadStudio() {
   const nicheSuggestions = ['Plumber', 'Electrician', 'HVAC', 'Roofer', 'Landscaper', 'Dentist', 'Lawyer', 'Restaurant', 'Gym', 'Auto Repair'];
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Legacy header strip (Dec 23 arrangement, new tokens) — hybrid restore 2026-12-31 */}
-      <div className={LEGACY_PAGE_HEADER_CLASS}>
-        <h1 className="font-display text-[17px] font-semibold text-[var(--text-main)] whitespace-nowrap">Leads</h1>
-        <span className="text-caption text-[var(--text-muted)] tabular-nums whitespace-nowrap">· {jobs.length} {jobs.length === 1 ? 'search' : 'searches'}</span>
-      </div>
-      <div className="flex flex-1 min-h-0">
+    <div className="flex h-full">
       {/* ── Left panel: form + jobs (page sidebar) ── */}
       <div className="w-[340px] shrink-0 flex flex-col border-r border-[var(--border)] bg-[var(--ds-app)] overflow-hidden">
 
+        {/* Header — old arrangement inside the left panel (icon tile +
+            title/subtitle, quota under it), new Macro style */}
+        <div className="px-5 pt-5 pb-4 border-b border-[var(--border)] shrink-0">
+          <div className="flex items-center gap-2.5 mb-1">
+            <div className="w-8 h-8 rounded-[var(--radius-control)] bg-[var(--ds-selected)] flex items-center justify-center shrink-0 text-text-main">
+              <Megaphone className="w-4 h-4" aria-hidden />
+            </div>
+            <div>
+              <h1 className="font-display text-[17px] font-semibold text-text-main leading-tight">Marketing</h1>
+              <p className="text-[11px] text-text-muted">AI-powered business lead scraper</p>
+            </div>
+          </div>
+
         {/* Quota bar */}
         {quota && (
-          <div className="px-4 pt-4 pb-3 border-b border-[var(--border)] shrink-0">
-            <div className="px-4 py-3.5 rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)]">
+          <div className="mt-3">
+            <div className="p-2.5 rounded-[var(--radius-control)] bg-[var(--surface)] border border-[var(--border)]">
               <div className="flex items-center justify-between mb-1.5">
                 <span className="text-caption font-medium text-[var(--text-muted)]">Daily quota</span>
                 <span className="text-caption font-medium text-text-main tabular-nums">
@@ -397,7 +403,10 @@ export default function LeadStudio() {
         )}
 
         {/* Search form */}
-        <form onSubmit={handleSubmit} className="px-4 py-4 border-b border-[var(--border)] shrink-0">
+        </div>
+
+        {/* Search form */}
+        <form onSubmit={handleSubmit} className="px-5 py-4 border-b border-[var(--border)] shrink-0">
           <div className="space-y-4">
             <div>
               <label className="text-caption font-medium text-[var(--text-muted)] mb-1.5 block">Business type</label>
@@ -463,7 +472,7 @@ export default function LeadStudio() {
 
         {/* Live active job status */}
         {activeJob && (
-          <div className="px-4 py-3 border-b border-[var(--border)] shrink-0">
+          <div className="px-5 py-3 border-b border-[var(--border)] shrink-0">
             <div className="rounded-[var(--radius-card)] px-4 py-3.5 bg-[var(--surface)] border border-[var(--border)]">
               <div className="flex items-center gap-2 mb-2">
                 <Loader2 className="w-4 h-4 animate-spin text-text-muted" aria-hidden />
@@ -478,7 +487,7 @@ export default function LeadStudio() {
         )}
 
         {/* Job list */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-2.5">
           {jobs.length === 0 ? (
             <div className="text-center py-10">
               <Target className="w-8 h-8 text-text-muted mx-auto mb-2" aria-hidden />
@@ -511,7 +520,7 @@ export default function LeadStudio() {
         ) : (
           <>
             {/* Results header */}
-            <div className="px-4 py-3 border-b border-[var(--border)] shrink-0 flex items-center justify-between gap-4 flex-wrap">
+            <div className="px-6 py-4 border-b border-[var(--border)] shrink-0 flex items-center justify-between gap-4 flex-wrap">
               <div>
                 <p className="text-body-lg font-semibold text-text-main">
                   {selectedJob?.niche} <span className="font-normal text-text-muted">in</span> {selectedJob?.area}
@@ -549,7 +558,7 @@ export default function LeadStudio() {
 
             {/* Stats row */}
             {selectedJob?.status === 'completed' && (
-              <div className="px-4 py-3 border-b border-[var(--border)] shrink-0 flex items-center gap-6 flex-wrap">
+              <div className="px-6 py-3 border-b border-[var(--border)] shrink-0 flex items-center gap-6 flex-wrap">
                 {[
                   { label: 'Total leads', value: leads.length, icon: Users },
                   { label: 'With phone', value: leads.filter(l => l.phone).length, icon: Phone },
@@ -634,7 +643,6 @@ export default function LeadStudio() {
             )}
           </>
         )}
-      </div>
       </div>
 
       {/* ── Import contacts modal ── */}

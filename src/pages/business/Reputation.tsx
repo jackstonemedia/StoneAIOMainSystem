@@ -179,11 +179,18 @@ export default function ReputationPage() {
 
   return (
     <div className="flex flex-col h-full w-full relative overflow-hidden">
-      {/* PageFrame header */}
-      <div className="h-[var(--ds-topbar-h)] px-4 border-b border-[var(--border)] bg-[var(--topbar-bg)] flex items-center gap-2 shrink-0 relative z-20">
-        <h1 className="font-display text-[17px] font-semibold text-text-main whitespace-nowrap">Reputation</h1>
-        <span className="text-caption text-text-muted tabular-nums whitespace-nowrap">· {reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}</span>
-        <div className="flex-1" />
+      {/* Header — old 60px arrangement (icon tile + title/subtitle
+          left, actions right), new Macro colors/buttons/type */}
+      <div className="h-[60px] px-6 border-b border-[var(--border)] flex items-center justify-between shrink-0 bg-[var(--topbar-bg)] relative z-20">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-[var(--radius-control)] bg-[var(--ds-selected)] flex items-center justify-center text-text-main shrink-0">
+            <Star className="w-4 h-4" aria-hidden />
+          </div>
+          <div>
+            <h1 className="font-display text-[17px] font-semibold text-text-main leading-tight">Reputation</h1>
+            <p className="text-[11px] text-text-muted">Review management &amp; monitoring</p>
+          </div>
+        </div>
         <div className="flex items-center gap-2">
           <Button iconOnly aria-label="Refresh" title="Refresh" icon={<RefreshCw className={`w-4 h-4 ${reviewsLoading ? 'animate-spin' : ''}`} aria-hidden />} onClick={() => refetch()} />
           <Button variant="primary" icon={<Send className="w-4 h-4" aria-hidden />} onClick={() => setActiveTab('request')}>Request reviews</Button>
@@ -192,14 +199,14 @@ export default function ReputationPage() {
 
       {/* ── No review source connected ── */}
       {!statsLoading && statsError && (
-        <div className="mx-4 mt-4 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-body text-text-muted shrink-0 max-w-[1600px] w-[calc(100%-2rem)] self-center">
+        <div className="mx-6 mt-4 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-body text-text-muted shrink-0">
           <span className="font-medium text-text-main">No review source connected yet.</span>{' '}
           Connect Google or Facebook in Settings, then Integrations, to pull in real reviews. No ratings are shown until then.
         </div>
       )}
 
       {/* ── KPI Strip ── */}
-      <div className="px-4 pt-4 shrink-0"><div className="grid grid-cols-2 lg:grid-cols-4 gap-4 max-w-[1600px] mx-auto w-full">
+      <div className="grid grid-cols-2 lg:grid-cols-4 border-b border-[var(--border)] shrink-0">
         {[
           {
             label: 'Average rating',
@@ -226,21 +233,21 @@ export default function ReputationPage() {
             icon: MessageSquare,
           },
         ].map((k, i) => (
-          <div key={i} className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 flex items-center gap-3">
+          <div key={i} className="p-3 border-r border-[var(--border)] last:border-r-0 flex items-center gap-3">
             <div className="w-8 h-8 rounded-[var(--radius-control)] flex items-center justify-center shrink-0 bg-[var(--surface-hover)] text-text-muted">
               <k.icon className="w-4 h-4" aria-hidden />
             </div>
             <div>
-              <div className="text-page font-semibold text-text-main tabular-nums">{k.value}</div>
+              <div className="text-[22px] font-semibold leading-none text-text-main tabular-nums">{k.value}</div>
               <div className="text-caption font-medium text-text-muted mt-0.5">{k.label}</div>
               <div className="text-caption text-text-muted tabular-nums">{k.sub}</div>
             </div>
           </div>
         ))}
-      </div></div>
+      </div>
 
       {/* ── Tabs ── */}
-      <div className="px-4 pt-4 shrink-0"><div className="flex items-center gap-0.5 bg-[var(--surface-hover)] p-0.5 rounded-[var(--radius-control)] w-fit max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex items-center gap-1 px-6 py-2 border-b border-[var(--border)] shrink-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {[
           { id: 'reviews', label: `Reviews (${reviews.length})` },
           { id: 'request', label: 'Request reviews' },
@@ -249,23 +256,23 @@ export default function ReputationPage() {
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id as any)}
-            className={`h-7 px-2.5 rounded-[6px] text-body font-medium transition-colors duration-100 cursor-pointer whitespace-nowrap ${activeTab === tab.id ? 'bg-[var(--ds-selected)] text-text-main font-semibold' : 'text-text-muted hover:text-text-main'}`}
+            className={`px-3.5 py-1.5 rounded-[var(--radius-control)] text-[13px] font-medium transition-colors duration-100 cursor-pointer whitespace-nowrap ${activeTab === tab.id ? 'bg-[var(--ds-selected)] text-text-main font-semibold' : 'text-text-muted hover:text-text-main hover:bg-[var(--surface-hover)]'}`}
           >
             {tab.label}
           </button>
         ))}
-      </div></div>
+      </div>
 
       {/* ── Body ── */}
       <div className="flex-1 overflow-y-auto">
 
         {/* ══ Reviews Tab ══ */}
         {activeTab === 'reviews' && (
-          <div className="px-4 py-4 space-y-4 max-w-[1600px] mx-auto w-full">
+          <div className="p-6 space-y-4">
             {/* Rating distribution + search/filter bar */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               {/* Distribution */}
-              <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-3">
+              <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-4 space-y-3">
                 <div className="flex items-center gap-2 mb-2">
                   <div className="text-page font-semibold text-text-main tabular-nums">
                     {avgRating > 0 ? avgRating.toFixed(1) : '—'}
@@ -346,7 +353,7 @@ export default function ReputationPage() {
             {reviewsLoading ? (
               <div className="space-y-4">
                 {[1, 2, 3].map(i => (
-                  <div key={i} className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 animate-pulse">
+                  <div key={i} className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-4 animate-pulse">
                     <div className="flex gap-2">
                       <div className="w-10 h-10 rounded-full bg-[var(--surface-hover)] shrink-0" />
                       <div className="flex-1 space-y-2">
@@ -376,7 +383,7 @@ export default function ReputationPage() {
             ) : (
               <div className="space-y-4">
                 {filteredReviews.map(review => (
-                  <div key={review.id} className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5">
+                  <div key={review.id} className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-4">
                     <div className="flex items-start gap-3">
                       {/* Avatar */}
                       {review.authorAvatar ? (
@@ -440,8 +447,8 @@ export default function ReputationPage() {
 
         {/* ══ Request Reviews Tab ══ */}
         {activeTab === 'request' && (
-          <div className="px-4 py-4 max-w-[1600px] mx-auto w-full"><div className="max-w-2xl">
-            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-4">
+          <div className="p-6 max-w-2xl">
+            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-6 space-y-5">
               <div>
                 <h2 className="text-body-lg font-semibold text-text-main">Send review requests</h2>
                 <p className="text-body text-text-muted mt-0.5">
@@ -517,13 +524,13 @@ export default function ReputationPage() {
                 </p>
               </div>
             </div>
-          </div></div>
+          </div>
         )}
 
         {/* ══ Widget tab ══ */}
         {activeTab === 'widget' && (
-          <div className="px-4 py-4 max-w-[1600px] mx-auto w-full"><div className="max-w-2xl space-y-4">
-            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5 space-y-4">
+          <div className="p-6 max-w-2xl space-y-5">
+            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-6 space-y-5">
               <div>
                 <h2 className="text-body-lg font-semibold text-text-main">Review widget</h2>
                 <p className="text-body text-text-muted mt-0.5">
@@ -532,7 +539,7 @@ export default function ReputationPage() {
               </div>
 
               {/* Live preview */}
-              <div className="bg-[var(--bg)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5">
+              <div className="bg-[var(--bg)] border border-[var(--border)] rounded-[var(--radius-card)] p-4">
                 <p className="text-caption font-medium text-[var(--text-muted)] mb-3">Widget preview</p>
                 <div className="flex items-center gap-4 mb-4">
                   <div>
@@ -570,7 +577,7 @@ export default function ReputationPage() {
                 </div>
               </div>
             </div>
-          </div></div>
+          </div>
         )}
       </div>
 
@@ -594,7 +601,7 @@ export default function ReputationPage() {
         >
           <div className="space-y-4">
             {/* Original review */}
-            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-4 py-3.5">
+            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] p-4">
               <div className="flex items-center gap-2 mb-2">
                 <span className="text-body font-medium text-text-main">{replyTarget.authorName}</span>
                 <StarRow rating={replyTarget.rating} size={3} />
