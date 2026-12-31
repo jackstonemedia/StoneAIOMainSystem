@@ -167,9 +167,9 @@
 .ma-root .bg-bg { background-color: var(--ma-bg); }
 .ma-root .border-border { border-color: var(--ma-border); }
 
-/* Jack screenshot pass (1920x919 measured): agents panel #121212/225px,
+/* Jack screenshot pass (1920x919 measured): agents panel same darker #0E0E0E as main sidebar/225px, bg #121212,
    New pill #1b1b1b, composer #171717 720x130 r24, menu rows two-line. */
-.ma-agents-panel { background: #121212; border-right: 1px solid #1e1e1e; }
+.ma-agents-panel { background: var(--ds-page-sidebar, #0e0e0e); border-right: 1px solid #1e1e1e; }
 .ma-new-pill { background:#1b1b1b; color:var(--ma-text); border-radius:999px; height:28px; }
 .ma-new-pill:hover { background:#232323; }
 .ma-history-row { height:32px; border-radius:8px; }

@@ -53,7 +53,7 @@ const CATEGORIES: Record<string, { label: string }> = {
 const catOf = (t?: string) => CATEGORIES[t || 'meeting'] || CATEGORIES.meeting;
 
 const CAL_VARS = {
-  '--cal-bg': '#121212', '--cal-panel': '#121212', '--cal-main': '#171717',
+  '--cal-bg': '#121212', '--cal-panel': '#121212', '--cal-sidebar': '#0E0E0E', '--cal-main': '#171717',
   '--cal-raised': '#1F1F1F', '--cal-hover': '#262626', '--cal-border': '#262626',
   '--cal-text': '#FFFFFF', '--cal-sec': '#C7C7C7', '--cal-muted': '#8A8A8A',
 } as React.CSSProperties;
@@ -925,7 +925,7 @@ export default function CalendarSchedulePage() {
   );
 
   const sidebar = (
-    <aside className="flex h-full w-[256px] shrink-0 flex-col overflow-y-auto bg-[var(--cal-panel)] px-3 pb-3 pt-3">
+    <aside className="flex h-full w-[256px] shrink-0 flex-col overflow-y-auto bg-[var(--cal-sidebar)] px-3 pb-3 pt-3">
       {/* Calendar chevron + hide */}
       <div className="relative flex items-center justify-between" data-cal-menu>
         <button type="button" aria-haspopup="menu" aria-expanded={menu === 'cal'}
@@ -1093,7 +1093,7 @@ export default function CalendarSchedulePage() {
       </div>
 
       {/* Settings */}
-      <div className="sticky bottom-0 mt-auto bg-[var(--cal-panel)] pb-1 pt-4">
+      <div className="sticky bottom-0 mt-auto bg-[var(--cal-sidebar)] pb-1 pt-4">
         <button type="button" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}
           className="cal-hover flex w-full items-center gap-2.5 rounded-lg px-1.5 py-2 text-[14px] text-[var(--cal-sec)] hover:bg-[var(--cal-hover)] hover:text-white">
           <SettingsIcon className="h-4 w-4" /> Settings
