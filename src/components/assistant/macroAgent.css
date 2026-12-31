@@ -194,4 +194,4 @@
 @media (min-width: 1024px) { .ma-mobile-only { display: none !important; } }
 @media (max-width: 1023px) { .ma-desktop-only { display: none !important; } }
 @media (max-width: 640px) { .ma-greeting { font-size: 22px; } }
-.ma-plus-menu { max-height: min(560px, calc(100dvh - 300px)); overflow-y: auto; }
+.ma-plus-menu { max-height: min(560px, calc(100dvh - 476px)); overflow-y: auto; }

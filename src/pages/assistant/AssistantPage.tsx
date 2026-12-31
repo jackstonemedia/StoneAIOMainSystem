@@ -72,7 +72,20 @@ export default function AssistantPage() {
   const [copyToast, setCopyToast] = useState(false);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const linkProjectRef = useRef<HTMLSpanElement>(null);
   const createdConvoIdRef = useRef<string | null>(null);
+
+  // Link-project menu closes on outside click / Escape like every other menu.
+  useEffect(() => {
+    if (!linkProjectOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (linkProjectRef.current && !linkProjectRef.current.contains(e.target as Node)) setLinkProjectOpen(false);
+    };
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') setLinkProjectOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [linkProjectOpen]);
 
   // Redirect if assistant feature flag is off
   useEffect(() => {
@@ -839,7 +852,7 @@ export default function AssistantPage() {
                 )}
                 {view === 'chat' && currentConversation && (
                   <>
-                    <span className="relative hidden sm:block">
+                    <span ref={linkProjectRef} className="relative hidden sm:block">
                       <button
                         type="button" className="ma-pill" aria-haspopup="menu" aria-expanded={linkProjectOpen}
                         onClick={() => setLinkProjectOpen(!linkProjectOpen)}
@@ -889,6 +902,7 @@ export default function AssistantPage() {
                     </button>
                   </>
                 )}
+                {view === 'chat' && (
                 <button
                   type="button"
                   onClick={() => setActivityModalOpen(true)}
@@ -898,6 +912,7 @@ export default function AssistantPage() {
                 >
                   <PanelRight className="w-4 h-4" />
                 </button>
+                )}
               </div>
             </div>
           )}
@@ -931,9 +946,9 @@ export default function AssistantPage() {
           ) : isThreadEmpty ? (
             <div className="flex-1 overflow-y-auto ma-scroll px-4 grid grid-rows-[1fr_auto_1fr] justify-items-center" style={{ paddingBottom: '4.5vh' }}>
               <div aria-hidden />
-              <div className="w-full flex flex-col items-center" style={{ maxWidth: 724 }}>
+              <div className="w-full flex flex-col items-center" style={{ maxWidth: 720 }}>
                 <h1 className="ma-greeting ma-text mb-7 text-center select-none flex items-center gap-[6px]">
-                  <StoneMark className="w-10 h-5 shrink-0" />
+                  <StoneMark className="w-9 h-6 shrink-0" />
                   What should we work on?
                 </h1>
                 <div className="w-full text-left">

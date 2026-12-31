@@ -303,7 +303,7 @@ export function AssistantComposer({
     <div
       ref={rootRef}
       className={`w-full mx-auto relative shrink-0 ${isCenteredEmptyState ? '' : 'px-4 pb-[22px]'}`}
-      style={{ maxWidth: isCenteredEmptyState ? 724 : 930 }}
+      style={{ maxWidth: isCenteredEmptyState ? 720 : 930 }}
     >
       <input
         type="file" ref={fileInputRef} multiple

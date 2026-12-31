@@ -223,7 +223,7 @@ export function AgentLibrary({ onUsePreset, onUseProject }: AgentLibraryProps) {
 
   return (
     <div className="flex-1 overflow-y-auto ma-scroll">
-      <div className="max-w-[912px] mx-auto px-4 sm:px-6 pt-5 pb-16">
+      <div className="max-w-[912px] mx-auto px-4 sm:px-6 pt-[31px] pb-16">
         <h1 className="text-[26px] leading-[42px] font-semibold ma-text mb-[18px]">Agents</h1>
 
         {/* Bring your own API key — no backend yet, stated plainly.
@@ -317,8 +317,32 @@ export function AgentLibrary({ onUsePreset, onUseProject }: AgentLibraryProps) {
           ))}
         </div>
 
+        {/* Coding agents — not a Stone feature yet, stated plainly */}
+        <h2 className="text-[15px] font-semibold ma-text">Coding agents</h2>
+        <p className="text-[14px] ma-secondary mt-1.5 mb-4">
+          The coding harnesses your sessions can run on.
+        </p>
+        <div className="ma-byok-card mb-10">
+          <div className="flex items-center gap-4 px-5 py-[14px] opacity-70">
+            <span className="ma-avatar" style={{ borderRadius: 10, width: 36, height: 36 }}><TerminalSquare className="w-4 h-4" /></span>
+            <div className="flex-1 min-w-0">
+              <div className="text-[14px] font-medium ma-text">Claude Code, Codex and more</div>
+              <div className="text-[13px] ma-muted mt-0.5">Pair a machine that runs them — not available in Stone yet.</div>
+            </div>
+            <span className="ma-chip">Not available</span>
+          </div>
+          <div className="flex items-center gap-4 px-5 py-[14px] opacity-70" style={{ borderTop: '1px solid #202020' }}>
+            <span className="ma-avatar" style={{ borderRadius: 10, width: 36, height: 36 }}><Box className="w-4 h-4" /></span>
+            <div className="flex-1 min-w-0">
+              <div className="text-[14px] font-medium ma-text">Grok Build</div>
+              <div className="text-[13px] ma-muted mt-0.5">Connect Grok Build — not available in Stone yet.</div>
+            </div>
+            <span className="ma-chip">Not available</span>
+          </div>
+        </div>
+
         {/* Stone agents */}
-        <h2 className="text-[13px] font-medium ma-secondary mb-3">Stone agents</h2>
+        <h2 className="text-[15px] font-semibold ma-text mb-3">Stone agents</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-10">
           {STONE_AGENT_PRESETS.map((preset) => {
             const isOn = enabled[preset.id] !== false;
@@ -357,7 +381,7 @@ export function AgentLibrary({ onUsePreset, onUseProject }: AgentLibraryProps) {
         {/* Archived */}
         {archivedProjects.length > 0 && (
           <>
-            <h2 className="text-[13px] font-medium ma-secondary mb-3">Archived</h2>
+            <h2 className="text-[15px] font-semibold ma-text mb-3">Archived</h2>
             <div className="ma-panel rounded-2xl divide-y mb-10" style={{ borderRadius: 16 }}>
               {archivedProjects.map((project) => (
                 <div key={project.id} className="flex items-center gap-3 px-4 py-3" style={{ borderColor: 'var(--ma-border)' }}>
@@ -376,7 +400,7 @@ export function AgentLibrary({ onUsePreset, onUseProject }: AgentLibraryProps) {
         )}
 
         {/* Auto-approve (real workspace approval gates) */}
-        <h2 className="text-[13px] font-medium ma-secondary mb-3">Auto-approve</h2>
+        <h2 className="text-[15px] font-semibold ma-text mb-3">Auto-approve</h2>
         <div className="ma-panel mb-10" style={{ borderRadius: 16 }}>
           {workspaceError && <p className="px-4 py-3 text-[13px] ma-muted">{workspaceError}</p>}
           {AUTO_APPROVE_ROWS.map((row, i) => {
@@ -414,29 +438,6 @@ export function AgentLibrary({ onUsePreset, onUseProject }: AgentLibraryProps) {
           </p>
         </div>
 
-        {/* Coding agents — not a Stone feature yet, stated plainly */}
-        <h2 className="text-[15px] font-semibold ma-text">Coding agents</h2>
-        <p className="text-[14px] ma-secondary mt-1.5 mb-4">
-          The coding harnesses your sessions can run on.
-        </p>
-        <div className="ma-byok-card">
-          <div className="flex items-center gap-4 px-5 py-[14px] opacity-70">
-            <span className="ma-avatar" style={{ borderRadius: 10, width: 36, height: 36 }}><TerminalSquare className="w-4 h-4" /></span>
-            <div className="flex-1 min-w-0">
-              <div className="text-[14px] font-medium ma-text">Claude Code, Codex and more</div>
-              <div className="text-[13px] ma-muted mt-0.5">Pair a machine that runs them — not available in Stone yet.</div>
-            </div>
-            <span className="ma-chip">Not available</span>
-          </div>
-          <div className="flex items-center gap-4 px-5 py-[14px] opacity-70" style={{ borderTop: '1px solid #202020' }}>
-            <span className="ma-avatar" style={{ borderRadius: 10, width: 36, height: 36 }}><Box className="w-4 h-4" /></span>
-            <div className="flex-1 min-w-0">
-              <div className="text-[14px] font-medium ma-text">Grok Build</div>
-              <div className="text-[13px] ma-muted mt-0.5">Connect Grok Build — not available in Stone yet.</div>
-            </div>
-            <span className="ma-chip">Not available</span>
-          </div>
-        </div>
       </div>
 
       {/* Create agent dialog */}
