@@ -327,7 +327,7 @@ export function AssistantSidebar({
       </div>
 
       {/* Bottom: Agents / Archived */}
-      <div className="shrink-0 px-2 pt-[13px] pb-[23px]" style={{ borderTop: '1px solid var(--ds-page-sidebar-border, #1a1a1a)' }}>
+      <div className="shrink-0 px-2 pt-[13px] pb-[23px]" style={{ borderTop: '1px solid var(--ds-page-sidebar-border, #262626)' }}>
         {archivedOpen && (
           <div className="space-y-0.5 mb-1 max-h-[180px] overflow-y-auto ma-scroll">
             {archivedProjects.length === 0 ? (
