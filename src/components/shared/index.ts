@@ -8,7 +8,7 @@ export { Button, NewButton, type ButtonProps, type ButtonVariant, type NewButton
 export { PhIcon, LUCIDE_TO_PHOSPHOR, iconForLucide, type StoneIcon, type IconWeight } from './icons';
 export { Menu, type MenuGroup, type MenuItem } from './Menu';
 export { Tabs, type FrameTab } from './Tabs';
-export { PageFrame } from './PageFrame';
+export { PageFrame, LEGACY_PAGE_HEADER_CLASS } from './PageFrame';
 export { DataTable, type TableColumn } from './DataTable';
 export { Field, TextField, TextAreaField, SelectField, SearchInput, Checkbox, Radio, HiddenFileInput } from './fields';
 export { SidePanel, Modal, ConfirmDialog, EmptyState, StatCard, Tag, BoardCard } from './panels';

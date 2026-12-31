@@ -140,6 +140,21 @@ describe('PageFrame', () => {
     vi.unstubAllGlobals();
   });
 
+  it('legacy headerVariant: sidebar-color bar, no line under it (hybrid restore)', () => {
+    ResizeObserverStub.width = 1440;
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+    render(
+      <PageFrame headerVariant="legacy" title="Contacts" count="12 contacts">
+        <div>content</div>
+      </PageFrame>,
+    );
+    const topbar = document.querySelector('.bg-\\[var\\(--sidebar-bg\\)\\]');
+    expect(topbar).toBeTruthy();
+    expect(topbar?.className).not.toContain('border-b');
+    expect(document.querySelector('.bg-\\[var\\(--topbar-bg\\)\\]')).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
   it('narrow: tabs move into the Menu under View', () => {
     ResizeObserverStub.width = 390;
     vi.stubGlobal('ResizeObserver', ResizeObserverStub);

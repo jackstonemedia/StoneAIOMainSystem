@@ -8,6 +8,7 @@ import { apiClient } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
 import { NewSdrAgentModal } from '../../components/sdr/NewSdrAgentModal';
 import { Button } from '../../components/shared/Button';
+import { LEGACY_PAGE_HEADER_CLASS } from '../../components/shared/PageFrame';
 import {
   Target, Sparkles, Bot, Play, Pause, Plus,
   RefreshCw, CheckCircle2, Calendar, TrendingUp,
@@ -188,8 +189,8 @@ export default function AutonomousSdrDashboard() {
 
   return (
     <div className="flex flex-col h-full w-full relative overflow-hidden">
-      {/* PageFrame header */}
-      <div className="h-[var(--ds-topbar-h)] shrink-0 flex items-center gap-2 px-4 bg-[var(--topbar-bg)] border-b border-[var(--border)] relative z-20">
+      {/* Legacy header strip (Dec 23 arrangement, new tokens) — hybrid restore 2026-12-31 */}
+      <div className={LEGACY_PAGE_HEADER_CLASS}>
         <h1 className="font-display text-[17px] font-semibold text-[var(--text-main)] whitespace-nowrap">AI SDR</h1>
         <span className="text-caption text-[var(--text-muted)] tabular-nums whitespace-nowrap">· {agents.length} {agents.length === 1 ? 'agent' : 'agents'}</span>
         <div className="flex-1" />

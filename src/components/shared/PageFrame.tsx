@@ -29,6 +29,13 @@ import { AssistantLauncher, type AssistantLauncherProps } from '../assistant/Ass
  * directly underneath it is the same color, separated by one subtle
  * divider line (border-b, theme --border) so they do not read as one
  * giant bar (Jack correction 6); the content backdrop/rows are
+ * Hybrid restore (Jack 2026-12-31): restored old-structure pages opt
+ * into headerVariant="legacy" — the Dec 23 header arrangement (top bar
+ * = sidebar color, no line under the header) rendered with the new
+ * Macro tokens (--sidebar-bg is now #0E0E0E dark). The default stays
+ * the current Macro header, so the 4 Macro areas (AI Agent subpages
+ * render PageFrame) are untouched unless a page opts in. Hand-rolled
+ * legacy headers use LEGACY_PAGE_HEADER_CLASS for the same strip.
  * unchanged (--bg); other buttons stay solid and borderless; tags are
  * bright translucent Pastel Dream/Nordic Minimal pills. Where real
  * tabs do not fit (narrow frame, including phones) they move into the
@@ -36,8 +43,13 @@ import { AssistantLauncher, type AssistantLauncherProps } from '../assistant/Ass
  * rows as you scroll (the page owns the sentinel); "select all" covers every
  * matching item. Totals sit beside the count.
  */
+/** Dec 23 legacy header strip, new tokens: sidebar-color bar, no line under it. */
+export const LEGACY_PAGE_HEADER_CLASS =
+  'h-[var(--ds-topbar-h)] shrink-0 flex items-center gap-2 px-3 sm:px-4 bg-[var(--sidebar-bg)] relative z-20';
+
 export function PageFrame({
   assistant,
+  headerVariant = 'current',
   title,
   tabs,
   activeTab,
@@ -53,6 +65,8 @@ export function PageFrame({
 }: {
   /** Portable AI button in the left slot — capability kept, OFF for now (Jack 2026-12-23); pages pass nothing. */
   assistant?: Pick<AssistantLauncherProps, 'surface' | 'entity' | 'label' | 'initialPrompt' | 'initialMode' | 'onApplyDraft'>;
+  /** 'legacy' = Dec 23 header (sidebar color, no line) in new tokens, for restored old-structure pages. Default 'current' (Macro header) — Macro areas never opt in. */
+  headerVariant?: 'current' | 'legacy';
   /** Legacy page title, only for pages not yet on the AI-button standard. */
   title?: string;
   tabs?: FrameTab[];
@@ -105,7 +119,9 @@ export function PageFrame({
 
   return (
     <div ref={rootRef} className="flex flex-col h-full w-full min-h-0 bg-[var(--bg)]">
-      <div className="h-[var(--ds-topbar-h)] shrink-0 flex items-center gap-2 px-3 sm:px-4 bg-[var(--topbar-bg)] border-b border-[var(--border)] relative z-20">
+      <div className={headerVariant === 'legacy'
+        ? LEGACY_PAGE_HEADER_CLASS
+        : 'h-[var(--ds-topbar-h)] shrink-0 flex items-center gap-2 px-3 sm:px-4 bg-[var(--topbar-bg)] border-b border-[var(--border)] relative z-20'}>
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {assistant && <AssistantLauncher {...assistant} variant="frame" />}
           {showTabs ? (

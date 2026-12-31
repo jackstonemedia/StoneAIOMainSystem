@@ -9,6 +9,7 @@ import {
 import { apiClient } from '../../lib/apiClient';
 import { ImportContactsModal } from '../crm/components/ImportContactsModal';
 import { Button } from '../../components/shared/Button';
+import { LEGACY_PAGE_HEADER_CLASS } from '../../components/shared/PageFrame';
 import { SearchInput } from '../../components/shared/fields';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -362,8 +363,8 @@ export default function LeadStudio() {
 
   return (
     <div className="flex flex-col h-full">
-      {/* PageFrame header — same 40px strip as every other page */}
-      <div className="h-[var(--ds-topbar-h)] shrink-0 flex items-center gap-2 px-4 bg-[var(--topbar-bg)] border-b border-[var(--border)] relative z-20">
+      {/* Legacy header strip (Dec 23 arrangement, new tokens) — hybrid restore 2026-12-31 */}
+      <div className={LEGACY_PAGE_HEADER_CLASS}>
         <h1 className="font-display text-[17px] font-semibold text-[var(--text-main)] whitespace-nowrap">Leads</h1>
         <span className="text-caption text-[var(--text-muted)] tabular-nums whitespace-nowrap">· {jobs.length} {jobs.length === 1 ? 'search' : 'searches'}</span>
       </div>
