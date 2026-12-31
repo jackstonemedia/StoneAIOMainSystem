@@ -2,11 +2,13 @@ import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import { useSearchParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  ChevronLeft, ChevronRight, ChevronDown, Plus, Video, Clock, X, MapPin,
-  Trash2, User, Check, Copy, Link as LinkIcon, Phone, CalendarDays,
-  ListTodo, Settings as SettingsIcon, PanelLeft, Bell, Eye, Flag,
-  ExternalLink, AlignLeft, CalendarPlus, Maximize2, CircleHelp,
-} from 'lucide-react';
+  CaretLeft as ChevronLeft, CaretRight as ChevronRight, CaretDown as ChevronDown,
+  Plus, VideoCamera as Video, Clock, X, MapPin, Trash as Trash2, User, Check, Copy,
+  Link as LinkIcon, Phone, CalendarBlank as CalendarDays, ListChecks as ListTodo,
+  Gear as SettingsIcon, SidebarSimple as PanelLeft, Bell, Eye, Flag,
+  ArrowSquareOut as ExternalLink, TextAlignLeft as AlignLeft, CalendarCheck,
+  ArrowsOutSimple as Maximize2, Question as CircleHelp, PlayCircle,
+} from '@phosphor-icons/react';
 import { useToast } from '../../../components/ui/Toast';
 import { apiClient, apiFetch } from '../../../lib/apiClient';
 import { saveAppointment, deleteAppointment, mergeCalendarAppointments } from '../../../lib/appointments';
@@ -53,8 +55,8 @@ const CATEGORIES: Record<string, { label: string }> = {
 const catOf = (t?: string) => CATEGORIES[t || 'meeting'] || CATEGORIES.meeting;
 
 const CAL_VARS = {
-  '--cal-bg': '#121212', '--cal-panel': '#171717', '--cal-sidebar': '#121212', '--cal-main': '#121212',
-  '--cal-raised': '#1F1F1F', '--cal-hover': '#262626', '--cal-border': '#262626', '--cal-grid': '#1E1E1E',
+  '--cal-bg': '#121212', '--cal-panel': '#171717', '--cal-sidebar': '#121212', '--cal-main': '#171717',
+  '--cal-raised': '#1F1F1F', '--cal-hover': '#262626', '--cal-border': '#262626', '--cal-grid': '#262626',
   '--cal-text': '#FFFFFF', '--cal-sec': '#E8E8E8', '--cal-muted': '#A3A3A3',
 } as React.CSSProperties;
 
@@ -251,6 +253,8 @@ export default function CalendarSchedulePage() {
   const [sidebarOpen, setSidebarOpen] = useState(false); // mobile drawer
   const [sidebarHidden, setSidebarHidden] = useState(false); // desktop hide
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [calendarsOpen, setCalendarsOpen] = useState(true);
+  const settingsRef = useRef<HTMLDivElement>(null);
   const [miniMonth, setMiniMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
 
   const [editedEvents, setEditedEvents] = useState<Record<string, Appointment>>({});
@@ -714,17 +718,16 @@ export default function CalendarSchedulePage() {
     const menuId = variant === 'side' ? 'sideNew' : 'headNew';
     return (
       <div className={`relative ${variant === 'side' ? 'w-full' : ''}`} data-cal-menu>
-        <div className={`flex items-stretch overflow-hidden rounded-full bg-[var(--cal-raised)] h-[30px] ${variant === 'side' ? 'w-full' : ''}`}>
+        <div className={`flex items-stretch overflow-hidden rounded-full bg-[var(--cal-raised)] ${variant === 'side' ? 'h-8 w-full' : 'h-[30px]'}`}>
           <button type="button" aria-label="New event"
             onClick={(e) => openDraft(keyOf(currentDate), '10:00', { x: variant === 'side' ? e.clientX + 24 : Math.max(12, e.clientX - 500), y: 110 })}
             className={`cal-hover flex items-center gap-1.5 text-[13px] font-medium text-white hover:bg-[var(--cal-hover)] ${variant === 'side' ? 'flex-1 px-4' : 'px-4'}`}>
             <Plus className="h-4 w-4" /> New
           </button>
-          <span className="my-2 w-px bg-[#333]" />
           <button type="button" aria-label="More new options" aria-haspopup="menu" aria-expanded={menu === menuId}
             onClick={() => setMenu(menu === menuId ? null : menuId)}
-            className="cal-hover flex items-center px-2.5 text-[var(--cal-sec)] hover:bg-[var(--cal-hover)] hover:text-white">
-            <ChevronDown className="h-4 w-4" />
+            className="cal-hover flex items-center px-3 text-[var(--cal-muted)] hover:bg-[var(--cal-hover)] hover:text-white">
+            <ChevronDown className="h-3.5 w-3.5" />
           </button>
         </div>
         {menu === menuId && (
@@ -767,8 +770,8 @@ export default function CalendarSchedulePage() {
         onClick={(ev) => { ev.stopPropagation(); if (!isDraft) openEdit(apt, { x: ev.clientX, y: ev.clientY }); }}
         className={`absolute overflow-hidden rounded-[4px] px-2 py-[2px] ${isDraft ? 'border border-dashed border-white/80' : 'cal-hover cursor-pointer hover:brightness-110'}`}
         style={{
-          top: lev.top, height: lev.height, left: `calc(${lev.left}% + 2px)`,
-          width: `calc(${lev.width}% - 5px)`, zIndex: isDraft ? 40 : lev.z,
+          top: lev.top, height: lev.height, left: `calc(${lev.left}% + 4px)`,
+          width: `calc(${lev.width}% - 8px)`, zIndex: isDraft ? 40 : lev.z,
           backgroundColor: isDraft ? EVENT_BLUE : EVENT_BLUE,
           opacity: isDraft ? 0.85 : 1,
         }}
@@ -865,30 +868,26 @@ export default function CalendarSchedulePage() {
 
   const miniCalendar = (base: Date, onPick: (d: Date) => void) => {
     const cells = monthGrid(base.getFullYear(), base.getMonth(), settings.weekStart);
-    const selWeekStart = keyOf(startOfWeek(currentDate, settings.weekStart));
     return (
       <div>
         <div className="grid grid-cols-7 text-center">
           {weekdayOrder.map((d, i) => (
-            <span key={i} className="py-0.5 text-[11px] font-medium text-[var(--cal-muted)]">{d[0]}</span>
+            <span key={i} className="py-1 text-[11px] font-medium text-[var(--cal-muted)]">{d[0]}</span>
           ))}
         </div>
         <div className="grid grid-cols-7">
           {cells.map((cell) => {
             const isToday = cell.dateStr === todayStr;
             const isSel = cell.dateStr === keyOf(currentDate);
-            const inSelWeek = keyOf(startOfWeek(cell.date, settings.weekStart)) === selWeekStart;
             return (
               <button
                 key={cell.dateStr} type="button" onClick={() => onPick(cell.date)}
                 aria-label={cell.dateStr}
-                className={`cal-hover relative mx-auto flex h-7 w-full max-w-[34px] items-center justify-center rounded-md text-[13px] tabular-nums ${
-                  inSelWeek && !isSel && !isToday ? 'bg-[#1F1F1F]' : ''
-                } ${
-                  isToday ? 'font-semibold text-white ring-1 ring-inset ring-white/70'
-                    : isSel ? 'bg-[#3A3A3A] font-semibold text-white'
+                className={`cal-hover relative mx-auto flex h-7 w-full max-w-[34px] items-center justify-center rounded-lg text-[13px] tabular-nums ${
+                  isToday ? 'font-semibold text-white ring-1 ring-inset ring-white/80'
+                    : isSel ? 'bg-[#3A3A3A] font-medium text-white'
                     : cell.inMonth ? 'text-[var(--cal-sec)] hover:bg-[var(--cal-hover)] hover:text-white'
-                    : 'text-[var(--cal-muted)]/60 hover:bg-[var(--cal-hover)]'
+                    : 'text-[#555555] hover:bg-[var(--cal-hover)] hover:text-[var(--cal-muted)]'
                 }`}
               >
                 {cell.day}
@@ -914,7 +913,7 @@ export default function CalendarSchedulePage() {
     <button type="button" onClick={() => onChange(!checked)} aria-pressed={checked}
       className="cal-hover flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-[var(--cal-hover)]">
       <span className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] border ${checked ? 'border-white bg-white text-black' : 'border-[#3A3A3A] text-transparent'}`}>
-        <Check className="h-3.5 w-3.5" strokeWidth={3} />
+        <Check className="h-3.5 w-3.5" weight="bold" />
       </span>
       <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: color }} />
       <span className="min-w-0 flex-1">
@@ -925,7 +924,7 @@ export default function CalendarSchedulePage() {
   );
 
   const sidebar = (
-    <aside className="flex h-full w-[256px] shrink-0 flex-col overflow-y-auto border-r border-[#1A1A1A] bg-[var(--cal-sidebar)] px-3 pb-3 pt-3">
+    <aside className="flex h-full min-h-0 w-[256px] shrink-0 flex-col overflow-y-auto border-r border-[#1A1A1A] bg-[var(--cal-sidebar)] px-3 pb-3 pt-3 [&>*]:shrink-0">
       {/* Calendar chevron + hide */}
       <div className="relative flex items-center justify-between" data-cal-menu>
         <button type="button" aria-haspopup="menu" aria-expanded={menu === 'cal'}
@@ -961,21 +960,30 @@ export default function CalendarSchedulePage() {
 
       <div className="mt-2.5">{newSplit('side')}</div>
 
+      {/* Tutorial row (ref: play circle + duration) */}
+      <button type="button"
+        onClick={() => toast('success', 'Calendar tutorial', 'No tutorial video is connected yet.')}
+        className="cal-hover mt-1 flex h-[34px] w-full items-center gap-2.5 rounded-lg px-2 text-left hover:bg-[var(--cal-hover)]">
+        <PlayCircle className="h-4 w-4 shrink-0 text-[var(--cal-sec)]" />
+        <span className="flex-1 text-[14px] text-[var(--cal-sec)]">Watch tutorial</span>
+        <span className="text-[12px] tabular-nums text-[var(--cal-muted)]">1:09</span>
+      </button>
+
       {/* Mini month */}
-      <div className="mb-0.5 mt-4 flex items-center justify-between px-1">
-        <button type="button" className="cal-hover flex items-center gap-1 rounded-md px-1 py-0.5 text-[14px] font-semibold text-white hover:bg-[var(--cal-hover)]"
+      <div className="mb-0.5 mt-[22px] flex items-center justify-between px-1">
+        <button type="button" className="cal-hover flex items-center gap-1 rounded-md px-1 py-0.5 text-[14px] font-medium text-white hover:bg-[var(--cal-hover)]"
           onClick={() => { goToDate(miniMonth); handleSetView('month'); }}>
           {MONTHS[miniMonth.getMonth()]} {miniMonth.getFullYear()}
-          <ChevronDown className="h-3.5 w-3.5 text-[var(--cal-muted)]" />
+          <ChevronDown className="h-3 w-3 text-[var(--cal-muted)]" />
         </button>
-        <span className="flex items-center">
-          <button type="button" aria-label="Previous month" className={`${iconBtn} !h-6 !w-6`}
+        <span className="flex items-center gap-0.5">
+          <button type="button" aria-label="Previous month" className={`${iconBtn} !h-5 !w-5`}
             onClick={() => setMiniMonth(new Date(miniMonth.getFullYear(), miniMonth.getMonth() - 1, 1))}>
-            <ChevronLeft className="h-3.5 w-3.5" />
+            <ChevronLeft className="h-3 w-3" />
           </button>
-          <button type="button" aria-label="Next month" className={`${iconBtn} !h-6 !w-6`}
+          <button type="button" aria-label="Next month" className={`${iconBtn} !h-5 !w-5`}
             onClick={() => setMiniMonth(new Date(miniMonth.getFullYear(), miniMonth.getMonth() + 1, 1))}>
-            <ChevronRight className="h-3.5 w-3.5" />
+            <ChevronRight className="h-3 w-3" />
           </button>
         </span>
       </div>
@@ -1054,7 +1062,7 @@ export default function CalendarSchedulePage() {
           <button type="button" aria-label="New event"
             onClick={(e) => openDraft(todayStr, '10:00', { x: e.clientX + 24, y: e.clientY })}
             className={`${iconBtn} !h-6 !w-6`}>
-            <CalendarPlus className="h-4 w-4" />
+            <CalendarCheck className="h-4 w-4" />
           </button>
         </div>
         {upcoming.length === 0 ? (
@@ -1065,17 +1073,22 @@ export default function CalendarSchedulePage() {
               goToDate(item.date);
               if (item.apt) openEdit(item.apt, { x: e.clientX + 24, y: e.clientY });
             }}
-            className="cal-hover flex w-full items-center gap-2.5 rounded-lg px-1.5 py-[5px] text-left hover:bg-[var(--cal-hover)]">
-            <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
+            className="cal-hover flex h-9 w-full items-center gap-2.5 rounded-lg px-1.5 text-left hover:bg-[var(--cal-hover)]">
+            <span className="h-[9px] w-[9px] shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
             <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-white">{item.title}</span>
-            <span className="shrink-0 text-[11px] tabular-nums text-[var(--cal-muted)]">{item.when}</span>
+            <span className="shrink-0 text-[12px] tabular-nums text-[var(--cal-muted)]">{item.when}</span>
           </button>
         ))}
       </div>
 
       {/* Calendars */}
       <div className="mt-5">
-        <div className="mb-1 px-1"><span className={sideLabel}>Calendars</span></div>
+        <button type="button" aria-expanded={calendarsOpen} onClick={() => setCalendarsOpen(!calendarsOpen)}
+          className="cal-hover mb-1 flex w-full items-center justify-between rounded-lg px-1 py-0.5 text-left hover:bg-[var(--cal-hover)]">
+          <span className={sideLabel}>Calendars</span>
+          <ChevronDown className={`h-3.5 w-3.5 text-[var(--cal-muted)] transition-transform duration-[120ms] ease-out ${calendarsOpen ? '' : '-rotate-90'}`} />
+        </button>
+        {calendarsOpen && (<>
         {calendarCheckRow('Stone calendar', EVENT_BLUE, settings.showEvents,
           (v) => updateSettings({ showEvents: v }), 'Internal events')}
         {calendarCheckRow('Holidays in United States', HOLIDAY_GREEN, settings.showHolidays,
@@ -1090,11 +1103,13 @@ export default function CalendarSchedulePage() {
             Connection settings
           </Link>
         )}
+        </>)}
       </div>
 
       {/* Settings */}
-      <div className="sticky bottom-0 mt-auto bg-[var(--cal-sidebar)] pb-1 pt-4">
-        <button type="button" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}
+      <div ref={settingsRef} className="mt-5 pb-1">
+        <button type="button" aria-expanded={settingsOpen}
+          onClick={() => { const next = !settingsOpen; setSettingsOpen(next); if (next) requestAnimationFrame(() => settingsRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); }}
           className="cal-hover flex w-full items-center gap-2.5 rounded-lg px-1.5 py-2 text-[14px] text-[var(--cal-sec)] hover:bg-[var(--cal-hover)] hover:text-white">
           <SettingsIcon className="h-4 w-4" /> Settings
           <ChevronDown className={`ml-auto h-3.5 w-3.5 transition-transform duration-[120ms] ease-out ${settingsOpen ? 'rotate-180' : ''}`} />
@@ -1177,7 +1192,7 @@ export default function CalendarSchedulePage() {
   ];
 
   const header = (
-    <header className="relative z-40 flex shrink-0 flex-wrap items-center gap-2 px-3 py-[17px] sm:px-4">
+    <header className="relative z-40 flex shrink-0 flex-wrap items-center gap-2 px-2 py-[17px] sm:pl-3.5 sm:pr-2">
       {(sidebarHidden || true) && (
         <button type="button" aria-label="Open calendar sidebar"
           onClick={() => { setSidebarHidden(false); setSidebarOpen(true); }}
@@ -1201,13 +1216,13 @@ export default function CalendarSchedulePage() {
         <button type="button" aria-haspopup="dialog" aria-expanded={menu === 'picker'}
           onClick={() => setMenu(menu === 'picker' ? null : 'picker')}
           className="cal-hover flex items-center gap-1.5 rounded-full px-2 py-1 text-left hover:bg-[var(--cal-hover)]">
-          <span className="text-[18px] font-semibold leading-tight text-white">{title}</span>
+          <span className="text-[20px] font-semibold leading-tight text-white">{title}</span>
           <ChevronDown className="h-4 w-4 text-[var(--cal-muted)]" />
         </button>
         {menu === 'picker' && (
           <div className={`${menuCls} left-0 top-[calc(100%+6px)] w-[272px] p-3`} role="dialog" aria-label="Pick a date">
             <div className="mb-1 flex items-center justify-between">
-              <span className="text-[14px] font-semibold text-white">{MONTHS[miniMonth.getMonth()]} {miniMonth.getFullYear()}</span>
+              <span className="text-[14px] font-medium text-white">{MONTHS[miniMonth.getMonth()]} {miniMonth.getFullYear()}</span>
               <span className="flex">
                 <button type="button" aria-label="Previous month" className={`${iconBtn} !h-6 !w-6`}
                   onClick={() => setMiniMonth(new Date(miniMonth.getFullYear(), miniMonth.getMonth() - 1, 1))}><ChevronLeft className="h-3.5 w-3.5" /></button>
@@ -1251,7 +1266,7 @@ export default function CalendarSchedulePage() {
               return (
                 <button key={keyOf(d)} type="button"
                   onClick={() => { goToDate(d); handleSetView('day'); }}
-                  className="cal-hover flex flex-col items-center gap-0.5 border-l border-[var(--cal-border)] py-2 first:border-l-0 hover:bg-white/[.03]"
+                  className="cal-hover flex flex-col items-center gap-1 border-l border-[var(--cal-border)] pb-2 pt-3 first:border-l-0 hover:bg-white/[.03]"
                   aria-label={`Open ${DAYS_L[d.getDay()]} ${d.getDate()}`}>
                   <span className={`text-[13px] ${isToday || isSel ? 'font-semibold text-white' : 'text-[var(--cal-muted)]'}`}>
                     {DAYS_S[d.getDay()]}
@@ -1323,22 +1338,22 @@ export default function CalendarSchedulePage() {
           return (
             <div key={cell.dateStr}
               onClick={(e) => { if (!(e.target as HTMLElement).closest('[data-cal-event]')) { goToDate(cell.date); openDraft(cell.dateStr, '09:00', { x: e.clientX, y: e.clientY }, 'meeting', 30); } }}
-              className="cursor-pointer border-b border-l border-[var(--cal-grid)] px-1.5 py-1 first:border-l-0 [&:nth-child(7n+1)]:border-l-0"
+              className="cursor-pointer border-b border-l border-[var(--cal-grid)] px-1 pb-1 pt-2 first:border-l-0 [&:nth-child(7n+1)]:border-l-0"
               aria-label={`Create event on ${cell.dateStr}`}>
               {idx < 7 && (
-                <div className="mb-0.5 text-[12px] text-[var(--cal-muted)]">{weekdayOrder[idx]}</div>
+                <div className="mb-2 px-2 text-[13px] leading-none text-[var(--cal-muted)]">{weekdayOrder[idx]}</div>
               )}
-              <div className="mb-1">
-                <span className={`inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1 text-[12px] tabular-nums ${
+              <div className="mb-1.5 px-2">
+                <span className={`inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1 text-[13px] tabular-nums ${
                   isToday ? 'bg-white font-semibold text-black'
                     : isSel ? 'rounded-md bg-[#E8E8E8] font-semibold text-black'
                     : cell.inMonth ? 'text-[var(--cal-sec)]'
-                    : 'text-[var(--cal-muted)]/70'
+                    : 'text-[#6B6B6B]'
                 }`}>
                   {cell.day}
                 </span>
               </div>
-              <div className="space-y-0.5">
+              <div className="space-y-[3px]">
                 {holidays.map((name) => holidayBar(cell.dateStr, name, true))}
                 {allDay.map((apt) => (
                   <button key={apt.id} type="button" data-cal-event
@@ -1351,7 +1366,7 @@ export default function CalendarSchedulePage() {
                 {timed.slice(0, 3).map((apt) => (
                   <button key={apt.id} type="button" data-cal-event
                     onClick={(e) => { e.stopPropagation(); if (apt.id !== '__draft__') openEdit(apt, { x: e.clientX, y: e.clientY }); }}
-                    className={`cal-hover flex w-full items-center gap-1.5 h-[18px] truncate rounded px-1 text-left text-[11px] leading-none hover:bg-white/[.06] ${apt.id === '__draft__' ? 'border border-dashed border-white/60' : ''}`}>
+                    className={`cal-hover flex w-full items-center gap-1.5 h-[18px] truncate rounded px-2 text-left text-[11px] leading-none hover:bg-white/[.06] ${apt.id === '__draft__' ? 'border border-dashed border-white/60' : ''}`}>
                     <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: EVENT_BLUE }} />
                     <span className="truncate font-medium text-white">{apt.title}</span>
                     <span className="shrink-0 tabular-nums text-[var(--cal-muted)]">{fmtShort(new Date(apt.startTime))}</span>
@@ -2029,7 +2044,7 @@ export default function CalendarSchedulePage() {
         role="dialog" aria-label={`Task: ${openTask.title}`}>
         <div className="flex items-center gap-2 border-b border-[var(--cal-grid)] px-4 py-3">
           <span className={`flex h-5 w-5 items-center justify-center rounded-[5px] border ${openTask.status === 'completed' ? 'border-emerald-400 bg-emerald-400 text-black' : 'border-[#3A3A3A] text-transparent'}`}>
-            <Check className="h-3.5 w-3.5" strokeWidth={3} />
+            <Check className="h-3.5 w-3.5" weight="bold" />
           </span>
           <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-white">{openTask.title}</span>
           <Link to="/crm/tasks" className="cal-hover shrink-0 rounded-full px-2.5 py-1 text-[13px] text-[var(--cal-muted)] hover:bg-[var(--cal-hover)] hover:text-white">
@@ -2126,7 +2141,7 @@ export default function CalendarSchedulePage() {
       )}
       <main className="flex min-w-0 flex-1 flex-col bg-[var(--cal-bg)]">
         {header}
-        <div className="mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-[var(--cal-main)]">
+        <div className="mb-2 ml-2 mr-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[#222222] bg-[var(--cal-main)] shadow-[inset_0_1px_0_rgba(255,255,255,.03),0_12px_32px_rgba(0,0,0,.35)] sm:ml-3.5">
           {view === 'week' && weekView}
           {view === 'day' && dayView}
           {view === 'month' && monthView}

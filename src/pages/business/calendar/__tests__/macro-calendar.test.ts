@@ -15,7 +15,10 @@ describe('Calendar 1:1 with Jack screenshots (2026-12-30)', () => {
     }
     expect(src).not.toMatch(/from '.*\.css'/);
     expect(src.toLowerCase()).not.toContain('macro.so');
-    expect(src).not.toContain('Watch tutorial');
+    expect(src).toContain('Watch tutorial');
+    expect(src).toContain('1:09');
+    expect(src).toContain("from '@phosphor-icons/react'");
+    expect(src).not.toContain('lucide-react');
   });
 
   it('sidebar: Calendar chevron + hide, dark +New split, mini month, tasks, booking, upcoming, calendars, settings', () => {
@@ -115,5 +118,47 @@ describe('Calendar 1:1 with Jack screenshots (2026-12-30)', () => {
     expect(y2027['Martin Luther King Jr. Day']).toBe('2027-01-18');
     expect(y2027["Valentine's Day"]).toBe('2027-02-14');
     expect(y2027["Presidents' Day"]).toBe('2027-02-15');
+  });
+});
+
+describe('Calendar audit fixes (Jack, 2026-12-30 refs)', () => {
+  it('grid is a raised rounded card, lighter fill on the same bg palette', () => {
+    expect(src).toContain("'--cal-main': '#171717'");
+    expect(src).toContain("'--cal-bg': '#121212'");
+    expect(src).toContain('rounded-xl border border-[#222222] bg-[var(--cal-main)]');
+    expect(src).toContain('sm:ml-3.5');
+  });
+
+  it('both New buttons have no divider', () => {
+    expect(src).not.toContain('my-2 w-px');
+    expect(src).toContain("variant === 'side' ? 'h-8 w-full' : 'h-[30px]'");
+  });
+
+  it('mini calendar: medium title, small arrows, dim outside month, no whole-week highlight', () => {
+    expect(src).toContain('mt-[22px]');
+    expect(src).toContain('text-[14px] font-medium text-white');
+    expect(src).toContain('!h-5 !w-5');
+    expect(src).toContain("text-[#555555]");
+    expect(src).not.toContain('inSelWeek');
+  });
+
+  it('upcoming rows are 36px with 9px dots and 12px dates', () => {
+    expect(src).toContain('flex h-9 w-full items-center gap-2.5');
+    expect(src).toContain('h-[9px] w-[9px]');
+    expect(src).toContain('text-[12px] tabular-nums text-[var(--cal-muted)]">{item.when}');
+  });
+
+  it('calendars collapse and expanded settings scroll with the sidebar (never sticky/off-screen)', () => {
+    expect(src).toContain('calendarsOpen');
+    expect(src).toContain('aria-expanded={calendarsOpen}');
+    expect(src).not.toContain('sticky bottom-0');
+    expect(src).toContain('[&>*]:shrink-0');
+    expect(src).toContain('scrollIntoView');
+  });
+
+  it('month weekday/date inset and size, pill inset', () => {
+    expect(src).toContain('mb-2 px-2 text-[13px] leading-none');
+    expect(src).toContain('mb-1.5 px-2');
+    expect(src).toContain('border-[var(--cal-grid)] px-1 pb-1 pt-2');
   });
 });
