@@ -777,7 +777,7 @@ export default function AssistantPage() {
               left, Link project / Share / link / panel on the right.
               Empty state has no header, per Jack's screenshots. */}
           {(view === 'library' || currentConversation || isTemporary) && (
-            <div className="h-[60px] px-3 flex items-center justify-between shrink-0 z-20 select-none">
+            <div className="h-[40px] px-3 flex items-center justify-between shrink-0 z-20 select-none">
               <div className="flex items-center gap-1.5 min-w-0">
                 <button
                   type="button"
@@ -929,7 +929,8 @@ export default function AssistantPage() {
           {view === 'library' ? (
             <AgentLibrary onUsePreset={handleUsePreset} onUseProject={handleUseProject} />
           ) : isThreadEmpty ? (
-            <div className="flex-1 overflow-y-auto ma-scroll px-4 flex flex-col items-center justify-center" style={{ paddingBottom: '4.5vh' }}>
+            <div className="flex-1 overflow-y-auto ma-scroll px-4 grid grid-rows-[1fr_auto_1fr] justify-items-center" style={{ paddingBottom: '4.5vh' }}>
+              <div aria-hidden />
               <div className="w-full flex flex-col items-center" style={{ maxWidth: 724 }}>
                 <h1 className="ma-greeting ma-text mb-7 text-center select-none flex items-center gap-[6px]">
                   <StoneMark className="w-10 h-5 shrink-0" />
@@ -959,18 +960,19 @@ export default function AssistantPage() {
                     contextTokens={contextTokens}
                   />
                 </div>
-                {/* Stone has no tutorial video yet; the help equivalent is
-                    the Discord community (same destination as Support). */}
-                <a
-                  href={SUPPORT_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-6 inline-flex h-8 items-center gap-2 rounded-full px-3.5 text-[13.5px] font-medium ma-text"
-                  style={{ background: '#1b1b1b' }}
-                >
-                  <PlayCircle size={16} aria-hidden /> Stone help &amp; tutorials
-                </a>
               </div>
+              {/* Help pill outside the centered block (bottom grid cell):
+                  Stone has no tutorial video yet; the help equivalent is
+                  the Discord community (same destination as Support). */}
+              <a
+                href={SUPPORT_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-6 inline-flex h-8 items-center gap-2 self-start rounded-full px-3.5 text-[13.5px] font-medium ma-text"
+                style={{ background: '#1b1b1b' }}
+              >
+                <PlayCircle size={16} aria-hidden /> Stone help &amp; tutorials
+              </a>
             </div>
           ) : (
             <>

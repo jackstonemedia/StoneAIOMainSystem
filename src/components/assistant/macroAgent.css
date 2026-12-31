@@ -7,7 +7,7 @@
   --ma-bg: var(--macro-bg, #121212);
   --ma-panel: var(--macro-panel, #171717);
   --ma-raised: var(--macro-raised, #1f1f1f);
-  --ma-border: var(--macro-border, #262626);
+  --ma-border: var(--macro-border, #1f1f1f);
   --ma-text: var(--macro-text, #ffffff);
   --ma-secondary: var(--ds-text-secondary);
   --ma-muted: var(--ds-text-muted);
@@ -28,7 +28,7 @@
 .ma-muted { color: var(--ma-muted); }
 .ma-greeting {
   font-family: var(--font-display);
-  font-size: 26px; line-height: 1.25; font-weight: 400; letter-spacing: -0.01em;
+  font-size: 28px; line-height: 1.25; font-weight: 500; letter-spacing: -0.02em;
 }
 .ma-composer {
   background: var(--ma-panel);
@@ -37,7 +37,7 @@
   min-height: 124px;
   transition: border-color 120ms ease;
 }
-.ma-composer:focus-within { border-color: #3a3a3a; }
+.ma-composer:focus-within { border-color: #2e2e2e; }
 .ma-composer-compact { min-height: 100px; border-radius: 24px; }
 .ma-menu {
   background: #171717;
@@ -87,7 +87,7 @@
   background: var(--ma-panel); border: 1px solid var(--ma-border);
   border-radius: 999px; color: var(--ma-text); font-size: 13px; outline: none;
 }
-.ma-input:focus { border-color: #3a3a3a; }
+.ma-input:focus { border-color: #2e2e2e; }
 .ma-input::placeholder { color: var(--ma-muted); }
 .ma-textarea::placeholder { color: rgba(255,255,255,.38); }
 .ma-textarea { color: var(--ma-text); font-size: 15px; line-height: 1.45; }
@@ -170,16 +170,16 @@
 
 /* Jack screenshot pass (1920x919 measured): agents panel #121212 shade lighter than main #0E0E0E/225px, bg #121212,
    New pill #1b1b1b, composer #171717 720x130 r24, menu rows two-line. */
-.ma-agents-panel { background: var(--ds-page-sidebar, #121212); border-right: 1px solid var(--ds-page-sidebar-border, #1a1a1a); }
+.ma-agents-panel { background: var(--ds-page-sidebar, #121212); border-right: 1px solid #161616; }
 .ma-new-pill { background:#1b1b1b; color:var(--ma-text); border-radius:999px; height:28px; }
 .ma-new-pill:hover { background:#232323; }
 .ma-history-row { height:32px; border-radius:8px; }
 .ma-history-row:hover { background:#1a1a1a; }
 .ma-history-row[data-active="true"] { background:#202020; }
-.ma-plus-menu { background:#171717; border-color:#262626; border-radius:14px; padding:6px; }
+.ma-plus-menu { background:#171717; border-color:#1f1f1f; border-radius:14px; padding:6px; }
 .ma-plus-menu .ma-menu-item { padding:10px 10px 10px 16px; gap:14px; border-radius:10px; align-items:flex-start; }
 .ma-byok-card { background:#151515; border:1px solid #202020; border-radius:12px; }
-.ma-byok-input { background:#171717; border:1px solid #262626; border-radius:999px; color:var(--ma-muted); }
+.ma-byok-input { background:#171717; border:1px solid #1f1f1f; border-radius:999px; color:var(--ma-muted); }
 
 /* Thread markdown at Macro measure: 15px/1.7, tight paragraph rhythm,
    links underlined in text color (not blue). */

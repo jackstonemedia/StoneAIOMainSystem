@@ -445,8 +445,10 @@ export function AssistantComposer({
         </div>
 
         {/* Bottom row inside composer: + only (left), mic + send (right).
-            Access mode / model tier live below the box, per Jack's shots. */}
-        <div className="flex items-center gap-1.5 pt-1 select-none -mx-[5px]">
+            Access mode / model tier live below the box, per Jack's shots.
+            -translate-y-[6px]: audit — +/mic/send sit 6px higher off
+            the box floor without growing the composer. */}
+        <div className="flex items-center gap-1.5 pt-1 -translate-y-[6px] select-none -mx-[5px]">
           <div className="relative">
             <button
               type="button"

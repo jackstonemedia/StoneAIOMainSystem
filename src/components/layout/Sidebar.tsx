@@ -245,12 +245,14 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
     };
 
     if (collapsed) {
+      // Collapsed rail only (structure/labels untouched): 32px highlight
+      // on a 44px pitch (--ds-rail-pitch), per Jack's Agents audit.
       return (
         <NavLink
           to={item.path}
           onClick={() => setMobileOpen?.(false)}
           title={item.name}
-          className={`flex items-center justify-center w-8 h-8 mx-auto mb-1 rounded-[var(--radius-control)] transition-colors duration-100 ${
+          className={`flex items-center justify-center w-8 h-8 mx-auto mb-3 rounded-[var(--radius-control)] transition-colors duration-100 ${
             isActive
               ? 'bg-[var(--sidebar-active)] text-[var(--sidebar-active-text)]'
               : 'text-[var(--sidebar-text-muted)] hover:text-[var(--sidebar-text-main)] hover:bg-[var(--sidebar-active)]'

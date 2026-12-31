@@ -122,22 +122,24 @@ describe('Calendar 1:1 with Jack screenshots (2026-12-30)', () => {
 });
 
 describe('Calendar audit fixes (Jack, 2026-12-30 refs)', () => {
-  it('grid is a raised rounded card, lighter fill on the same bg palette', () => {
+  it('grid is a raised rounded panel with no outline, lighter fill on the same bg palette', () => {
     expect(src).toContain("'--cal-main': '#171717'");
     expect(src).toContain("'--cal-bg': '#121212'");
-    expect(src).toContain('rounded-xl border border-[#222222] bg-[var(--cal-main)]');
+    expect(src).toContain('overflow-hidden rounded-xl bg-[var(--cal-main)]');
+    expect(src).not.toContain('rounded-xl border border-[#222222]');
     expect(src).toContain('sm:ml-3.5');
   });
 
   it('both New buttons have no divider', () => {
     expect(src).not.toContain('my-2 w-px');
-    expect(src).toContain("variant === 'side' ? 'h-8 w-full' : 'h-[30px]'");
+    expect(src).toContain("variant === 'side' ? 'h-8 w-full' : 'h-[30px] w-[88px]'"); // top New 30px narrower
   });
 
   it('mini calendar: medium title, small arrows, dim outside month, no whole-week highlight', () => {
-    expect(src).toContain('mt-[22px]');
+    expect(src).toContain('mt-[26px]');
     expect(src).toContain('text-[14px] font-medium text-white');
-    expect(src).toContain('!h-5 !w-5');
+    expect(src).toContain('gap-2');
+    expect(src).toContain('!h-5 !w-6');
     expect(src).toContain("text-[#555555]");
     expect(src).not.toContain('inSelWeek');
   });
@@ -148,17 +150,29 @@ describe('Calendar audit fixes (Jack, 2026-12-30 refs)', () => {
     expect(src).toContain('text-[12px] tabular-nums text-[var(--cal-muted)]">{item.when}');
   });
 
-  it('calendars collapse and expanded settings scroll with the sidebar (never sticky/off-screen)', () => {
+  it('Settings pinned on screen; Calendars collapses and scrolls above it', () => {
     expect(src).toContain('calendarsOpen');
     expect(src).toContain('aria-expanded={calendarsOpen}');
-    expect(src).not.toContain('sticky bottom-0');
+    expect(src).toContain('shrink-0 border-t border-[#1F1F1F] bg-[var(--cal-sidebar)] px-3 py-2');
+    expect(src).toContain('max-h-[46vh] space-y-3 overflow-y-auto');
     expect(src).toContain('[&>*]:shrink-0');
-    expect(src).toContain('scrollIntoView');
   });
 
-  it('month weekday/date inset and size, pill inset', () => {
-    expect(src).toContain('mb-2 px-2 text-[13px] leading-none');
-    expect(src).toContain('mb-1.5 px-2');
-    expect(src).toContain('border-[var(--cal-grid)] px-1 pb-1 pt-2');
+  it('month weekday header band: dates/events lower, grid lines below header only', () => {
+    expect(src).toContain('h-[47px] shrink-0 grid-cols-7');
+    expect(src).toContain('px-3 pt-[24px] text-[13px] leading-none');
+    expect(src).toContain('mb-[7px] px-2');
+    expect(src).toContain('border-[var(--cal-grid)] px-1 pb-1 pt-3');
+    expect(src).toContain('[&:nth-child(n+36)]:border-b-0');
+    // Week header + all-day row carry no vertical lines through the weekday band.
+    expect(src).not.toContain('gap-1 border-l border-[var(--cal-border)] pb-2 pt-3');
+    expect(src).not.toContain('space-y-0.5 border-l');
+  });
+
+  it('header controls bordered; task status is an orange half-circle', () => {
+    expect(src).toContain('rounded-full border border-[#2E2E2E] bg-[var(--cal-panel)] p-[3px]');
+    expect(src).toContain('CircleHalf');
+    expect(src).toContain("text-[#F59E0B]");
+    expect(src).not.toContain('bg-[#F5A623]');
   });
 });

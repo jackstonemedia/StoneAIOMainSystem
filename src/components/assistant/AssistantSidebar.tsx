@@ -5,7 +5,7 @@ import {
   Brain, CalendarClock, ShieldCheck, ChevronDown, Check, Layers,
   Archive, Plus,
 } from 'lucide-react';
-import { ArrowsDownUp, Funnel, SidebarSimple, Sparkle, Stack } from '@phosphor-icons/react';
+import { Funnel, SidebarSimple, SortAscending, Sparkle, Stack } from '@phosphor-icons/react';
 import { assistantApi, type AssistantConversation, type AssistantProject } from '../../lib/api/assistant';
 
 export type AccessMode = 'read_only' | 'draft' | 'full';
@@ -212,8 +212,10 @@ export function AssistantSidebar({
 
   return (
     <aside className="ma-agents-panel w-[225px] h-full flex flex-col shrink-0 select-none overflow-hidden">
-      {/* Title row: Agents chevron · search · hide */}
-      <div className="h-[62px] px-3 flex items-center gap-1 shrink-0">
+      {/* Title row: Agents chevron · search · hide. Audit: header sat
+          10px low — 42px row lifts the title 10px; the 10px above New
+          below keeps New/Conversations where they measured correct. */}
+      <div className="h-[42px] px-3 flex items-center gap-1 shrink-0">
         <div ref={titleMenuRef} className="relative flex-1 min-w-0">
           <button
             type="button" aria-haspopup="menu" aria-expanded={titleMenuOpen}
@@ -255,7 +257,7 @@ export function AssistantSidebar({
       </div>
 
       {/* Dark +New pill */}
-      <div className="px-2 shrink-0">
+      <div className="px-2 pt-[10px] shrink-0">
         <button
           type="button" onClick={onNewChat}
           className="ma-new-pill w-full flex items-center gap-1.5 px-3 text-[13.5px] font-medium cursor-pointer"
@@ -282,7 +284,7 @@ export function AssistantSidebar({
       {/* Conversations + sort/group/filter */}
       <div ref={toolsRef} className="pl-3.5 pr-[18px] pt-4 pb-2 flex items-center shrink-0">
         <span className="flex-1 text-[12.5px] ma-secondary">Conversations</span>
-        {toolMenu('sort', 'Sort conversations', <ArrowsDownUp size={14} aria-hidden />, [
+        {toolMenu('sort', 'Sort conversations', <SortAscending size={14} aria-hidden />, [
           { id: 'recent', label: 'Most recent', selected: sort === 'recent', onPick: () => setSort('recent') },
           { id: 'title', label: 'Title A–Z', selected: sort === 'title', onPick: () => setSort('title') },
         ])}
