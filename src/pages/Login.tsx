@@ -125,7 +125,7 @@ export default function Login() {
 
   return (
     <EnterpriseAuthLayout>
-      <div className="w-full max-w-[380px]">
+      <div className="w-full max-w-[400px]">
 
         {/* Header */}
         <div className="mb-8">
@@ -163,7 +163,7 @@ export default function Login() {
           {/* Divider */}
           <div className="flex items-center gap-3 mb-5">
             <div className="flex-1 h-px bg-[var(--border)]" />
-            <span className="text-caption uppercase tracking-[0.12em] font-medium text-[var(--text-muted)]">or</span>
+            <span className="text-caption uppercase tracking-[0.06em] font-medium text-[var(--text-muted)]">or</span>
             <div className="flex-1 h-px bg-[var(--border)]" />
           </div>
           </>

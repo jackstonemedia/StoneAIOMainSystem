@@ -81,7 +81,7 @@ export default function FeedbackSettings() {
           <button
             key={f.id || 'all'}
             onClick={() => setStatusFilter(f.id)}
-            className={`px-3 py-1.5 rounded-[var(--radius-control)] text-caption font-semibold border transition-colors ${
+            className={`inline-flex items-center justify-center px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] text-body font-semibold border transition-colors ${
               statusFilter === f.id
                 ? 'bg-[var(--ds-selected)] text-text-main border-transparent'
                 : ' border-border  hover:text-text-main'
@@ -108,11 +108,11 @@ export default function FeedbackSettings() {
         {items.map((item) => (
           <div key={item.id} className="px-6 py-4">
             <div className="flex flex-wrap items-center gap-2 text-caption font-semibold">
-              <span className="px-2 py-0.5 rounded-full bg-[var(--ds-selected)] text-text-main border border-transparent uppercase tracking-wider">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[var(--ds-selected)] text-text-main border border-transparent capitalize">
                 {KIND_LABEL[item.kind] ?? item.kind}
               </span>
-              <span className="text-text-muted uppercase tracking-wider">{item.source === 'discord' ? 'From Discord' : 'In app'}</span>
-              <span className="text-text-muted font-normal">{new Date(item.createdAt).toLocaleString()}</span>
+              <span className="text-text-muted">{item.source === 'discord' ? 'From Discord' : 'In app'}</span>
+              <span className="text-text-muted font-normal tabular-nums">{new Date(item.createdAt).toLocaleString()}</span>
               {item.pageUrl && <span className="text-text-muted font-mono font-normal">{item.pageUrl}</span>}
               <span className="flex-1" />
               <label className="flex items-center gap-1.5 text-text-muted font-normal">
@@ -121,7 +121,7 @@ export default function FeedbackSettings() {
                   value={item.status}
                   disabled={setStatus.isPending}
                   onChange={(e) => setStatus.mutate({ id: item.id, status: e.target.value as FeedbackItem['status'] })}
-                  className="px-2 py-1 rounded-[var(--radius-control)] border border-border bg-bg text-caption text-text-main capitalize"
+                  className="px-2 h-[var(--ds-control-h)] rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-caption text-text-main capitalize outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                   <option value="open">Open</option>
                   <option value="triaged">Triaged</option>

@@ -106,7 +106,7 @@ export default function Signup() {
   if (step === 'verify') {
     return (
       <EnterpriseAuthLayout>
-        <div className="w-full max-w-[380px]">
+        <div className="w-full max-w-[400px]">
           <Button
             variant="link"
             onClick={() => { setStep('form'); setError(''); }}
@@ -142,7 +142,7 @@ export default function Signup() {
                 value={code}
                 onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 placeholder="000000"
-                className="h-14 px-3.5 text-page font-mono text-center tracking-[0.4em]"
+                className="h-14 px-3.5 text-page font-mono text-center tracking-[0.4em] indent-[0.4em]"
               />
             </div>
             <Button
@@ -163,7 +163,7 @@ export default function Signup() {
   // ── Step 1: Registration Form ─────────────────────────────────────────────
   return (
     <EnterpriseAuthLayout>
-      <div className="w-full max-w-[380px]">
+      <div className="w-full max-w-[400px]">
 
         {/* Header */}
         <div className="mb-8">
@@ -200,7 +200,7 @@ export default function Signup() {
           {/* Divider */}
           <div className="flex items-center gap-3 mb-5">
             <div className="flex-1 h-px bg-[var(--border)]" />
-            <span className="text-caption uppercase tracking-[0.12em] font-medium text-[var(--text-muted)]">or</span>
+            <span className="text-caption uppercase tracking-[0.06em] font-medium text-[var(--text-muted)]">or</span>
             <div className="flex-1 h-px bg-[var(--border)]" />
           </div>
           </>

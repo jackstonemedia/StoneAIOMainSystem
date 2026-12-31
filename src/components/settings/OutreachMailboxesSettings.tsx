@@ -91,8 +91,8 @@ export function OutreachMailboxesSettings() {
       {/* Header */}
       <div>
         <div className="flex items-center gap-2 mb-1">
-          <h2 className="text-title font-semibold text-text-main">Email Outreach Mailboxes</h2>
-          <span className="text-caption font-semibold px-2 py-0.5 rounded-full bg-[var(--ds-success-bg)] text-[var(--ds-success)] border border-transparent">
+          <h2 className="text-title font-semibold text-text-main mb-0.5">Email Outreach Mailboxes</h2>
+          <span className="text-caption font-medium px-2 py-0.5 rounded-full bg-[var(--ds-success-bg)] text-[var(--ds-success)] border border-transparent">
             Native Outreach Engine
           </span>
         </div>
@@ -104,14 +104,14 @@ export function OutreachMailboxesSettings() {
       {/* Aggregate Capacity & Performance Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Capacity */}
-        <div className="p-4 rounded-[var(--radius-panel)] border border-border bg-surface">
+        <div className="p-6 rounded-[var(--radius-panel)] border border-border bg-surface">
           <div className="flex items-center justify-between mb-2">
             <span className="text-caption font-semibold text-text-muted">Total Daily Capacity</span>
             <div className="w-7 h-7 rounded-[var(--radius-control)] bg-[var(--ds-selected)] flex items-center justify-center text-text-main">
               <Mail className="w-3.5 h-3.5" />
             </div>
           </div>
-          <div className="text-[22px] font-semibold text-text-main tracking-tight">
+          <div className="text-page font-semibold text-text-main tabular-nums">
             {totalCapacity} <span className="text-body font-normal text-text-muted">emails/day</span>
           </div>
           <div className="text-caption text-text-muted mt-1">
@@ -120,14 +120,14 @@ export function OutreachMailboxesSettings() {
         </div>
 
         {/* Sent Today */}
-        <div className="p-4 rounded-[var(--radius-panel)] border border-border bg-surface">
+        <div className="p-6 rounded-[var(--radius-panel)] border border-border bg-surface">
           <div className="flex items-center justify-between mb-2">
             <span className="text-caption font-semibold text-text-muted">Sent Today</span>
-            <div className="w-7 h-7 rounded-[var(--radius-control)] bg-[var(--primary-light)] flex items-center justify-center text-[var(--accent-blue)]">
+            <div className="w-7 h-7 rounded-[var(--radius-control)] bg-[var(--ds-selected)] flex items-center justify-center text-text-main">
               <RefreshCw className="w-3.5 h-3.5" />
             </div>
           </div>
-          <div className="text-[22px] font-semibold text-text-main tracking-tight">
+          <div className="text-page font-semibold text-text-main tabular-nums">
             {sentToday} <span className="text-body font-normal text-text-muted">/ {totalCapacity}</span>
           </div>
           <div className="w-full bg-surface-hover h-1.5 rounded-full overflow-hidden mt-2">
@@ -143,14 +143,14 @@ export function OutreachMailboxesSettings() {
         </div>
 
         {/* Active Inboxes */}
-        <div className="p-4 rounded-[var(--radius-panel)] border border-border bg-surface">
+        <div className="p-6 rounded-[var(--radius-panel)] border border-border bg-surface">
           <div className="flex items-center justify-between mb-2">
             <span className="text-caption font-semibold text-text-muted">Active Inboxes</span>
-            <div className="w-7 h-7 rounded-[var(--radius-control)] bg-[var(--ds-success-bg)] flex items-center justify-center text-[var(--ds-success)]">
+            <div className="w-7 h-7 rounded-[var(--radius-control)] bg-[var(--ds-selected)] flex items-center justify-center text-text-main">
               <CheckCircle2 className="w-3.5 h-3.5" />
             </div>
           </div>
-          <div className="text-[22px] font-semibold text-text-main tracking-tight">
+          <div className="text-page font-semibold text-text-main tabular-nums">
             {activeCount}
           </div>
           <div className="text-caption text-text-muted mt-1">
@@ -159,10 +159,10 @@ export function OutreachMailboxesSettings() {
         </div>
 
         {/* Deliverability Mode */}
-        <div className="p-4 rounded-[var(--radius-panel)] border border-border bg-surface">
+        <div className="p-6 rounded-[var(--radius-panel)] border border-border bg-surface">
           <div className="flex items-center justify-between mb-2">
             <span className="text-caption font-semibold text-text-muted">Outreach Protection</span>
-            <div className="w-7 h-7 rounded-[var(--radius-control)] bg-[var(--ds-warning-bg)] flex items-center justify-center text-[var(--ds-warning)]">
+            <div className="w-7 h-7 rounded-[var(--radius-control)] bg-[var(--ds-selected)] flex items-center justify-center text-text-main">
               <Shield className="w-3.5 h-3.5" />
             </div>
           </div>
@@ -177,15 +177,15 @@ export function OutreachMailboxesSettings() {
 
       {/* Connected Mailboxes List */}
       <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
-        <div className="px-5 py-4 border-b border-border bg-surface-hover/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="px-6 py-4 border-b border-border bg-surface-hover/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h3 className="text-body-lg font-semibold text-text-main">Connected Mailboxes</h3>
+            <h3 className="text-body font-semibold text-text-main">Connected Mailboxes</h3>
             <p className="text-caption text-text-muted">Manage daily send limits and monitor individual inbox quota usage.</p>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={() => channelConnectionsApi.connectGmail()}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-caption font-semibold hover:opacity-90 transition-opacity  shadow-primary/20"
+              className="flex items-center gap-1.5 px-3 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90 transition-opacity"
             >
               <Plus className="w-3.5 h-3.5" /> Connect Gmail
             </button>
@@ -198,7 +198,7 @@ export function OutreachMailboxesSettings() {
               <RefreshCw className="w-4 h-4 animate-spin" /> Loading connected mailboxes...
             </div>
           ) : mailboxes.length === 0 ? (
-            <div className="p-8 text-center space-y-3">
+            <div className="px-6 py-16 text-center space-y-3">
               <div className="w-12 h-12 rounded-full bg-[var(--ds-selected)] text-text-main mx-auto flex items-center justify-center">
                 <Mail className="w-6 h-6" />
               </div>
@@ -209,7 +209,7 @@ export function OutreachMailboxesSettings() {
               <div className="pt-2 flex items-center justify-center gap-3">
                 <button
                   onClick={() => channelConnectionsApi.connectGmail()}
-                  className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-caption font-semibold rounded-[var(--radius-control)] hover:opacity-90 transition-opacity "
+                  className="inline-flex items-center justify-center px-4 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-body font-semibold rounded-[var(--radius-control)] hover:opacity-90 transition-opacity"
                 >
                   Connect Google Workspace / Gmail
                 </button>
@@ -227,7 +227,7 @@ export function OutreachMailboxesSettings() {
               const isEditingLimit = editingLimitId === conn.id;
 
               return (
-                <div key={conn.id} className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div key={conn.id} className="px-6 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   {/* Mailbox Info */}
                   <div className="flex items-start sm:items-center gap-3.5 min-w-[260px]">
                     <div className={`w-10 h-10 rounded-[var(--radius-panel)] flex items-center justify-center shrink-0 ${
@@ -242,19 +242,19 @@ export function OutreachMailboxesSettings() {
                         </span>
                         {/* Status Badge */}
                         {isError ? (
-                          <span className="text-caption font-semibold px-2 py-0.5 rounded-full bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] border border-transparent flex items-center gap-1">
+                          <span className="text-caption font-medium px-2 py-0.5 rounded-full bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] border border-transparent flex items-center gap-1">
                             <AlertCircle className="w-2.5 h-2.5" /> Reconnect Required
                           </span>
                         ) : isPaused ? (
-                          <span className="text-caption font-semibold px-2 py-0.5 rounded-full bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] border border-transparent flex items-center gap-1">
+                          <span className="text-caption font-medium px-2 py-0.5 rounded-full bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] border border-transparent flex items-center gap-1">
                             <PauseCircle className="w-2.5 h-2.5" /> Paused
                           </span>
                         ) : isWarmup ? (
-                          <span className="text-caption font-semibold px-2 py-0.5 rounded-full bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] border border-transparent flex items-center gap-1">
+                          <span className="text-caption font-medium px-2 py-0.5 rounded-full bg-[var(--ds-warning-bg)] text-[var(--ds-warning)] border border-transparent flex items-center gap-1">
                             <Sparkles className="w-2.5 h-2.5" /> Warmup Mode
                           </span>
                         ) : (
-                          <span className="text-caption font-semibold px-2 py-0.5 rounded-full bg-[var(--ds-success-bg)] text-[var(--ds-success)] border border-transparent flex items-center gap-1">
+                          <span className="text-caption font-medium px-2 py-0.5 rounded-full bg-[var(--ds-success-bg)] text-[var(--ds-success)] border border-transparent flex items-center gap-1">
                             <CheckCircle2 className="w-2.5 h-2.5" /> Active & Healthy
                           </span>
                         )}
@@ -273,7 +273,7 @@ export function OutreachMailboxesSettings() {
                       <span className="font-semibold text-text-main">Daily Volume: {sent} / {limit} sent</span>
                       <span className="text-text-muted">{remaining} remaining today</span>
                     </div>
-                    <div className="w-full bg-surface-hover h-2 rounded-full overflow-hidden">
+                    <div className="w-full bg-surface-hover h-1.5 rounded-full overflow-hidden">
                       <div
                         className={`h-full transition-all duration-300 ${isPaused ? 'bg-text-muted' : 'bg-[var(--ds-button-bg)]'}`}
                         style={{ width: `${limit > 0 ? Math.min(100, Math.round((sent / limit) * 100)) : 0}%` }}
@@ -297,18 +297,18 @@ export function OutreachMailboxesSettings() {
                           max={50}
                           value={editingLimitVal}
                           onChange={e => setEditingLimitVal(Number(e.target.value))}
-                          className="w-14 px-2 py-1 bg-surface border border-border rounded text-caption text-text-main text-center font-semibold"
+                          className="w-14 px-2 h-[var(--ds-control-h)] bg-[var(--ds-panel)] border border-[var(--ds-border)] rounded-[var(--radius-input)] text-body-lg leading-5 text-text-main text-center tabular-nums outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                         />
                         <button
                           onClick={() => handleSaveLimit(conn.id)}
                           disabled={updateMutation.isPending}
-                          className="px-2.5 py-1 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded text-caption font-semibold hover:opacity-90"
+                          className="inline-flex items-center justify-center px-2.5 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold hover:opacity-90"
                         >
                           Save
                         </button>
                         <button
                           onClick={() => setEditingLimitId(null)}
-                          className="px-2 py-1  hover:text-text-main text-caption"
+                          className="inline-flex items-center justify-center px-2.5 h-[var(--ds-control-h)] rounded-[var(--radius-control)] hover:text-text-main text-body font-medium"
                         >
                           Cancel
                         </button>
@@ -319,7 +319,7 @@ export function OutreachMailboxesSettings() {
                           setEditingLimitId(conn.id);
                           setEditingLimitVal(limit);
                         }}
-                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] bg-bg  text-caption font-semibold text-text-main transition-colors"
+                        className="flex items-center gap-1 px-2.5 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] bg-bg text-body font-semibold text-text-main transition-colors"
                         title="Configure safe daily limit (1-50)"
                       >
                         <Settings2 className="w-3.5 h-3.5 text-text-muted" /> {limit}/day limit
@@ -330,7 +330,7 @@ export function OutreachMailboxesSettings() {
                     <button
                       onClick={() => handleToggleStatus(conn)}
                       disabled={updateMutation.isPending}
-                      className={`flex items-center gap-1 px-2.5 py-1.5 rounded-[var(--radius-control)] border text-caption font-semibold transition-colors ${
+                      className={`flex items-center gap-1.5 px-3 h-[var(--ds-control-h)] rounded-[var(--radius-control)] border text-body font-semibold transition-colors ${
                         isPaused
                           ? 'border-transparent text-[var(--ds-success)] hover:bg-[var(--ds-success-bg)]'
                           : 'border-transparent text-[var(--ds-warning)] hover:bg-[var(--ds-warning-bg)]'
@@ -354,13 +354,13 @@ export function OutreachMailboxesSettings() {
                         <button
                           onClick={() => disconnectMutation.mutate(conn.id)}
                           disabled={disconnectMutation.isPending}
-                          className="px-2 py-1 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded text-caption font-semibold hover:bg-[var(--ds-button-bg)]"
+                          className="inline-flex items-center justify-center px-2 h-[var(--ds-control-h)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded-[var(--radius-control)] text-body font-semibold hover:bg-[var(--ds-button-bg)]"
                         >
                           Yes
                         </button>
                         <button
                           onClick={() => setConfirmDisconnectId(null)}
-                          className="px-1.5 py-1  hover:text-text-main text-caption"
+                          className="inline-flex items-center justify-center px-2.5 h-[var(--ds-control-h)] rounded-[var(--radius-control)] hover:text-text-main text-body font-medium"
                         >
                           No
                         </button>
@@ -368,7 +368,7 @@ export function OutreachMailboxesSettings() {
                     ) : (
                       <button
                         onClick={() => setConfirmDisconnectId(conn.id)}
-                        className="p-1.5 rounded-[var(--radius-control)] text-text-muted hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] transition-colors"
+                        className="w-[var(--ds-control-h)] h-[var(--ds-control-h)] flex items-center justify-center rounded-[var(--radius-control)] text-text-muted hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] transition-colors" aria-label="Disconnect mailbox"
                         title="Disconnect mailbox"
                       >
                         <Unlink className="w-4 h-4" />
@@ -383,7 +383,7 @@ export function OutreachMailboxesSettings() {
       </div>
 
       {/* Educational Architecture Callout */}
-      <div className="p-5 rounded-[var(--radius-panel)] border border-transparent bg-[var(--ds-selected)] space-y-3">
+      <div className="p-6 rounded-[var(--radius-panel)] border border-transparent bg-[var(--ds-selected)] space-y-3">
         <div className="flex items-center gap-2">
           <Info className="w-4 h-4 text-text-main shrink-0" />
           <h4 className="text-body font-semibold text-text-main">

@@ -149,11 +149,11 @@ export default function AdminAccessSettings() {
     }
   };
 
-  const inputCls = 'px-3 py-2 rounded-[var(--radius-control)] border border-border bg-bg text-body text-text-main w-full';
+  const inputCls = 'px-3 h-[var(--ds-control-h)] rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg leading-5 text-text-main w-full outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed';
   const sectionCls = 'bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden';
   const headCls = 'px-6 py-4 border-b border-border bg-surface-hover/20';
-  const thCls = 'px-4 py-2.5 font-semibold text-left';
-  const tdCls = 'px-4 py-2.5';
+  const thCls = 'px-3 py-2.5 font-semibold text-left first:pl-6 last:pr-6';
+  const tdCls = 'px-3 py-2.5 first:pl-6 last:pr-6';
 
   return (
     <div className="space-y-6">
@@ -171,26 +171,26 @@ export default function AdminAccessSettings() {
         <div className="p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-caption font-semibold text-text-muted uppercase tracking-wider block mb-1.5">Label (who is this for?)</label>
+              <label className="block mb-1.5 text-caption font-medium text-text-muted">Label (who is this for?)</label>
               <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Acme Plumbing — beta" className={inputCls} maxLength={200} />
             </div>
             <div>
-              <label className="text-caption font-semibold text-text-muted uppercase tracking-wider block mb-1.5">Restrict to email (optional)</label>
+              <label className="block mb-1.5 text-caption font-medium text-text-muted">Restrict to email (optional)</label>
               <input value={allowedEmail} onChange={(e) => setAllowedEmail(e.target.value)} placeholder="owner@business.com" className={inputCls} />
             </div>
             <div>
-              <label className="text-caption font-semibold text-text-muted uppercase tracking-wider block mb-1.5">Duration (days)</label>
+              <label className="block mb-1.5 text-caption font-medium text-text-muted">Duration (days)</label>
               <input type="number" min={1} max={90} value={durationDays} onChange={(e) => setDurationDays(Number(e.target.value))} className={inputCls} />
             </div>
             <div>
-              <label className="text-caption font-semibold text-text-muted uppercase tracking-wider block mb-1.5">Max redemptions</label>
+              <label className="block mb-1.5 text-caption font-medium text-text-muted">Max redemptions</label>
               <input type="number" min={1} max={1000} value={maxRedemptions} onChange={(e) => setMaxRedemptions(Number(e.target.value))} className={inputCls} />
             </div>
           </div>
           <button
             onClick={() => createLink.mutate()}
             disabled={createLink.isPending}
-            className="inline-flex items-center justify-center rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] font-semibold px-4 py-2 text-body disabled:opacity-50 flex items-center gap-2"
+            className="inline-flex items-center justify-center rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] font-semibold px-4 h-[var(--ds-control-h)] text-body disabled:opacity-50 flex items-center gap-2"
           >
             {createLink.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
             Create link
@@ -206,7 +206,7 @@ export default function AdminAccessSettings() {
               </p>
               <div className="flex items-center gap-2 mt-3">
                 <input readOnly value={createdUrl} onFocus={(e) => e.target.select()} className={`${inputCls} font-mono text-caption`} />
-                <button onClick={copyCreated} className="inline-flex items-center justify-center rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] font-semibold px-3 py-2 text-body shrink-0 flex items-center gap-1.5">
+                <button onClick={copyCreated} className="inline-flex items-center justify-center rounded-[var(--radius-control)] border border-transparent bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] font-semibold px-3 h-[var(--ds-control-h)] text-body shrink-0 flex items-center gap-1.5">
                   {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                   {copied ? 'Copied' : 'Copy'}
                 </button>
@@ -224,7 +224,7 @@ export default function AdminAccessSettings() {
         <div className={headCls}><h3 className="text-body font-semibold text-text-main">Access links</h3></div>
         <div className="overflow-x-auto">
           <table className="w-full text-body">
-            <thead className="text-text-muted text-caption uppercase tracking-wider border-b border-border">
+            <thead className="text-text-muted text-caption uppercase tracking-[0.06em] border-b border-border">
               <tr>
                 <th className={thCls}>Label</th><th className={thCls}>Level</th><th className={thCls}>Duration</th>
                 <th className={thCls}>Redeemed</th><th className={thCls}>Status</th><th className={thCls}>Created</th><th className={thCls}></th>
@@ -245,8 +245,8 @@ export default function AdminAccessSettings() {
                     )}
                   </td>
                   <td className={tdCls}>{planLabel(link.featurePlan)}</td>
-                  <td className={tdCls}>{link.durationDays} days</td>
-                  <td className={tdCls}>{link.redemptionCount} / {link.maxRedemptions}</td>
+                  <td className={`${tdCls} tabular-nums`}>{link.durationDays} days</td>
+                  <td className={`${tdCls} tabular-nums`}>{link.redemptionCount} / {link.maxRedemptions}</td>
                   <td className={`${tdCls} capitalize`}>{link.status}</td>
                   <td className={tdCls}>{fmtDate(link.createdAt)}</td>
                   <td className={`${tdCls} text-right`}>
@@ -272,7 +272,7 @@ export default function AdminAccessSettings() {
         <div className={headCls}><h3 className="text-body font-semibold text-text-main">Beta access grants</h3></div>
         <div className="overflow-x-auto">
           <table className="w-full text-body">
-            <thead className="text-text-muted text-caption uppercase tracking-wider border-b border-border">
+            <thead className="text-text-muted text-caption uppercase tracking-[0.06em] border-b border-border">
               <tr>
                 <th className={thCls}>Workspace</th><th className={thCls}>Level</th><th className={thCls}>Status</th>
                 <th className={thCls}>Ends</th><th className={thCls}>Extend</th><th className={thCls}></th>
@@ -306,7 +306,7 @@ export default function AdminAccessSettings() {
                           <select
                             value={extendDays[grant.id] ?? 7}
                             onChange={(e) => setExtendDays((prev) => ({ ...prev, [grant.id]: Number(e.target.value) }))}
-                            className="px-2 py-1.5 rounded-[var(--radius-control)] border border-border bg-bg text-caption"
+                            className="px-2 h-[var(--ds-control-h)] rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-caption outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
                             aria-label="Extension days"
                           >
                             {EXTEND_OPTIONS.map((d) => <option key={d} value={d}>+{d}d</option>)}
@@ -315,7 +315,7 @@ export default function AdminAccessSettings() {
                             value={extendReason[grant.id] ?? ''}
                             onChange={(e) => setExtendReason((prev) => ({ ...prev, [grant.id]: e.target.value }))}
                             placeholder="Reason (required)"
-                            className="px-2 py-1.5 rounded-[var(--radius-control)] border border-border bg-bg text-caption w-[150px]"
+                            className="px-2 h-[var(--ds-control-h)] rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-caption w-[150px] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed"
                           />
                           <button
                             onClick={() => extendGrant.mutate(grant.id)}
