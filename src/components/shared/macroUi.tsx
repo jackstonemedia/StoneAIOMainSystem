@@ -7,7 +7,7 @@
  * three primitives below (design-lint ratchet counts raw elements).
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { GripVertical, Plus, Star } from 'lucide-react';
+import { SlidersHorizontal, Star, X } from 'lucide-react';
 import { initials } from '../../pages/conversations/components/inboxShared';
 
 /* Palette vars (--mc-*) are page-local: see macroTree.MC_VARS. */
@@ -127,6 +127,10 @@ export interface McMenuItem {
   danger?: boolean;
   disabled?: boolean;
   checked?: boolean;
+  /** Keyboard shortcut shown right-aligned, e.g. "Alt + F". */
+  shortcut?: string;
+  /** Render a divider above this item. */
+  separatorBefore?: boolean;
   onSelect?: () => void;
 }
 
@@ -149,8 +153,16 @@ export function McMenu({
   placement?: 'down' | 'up';
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [shiftX, setShiftX] = useState(0);
   useEffect(() => {
-    if (!open) return;
+    if (!open) { setShiftX(0); return; }
+    // Keep the menu inside the viewport (mobile three-dot menu).
+    const el = ref.current;
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      const overflow = rect.right - (window.innerWidth - 8);
+      if (overflow > 0) setShiftX(-overflow);
+    }
     const onDown = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();
     };
@@ -172,7 +184,7 @@ export function McMenu({
       className={`mc-menu absolute ${placement === 'up' ? 'bottom-[calc(100%+6px)]' : 'top-[calc(100%+6px)]'} z-50 overflow-hidden rounded-[12px] border border-[var(--mc-border)] bg-[var(--mc-raised)] p-1 shadow-[var(--mc-shadow)] ${
         align === 'right' ? 'right-0' : 'left-0'
       }`}
-      style={{ width }}
+      style={{ width, maxWidth: 'calc(100vw - 16px)', transform: shiftX ? `translateX(${shiftX}px)` : undefined }}
     >
       {header && (
         <p className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--mc-muted)]">
@@ -180,8 +192,9 @@ export function McMenu({
         </p>
       )}
       {items.map((item) => (
+        <span key={item.id} className="block">
+        {item.separatorBefore && <span className="mx-2 my-1 block h-px bg-[var(--mc-border)]" aria-hidden />}
         <McBtn
-          key={item.id}
           role="menuitem"
           disabled={item.disabled}
           onClick={() => {
@@ -204,7 +217,13 @@ export function McMenu({
               </span>
             )}
           </span>
+          {item.shortcut && (
+            <span className="shrink-0 rounded-[5px] bg-[var(--mc-hover)] px-1.5 py-px text-[10.5px] font-medium text-[var(--mc-muted)]">
+              {item.shortcut}
+            </span>
+          )}
         </McBtn>
+        </span>
       ))}
     </div>
   );
@@ -226,7 +245,7 @@ export function TabPill<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-[var(--mc-border)] bg-[var(--mc-panel)] p-0.5"
+      className="inline-flex min-w-0 max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-[var(--mc-border)] bg-[var(--mc-raised)] p-[3px] [scrollbar-width:none]"
     >
       {tabs.map((tab) => (
         <McBtn
@@ -234,10 +253,10 @@ export function TabPill<T extends string>({
           role="tab"
           aria-selected={value === tab.id}
           onClick={() => onChange(tab.id)}
-          className={`whitespace-nowrap rounded-full px-3 py-1 text-[12.5px] font-medium ${
+          className={`whitespace-nowrap rounded-full px-3 py-[3px] text-[13px] font-medium ${
             value === tab.id
-              ? 'bg-[var(--mc-primary)] text-[var(--mc-on-primary)]'
-              : 'text-[var(--mc-secondary)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]'
+              ? 'bg-[var(--mc-hover)] text-[var(--mc-text)] shadow-[inset_0_0_0_1px_var(--mc-border)]'
+              : 'text-[var(--mc-secondary)] hover:text-[var(--mc-text)]'
           }`}
         >
           {tab.label}
@@ -251,32 +270,29 @@ export function TabPill<T extends string>({
 }
 
 /**
- * Collapsible tree section with a drag reorder handle and a per-section
- * add button. Dragging uses native HTML5 drag on the handle only, so
- * rows stay clickable.
+ * Collapsible tree section (reference: sentence-case label left,
+ * sliders icon right opening the section menu; drag the label to
+ * reorder sections — rows stay clickable).
  */
 export function TreeSection({
   label,
-  count,
   collapsed,
   onToggle,
-  onAdd,
-  addLabel,
+  options,
   onDragStartSection,
   onDropSection,
   children,
 }: {
   label: string;
-  count?: number;
   collapsed: boolean;
   onToggle: () => void;
-  onAdd?: () => void;
-  addLabel?: string;
+  options?: McMenuItem[];
   onDragStartSection: () => void;
   onDropSection: () => void;
   children: React.ReactNode;
 }) {
   const [dragOver, setDragOver] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
     <section
       aria-label={label}
@@ -292,41 +308,34 @@ export function TreeSection({
       }}
       className={dragOver ? 'rounded-[10px] outline outline-1 outline-[var(--mc-border)]' : ''}
     >
-      <div className="group flex items-center gap-0.5 px-1.5 pb-0.5 pt-3">
-        <span
+      <div className="relative flex items-center px-2.5 pb-1 pt-4">
+        <McBtn
+          aria-expanded={!collapsed}
+          onClick={onToggle}
           draggable
-          role="button"
-          aria-label={`Reorder ${label} section`}
           title="Drag to reorder section"
           onDragStart={(e) => {
             e.dataTransfer.effectAllowed = 'move';
             onDragStartSection();
           }}
-          className="cursor-grab text-[var(--mc-muted)] opacity-0 transition-opacity group-hover:opacity-100"
+          className="min-w-0 flex-1 cursor-grab !justify-start rounded-[6px] px-1 py-0.5 text-left text-[13px] font-medium text-[var(--mc-secondary)] hover:text-[var(--mc-text)]"
         >
-          <GripVertical className="h-3.5 w-3.5" aria-hidden />
-        </span>
-        <McBtn
-          aria-expanded={!collapsed}
-          onClick={onToggle}
-          className="!justify-start gap-1 rounded-[6px] px-1 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--mc-muted)] hover:text-[var(--mc-secondary)]"
-        >
-          <span aria-hidden className={`inline-block transition-transform ${collapsed ? '' : 'rotate-90'}`}>
-            ›
-          </span>
-          {label}
-          {count !== undefined && <span className="tabular-nums normal-case tracking-normal">{count}</span>}
+          <span className="truncate">{label}</span>
+          {collapsed && <span aria-hidden className="text-[var(--mc-muted)]">›</span>}
         </McBtn>
-        <span className="flex-1" />
-        {onAdd && (
-          <McBtn
-            aria-label={addLabel ?? `Add to ${label}`}
-            title={addLabel ?? `Add to ${label}`}
-            onClick={onAdd}
-            className="h-5 w-5 rounded-full text-[var(--mc-muted)] opacity-0 transition-opacity hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)] group-hover:opacity-100 focus-visible:opacity-100"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden />
-          </McBtn>
+        {options && options.length > 0 && (
+          <>
+            <McBtn
+              aria-label={`${label} options`}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((v) => !v)}
+              className="h-6 w-6 shrink-0 rounded-full text-[var(--mc-muted)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
+            </McBtn>
+            <McMenu open={menuOpen} onClose={() => setMenuOpen(false)} align="right" items={options} width={240} />
+          </>
         )}
       </div>
       {!collapsed && <div className="px-1.5 pb-1">{children}</div>}
@@ -359,7 +368,7 @@ export function TreeRow({
   return (
     <div
       onContextMenu={onContextMenu}
-      className={`group relative flex items-center gap-2 rounded-[8px] px-2 py-[5px] transition-colors duration-100 ease-out ${
+      className={`group relative flex items-center gap-2 rounded-[9px] px-2.5 py-[6px] transition-colors duration-100 ease-out ${
         selected ? 'bg-[var(--mc-hover)]' : 'hover:bg-[var(--mc-raised)]'
       }`}
     >
@@ -371,7 +380,7 @@ export function TreeRow({
         <span className="shrink-0 text-[var(--mc-muted)]">{icon}</span>
         <span className="min-w-0 flex-1">
           <span
-            className={`block truncate text-[13px] leading-4 ${
+            className={`block truncate text-[14px] leading-5 ${
               badge ? 'font-semibold text-[var(--mc-text)]' : 'text-[var(--mc-secondary)]'
             } ${selected ? '!text-[var(--mc-text)]' : ''}`}
           >
@@ -392,7 +401,7 @@ export function TreeRow({
           onClick={onToggleFavorite}
           className={`h-5 w-5 shrink-0 rounded-full transition-opacity hover:bg-[var(--mc-hover)] ${
             favorite
-              ? 'text-[var(--mc-text)] opacity-100'
+              ? 'text-[var(--mc-text)] opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
               : 'text-[var(--mc-muted)] opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
           }`}
         >
@@ -421,10 +430,12 @@ export function NotBuiltNote({ title, body }: { title: string; body: string }) {
 export function McDialog({
   title,
   onClose,
+  wide,
   children,
 }: {
   title: string;
   onClose: () => void;
+  wide?: boolean;
   children: React.ReactNode;
 }) {
   useEffect(() => {
@@ -436,7 +447,7 @@ export function McDialog({
   }, [onClose]);
   return (
     <div
-      className="mc-backdrop fixed inset-0 z-[70] flex items-end justify-center bg-[var(--mc-scrim)] p-3 sm:items-center"
+      className="mc-backdrop fixed inset-0 z-[70] flex items-end justify-center bg-[var(--mc-scrim)] p-3 backdrop-blur-[3px] sm:items-center"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -444,8 +455,13 @@ export function McDialog({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="mc-modal w-full max-w-[420px] rounded-[16px] border border-[var(--mc-border)] bg-[var(--mc-panel)] p-5 shadow-[var(--mc-shadow-lg)]">
-        <p className="text-[15px] font-semibold text-[var(--mc-text)]">{title}</p>
+      <div className={`mc-modal w-full ${wide ? 'max-w-[600px]' : 'max-w-[420px]'} rounded-[20px] border border-[var(--mc-border)] bg-[var(--mc-raised)] p-6 shadow-[var(--mc-shadow-lg)]`}>
+        <div className="flex items-start gap-3">
+          <p className="min-w-0 flex-1 text-[20px] font-semibold tracking-tight text-[var(--mc-text)]">{title}</p>
+          <McBtn aria-label="Close" onClick={onClose} className="h-7 w-7 shrink-0 rounded-full text-[var(--mc-secondary)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]">
+            <X className="h-4 w-4" aria-hidden />
+          </McBtn>
+        </div>
         <div className="mt-3">{children}</div>
       </div>
     </div>
@@ -579,8 +595,9 @@ export function McContextMenu({
       style={{ left: Math.max(8, left), top: Math.max(8, top), width }}
     >
       {items.map((item) => (
+        <span key={item.id} className="block">
+        {item.separatorBefore && <span className="mx-2 my-1 block h-px bg-[var(--mc-border)]" aria-hidden />}
         <McBtn
-          key={item.id}
           role="menuitem"
           disabled={item.disabled}
           onClick={() => {
@@ -598,7 +615,13 @@ export function McContextMenu({
               <span className="block truncate text-[11px] leading-4 text-[var(--mc-muted)]">{item.hint}</span>
             )}
           </span>
+          {item.shortcut && (
+            <span className="shrink-0 rounded-[5px] bg-[var(--mc-hover)] px-1.5 py-px text-[10.5px] font-medium text-[var(--mc-muted)]">
+              {item.shortcut}
+            </span>
+          )}
         </McBtn>
+        </span>
       ))}
     </div>
   );
