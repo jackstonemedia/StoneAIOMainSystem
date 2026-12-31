@@ -249,14 +249,14 @@ export default function LeadCaptureKit() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 text-body text-text-muted py-10">
+      <div className="flex items-center gap-2 text-body text-text-muted py-8">
         <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Loading capture sources…
       </div>
     );
   }
   if (error) {
     return (
-      <div className="px-4 py-3.5 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] text-body text-text-main flex items-center gap-3 flex-wrap">
+      <div className="p-4 rounded-[var(--radius-panel)] border border-border bg-surface text-body text-text-main flex items-center gap-3 flex-wrap">
         <span>Could not load capture sources. {(error as Error).message}</span>
         <Button onClick={() => invalidate()}>Retry</Button>
       </div>
@@ -264,15 +264,15 @@ export default function LeadCaptureKit() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <div>
-        <h2 className="font-display text-[17px] font-semibold text-text-main mb-0.5">Lead capture</h2>
+        <h2 className="text-title font-semibold text-text-main mb-0.5">Lead Capture</h2>
         <p className="text-body text-text-muted">
           Share a link, embed a form, or print a QR code. Every lead lands in Contacts with a
           follow-up task, with duplicates and spam filtered out.
         </p>
         {analytics && (
-          <p className="text-caption text-text-muted mt-1.5 tabular-nums">
+          <p className="text-caption text-text-muted mt-2 tabular-nums">
             Last 30 days: <span className="font-medium text-text-main">{analytics.totals.accepted}</span> leads captured
             {' · '}<span className="font-medium text-text-main">{analytics.totals.booked}</span> booked
             {' · '}{analytics.totals.duplicate} duplicates filtered
@@ -283,9 +283,9 @@ export default function LeadCaptureKit() {
 
       {/* Appointment-type templates: preview, then add an editable
           booking link. Hours/time zone come from canonical config. */}
-      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-5 py-4">
-        <h3 className="text-body-lg font-semibold text-text-main">Appointment types</h3>
-        <p className="text-body text-text-muted mt-0.5 mb-3">
+      <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-4">
+        <h3 className="text-body font-semibold text-text-main">Appointment types</h3>
+        <p className="text-caption text-text-muted mt-0.5 mb-3">
           Start from a template. The preview shows exactly what customers will see.
           Adding one creates an editable booking link
           {workspaceConfig?.timezone
@@ -293,22 +293,22 @@ export default function LeadCaptureKit() {
             : <> . Set your business hours and time zone in Settings, then General, first for accurate slots</>}.
           Nothing is sent to anyone.
         </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {APPOINTMENT_TEMPLATES.map((t) => (
-            <div key={t.id} className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--bg)] px-5 py-4">
-              <p className="text-body font-medium text-text-main">{t.bookingTitle}</p>
-              <p className="text-body text-text-muted mt-0.5">{t.bookingDescription}</p>
+            <div key={t.id} className="rounded-[var(--radius-control)] border border-border bg-bg p-3">
+              <p className="text-body font-semibold text-text-main">{t.bookingTitle}</p>
+              <p className="text-caption text-text-muted mt-0.5">{t.bookingDescription}</p>
               <p className="text-caption text-text-muted mt-1.5 tabular-nums">
                 Durations: {t.durations.map((d) => `${d} min`).join(' · ')}
               </p>
-              <Button className="mt-3" onClick={() => installAppointmentTemplate.mutate(t)} disabled={installAppointmentTemplate.isPending}>Add this appointment type</Button>
+              <Button className="mt-2" onClick={() => installAppointmentTemplate.mutate(t)} disabled={installAppointmentTemplate.isPending}>Add this appointment type</Button>
             </div>
           ))}
         </div>
       </div>
 
       {/* Create a labeled source */}
-      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] px-5 py-4 flex flex-col sm:flex-row gap-2">
+      <div className="bg-surface border border-border rounded-[var(--radius-panel)] p-4 flex flex-col sm:flex-row gap-2">
         <input
           value={newLabel}
           onChange={(e) => setNewLabel(e.target.value)}
@@ -327,19 +327,19 @@ export default function LeadCaptureKit() {
         const stats = statsFor(source.id);
         const link = sourceLink(source);
         return (
-          <div key={source.id} className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-card)] overflow-hidden">
-            <div className="px-4 pt-3.5 pb-3 flex items-start justify-between gap-4">
+          <div key={source.id} className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
+            <div className="px-5 py-4 flex items-start justify-between gap-4">
               <div>
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
                   <h3 className="text-body-lg font-semibold text-text-main">{source.label}</h3>
-                  <span className="inline-flex items-center h-6 px-2.5 rounded-full text-caption font-medium bg-[var(--ds-raised)] text-text-muted">
+                  <span className="text-caption font-semibold uppercase tracking-wider bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] rounded px-1.5 py-0.5">
                     {KIND_LABELS[source.kind] || source.kind}
                   </span>
                   {!source.enabled && (
-                    <span className="inline-flex items-center h-6 px-2.5 rounded-full text-caption font-medium bg-[var(--ds-raised)] text-text-muted">Off</span>
+                    <span className="text-caption font-semibold uppercase tracking-wider text-text-muted">Off</span>
                   )}
                 </div>
-                <p className="text-caption text-text-muted mt-0.5 tabular-nums">
+                <p className="text-caption text-text-muted mt-1 tabular-nums">
                   {stats
                     ? `${stats.accepted} leads · ${stats.booked} booked · ${stats.duplicate} duplicates · ${stats.spam} spam (30 days)`
                     : 'No captures yet in the last 30 days.'}
@@ -357,8 +357,8 @@ export default function LeadCaptureKit() {
               </label>
             </div>
 
-            <div className="px-4 pb-3.5 space-y-3">
-              <div className="flex items-center gap-2 flex-wrap">
+            <div className="px-5 pb-4 space-y-3">
+              <div className="flex items-center gap-2">
                 <input
                   readOnly
                   value={link}
@@ -400,7 +400,7 @@ export default function LeadCaptureKit() {
               <details>
                 <summary className="text-body font-medium text-text-muted hover:text-text-main transition-colors duration-100 cursor-pointer">Advanced</summary>
                 <div className="mt-3 space-y-4 text-body">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <label className="block">
                       <span className="text-caption font-medium text-[var(--text-muted)] mb-1.5 block">Tag new leads</span>
                       <input
@@ -414,7 +414,7 @@ export default function LeadCaptureKit() {
                         className="w-full h-[var(--ds-control-h)] px-3 rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg text-[var(--ds-text)] placeholder:text-[var(--ds-text-muted)] outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)]"
                       />
                     </label>
-                    <label className="flex items-center gap-2 pt-6 cursor-pointer text-body text-text-main">
+                    <label className="flex items-center gap-2 pt-5 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={source.createTask}
@@ -471,8 +471,8 @@ export default function LeadCaptureKit() {
                         )}
                       </div>
                       {revealedSecret?.sourceId === source.id && (
-                        <div className="flex items-center gap-2 px-3 py-2.5 rounded-[var(--radius-control)] bg-[var(--bg)]">
-                          <code className="flex-1 text-body font-mono text-text-main break-all">{revealedSecret.secret}</code>
+                        <div className="flex items-center gap-2 p-3 rounded-[var(--radius-control)] border border-border bg-bg">
+                          <code className="flex-1 text-caption font-mono text-text-main break-all">{revealedSecret.secret}</code>
                           <Button icon={<Copy className="w-4 h-4" aria-hidden />} onClick={() => copy(revealedSecret.secret, 'Secret')}>Copy</Button>
                         </div>
                       )}
@@ -481,7 +481,7 @@ export default function LeadCaptureKit() {
 
                   {source.kind === 'booking' && (
                     <div className="space-y-3">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <label className="block">
                           <span className="text-caption font-medium text-[var(--text-muted)] mb-1.5 block">Booking title</span>
                           <input

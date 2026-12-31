@@ -106,7 +106,7 @@ export default function Signup() {
   if (step === 'verify') {
     return (
       <EnterpriseAuthLayout>
-        <div className="w-full max-w-[400px]">
+        <div className="w-full max-w-[380px]">
           <Button
             variant="link"
             onClick={() => { setStep('form'); setError(''); }}
@@ -163,7 +163,7 @@ export default function Signup() {
   // ── Step 1: Registration Form ─────────────────────────────────────────────
   return (
     <EnterpriseAuthLayout>
-      <div className="w-full max-w-[400px]">
+      <div className="w-full max-w-[380px]">
 
         {/* Header */}
         <div className="mb-8">

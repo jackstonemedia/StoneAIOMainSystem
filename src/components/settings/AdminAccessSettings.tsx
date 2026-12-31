@@ -152,8 +152,8 @@ export default function AdminAccessSettings() {
   const inputCls = 'px-3 h-[var(--ds-control-h)] rounded-[var(--radius-input)] border border-[var(--ds-border)] bg-[var(--ds-panel)] text-body-lg leading-5 text-text-main w-full outline-none transition-colors duration-100 focus:border-[var(--ds-accent)] focus:shadow-[0_0_0_2px_var(--ds-accent-soft)] disabled:opacity-45 disabled:cursor-not-allowed';
   const sectionCls = 'bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden';
   const headCls = 'px-6 py-4 border-b border-border bg-surface-hover/20';
-  const thCls = 'px-3 py-2.5 font-semibold text-left first:pl-6 last:pr-6';
-  const tdCls = 'px-3 py-2.5 first:pl-6 last:pr-6';
+  const thCls = 'px-4 py-2.5 font-semibold text-left';
+  const tdCls = 'px-4 py-2.5';
 
   return (
     <div className="space-y-6">

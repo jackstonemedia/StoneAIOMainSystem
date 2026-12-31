@@ -137,7 +137,7 @@ export default function BusinessConfigSettings() {
 
   return (
     <div className="bg-surface border border-border rounded-[var(--radius-panel)] overflow-hidden">
-      <div className="px-6 py-4 border-b border-border bg-surface-hover/20">
+      <div className="px-6 py-5 border-b border-border bg-surface-hover/20">
         <h3 className="text-body font-semibold text-text-main">Business</h3>
         <p className="text-caption text-text-muted mt-0.5">
           One set of business details for the whole platform — Today, calendar,

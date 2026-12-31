@@ -22,7 +22,7 @@ export function LegalLayout({ title, updated, children }: {
         <div className="space-y-5 text-body-lg leading-relaxed">
           {children}
         </div>
-        <div className="mt-10 pt-5 border-t border-[var(--border)] flex items-center gap-4 text-body">
+        <div className="mt-10 pt-5 border-t border-[var(--border)] flex items-center gap-5 text-body">
           <a href="/terms" className="font-semibold underline-offset-4 hover:underline">Terms</a>
           <a href="/privacy" className="font-semibold underline-offset-4 hover:underline">Privacy</a>
           <a href="/signup" className="font-semibold underline-offset-4 hover:underline">Start free</a>

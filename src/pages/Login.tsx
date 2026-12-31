@@ -125,7 +125,7 @@ export default function Login() {
 
   return (
     <EnterpriseAuthLayout>
-      <div className="w-full max-w-[400px]">
+      <div className="w-full max-w-[380px]">
 
         {/* Header */}
         <div className="mb-8">
