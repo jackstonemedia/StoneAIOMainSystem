@@ -86,8 +86,10 @@
   --ds-rail-pitch: 44px;
   --ds-shell-inset: 8px;
   --radius-shell: 12px;
-  --ds-topbar-h: 50px;
-  --ds-header-h: 50px;
+  /* Audit (Jack, 2026-12-31): headers/toolbars sat 10px too low —
+     header height 50 -> 40px, content below moves up 10px. */
+  --ds-topbar-h: 40px;
+  --ds-header-h: 40px;
   --ds-row-h: 32px;
   --ds-row-h-lg: 36px;
   /* Motion: hover 100ms background-only, menus fade+scale 120ms,
@@ -153,7 +155,7 @@
     --accent-teal:#14B8A6; --accent-red:#EF4444; --accent-blue:#6B9DFF; --accent-orange:#F97316;
     --glow-color: rgba(255,255,255,0.08); --glow-color-strong: rgba(255,255,255,0.16);
     --sidebar-bg: var(--ds-sidebar); --topbar-bg: var(--ds-app); --sidebar-border: var(--ds-border); --sidebar-active: var(--ds-selected);
-    --sidebar-active-text: #FFFFFF; --sidebar-text-main: #FFFFFF; --sidebar-text-muted: #E8E8E8;
+    --sidebar-active-text: #FFFFFF; --sidebar-text-main: #FFFFFF; --sidebar-text-muted: #C8C8CC; --sidebar-icon: #D7D7D7;
     --btn-bg: #FFFFFF; --btn-hover: #E8E8E8; --btn-border: transparent; --btn-text: #000000;
     --ds-on-primary: #000000; --ds-danger: #EF4444; --ds-danger-bg: rgba(239,68,68,0.12);
     --ds-success: #22C55E; --ds-success-bg: rgba(34,197,94,0.12);
@@ -189,7 +191,7 @@
     --accent-teal:#14B8A6; --accent-red:#EF4444; --accent-blue:#6B9DFF; --accent-orange:#F97316;
     --glow-color: rgba(255,255,255,0.08); --glow-color-strong: rgba(255,255,255,0.16);
     --sidebar-bg: var(--ds-sidebar); --topbar-bg: var(--ds-app); --sidebar-border: var(--ds-border); --sidebar-active: var(--ds-selected);
-    --sidebar-active-text: #FFFFFF; --sidebar-text-main: #FFFFFF; --sidebar-text-muted: #E8E8E8;
+    --sidebar-active-text: #FFFFFF; --sidebar-text-main: #FFFFFF; --sidebar-text-muted: #C8C8CC; --sidebar-icon: #D7D7D7;
     --btn-bg: #FFFFFF; --btn-hover: #E8E8E8; --btn-border: transparent; --btn-text: #000000;
     --ds-on-primary: #000000; --ds-danger: #EF4444; --ds-danger-bg: rgba(239,68,68,0.14);
     --ds-success: #22C55E; --ds-success-bg: rgba(34,197,94,0.14);

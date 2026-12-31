@@ -258,7 +258,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
               : 'text-[var(--sidebar-text-muted)] hover:text-[var(--sidebar-text-main)] hover:bg-[var(--sidebar-active)]'
           }`}
         >
-          <item.icon className="w-4 h-4" strokeWidth={isActive ? 2 : 1.75} />
+          <item.icon className="w-4 h-4" strokeWidth={2} style={isActive ? undefined : { color: 'var(--sidebar-icon, var(--sidebar-text-muted))' }} />
         </NavLink>
       );
     }
@@ -277,7 +277,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps = {}
           } ${isActive && !item.subItems ? 'bg-[var(--sidebar-active)]' : ''}`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <item.icon className="w-4 h-4 shrink-0" strokeWidth={isActive ? 2 : 1.75} />
+            <item.icon className="w-4 h-4 shrink-0" strokeWidth={2} style={isActive ? undefined : { color: 'var(--sidebar-icon, var(--sidebar-text-muted))' }} />
             <span className="truncate">{item.name}</span>
           </div>
           {item.subItems && (
