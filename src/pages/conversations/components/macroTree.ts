@@ -121,14 +121,14 @@ export const NOT_BUILT = {
 
 /** Page-local palette (spec): dark neutrals, white primary. */
 export const MC_VARS = {
-  '--mc-bg': '#0E0E0E',
+  '--mc-bg': '#121212',
   '--mc-panel': '#121212',
   '--mc-raised': '#171717',
   '--mc-hover': '#1F1F1F',
   '--mc-border': '#262626',
   '--mc-text': '#FFFFFF',
   '--mc-secondary': '#C7C7C7',
-  '--mc-muted': '#818181',
+  '--mc-muted': '#8A8A8A',
   '--mc-primary': '#FFFFFF',
   '--mc-on-primary': '#0E0E0E',
   '--mc-danger': '#F0A3A3',

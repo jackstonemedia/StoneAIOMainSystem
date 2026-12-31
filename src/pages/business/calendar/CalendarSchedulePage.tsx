@@ -36,9 +36,9 @@ const MONTHS = ['January','February','March','April','May','June','July','August
 const MONTHS_S = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const DAYS_S = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const DAYS_L = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-const HOUR_H = 72;
-const EVENT_BLUE = '#0E96FF';
-const HOLIDAY_GREEN = '#0E8A4D';
+const HOUR_H = 65; // measured: ref grid lines pitch 65px (233,298,363…)
+const EVENT_BLUE = '#039BE5'; // measured ref dominant #039BE6
+const HOLIDAY_GREEN = '#0B8043'; // measured ref dominant #0A8043
 
 export type CalendarViewType = 'month' | 'week' | 'day' | 'agenda' | 'year';
 
@@ -53,7 +53,7 @@ const CATEGORIES: Record<string, { label: string }> = {
 const catOf = (t?: string) => CATEGORIES[t || 'meeting'] || CATEGORIES.meeting;
 
 const CAL_VARS = {
-  '--cal-bg': '#0F0F0F', '--cal-panel': '#141414', '--cal-main': '#1A1A1A',
+  '--cal-bg': '#121212', '--cal-panel': '#121212', '--cal-main': '#171717',
   '--cal-raised': '#1F1F1F', '--cal-hover': '#262626', '--cal-border': '#262626',
   '--cal-text': '#FFFFFF', '--cal-sec': '#C7C7C7', '--cal-muted': '#8A8A8A',
 } as React.CSSProperties;
@@ -61,7 +61,7 @@ const CAL_VARS = {
 const PAGE_CSS = `
 .cal-root{color-scheme:dark}
 .cal-root ::-webkit-scrollbar{width:10px;height:10px}
-.cal-root ::-webkit-scrollbar-thumb{background:#2E2E2E;border-radius:8px;border:2px solid #141414}
+.cal-root ::-webkit-scrollbar-thumb{background:#2E2E2E;border-radius:8px;border:2px solid #121212}
 .cal-root ::-webkit-scrollbar-track{background:transparent}
 @keyframes cal-menu-in{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
 @keyframes cal-pop-in{from{opacity:0;transform:translateY(6px) scale(.99)}to{opacity:1;transform:none}}
@@ -167,7 +167,7 @@ function layoutDay(events: Appointment[]): LayoutEv[] {
     const total = Math.max(1, cols.length);
     for (const ev of cluster) out.push({
       apt: ev.apt, top: (ev.sm / 60) * HOUR_H,
-      height: Math.max(22, ((ev.em - ev.sm) / 60) * HOUR_H - 2),
+      height: Math.max(20, ((ev.em - ev.sm) / 60) * HOUR_H - 4),
       left: (ev.col / total) * 100, width: 100 / total, z: 10 + ev.col,
     });
     cluster = []; clusterEnd = -1;
@@ -265,6 +265,7 @@ export default function CalendarSchedulePage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [contactSearch, setContactSearch] = useState('');
   const [contactDropOpen, setContactDropOpen] = useState(false);
+  const [whenOpen, setWhenOpen] = useState(false); // date/time/type/status inputs, hidden until clock row clicked (ref editor is clean)
 
   const [creator, setCreator] = useState<null | 'booking' | 'task'>(null);
   const [bookingForm, setBookingForm] = useState({ label: '', title: '', description: '', duration: 30 });
@@ -352,7 +353,7 @@ export default function CalendarSchedulePage() {
     const items: { key: string; title: string; when: string; color: string; date: Date; apt?: Appointment }[] = [];
     for (const apt of filtered) {
       const s = new Date(apt.startTime);
-      if (s.getTime() < now && keyOf(s) !== todayStr) continue;
+      if (s.getTime() < now && !(isAllDay(apt) && keyOf(s) === todayStr)) continue;
       items.push({
         key: apt.id, title: apt.title, date: s, apt, color: EVENT_BLUE,
         when: isAllDay(apt)
@@ -373,7 +374,7 @@ export default function CalendarSchedulePage() {
         }
       }
     }
-    return items.sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, 5);
+    return items.sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, 6);
   }, [filtered, settings.showHolidays, todayStr]);
 
   // ── Mutations ──
@@ -525,7 +526,7 @@ export default function CalendarSchedulePage() {
   // ── Draft / editor ──
   const openEditor = (next: FormState, at?: { x: number; y: number }) => {
     setForm(next); setInitialForm(JSON.stringify(next));
-    setContactSearch(next.contactName); setContactDropOpen(false);
+    setContactSearch(next.contactName); setContactDropOpen(false); setWhenOpen(false);
     setAnchor(at || { x: window.innerWidth / 2 - 240, y: 110 });
     setDiscardOpen(false); setEditorOpen(true); setMenu(null);
   };
@@ -659,7 +660,7 @@ export default function CalendarSchedulePage() {
   useEffect(() => {
     if (view === 'week' || view === 'day') {
       requestAnimationFrame(() => {
-        if (scrollRef.current) scrollRef.current.scrollTop = Math.max(0, (settings.workStart - 1) * HOUR_H);
+        if (scrollRef.current) scrollRef.current.scrollTop = Math.max(0, (settings.workStart - 1) * HOUR_H + 32); // ref: 8am line at y168
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -680,12 +681,12 @@ export default function CalendarSchedulePage() {
   };
 
   // ── Shared bits ──
-  const darkPill = 'cal-hover inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-full text-[14px] font-medium text-[var(--cal-sec)] bg-[var(--cal-raised)] hover:bg-[var(--cal-hover)] hover:text-white';
+  const darkPill = 'cal-hover inline-flex items-center justify-center gap-1.5 h-[30px] px-3.5 rounded-full text-[13px] font-medium text-[var(--cal-sec)] bg-[var(--cal-raised)] hover:bg-[var(--cal-hover)] hover:text-white';
   const iconBtn = 'cal-hover inline-flex items-center justify-center w-8 h-8 rounded-full text-[var(--cal-sec)] hover:bg-[var(--cal-hover)] hover:text-white';
   const menuCls = 'cal-menu absolute z-50 min-w-[230px] rounded-xl border border-[var(--cal-border)] bg-[var(--cal-raised)] p-1.5 shadow-[0_16px_48px_rgba(0,0,0,.55)]';
-  const menuItem = 'cal-hover flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[14px] text-[var(--cal-sec)] hover:bg-[var(--cal-hover)] hover:text-white';
+  const menuItem = 'cal-hover flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-left text-[13px] text-[var(--cal-sec)] hover:bg-[var(--cal-hover)] hover:text-white';
   const fieldCls = 'w-full rounded-lg border border-[var(--cal-border)] bg-[var(--cal-panel)] px-3 py-2 text-[14px] text-white placeholder:text-[var(--cal-muted)] outline-none focus:border-[#3A3A3A]';
-  const sideLabel = 'text-[13px] font-medium text-[var(--cal-sec)]';
+  const sideLabel = 'text-[13px] font-medium text-white';
 
   const newMenuItems = (close: () => void) => (
     <>
@@ -713,10 +714,10 @@ export default function CalendarSchedulePage() {
     const menuId = variant === 'side' ? 'sideNew' : 'headNew';
     return (
       <div className={`relative ${variant === 'side' ? 'w-full' : ''}`} data-cal-menu>
-        <div className={`flex items-stretch overflow-hidden rounded-full bg-[var(--cal-raised)] ${variant === 'side' ? 'h-10 w-full' : 'h-9'}`}>
+        <div className={`flex items-stretch overflow-hidden rounded-full bg-[var(--cal-raised)] h-[30px] ${variant === 'side' ? 'w-full' : ''}`}>
           <button type="button" aria-label="New event"
             onClick={(e) => openDraft(keyOf(currentDate), '10:00', { x: variant === 'side' ? e.clientX + 24 : Math.max(12, e.clientX - 500), y: 110 })}
-            className={`cal-hover flex items-center gap-1.5 text-[14px] font-medium text-white hover:bg-[var(--cal-hover)] ${variant === 'side' ? 'flex-1 px-4' : 'px-4'}`}>
+            className={`cal-hover flex items-center gap-1.5 text-[13px] font-medium text-white hover:bg-[var(--cal-hover)] ${variant === 'side' ? 'flex-1 px-4' : 'px-4'}`}>
             <Plus className="h-4 w-4" /> New
           </button>
           <span className="my-2 w-px bg-[#333]" />
@@ -739,7 +740,7 @@ export default function CalendarSchedulePage() {
     <button key={`hol-${dateStr}-${name}`} type="button" data-cal-event
       onClick={(e) => { e.stopPropagation(); goToDate(parseKey(dateStr)); }}
       title={name}
-      className={`block w-full truncate rounded-[4px] px-2 text-left font-semibold text-white ${compact ? 'py-[3px] text-[12px]' : 'py-1 text-[13px]'}`}
+      className={`flex h-[18px] w-full items-center truncate rounded-[4px] px-2 text-left text-[11px] font-semibold leading-none text-white`}
       style={{ backgroundColor: HOLIDAY_GREEN }}>
       {name}
     </button>
@@ -749,7 +750,7 @@ export default function CalendarSchedulePage() {
     <button key={t.id} type="button" data-cal-event
       onClick={(e) => { e.stopPropagation(); setOpenTask(t); }}
       title={t.title}
-      className="cal-hover flex w-full items-center gap-1.5 truncate rounded-full border border-[#333] bg-[var(--cal-panel)] px-2 py-[3px] text-left text-[12px] text-[var(--cal-sec)] hover:bg-[var(--cal-hover)] hover:text-white">
+      className="cal-hover flex w-full items-center gap-1.5 truncate rounded-full border border-[#333] bg-[var(--cal-panel)] h-[18px] px-2 text-left text-[11px] leading-none text-[var(--cal-sec)] hover:bg-[var(--cal-hover)] hover:text-white">
       <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-[#F5A623] text-[9px] font-bold text-black">!</span>
       <span className="truncate">{t.title}</span>
       <Flag className="ml-auto h-3 w-3 shrink-0 text-[var(--cal-muted)]" />
@@ -764,7 +765,7 @@ export default function CalendarSchedulePage() {
       <div
         key={apt.id} data-cal-event
         onClick={(ev) => { ev.stopPropagation(); if (!isDraft) openEdit(apt, { x: ev.clientX, y: ev.clientY }); }}
-        className={`absolute overflow-hidden rounded-md px-2 py-1 ${isDraft ? 'border border-dashed border-white/80' : 'cal-hover cursor-pointer hover:brightness-110'}`}
+        className={`absolute overflow-hidden rounded-[4px] px-2 py-[2px] ${isDraft ? 'border border-dashed border-white/80' : 'cal-hover cursor-pointer hover:brightness-110'}`}
         style={{
           top: lev.top, height: lev.height, left: `calc(${lev.left}% + 2px)`,
           width: `calc(${lev.width}% - 5px)`, zIndex: isDraft ? 40 : lev.z,
@@ -773,9 +774,9 @@ export default function CalendarSchedulePage() {
         }}
         title={`${apt.title} (${fmtRangeShort(s, e)})`}
       >
-        <div className="truncate text-[13px] font-semibold leading-tight text-[#04263B]">{apt.title}</div>
-        {lev.height >= 32 && (
-          <div className="truncate text-[12px] tabular-nums text-[#04263B]/70">{fmtRangeShort(s, e)}</div>
+        <div className="truncate text-[12px] font-semibold leading-[13px] text-[#04263B]">{apt.title}</div>
+        {lev.height >= 28 && (
+          <div className="truncate text-[11px] leading-[12px] tabular-nums text-[#04263B]/70">{fmtRangeShort(s, e)}</div>
         )}
         {lev.height >= 64 && apt.location && (
           <div className="mt-0.5 flex items-center gap-1 truncate text-[12px] text-[#04263B]/70">
@@ -843,12 +844,12 @@ export default function CalendarSchedulePage() {
           {dates.map((d) => {
             const k = keyOf(d);
             return (
-              <div key={k} className="space-y-1 border-l border-[var(--cal-border)] p-1.5 first:border-l-0">
+              <div key={k} className="space-y-0.5 border-l border-[var(--cal-border)] px-1 py-1 first:border-l-0">
                 {(holidayByDate.get(k) || []).map((name) => holidayBar(k, name))}
                 {(byDate.get(k) || []).filter(isAllDay).map((apt) => (
                   <button key={apt.id} type="button" data-cal-event
                     onClick={(e) => openEdit(apt, { x: e.clientX, y: e.clientY })}
-                    className="cal-hover block w-full truncate rounded-[4px] px-2 py-1 text-left text-[13px] font-semibold text-[#04263B] hover:brightness-110"
+                    className="cal-hover flex h-[18px] w-full items-center truncate rounded-[4px] px-2 text-left text-[11px] font-semibold leading-none text-[#04263B] hover:brightness-110"
                     style={{ backgroundColor: EVENT_BLUE }}>
                     {apt.title}
                   </button>
@@ -867,12 +868,12 @@ export default function CalendarSchedulePage() {
     const selWeekStart = keyOf(startOfWeek(currentDate, settings.weekStart));
     return (
       <div>
-        <div className="mb-1 grid grid-cols-7 text-center">
+        <div className="grid grid-cols-7 text-center">
           {weekdayOrder.map((d, i) => (
-            <span key={i} className="py-1 text-[11px] font-medium text-[var(--cal-muted)]">{d[0]}</span>
+            <span key={i} className="py-0.5 text-[11px] font-medium text-[var(--cal-muted)]">{d[0]}</span>
           ))}
         </div>
-        <div className="grid grid-cols-7 gap-y-0.5">
+        <div className="grid grid-cols-7">
           {cells.map((cell) => {
             const isToday = cell.dateStr === todayStr;
             const isSel = cell.dateStr === keyOf(currentDate);
@@ -881,7 +882,7 @@ export default function CalendarSchedulePage() {
               <button
                 key={cell.dateStr} type="button" onClick={() => onPick(cell.date)}
                 aria-label={cell.dateStr}
-                className={`cal-hover relative mx-auto flex h-8 w-full max-w-[34px] items-center justify-center rounded-md text-[13px] tabular-nums ${
+                className={`cal-hover relative mx-auto flex h-7 w-full max-w-[34px] items-center justify-center rounded-md text-[13px] tabular-nums ${
                   inSelWeek && !isSel && !isToday ? 'bg-[#1F1F1F]' : ''
                 } ${
                   isToday ? 'font-semibold text-white ring-1 ring-inset ring-white/70'
@@ -911,25 +912,25 @@ export default function CalendarSchedulePage() {
 
   const calendarCheckRow = (label: string, color: string, checked: boolean, onChange: (v: boolean) => void, sub?: string) => (
     <button type="button" onClick={() => onChange(!checked)} aria-pressed={checked}
-      className="cal-hover flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left hover:bg-[var(--cal-hover)]">
+      className="cal-hover flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-[var(--cal-hover)]">
       <span className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] border ${checked ? 'border-white bg-white text-black' : 'border-[#3A3A3A] text-transparent'}`}>
         <Check className="h-3.5 w-3.5" strokeWidth={3} />
       </span>
       <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: color }} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14px] text-[var(--cal-sec)]">{label}</span>
+        <span className="block truncate text-[13px] text-[var(--cal-sec)]">{label}</span>
         {sub && <span className="block truncate text-[12px] text-[var(--cal-muted)]">{sub}</span>}
       </span>
     </button>
   );
 
   const sidebar = (
-    <aside className="flex h-full w-[248px] shrink-0 flex-col overflow-y-auto bg-[var(--cal-panel)] px-3 pb-3 pt-2">
+    <aside className="flex h-full w-[256px] shrink-0 flex-col overflow-y-auto bg-[var(--cal-panel)] px-3 pb-3 pt-3">
       {/* Calendar chevron + hide */}
       <div className="relative flex items-center justify-between" data-cal-menu>
         <button type="button" aria-haspopup="menu" aria-expanded={menu === 'cal'}
           onClick={() => setMenu(menu === 'cal' ? null : 'cal')}
-          className="cal-hover flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-[15px] font-semibold text-white hover:bg-[var(--cal-hover)]">
+          className="cal-hover flex items-center gap-1 rounded-lg px-1.5 py-2 text-[15px] font-semibold text-white hover:bg-[var(--cal-hover)]">
           Calendar <ChevronDown className="h-3.5 w-3.5 text-[var(--cal-muted)]" />
         </button>
         <button type="button" aria-label="Hide calendar sidebar"
@@ -958,10 +959,10 @@ export default function CalendarSchedulePage() {
         )}
       </div>
 
-      <div className="mt-2">{newSplit('side')}</div>
+      <div className="mt-2.5">{newSplit('side')}</div>
 
       {/* Mini month */}
-      <div className="mb-1 mt-5 flex items-center justify-between px-1">
+      <div className="mb-0.5 mt-4 flex items-center justify-between px-1">
         <button type="button" className="cal-hover flex items-center gap-1 rounded-md px-1 py-0.5 text-[14px] font-semibold text-white hover:bg-[var(--cal-hover)]"
           onClick={() => { goToDate(miniMonth); handleSetView('month'); }}>
           {MONTHS[miniMonth.getMonth()]} {miniMonth.getFullYear()}
@@ -981,7 +982,7 @@ export default function CalendarSchedulePage() {
       {miniCalendar(miniMonth, (d) => { goToDate(d); setSidebarOpen(false); })}
 
       {/* Tasks */}
-      <div className="mt-6">
+      <div className="mt-5">
         <div className="mb-1 flex items-center px-1">
           <span className={sideLabel}>Tasks</span>
           <span className="ml-auto flex items-center gap-1">
@@ -1002,9 +1003,9 @@ export default function CalendarSchedulePage() {
           const overdue = due && keyOf(due) < todayStr;
           return (
             <button key={t.id} type="button" onClick={() => { setOpenTask(t); setSidebarOpen(false); }}
-              className="cal-hover flex w-full items-center gap-2 rounded-lg px-1.5 py-[7px] text-left hover:bg-[var(--cal-hover)]">
+              className="cal-hover flex w-full items-center gap-2 rounded-lg px-1.5 py-[5px] text-left hover:bg-[var(--cal-hover)]">
               <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#F5A623] text-[10px] font-bold text-black">!</span>
-              <span className="min-w-0 flex-1 truncate text-[14px] text-[var(--cal-sec)]">{t.title}</span>
+              <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--cal-sec)]">{t.title}</span>
               {due && (
                 <span className={`flex shrink-0 items-center gap-0.5 text-[12px] tabular-nums ${overdue ? 'text-[#F08A4B]' : 'text-[var(--cal-muted)]'}`}>
                   <Flag className="h-3 w-3" />{DAYS_S[due.getDay()]}
@@ -1017,7 +1018,7 @@ export default function CalendarSchedulePage() {
 
       {/* Booking links */}
       {settings.showBooking && (
-        <div className="mt-6">
+        <div className="mt-5">
           <div className="mb-1 flex items-center justify-between px-1">
             <span className={sideLabel}>Booking links</span>
             <button type="button" aria-label="New booking link" className={`${iconBtn} !h-6 !w-6`}
@@ -1030,24 +1031,24 @@ export default function CalendarSchedulePage() {
           ) : bookingLinks.slice(0, 4).map((s) => (
             <button key={s.id} type="button"
               onClick={() => { setBookingDetail(s); setBookingEditing(false); setSidebarOpen(false); }}
-              className="cal-hover flex w-full items-center gap-2.5 rounded-lg px-1.5 py-[7px] text-left hover:bg-[var(--cal-hover)]">
+              className="cal-hover flex w-full items-center gap-2.5 rounded-lg px-1.5 py-[5px] text-left hover:bg-[var(--cal-hover)]">
               <LinkIcon className="h-4 w-4 shrink-0 text-[var(--cal-muted)]" />
-              <span className="min-w-0 flex-1 truncate text-[14px] text-[var(--cal-sec)]">
+              <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--cal-sec)]">
                 {s.label || s.bookingTitle || 'Booking link'}
               </span>
               {s.enabled === false && <span className="shrink-0 text-[11px] text-[var(--cal-muted)]">Off</span>}
             </button>
           ))}
           <button type="button" onClick={() => { setManageOpen(true); setSidebarOpen(false); }}
-            className="cal-hover flex w-full items-center gap-2.5 rounded-lg px-1.5 py-[7px] text-left hover:bg-[var(--cal-hover)]">
+            className="cal-hover flex w-full items-center gap-2.5 rounded-lg px-1.5 py-[5px] text-left hover:bg-[var(--cal-hover)]">
             <ExternalLink className="h-4 w-4 shrink-0 text-[var(--cal-muted)]" />
-            <span className="text-[14px] text-[var(--cal-sec)]">Manage all booking links</span>
+            <span className="text-[13px] text-[var(--cal-sec)]">Manage all booking links</span>
           </button>
         </div>
       )}
 
       {/* Upcoming events */}
-      <div className="mt-6">
+      <div className="mt-5">
         <div className="mb-1 flex items-center justify-between px-1">
           <span className={sideLabel}>Upcoming events</span>
           <button type="button" aria-label="New event"
@@ -1064,7 +1065,7 @@ export default function CalendarSchedulePage() {
               goToDate(item.date);
               if (item.apt) openEdit(item.apt, { x: e.clientX + 24, y: e.clientY });
             }}
-            className="cal-hover flex w-full items-center gap-2.5 rounded-lg px-1.5 py-[7px] text-left hover:bg-[var(--cal-hover)]">
+            className="cal-hover flex w-full items-center gap-2.5 rounded-lg px-1.5 py-[5px] text-left hover:bg-[var(--cal-hover)]">
             <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
             <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-white">{item.title}</span>
             <span className="shrink-0 text-[11px] tabular-nums text-[var(--cal-muted)]">{item.when}</span>
@@ -1073,7 +1074,7 @@ export default function CalendarSchedulePage() {
       </div>
 
       {/* Calendars */}
-      <div className="mt-6">
+      <div className="mt-5">
         <div className="mb-1 px-1"><span className={sideLabel}>Calendars</span></div>
         {calendarCheckRow('Stone calendar', EVENT_BLUE, settings.showEvents,
           (v) => updateSettings({ showEvents: v }), 'Internal events')}
@@ -1176,7 +1177,7 @@ export default function CalendarSchedulePage() {
   ];
 
   const header = (
-    <header className="relative z-40 flex shrink-0 flex-wrap items-center gap-2 px-3 py-2.5 sm:px-4">
+    <header className="relative z-40 flex shrink-0 flex-wrap items-center gap-2 px-3 py-[17px] sm:px-4">
       {(sidebarHidden || true) && (
         <button type="button" aria-label="Open calendar sidebar"
           onClick={() => { setSidebarHidden(false); setSidebarOpen(true); }}
@@ -1184,13 +1185,13 @@ export default function CalendarSchedulePage() {
           <PanelLeft className="h-4 w-4" />
         </button>
       )}
-      <div className="flex h-9 items-center overflow-hidden rounded-full bg-[var(--cal-raised)]">
+      <div className="flex h-[30px] items-center overflow-hidden rounded-full bg-[var(--cal-raised)]">
         <button type="button" aria-label="Previous period" onClick={() => step(-1)}
-          className="cal-hover flex h-full w-9 items-center justify-center text-[var(--cal-sec)] hover:bg-[var(--cal-hover)] hover:text-white">
+          className="cal-hover flex h-full w-[30px] items-center justify-center text-[var(--cal-sec)] hover:bg-[var(--cal-hover)] hover:text-white">
           <ChevronLeft className="h-4 w-4" />
         </button>
         <button type="button" aria-label="Next period" onClick={() => step(1)}
-          className="cal-hover flex h-full w-9 items-center justify-center text-[var(--cal-sec)] hover:bg-[var(--cal-hover)] hover:text-white">
+          className="cal-hover flex h-full w-[30px] items-center justify-center text-[var(--cal-sec)] hover:bg-[var(--cal-hover)] hover:text-white">
           <ChevronRight className="h-4 w-4" />
         </button>
       </div>
@@ -1200,7 +1201,7 @@ export default function CalendarSchedulePage() {
         <button type="button" aria-haspopup="dialog" aria-expanded={menu === 'picker'}
           onClick={() => setMenu(menu === 'picker' ? null : 'picker')}
           className="cal-hover flex items-center gap-1.5 rounded-full px-2 py-1 text-left hover:bg-[var(--cal-hover)]">
-          <span className="text-[20px] font-semibold leading-tight text-white">{title}</span>
+          <span className="text-[18px] font-semibold leading-tight text-white">{title}</span>
           <ChevronDown className="h-4 w-4 text-[var(--cal-muted)]" />
         </button>
         {menu === 'picker' && (
@@ -1224,11 +1225,11 @@ export default function CalendarSchedulePage() {
       </div>
 
       <div className="ml-auto flex items-center gap-2">
-        <div className="flex h-9 items-center rounded-full bg-[var(--cal-raised)] p-1" role="tablist" aria-label="Calendar view">
+        <div className="flex h-[30px] items-center rounded-full bg-[var(--cal-raised)] p-[3px]" role="tablist" aria-label="Calendar view">
           {viewOptions.map((v) => (
             <button key={v.id} type="button" role="tab" aria-selected={view === v.id}
               onClick={() => handleSetView(v.id)}
-              className={`cal-hover h-7 rounded-full px-3.5 text-[14px] font-medium sm:px-4 ${view === v.id ? 'bg-[#333] text-white' : 'text-[var(--cal-sec)] hover:text-white'}`}>
+              className={`cal-hover h-6 rounded-full px-3 text-[13px] font-medium sm:px-3.5 ${view === v.id ? 'bg-[#333] text-white' : 'text-[var(--cal-sec)] hover:text-white'}`}>
               {v.label}
             </button>
           ))}
@@ -1250,12 +1251,12 @@ export default function CalendarSchedulePage() {
               return (
                 <button key={keyOf(d)} type="button"
                   onClick={() => { goToDate(d); handleSetView('day'); }}
-                  className="cal-hover flex flex-col items-center gap-1 border-l border-[var(--cal-border)] py-2.5 first:border-l-0 hover:bg-white/[.03]"
+                  className="cal-hover flex flex-col items-center gap-0.5 border-l border-[var(--cal-border)] py-2 first:border-l-0 hover:bg-white/[.03]"
                   aria-label={`Open ${DAYS_L[d.getDay()]} ${d.getDate()}`}>
                   <span className={`text-[13px] ${isToday || isSel ? 'font-semibold text-white' : 'text-[var(--cal-muted)]'}`}>
                     {DAYS_S[d.getDay()]}
                   </span>
-                  <span className={`flex h-9 w-9 items-center justify-center rounded-full text-[22px] leading-none tabular-nums ${
+                  <span className={`flex h-8 w-8 items-center justify-center rounded-full text-[20px] leading-none tabular-nums ${
                     isToday || isSel ? 'bg-white font-semibold text-black'
                       : 'font-medium text-[var(--cal-sec)]'}`}>
                     {d.getDate()}
@@ -1284,10 +1285,10 @@ export default function CalendarSchedulePage() {
       <div className="flex shrink-0">
         <div className="w-12 shrink-0" />
         <button type="button" onClick={() => handleSetView('week')}
-          className="cal-hover flex flex-1 flex-col items-center gap-1 py-2.5 hover:bg-white/[.03]"
+          className="cal-hover flex flex-1 flex-col items-center gap-0.5 py-2 hover:bg-white/[.03]"
           aria-label="Back to week">
           <span className="text-[13px] font-semibold text-white">{DAYS_S[currentDate.getDay()]}</span>
-          <span className={`flex h-9 w-9 items-center justify-center rounded-full text-[22px] leading-none tabular-nums ${
+          <span className={`flex h-8 w-8 items-center justify-center rounded-full text-[20px] leading-none tabular-nums ${
             'bg-white font-semibold text-black'}`}>
             {currentDate.getDate()}
           </span>
@@ -1308,7 +1309,7 @@ export default function CalendarSchedulePage() {
 
   const monthView = (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div className="grid flex-1 grid-cols-7" style={{ gridTemplateRows: 'repeat(6, minmax(118px, 1fr))' }}>
+      <div className="grid flex-1 grid-cols-7" style={{ gridTemplateRows: 'repeat(6, minmax(104px, 1fr))' }}>
         {grid.map((cell, idx) => {
           const dayEvents = [...(byDate.get(cell.dateStr) || [])];
           if (draftApt && keyOf(new Date(draftApt.startTime)) === cell.dateStr) dayEvents.push(draftApt);
@@ -1322,13 +1323,13 @@ export default function CalendarSchedulePage() {
           return (
             <div key={cell.dateStr}
               onClick={(e) => { if (!(e.target as HTMLElement).closest('[data-cal-event]')) { goToDate(cell.date); openDraft(cell.dateStr, '09:00', { x: e.clientX, y: e.clientY }, 'meeting', 30); } }}
-              className="cursor-pointer border-b border-l border-[var(--cal-border)] px-2 py-1.5 first:border-l-0 [&:nth-child(7n+1)]:border-l-0"
+              className="cursor-pointer border-b border-l border-[var(--cal-border)] px-1.5 py-1 first:border-l-0 [&:nth-child(7n+1)]:border-l-0"
               aria-label={`Create event on ${cell.dateStr}`}>
               {idx < 7 && (
-                <div className="mb-1 text-[13px] text-[var(--cal-muted)]">{weekdayOrder[idx]}</div>
+                <div className="mb-0.5 text-[12px] text-[var(--cal-muted)]">{weekdayOrder[idx]}</div>
               )}
-              <div className="mb-1.5">
-                <span className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[13px] tabular-nums ${
+              <div className="mb-1">
+                <span className={`inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1 text-[12px] tabular-nums ${
                   isToday ? 'bg-white font-semibold text-black'
                     : isSel ? 'rounded-md bg-[#E8E8E8] font-semibold text-black'
                     : cell.inMonth ? 'text-[var(--cal-sec)]'
@@ -1337,12 +1338,12 @@ export default function CalendarSchedulePage() {
                   {cell.day}
                 </span>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 {holidays.map((name) => holidayBar(cell.dateStr, name, true))}
                 {allDay.map((apt) => (
                   <button key={apt.id} type="button" data-cal-event
                     onClick={(e) => { e.stopPropagation(); openEdit(apt, { x: e.clientX, y: e.clientY }); }}
-                    className="cal-hover block w-full truncate rounded-[4px] px-2 py-[3px] text-left text-[12px] font-semibold text-[#04263B] hover:brightness-110"
+                    className="cal-hover flex h-[18px] w-full items-center truncate rounded-[4px] px-2 text-left text-[11px] font-semibold leading-none text-[#04263B] hover:brightness-110"
                     style={{ backgroundColor: EVENT_BLUE }}>
                     {apt.title}
                   </button>
@@ -1350,7 +1351,7 @@ export default function CalendarSchedulePage() {
                 {timed.slice(0, 3).map((apt) => (
                   <button key={apt.id} type="button" data-cal-event
                     onClick={(e) => { e.stopPropagation(); if (apt.id !== '__draft__') openEdit(apt, { x: e.clientX, y: e.clientY }); }}
-                    className={`cal-hover flex w-full items-center gap-1.5 truncate rounded px-1 py-[2px] text-left text-[12px] hover:bg-white/[.06] ${apt.id === '__draft__' ? 'border border-dashed border-white/60' : ''}`}>
+                    className={`cal-hover flex w-full items-center gap-1.5 h-[18px] truncate rounded px-1 text-left text-[11px] leading-none hover:bg-white/[.06] ${apt.id === '__draft__' ? 'border border-dashed border-white/60' : ''}`}>
                     <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: EVENT_BLUE }} />
                     <span className="truncate font-medium text-white">{apt.title}</span>
                     <span className="shrink-0 tabular-nums text-[var(--cal-muted)]">{fmtShort(new Date(apt.startTime))}</span>
@@ -1409,28 +1410,28 @@ export default function CalendarSchedulePage() {
           ? `${DAYS_S[d.getDay()]}, ${MONTHS_S[d.getMonth()]} ${d.getDate()} – ${DAYS_S[block.to.getDay()]}, ${MONTHS_S[block.to.getMonth()]} ${block.to.getDate()}`
           : null;
         return (
-          <section key={keyOf(d)} className="border-b border-[var(--cal-border)] py-4">
+          <section key={keyOf(d)} className="border-b border-[var(--cal-border)] py-[18px]">
             {range ? (
-              <h3 className="text-[15px] font-semibold text-white">{heading}</h3>
+              <h3 className="text-[14px] font-semibold text-white">{heading}</h3>
             ) : (
               <button type="button" onClick={() => { goToDate(d); handleSetView('day'); }}
                 className="cal-hover rounded-lg px-1 py-0.5 text-left hover:bg-white/[.04]">
-                <span className="block text-[15px] font-semibold leading-tight text-white">{DAYS_L[d.getDay()]}</span>
-                <span className="block text-[15px] font-semibold leading-tight text-white">{MONTHS_S[d.getMonth()]} {d.getDate()}</span>
+                <span className="block text-[14px] font-semibold leading-tight text-white">{DAYS_L[d.getDay()]}</span>
+                <span className="block text-[14px] font-semibold leading-tight text-white">{MONTHS_S[d.getMonth()]} {d.getDate()}</span>
               </button>
             )}
             {block.items.length === 0 ? (
-              <p className="mt-2 pl-[76px] text-[13px] text-[var(--cal-muted)]">No events</p>
+              <p className="mt-3 pl-[76px] text-[13px] text-[var(--cal-muted)]">No events</p>
             ) : (
-              <div className="mt-2.5 space-y-2">
+              <div className="mt-3 space-y-2">
                 {block.items.map((item, i) => {
                   if (item.kind === 'holiday') {
                     return (
                       <div key={`h-${i}`} className="flex items-start gap-3">
                         <span className="w-16 shrink-0 pt-2 text-[13px] text-[var(--cal-sec)]">All day</span>
-                        <div className="w-full max-w-[560px] rounded-lg px-4 py-2.5" style={{ backgroundColor: HOLIDAY_GREEN }}>
-                          <div className="text-[15px] font-semibold text-white">{item.name}</div>
-                          <div className="text-[13px] text-white/85">{DAYS_S[d.getDay()]}, {MONTHS_S[d.getMonth()]} {d.getDate()}, all day</div>
+                        <div className="w-full max-w-[556px] rounded-lg px-3.5 py-[9px]" style={{ backgroundColor: HOLIDAY_GREEN }}>
+                          <div className="text-[14px] font-semibold leading-5 text-white">{item.name}</div>
+                          <div className="text-[12px] leading-4 text-white/85">{DAYS_S[d.getDay()]}, {MONTHS_S[d.getMonth()]} {d.getDate()}, all day</div>
                         </div>
                       </div>
                     );
@@ -1441,11 +1442,11 @@ export default function CalendarSchedulePage() {
                       <div key={t.id} className="flex items-start gap-3">
                         <span className="w-16 shrink-0 pt-2 text-[13px] text-[var(--cal-sec)]">Task</span>
                         <button type="button" onClick={() => setOpenTask(t)}
-                          className="cal-hover flex w-full max-w-[560px] items-center gap-2.5 rounded-lg border border-[#333] bg-[var(--cal-panel)] px-4 py-2.5 text-left hover:bg-[var(--cal-hover)]">
+                          className="cal-hover flex w-full max-w-[556px] items-center gap-2.5 rounded-lg border border-[#333] bg-[var(--cal-panel)] px-3.5 py-[9px] text-left hover:bg-[var(--cal-hover)]">
                           <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#F5A623] text-[10px] font-bold text-black">!</span>
                           <span className="min-w-0">
-                            <span className="block truncate text-[15px] font-semibold text-white">{t.title}</span>
-                            <span className="block text-[13px] capitalize text-[var(--cal-muted)]">{t.status.replace('_', ' ')} · {t.priority || 'medium'} priority</span>
+                            <span className="block truncate text-[14px] font-semibold leading-5 text-white">{t.title}</span>
+                            <span className="block text-[12px] leading-4 capitalize text-[var(--cal-muted)]">{t.status.replace('_', ' ')} · {t.priority || 'medium'} priority</span>
                           </span>
                         </button>
                       </div>
@@ -1461,10 +1462,10 @@ export default function CalendarSchedulePage() {
                       </span>
                       <button type="button" data-cal-event
                         onClick={(ev) => { if (apt.id !== '__draft__') openEdit(apt, { x: ev.clientX, y: ev.clientY }); }}
-                        className={`cal-hover w-full max-w-[560px] rounded-lg px-4 py-2.5 text-left hover:brightness-110 ${apt.id === '__draft__' ? 'border border-dashed border-white/70' : ''}`}
+                        className={`cal-hover w-full max-w-[556px] rounded-lg px-3.5 py-[9px] text-left hover:brightness-110 ${apt.id === '__draft__' ? 'border border-dashed border-white/70' : ''}`}
                         style={{ backgroundColor: EVENT_BLUE }}>
-                        <span className="block truncate text-[15px] font-semibold text-[#04263B]">{apt.title}</span>
-                        <span className="block text-[13px] tabular-nums text-[#04263B]/75">
+                        <span className="block truncate text-[14px] font-semibold leading-5 text-[#04263B]">{apt.title}</span>
+                        <span className="block text-[12px] leading-4 tabular-nums text-[#04263B]/75">
                           {allDay
                             ? `${DAYS_S[d.getDay()]}, ${MONTHS_S[d.getMonth()]} ${d.getDate()}, all day`
                             : fmtRangeShort(s, e)}
@@ -1506,13 +1507,13 @@ export default function CalendarSchedulePage() {
     ? `${configTimeZone.split('/').pop()?.replace('_', ' ')} (${new Intl.DateTimeFormat([], { timeZone: configTimeZone, timeZoneName: 'short' }).formatToParts(editorStart).find((p) => p.type === 'timeZoneName')?.value || configTimeZone})`
     : 'Local time';
 
-  const rowIcon = 'mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--cal-muted)]';
+  const rowIcon = 'mt-0.5 h-4 w-4 shrink-0 text-[var(--cal-muted)]';
 
   const editor = editorOpen && (
     <>
       <div className="fixed inset-0 z-[60]" onClick={requestCloseEditor} aria-hidden />
-      <div className={popCls} style={popStyle(480)} role="dialog" aria-label={form.id ? 'Edit event' : 'Create event'}>
-        <div className="px-5 pb-5 pt-3">
+      <div className={popCls} style={popStyle(484)} role="dialog" aria-label={form.id ? 'Edit event' : 'Create event'}>
+        <div className="px-5 pb-4 pt-2.5">
           <div className="flex items-center justify-between">
             <button type="button" aria-label="Expand editor"
               onClick={() => setAnchor({ x: window.innerWidth / 2 - 240, y: 80 })}
@@ -1527,24 +1528,19 @@ export default function CalendarSchedulePage() {
 
           <input autoFocus value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}
             placeholder={form.type === 'calls' ? 'Call title' : 'Event title'} aria-label="Event title"
-            className="mt-1 w-full bg-transparent text-[26px] font-semibold leading-tight text-white outline-none placeholder:text-[var(--cal-muted)]" />
+            className="mt-1 w-full bg-transparent text-[20px] font-semibold leading-tight text-white outline-none placeholder:text-[var(--cal-muted)]" />
 
           {/* Event / Task toggle */}
-          <div className="mt-3 flex items-center gap-1.5">
-            <span className="rounded-full bg-[#E8E8E8] px-3.5 py-1 text-[13px] font-semibold text-black">Event</span>
+          <div className="mt-2.5 flex items-center gap-1.5">
+            <span className="rounded-full bg-[#E8E8E8] px-3 py-[3px] text-[12px] font-semibold text-black">Event</span>
             <button type="button"
               onClick={() => {
                 setTaskForm({ title: form.title, date: form.date || keyOf(new Date()), priority: 'medium' });
                 setEditorOpen(false); setCreator('task');
               }}
-              className="cal-hover rounded-full bg-[var(--cal-hover)] px-3.5 py-1 text-[13px] font-medium text-[var(--cal-sec)] hover:text-white">
+              className="cal-hover rounded-full bg-[var(--cal-hover)] px-3 py-[3px] text-[12px] font-medium text-[var(--cal-sec)] hover:text-white">
               Task
             </button>
-            <select value={form.type} aria-label="Event type"
-              onChange={(e) => setForm({ ...form, type: e.target.value })}
-              className="cal-hover ml-auto h-7 rounded-full bg-[var(--cal-hover)] px-2.5 text-[13px] text-[var(--cal-sec)] outline-none hover:text-white">
-              {Object.entries(CATEGORIES).map(([value, c]) => <option key={value} value={value}>{c.label}</option>)}
-            </select>
           </div>
 
           {inviteBlocked && (
@@ -1556,17 +1552,19 @@ export default function CalendarSchedulePage() {
             </div>
           )}
 
-          <div className="mt-5 space-y-4">
+          <div className="mt-4 space-y-3">
             {/* When */}
             <div className="flex items-start gap-3.5">
               <Clock className={rowIcon} />
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="text-[15px] font-semibold text-white">
+                <button type="button" aria-expanded={whenOpen} aria-label="Edit date and time"
+                  onClick={() => setWhenOpen(!whenOpen)} className="cal-hover block rounded-md text-left">
+                  <span className="block text-[14px] font-semibold text-white">
                     {DAYS_S[editorDate.getDay()]}, {MONTHS_S[editorDate.getMonth()]} {editorDate.getDate()}, {fmtRangeShort(editorStart, editorEnd)}
                   </span>
-                </div>
-                <div className="text-[13px] text-[var(--cal-muted)]">{tzLabel}, does not repeat</div>
+                  <span className="block text-[12px] text-[var(--cal-muted)]">{tzLabel}, does not repeat</span>
+                </button>
+                {whenOpen && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <input type="date" value={form.date} aria-label="Event date"
                     onChange={(e) => setForm({ ...form, date: e.target.value })}
@@ -1581,7 +1579,21 @@ export default function CalendarSchedulePage() {
                       <option key={d} value={d}>{d < 60 ? `${d} min` : d === 1440 ? 'All day' : `${d / 60} hr${d > 60 ? 's' : ''}`}</option>
                     ))}
                   </select>
+                  <select value={form.status} aria-label="Status"
+                    onChange={(e) => setForm({ ...form, status: e.target.value })}
+                    className="cal-hover h-8 rounded-full bg-[var(--cal-hover)] px-3 text-[13px] text-white outline-none">
+                    <option value="confirmed">Confirmed</option>
+                    <option value="tentative">Tentative</option>
+                    <option value="completed">Completed</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                  <select value={form.type} aria-label="Event type"
+                    onChange={(e) => setForm({ ...form, type: e.target.value })}
+                    className="cal-hover h-8 rounded-full bg-[var(--cal-hover)] px-3 text-[13px] text-white outline-none">
+                    {Object.entries(CATEGORIES).map(([value, c]) => <option key={value} value={value}>{c.label}</option>)}
+                  </select>
                 </div>
+                )}
               </div>
             </div>
 
@@ -1591,7 +1603,7 @@ export default function CalendarSchedulePage() {
               <textarea value={form.description} rows={form.description ? 3 : 1} aria-label="Description"
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
                 placeholder="Add description, @mention anything"
-                className="min-w-0 flex-1 resize-none bg-transparent text-[15px] text-white outline-none placeholder:text-[var(--cal-muted)]" />
+                className="min-w-0 flex-1 resize-none bg-transparent text-[14px] text-white outline-none placeholder:text-[var(--cal-muted)]" />
             </div>
 
             {/* Guests */}
@@ -1601,7 +1613,7 @@ export default function CalendarSchedulePage() {
                 {form.contactName ? (
                   <span className="flex items-center gap-2">
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-semibold text-black">{form.contactName[0]}</span>
-                    <span className="min-w-0 flex-1 truncate text-[15px] text-white">
+                    <span className="min-w-0 flex-1 truncate text-[14px] text-white">
                       {form.contactName}
                       {form.contactEmail ? <span className="text-[var(--cal-muted)]"> · {form.contactEmail}</span> : null}
                     </span>
@@ -1615,7 +1627,7 @@ export default function CalendarSchedulePage() {
                     onFocus={() => setContactDropOpen(true)}
                     onChange={(e) => { setContactSearch(e.target.value); setContactDropOpen(true); }}
                     placeholder="Add guests"
-                    className="w-full bg-transparent text-[15px] text-white outline-none placeholder:text-[var(--cal-muted)]" />
+                    className="w-full bg-transparent text-[14px] text-white outline-none placeholder:text-[var(--cal-muted)]" />
                 )}
                 {contactDropOpen && !form.contactName && (
                   <div className="cal-menu absolute inset-x-0 top-[calc(100%+6px)] z-10 max-h-52 overflow-y-auto rounded-xl border border-[var(--cal-border)] bg-[var(--cal-raised)] p-1.5 shadow-[0_16px_48px_rgba(0,0,0,.55)]">
@@ -1647,7 +1659,7 @@ export default function CalendarSchedulePage() {
                 <input value={form.meetingLink} aria-label="Meeting link"
                   onChange={(e) => setForm({ ...form, meetingLink: e.target.value })}
                   placeholder="Add meeting link"
-                  className="w-full bg-transparent text-[15px] text-white outline-none placeholder:text-[var(--cal-muted)]" />
+                  className="w-full bg-transparent text-[14px] text-white outline-none placeholder:text-[var(--cal-muted)]" />
                 {!form.meetingLink && (
                   <div className="text-[13px] text-[var(--cal-muted)]">Paste a Google Meet, Zoom, or other call link</div>
                 )}
@@ -1660,7 +1672,7 @@ export default function CalendarSchedulePage() {
               <input value={form.location} aria-label="Location"
                 onChange={(e) => setForm({ ...form, location: e.target.value })}
                 placeholder="Add location"
-                className="min-w-0 flex-1 bg-transparent text-[15px] text-white outline-none placeholder:text-[var(--cal-muted)]" />
+                className="min-w-0 flex-1 bg-transparent text-[14px] text-white outline-none placeholder:text-[var(--cal-muted)]" />
             </div>
 
             {/* Calendar */}
@@ -1669,15 +1681,7 @@ export default function CalendarSchedulePage() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="h-2.5 w-2.5 rounded-[3px]" style={{ backgroundColor: EVENT_BLUE }} />
-                  <span className="text-[15px] font-semibold text-white">Stone calendar</span>
-                  <select value={form.status} aria-label="Status"
-                    onChange={(e) => setForm({ ...form, status: e.target.value })}
-                    className="cal-hover ml-auto h-7 rounded-full bg-[var(--cal-hover)] px-2.5 text-[13px] text-[var(--cal-sec)] outline-none hover:text-white">
-                    <option value="confirmed">Confirmed</option>
-                    <option value="tentative">Tentative</option>
-                    <option value="completed">Completed</option>
-                    <option value="cancelled">Cancelled</option>
-                  </select>
+                  <span className="text-[14px] font-semibold text-white">Stone calendar</span>
                 </div>
                 <div className="mt-0.5 text-[13px] text-[var(--cal-muted)]">
                   {settings.notify ? `${settings.notifyLead} min before` : 'No reminder'}, busy, default visibility
@@ -1687,7 +1691,7 @@ export default function CalendarSchedulePage() {
             </div>
           </div>
 
-          <div className="mt-6 flex items-center gap-2">
+          <div className="mt-4 flex items-center gap-2">
             {form.id && (
               <button type="button" onClick={() => setDeleteOpen(true)}
                 className="cal-hover mr-auto inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium text-[#FCA5A5] hover:bg-[#FCA5A5]/10">
@@ -1696,11 +1700,11 @@ export default function CalendarSchedulePage() {
             )}
             <span className={form.id ? '' : 'ml-auto'} />
             <button type="button" onClick={requestCloseEditor}
-              className="cal-hover inline-flex h-10 items-center rounded-full px-4 text-[15px] font-medium text-[var(--cal-sec)] hover:bg-[var(--cal-hover)] hover:text-white">
+              className="cal-hover inline-flex h-9 items-center rounded-full px-4 text-[14px] font-medium text-[var(--cal-sec)] hover:bg-[var(--cal-hover)] hover:text-white">
               Cancel
             </button>
             <button type="button" onClick={handleSave} disabled={saveMutation.isPending}
-              className="cal-hover inline-flex h-10 items-center rounded-full bg-white px-5 text-[15px] font-semibold text-black hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40">
+              className="cal-hover inline-flex h-9 items-center rounded-full bg-white px-5 text-[14px] font-semibold text-black hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40">
               {saveMutation.isPending ? 'Saving…'
                 : inviteBlocked ? 'Save internally'
                 : form.id ? 'Save changes' : 'Create event'}
@@ -1711,7 +1715,7 @@ export default function CalendarSchedulePage() {
         {discardOpen && (
           <div className="cal-pop absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-black/60 p-4" role="alertdialog" aria-label="Discard draft">
             <div className="w-full max-w-[320px] rounded-2xl border border-[var(--cal-border)] bg-[var(--cal-raised)] p-4 shadow-[0_24px_64px_rgba(0,0,0,.6)]">
-              <p className="text-[15px] font-semibold text-white">Discard {form.id ? 'changes' : 'draft'}?</p>
+              <p className="text-[14px] font-semibold text-white">Discard {form.id ? 'changes' : 'draft'}?</p>
               <p className="mt-1 text-[13px] leading-snug text-[var(--cal-muted)]">
                 {form.id ? 'Your edits have not been saved.' : 'This draft has not been saved.'}
               </p>
@@ -1818,13 +1822,15 @@ export default function CalendarSchedulePage() {
   // ── Booking link details (centered modal) ──
   const hoursSummary = (s: BookingSource) => {
     if (!s.hours) return 'Working hours';
-    const days = s.hours.days.map((d) => DAYS_S[d]).join(', ');
+    const ds = [...s.hours.days].sort((a, b) => a - b);
+    const contiguous = ds.length > 2 && ds.every((d, i) => i === 0 || d === ds[i - 1] + 1);
+    const days = contiguous ? `${DAYS_S[ds[0]]}–${DAYS_S[ds[ds.length - 1]]}` : ds.map((d) => DAYS_S[d]).join(', ');
     return `${days} · ${hourLabel(s.hours.startHour)}–${hourLabel(s.hours.endHour)}`;
   };
   const detailField = (label: string, value: React.ReactNode) => (
     <div>
-      <div className="text-[13px] text-[var(--cal-muted)]">{label}</div>
-      <div className="mt-0.5 break-words text-[15px] font-medium text-white">{value}</div>
+      <div className="text-[12px] text-[var(--cal-muted)]">{label}</div>
+      <div className="mt-0.5 break-words text-[13px] font-medium text-white">{value}</div>
     </div>
   );
 
@@ -1842,13 +1848,13 @@ export default function CalendarSchedulePage() {
   }, [bookingDetail, bookingEditing]);
 
   const bookingModal = bookingDetail && (
-    <div className="fixed inset-0 z-[75] flex items-center justify-center bg-black/60 p-3 backdrop-blur-[2px]"
+    <div className="fixed inset-0 z-[75] flex items-start justify-center bg-black/60 p-3 pt-6 backdrop-blur-[2px]"
       role="dialog" aria-label="Booking link details"
       onClick={() => { setBookingDetail(null); setBookingEditing(false); }}>
-      <div className="cal-pop max-h-[calc(100dvh-24px)] w-full max-w-[680px] overflow-y-auto rounded-2xl border border-[var(--cal-border)] bg-[var(--cal-main)] shadow-[0_24px_64px_rgba(0,0,0,.6)]"
+      <div className="cal-pop max-h-[calc(100dvh-48px)] w-full max-w-[672px] overflow-y-auto rounded-2xl border border-[var(--cal-border)] bg-[var(--cal-main)] shadow-[0_24px_64px_rgba(0,0,0,.6)]"
         onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-[var(--cal-border)] px-6 py-4">
-          <h2 className="text-[18px] font-semibold text-white">Booking link details</h2>
+        <div className="flex items-center justify-between border-b border-[var(--cal-border)] px-5 py-3">
+          <h2 className="text-[16px] font-semibold text-white">Booking link details</h2>
           <button type="button" aria-label="Close booking link details"
             onClick={() => { setBookingDetail(null); setBookingEditing(false); }} className={iconBtn}>
             <X className="h-4 w-4" />
@@ -1857,16 +1863,16 @@ export default function CalendarSchedulePage() {
 
         {!bookingEditing ? (
           <>
-            <div className="space-y-5 px-6 py-5">
+            <div className="space-y-4 px-5 py-4">
               <div className="flex items-start gap-3.5">
                 <CalendarDays className={rowIcon} />
-                <div className="min-w-0 flex-1 space-y-4">
+                <div className="min-w-0 flex-1 space-y-3">
                   {detailField('Title', bookingDetail.bookingTitle || bookingDetail.label || 'Booking link')}
                   {detailField('Description', bookingDetail.bookingDescription || 'No description')}
                   <div>
-                    <div className="text-[13px] text-[var(--cal-muted)]">Link</div>
+                    <div className="text-[12px] text-[var(--cal-muted)]">Link</div>
                     <div className="mt-0.5 flex items-start gap-2">
-                      <span className="min-w-0 flex-1 break-all text-[15px] font-medium text-white">{bookingUrl(bookingDetail)}</span>
+                      <span className="min-w-0 flex-1 break-all text-[13px] font-medium text-white">{bookingUrl(bookingDetail)}</span>
                       <button type="button" aria-label="Copy booking link"
                         onClick={() => copyText(bookingUrl(bookingDetail), 'Booking link copied')}
                         className={`${iconBtn} shrink-0`}>
@@ -1874,10 +1880,11 @@ export default function CalendarSchedulePage() {
                       </button>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+                  <div className="grid grid-cols-2 gap-x-6 gap-y-3">
                     {detailField('Duration', (bookingDetail.durations?.length ? bookingDetail.durations : [30]).map((d) => `${d}m`).join(', '))}
                     {detailField('Status', bookingDetail.enabled === false ? 'Paused' : 'Active')}
-                    {detailField('Availability', hoursSummary(bookingDetail))}
+                    {detailField('Meeting location', 'Internal Stone event')}
+                    {detailField('Availability', `Working hours · ${hoursSummary(bookingDetail)}`)}
                     {detailField('Time zone', bookingDetail.timezone || configTimeZone || 'America/Los Angeles')}
                   </div>
                 </div>
@@ -1886,16 +1893,16 @@ export default function CalendarSchedulePage() {
               <div className="flex items-start gap-3.5">
                 <CircleHelp className={rowIcon} />
                 <div className="min-w-0 flex-1">
-                  <div className="text-[15px] font-semibold text-white">Questions</div>
-                  <div className="mt-1 text-[15px] text-[var(--cal-sec)]">No custom questions</div>
+                  <div className="text-[14px] font-semibold text-white">Questions</div>
+                  <div className="mt-0.5 text-[13px] text-[var(--cal-sec)]">No custom questions</div>
                 </div>
               </div>
 
               <div className="flex items-start gap-3.5">
                 <CalendarDays className={rowIcon} />
                 <div className="min-w-0 flex-1">
-                  <div className="text-[15px] font-semibold text-white">Booking rules</div>
-                  <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-4">
+                  <div className="text-[14px] font-semibold text-white">Booking rules</div>
+                  <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3">
                     {detailField('Time-slot interval', `${bookingDetail.durations?.[0] || 30} minutes`)}
                     {detailField('Follow-up task', bookingDetail.createTask === false
                       ? 'Off'
@@ -1906,9 +1913,9 @@ export default function CalendarSchedulePage() {
                 </div>
               </div>
             </div>
-            <div className="flex justify-end border-t border-[var(--cal-border)] px-6 py-4">
+            <div className="flex justify-end border-t border-[var(--cal-border)] px-5 py-3">
               <button type="button" onClick={() => setBookingEditing(true)}
-                className="cal-hover inline-flex h-10 items-center rounded-full bg-[var(--cal-hover)] px-5 text-[15px] font-medium text-white hover:bg-[#333]">
+                className="cal-hover inline-flex h-9 items-center rounded-full bg-[var(--cal-hover)] px-4 text-[13px] font-medium text-white hover:bg-[#333]">
                 Edit booking link
               </button>
             </div>
@@ -1948,7 +1955,7 @@ export default function CalendarSchedulePage() {
                 </button>
               </div>
             </div>
-            <div className="flex justify-end gap-2 border-t border-[var(--cal-border)] px-6 py-4">
+            <div className="flex justify-end gap-2 border-t border-[var(--cal-border)] px-5 py-3">
               <button type="button" onClick={() => setBookingEditing(false)}
                 className="cal-hover inline-flex h-10 items-center rounded-full px-4 text-[15px] font-medium text-[var(--cal-sec)] hover:bg-[var(--cal-hover)] hover:text-white">
                 Cancel
@@ -2018,7 +2025,7 @@ export default function CalendarSchedulePage() {
   const taskPane = openTask && (
     <>
       <div className="fixed inset-0 z-[72] bg-black/40" onClick={() => setOpenTask(null)} aria-hidden />
-      <aside className="cal-pop fixed inset-y-0 right-0 z-[73] flex w-[520px] max-w-full flex-col border-l border-[var(--cal-border)] bg-[var(--cal-panel)] shadow-[0_24px_64px_rgba(0,0,0,.6)]"
+      <aside className="cal-pop fixed inset-y-0 right-0 z-[73] flex w-[560px] max-w-full flex-col border-l border-[var(--cal-border)] bg-[var(--cal-panel)] shadow-[0_24px_64px_rgba(0,0,0,.6)]"
         role="dialog" aria-label={`Task: ${openTask.title}`}>
         <div className="flex items-center gap-2 border-b border-[var(--cal-border)] px-4 py-3">
           <span className={`flex h-5 w-5 items-center justify-center rounded-[5px] border ${openTask.status === 'completed' ? 'border-emerald-400 bg-emerald-400 text-black' : 'border-[#3A3A3A] text-transparent'}`}>
@@ -2033,28 +2040,28 @@ export default function CalendarSchedulePage() {
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
-          <textarea value={openTask.title} aria-label="Task title" rows={2}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+          <textarea value={openTask.title} aria-label="Task title" rows={1}
             onChange={(e) => setOpenTask({ ...openTask, title: e.target.value })}
             onBlur={(e) => { if (e.target.value.trim()) updateTask.mutate({ id: openTask.id, patch: { title: e.target.value.trim() } }); }}
-            className="w-full resize-none bg-transparent text-[28px] font-semibold leading-tight text-white outline-none" />
+            className="w-full resize-none bg-transparent text-[20px] font-semibold leading-tight text-white outline-none" />
 
-          <div className="mt-5 flex flex-wrap items-center gap-1.5">
+          <div className="mt-4 flex flex-wrap items-center gap-1.5">
             <select value={openTask.status} aria-label="Task status"
               onChange={(e) => updateTask.mutate({ id: openTask.id, patch: { status: e.target.value } })}
-              className="cal-hover h-8 rounded-full bg-[var(--cal-hover)] px-3 text-[13px] font-medium text-white outline-none">
+              className="cal-hover h-7 rounded-full bg-[var(--cal-hover)] px-3 text-[13px] font-medium text-white outline-none">
               <option value="pending">To do</option>
               <option value="in_progress">In Progress</option>
               <option value="completed">Completed</option>
             </select>
             <select value={openTask.priority || 'medium'} aria-label="Task priority"
               onChange={(e) => updateTask.mutate({ id: openTask.id, patch: { priority: e.target.value } })}
-              className="cal-hover h-8 rounded-full bg-[var(--cal-hover)] px-3 text-[13px] text-[var(--cal-sec)] outline-none">
+              className="cal-hover h-7 rounded-full bg-[var(--cal-hover)] px-3 text-[13px] text-[var(--cal-sec)] outline-none">
               <option value="low">Low priority</option>
               <option value="medium">Medium priority</option>
               <option value="high">High priority</option>
             </select>
-            <label className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--cal-hover)] px-3">
+            <label className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[var(--cal-hover)] px-3">
               <CalendarDays className="h-3.5 w-3.5 text-[var(--cal-muted)]" />
               <span className="text-[13px] text-[var(--cal-sec)]">Due</span>
               <input type="date" aria-label="Task due date"
@@ -2062,24 +2069,24 @@ export default function CalendarSchedulePage() {
                 onChange={(e) => updateTask.mutate({ id: openTask.id, patch: { dueDate: e.target.value || null } })}
                 className="bg-transparent text-[13px] tabular-nums text-white outline-none" />
             </label>
-            <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--cal-hover)] px-3 text-[13px] text-[var(--cal-sec)]">
+            <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[var(--cal-hover)] px-3 text-[13px] text-[var(--cal-sec)]">
               <User className="h-3.5 w-3.5 text-[var(--cal-muted)]" />
               {openTask.assigneeId ? 'Assigned' : 'Unassigned'}
             </span>
             {openTask.contact && (
-              <span className="inline-flex h-8 items-center rounded-full bg-[var(--cal-hover)] px-3 text-[13px] text-[var(--cal-sec)]">
+              <span className="inline-flex h-7 items-center rounded-full bg-[var(--cal-hover)] px-3 text-[13px] text-[var(--cal-sec)]">
                 {`${openTask.contact.firstName || ''} ${openTask.contact.lastName || ''}`.trim()}
               </span>
             )}
           </div>
 
-          <textarea value={openTask.description || ''} rows={6} aria-label="Task description"
+          <textarea value={openTask.description || ''} rows={3} aria-label="Task description"
             placeholder="Add a description…"
             onChange={(e) => setOpenTask({ ...openTask, description: e.target.value })}
             onBlur={(e) => updateTask.mutate({ id: openTask.id, patch: { description: e.target.value } })}
-            className="mt-6 w-full resize-none bg-transparent text-[15px] leading-relaxed text-[var(--cal-sec)] outline-none placeholder:text-[var(--cal-muted)]" />
+            className="mt-4 w-full resize-none bg-transparent text-[14px] leading-relaxed text-[var(--cal-sec)] outline-none placeholder:text-[var(--cal-muted)]" />
 
-          <div className="mt-8 border-t border-[var(--cal-border)] pt-4">
+          <div className="mt-5 border-t border-[var(--cal-border)] pt-4">
             <div className="text-[13px] font-medium text-[var(--cal-sec)]">Discussion</div>
             <p className="mt-1.5 text-[13px] leading-snug text-[var(--cal-muted)]">
               Task comments live in Tasks. Status, priority, due date, title, and description save from here.
@@ -2119,7 +2126,7 @@ export default function CalendarSchedulePage() {
       )}
       <main className="flex min-w-0 flex-1 flex-col bg-[var(--cal-bg)]">
         {header}
-        <div className="mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-[var(--cal-main)] sm:mx-3 sm:mb-3">
+        <div className="mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-[var(--cal-main)]">
           {view === 'week' && weekView}
           {view === 'day' && dayView}
           {view === 'month' && monthView}

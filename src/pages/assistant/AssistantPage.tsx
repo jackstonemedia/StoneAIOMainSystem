@@ -775,7 +775,7 @@ export default function AssistantPage() {
               left, Link project / Share / link / panel on the right.
               Empty state has no header, per Jack's screenshots. */}
           {(view === 'library' || currentConversation || isTemporary) && (
-            <div className="h-[50px] px-3 sm:px-4 flex items-center justify-between shrink-0 z-20 select-none">
+            <div className="h-[60px] px-3 flex items-center justify-between shrink-0 z-20 select-none">
               <div className="flex items-center gap-1.5 min-w-0">
                 <button
                   type="button"
@@ -927,10 +927,10 @@ export default function AssistantPage() {
           {view === 'library' ? (
             <AgentLibrary onUsePreset={handleUsePreset} onUseProject={handleUseProject} />
           ) : isThreadEmpty ? (
-            <div className="flex-1 overflow-y-auto ma-scroll px-4 flex flex-col items-center justify-center" style={{ paddingBottom: '10vh' }}>
-              <div className="w-full flex flex-col items-center" style={{ maxWidth: 720 }}>
-                <h1 className="ma-greeting ma-text mb-8 text-center select-none flex items-center gap-3">
-                  <StoneMark className="w-9 h-6 shrink-0" />
+            <div className="flex-1 overflow-y-auto ma-scroll px-4 flex flex-col items-center justify-center" style={{ paddingBottom: '4.5vh' }}>
+              <div className="w-full flex flex-col items-center" style={{ maxWidth: 724 }}>
+                <h1 className="ma-greeting ma-text mb-7 text-center select-none flex items-center gap-3">
+                  <StoneMark className="w-12 h-6 shrink-0" />
                   What should we work on?
                 </h1>
                 <div className="w-full text-left">

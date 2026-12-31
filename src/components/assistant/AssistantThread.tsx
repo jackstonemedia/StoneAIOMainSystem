@@ -134,7 +134,7 @@ export function AssistantThread({
     <div
       ref={containerRef}
       onScroll={handleScroll}
-      className="flex-1 overflow-y-auto ma-scroll px-4 py-6 relative select-text"
+      className="flex-1 overflow-y-auto ma-scroll px-4 pt-[10px] pb-6 relative select-text"
     >
       {isTemporary && (
         <div className="max-w-[896px] mx-auto mb-6 px-4 py-2.5 ma-panel text-[13px] ma-secondary text-center" style={{ borderRadius: 12 }}>
@@ -142,7 +142,7 @@ export function AssistantThread({
         </div>
       )}
 
-      <div className="max-w-[896px] mx-auto space-y-6">
+      <div className="max-w-[896px] mx-auto space-y-4">
         {messages.map((m) => {
           const isUser = m.role === 'user';
           const text = m.searchableText || (m.parts?.[0]?.text as string) || '';
@@ -182,7 +182,7 @@ export function AssistantThread({
                         {text && <div className="whitespace-pre-wrap">{text}</div>}
                       </div>
                       <div className="text-right text-[11px] ma-muted mt-1">{fmtTime(m.createdAt)}</div>
-                      <div className="flex items-center justify-end gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100" style={{ transition: 'opacity 100ms ease-out' }}>
+                      <div className="flex items-center justify-end gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100" style={{ transition: 'opacity 100ms ease-out', height: 0, overflow: 'visible' }}>
                         <button type="button" aria-label="Copy message" className={actionBtn} style={actionBtnStyle}
                           onClick={() => handleCopy(m.id, text)}>
                           {copiedId === m.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -212,12 +212,12 @@ export function AssistantThread({
                 <span className="ma-chip mb-2">Stopped</span>
               )}
               {/* Assistant: no bubble, plain markdown */}
-              <div className="ma-text text-[14px] leading-[1.65]">
+              <div className="ma-text text-[15px] leading-[1.7]">
                 <MarkdownRenderer content={text} />
               </div>
               <div className="text-[11px] ma-muted mt-1">{fmtTime(m.createdAt)}</div>
 
-              <div className="flex items-center gap-0.5 pt-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100" style={{ transition: 'opacity 100ms ease-out' }}>
+              <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100" style={{ transition: 'opacity 100ms ease-out', height: 0, overflow: 'visible' }}>
                 <button type="button" aria-label="Copy message" className={actionBtn} style={actionBtnStyle}
                   onClick={() => handleCopy(m.id, text)}>
                   {copiedId === m.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -300,7 +300,7 @@ export function AssistantThread({
               <p className="mt-2 text-[13px] ma-muted leading-relaxed">{streamingThought}</p>
             )}
             {streamingText && (
-              <div className="mt-3 ma-text text-[14px] leading-[1.65]" aria-live="polite">
+              <div className="mt-3 ma-text text-[15px] leading-[1.7]" aria-live="polite">
                 <MarkdownRenderer content={streamingText} />
               </div>
             )}

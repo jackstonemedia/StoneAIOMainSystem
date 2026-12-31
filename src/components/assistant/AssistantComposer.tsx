@@ -301,8 +301,8 @@ export function AssistantComposer({
   return (
     <div
       ref={rootRef}
-      className={`w-full mx-auto relative shrink-0 ${isCenteredEmptyState ? '' : 'px-4 pb-3'}`}
-      style={{ maxWidth: isCenteredEmptyState ? 720 : 928 }}
+      className={`w-full mx-auto relative shrink-0 ${isCenteredEmptyState ? '' : 'px-4 pb-[22px]'}`}
+      style={{ maxWidth: isCenteredEmptyState ? 724 : 930 }}
     >
       <input
         type="file" ref={fileInputRef} multiple
@@ -408,7 +408,7 @@ export function AssistantComposer({
         onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={(e) => { e.preventDefault(); setIsDragging(false); if (e.dataTransfer.files) processFiles(e.dataTransfer.files); }}
-        className={`ma-composer relative flex flex-col px-4 pt-3.5 pb-2.5 ${isCenteredEmptyState ? '' : 'ma-composer-compact'}`}
+        className={`ma-composer relative flex flex-col px-4 pb-2 ${isCenteredEmptyState ? 'pt-[10px]' : 'ma-composer-compact pt-[18px]'}`}
         style={isDragging ? { borderColor: '#4a4a4a' } : undefined}
       >
         {attachments.length > 0 && (
@@ -428,22 +428,13 @@ export function AssistantComposer({
         )}
 
         <div className="relative flex-1 w-full">
-          {!input && (
-            <div
-              aria-hidden="true"
-              className="absolute top-0 left-0 pointer-events-none ma-muted text-[14px] leading-relaxed select-none transition-opacity duration-300"
-
-            >
-              {placeholderText}
-            </div>
-          )}
           <textarea
             ref={textareaRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
-            rows={isCenteredEmptyState ? 3 : 2}
+            rows={isCenteredEmptyState ? 3 : 1}
             placeholder={placeholderText}
             aria-label={placeholderText}
             disabled={disabled}
@@ -454,7 +445,7 @@ export function AssistantComposer({
 
         {/* Bottom row inside composer: + only (left), mic + send (right).
             Access mode / model tier live below the box, per Jack's shots. */}
-        <div className="flex items-center gap-1.5 pt-1.5 select-none">
+        <div className="flex items-center gap-1.5 pt-1 select-none">
           <div className="relative">
             <button
               type="button"
@@ -465,10 +456,10 @@ export function AssistantComposer({
               style={menu === 'add' ? { background: 'var(--ma-selected)', color: 'var(--ma-text)' } : { color: 'var(--ma-text)' }}
               onClick={() => { setMenu(menu === 'add' ? null : 'add'); setAddView('root'); }}
             >
-              <Plus className="w-5 h-5" strokeWidth={1.75} />
+              <Plus className="w-[18px] h-[18px]" strokeWidth={1.75} />
             </button>
             {menu === 'add' && (
-              <div className="ma-menu ma-plus-menu absolute left-0 bottom-full mb-2 w-[672px] max-w-[calc(100vw-48px)]" role="menu" aria-label="Add">
+              <div className="ma-menu ma-plus-menu absolute left-[-16px] bottom-full mb-4 w-[672px] max-w-[calc(100vw-48px)]" role="menu" aria-label="Add">
                 {addView === 'root' ? (
                   <>
                     <button type="button" className="ma-menu-item" onClick={() => { setMenu(null); imageInputRef.current?.click(); }}>
@@ -608,7 +599,7 @@ export function AssistantComposer({
       {/* Below the box: Stone Cloud left, Auto + context ring right.
           Auto = real thinking tier; ring = real tokens, click for access mode. */}
       <div className="flex items-center justify-between px-1.5 pt-2.5 select-none">
-        <span className="flex items-center gap-1.5 text-[13px] ma-secondary">
+        <span className="flex items-center gap-1.5 text-[13.5px] ma-secondary">
           <StoneMark className="w-4 h-4 ma-text" />
           Stone Cloud{isTemporary ? <span className="ma-muted">· Temporary chat</span> : null}
           {selectedProject ? <span className="ma-muted truncate max-w-[180px]">· {selectedProject.name}</span> : null}

@@ -223,27 +223,27 @@ export function AgentLibrary({ onUsePreset, onUseProject }: AgentLibraryProps) {
 
   return (
     <div className="flex-1 overflow-y-auto ma-scroll">
-      <div className="max-w-[880px] mx-auto px-4 sm:px-6 pt-6 pb-16">
-        <h1 className="text-[28px] font-semibold ma-text mb-6">Agents</h1>
+      <div className="max-w-[912px] mx-auto px-4 sm:px-6 pt-5 pb-16">
+        <h1 className="text-[26px] leading-[42px] font-semibold ma-text mb-[18px]">Agents</h1>
 
         {/* Bring your own API key — no backend yet, stated plainly.
             Inputs + Save are disabled; nothing is fake-saved. */}
         <h2 className="text-[15px] font-semibold ma-text">Bring your own API key</h2>
-        <p className="text-[13.5px] ma-secondary mt-1.5 mb-4">
+        <p className="text-[14px] ma-secondary mt-1.5 mb-[11px]">
           Agent turns on these providers’ models would bill your own key instead of Stone.
         </p>
         <div className="ma-byok-card mb-3">
           {BYO_ROWS.map((row, i) => (
             <div
               key={row.id}
-              className="flex flex-wrap items-center gap-3 px-5 py-4"
-              style={i > 0 ? { borderTop: '1px solid #222' } : undefined}
+              className="flex flex-wrap items-center gap-3 px-5 py-[18px]"
+              style={i > 0 ? { borderTop: '1px solid #202020' } : undefined}
             >
               <div className="flex-1 min-w-[160px]">
-                <div className="text-[14px] font-medium ma-text">{row.name}</div>
+                <div className="text-[15px] font-medium ma-text">{row.name}</div>
                 <div className="text-[13px] ma-muted mt-0.5">Not set</div>
               </div>
-              <label className="ma-byok-input flex items-center gap-2 px-3.5 h-[34px] w-[220px] max-w-full opacity-70">
+              <label className="ma-byok-input flex items-center gap-2 px-3.5 h-[30px] w-[212px] max-w-full">
                 <KeyRound className="w-3.5 h-3.5 shrink-0" />
                 <input
                   disabled
@@ -258,7 +258,7 @@ export function AgentLibrary({ onUsePreset, onUseProject }: AgentLibraryProps) {
             </div>
           ))}
         </div>
-        <p className="text-[13.5px] ma-secondary mb-10">
+        <p className="text-[14px] ma-secondary mb-[30px]">
           Bring-your-own-key isn’t available in Stone yet. All agent chats run on Stone’s included model — nothing to paste or pay for here.
         </p>
 
@@ -270,7 +270,7 @@ export function AgentLibrary({ onUsePreset, onUseProject }: AgentLibraryProps) {
           </button>
         </div>
         <div className="ma-byok-card mb-10">
-          <div className="flex items-center gap-4 px-5 py-4">
+          <div className="flex items-center gap-4 px-5 py-[12px]">
             <span className="ma-avatar" style={{ borderRadius: 10, width: 36, height: 36 }}><TerminalSquare className="w-4 h-4" /></span>
             <div className="flex-1 min-w-0">
               <div className="text-[14px] font-medium ma-text">Bring your own agent</div>
@@ -280,7 +280,7 @@ export function AgentLibrary({ onUsePreset, onUseProject }: AgentLibraryProps) {
               Set up
             </button>
           </div>
-          <div className="flex items-center gap-4 px-5 py-4" style={{ borderTop: '1px solid #222' }}>
+          <div className="flex items-center gap-4 px-5 py-[12px]" style={{ borderTop: '1px solid #202020' }}>
             <span className="ma-avatar text-[13px] font-bold" style={{ borderRadius: 10, width: 36, height: 36 }}>S</span>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
@@ -295,9 +295,9 @@ export function AgentLibrary({ onUsePreset, onUseProject }: AgentLibraryProps) {
               <Pencil className="w-4 h-4" />
             </button>
           </div>
-          {projectsError && <p className="px-5 py-3 text-[13px] ma-muted" style={{ borderTop: '1px solid #222' }}>{projectsError}</p>}
+          {projectsError && <p className="px-5 py-3 text-[13px] ma-muted" style={{ borderTop: '1px solid #202020' }}>{projectsError}</p>}
           {activeProjects.map((project) => (
-            <div key={project.id} className="flex items-center gap-4 px-5 py-4" style={{ borderTop: '1px solid #222' }}>
+            <div key={project.id} className="flex items-center gap-4 px-5 py-[12px]" style={{ borderTop: '1px solid #202020' }}>
               <span className="ma-avatar text-[14px] font-semibold" style={{ borderRadius: 10, width: 36, height: 36 }}>
                 {(project.name || 'A').trim().charAt(0).toUpperCase()}
               </span>
@@ -416,11 +416,11 @@ export function AgentLibrary({ onUsePreset, onUseProject }: AgentLibraryProps) {
 
         {/* Coding agents — not a Stone feature yet, stated plainly */}
         <h2 className="text-[15px] font-semibold ma-text">Coding agents</h2>
-        <p className="text-[13.5px] ma-secondary mt-1.5 mb-4">
+        <p className="text-[14px] ma-secondary mt-1.5 mb-4">
           The coding harnesses your sessions can run on.
         </p>
         <div className="ma-byok-card">
-          <div className="flex items-center gap-4 px-5 py-4 opacity-70">
+          <div className="flex items-center gap-4 px-5 py-[14px] opacity-70">
             <span className="ma-avatar" style={{ borderRadius: 10, width: 36, height: 36 }}><TerminalSquare className="w-4 h-4" /></span>
             <div className="flex-1 min-w-0">
               <div className="text-[14px] font-medium ma-text">Claude Code, Codex and more</div>
@@ -428,7 +428,7 @@ export function AgentLibrary({ onUsePreset, onUseProject }: AgentLibraryProps) {
             </div>
             <span className="ma-chip">Not available</span>
           </div>
-          <div className="flex items-center gap-4 px-5 py-4 opacity-70" style={{ borderTop: '1px solid #222' }}>
+          <div className="flex items-center gap-4 px-5 py-[14px] opacity-70" style={{ borderTop: '1px solid #202020' }}>
             <span className="ma-avatar" style={{ borderRadius: 10, width: 36, height: 36 }}><Box className="w-4 h-4" /></span>
             <div className="flex-1 min-w-0">
               <div className="text-[14px] font-medium ma-text">Grok Build</div>

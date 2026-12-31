@@ -181,7 +181,7 @@ export function McMenu({
     <div
       ref={ref}
       role="menu"
-      className={`mc-menu absolute ${placement === 'up' ? 'bottom-[calc(100%+6px)]' : 'top-[calc(100%+6px)]'} z-50 overflow-hidden rounded-[12px] border border-[var(--mc-border)] bg-[var(--mc-raised)] p-1 shadow-[var(--mc-shadow)] ${
+      className={`mc-menu absolute ${placement === 'up' ? 'bottom-[calc(100%+6px)]' : 'top-[calc(100%+6px)]'} z-50 overflow-hidden rounded-[14px] border border-[var(--mc-border)] bg-[var(--mc-raised)] p-1.5 shadow-[var(--mc-shadow)] ${
         align === 'right' ? 'right-0' : 'left-0'
       }`}
       style={{ width, maxWidth: 'calc(100vw - 16px)', transform: shiftX ? `translateX(${shiftX}px)` : undefined }}
@@ -201,18 +201,18 @@ export function McMenu({
             onClose();
             item.onSelect?.();
           }}
-          className={`w-full !justify-start rounded-[8px] px-2.5 py-2 text-left hover:bg-[var(--mc-hover)] ${
+          className={`h-9 w-full !justify-start rounded-[8px] px-2.5 text-left hover:bg-[var(--mc-border)] ${
             item.danger ? 'text-[var(--mc-danger)]' : 'text-[var(--mc-text)]'
           }`}
         >
           {item.icon && <span className="shrink-0 text-[var(--mc-muted)]">{item.icon}</span>}
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] leading-4">
+          <span className="flex min-w-0 flex-1 items-baseline gap-2">
+            <span className="truncate text-[13.5px] leading-5">
               {item.label}
               {item.checked ? ' ✓' : ''}
             </span>
             {item.hint && (
-              <span className="block truncate text-[11px] leading-4 text-[var(--mc-muted)]">
+              <span className="truncate text-[11px] leading-4 text-[var(--mc-muted)]">
                 {item.hint}
               </span>
             )}
@@ -245,7 +245,7 @@ export function TabPill<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="inline-flex min-w-0 max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-[var(--mc-border)] bg-[var(--mc-raised)] p-[3px] [scrollbar-width:none]"
+      className="inline-flex min-w-0 max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-[var(--mc-border)] bg-[var(--mc-raised)] p-[2px] [scrollbar-width:none]"
     >
       {tabs.map((tab) => (
         <McBtn
@@ -253,9 +253,9 @@ export function TabPill<T extends string>({
           role="tab"
           aria-selected={value === tab.id}
           onClick={() => onChange(tab.id)}
-          className={`whitespace-nowrap rounded-full px-3 py-[3px] text-[13px] font-medium ${
+          className={`h-6 whitespace-nowrap rounded-full px-3 text-[13px] font-medium ${
             value === tab.id
-              ? 'bg-[var(--mc-hover)] text-[var(--mc-text)] shadow-[inset_0_0_0_1px_var(--mc-border)]'
+              ? 'bg-[var(--mc-border)] text-[var(--mc-text)]'
               : 'text-[var(--mc-secondary)] hover:text-[var(--mc-text)]'
           }`}
         >
@@ -308,7 +308,7 @@ export function TreeSection({
       }}
       className={dragOver ? 'rounded-[10px] outline outline-1 outline-[var(--mc-border)]' : ''}
     >
-      <div className="relative flex items-center px-2.5 pb-1 pt-4">
+      <div className="relative flex items-center px-2 pb-0.5 pt-3.5">
         <McBtn
           aria-expanded={!collapsed}
           onClick={onToggle}
@@ -318,7 +318,7 @@ export function TreeSection({
             e.dataTransfer.effectAllowed = 'move';
             onDragStartSection();
           }}
-          className="min-w-0 flex-1 cursor-grab !justify-start rounded-[6px] px-1 py-0.5 text-left text-[13px] font-medium text-[var(--mc-secondary)] hover:text-[var(--mc-text)]"
+          className="min-w-0 flex-1 cursor-grab !justify-start rounded-[6px] px-2 py-0 text-left text-[13px] font-medium leading-5 text-[var(--mc-secondary)] hover:text-[var(--mc-text)]"
         >
           <span className="truncate">{label}</span>
           {collapsed && <span aria-hidden className="text-[var(--mc-muted)]">›</span>}
@@ -330,7 +330,7 @@ export function TreeSection({
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((v) => !v)}
-              className="h-6 w-6 shrink-0 rounded-full text-[var(--mc-muted)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]"
+              className="h-5 w-5 shrink-0 rounded-full text-[var(--mc-muted)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
             </McBtn>
@@ -338,7 +338,7 @@ export function TreeSection({
           </>
         )}
       </div>
-      {!collapsed && <div className="px-1.5 pb-1">{children}</div>}
+      {!collapsed && <div className="px-2">{children}</div>}
     </section>
   );
 }
@@ -348,6 +348,7 @@ export function TreeRow({
   icon,
   label,
   sub,
+  trailing,
   badge,
   selected,
   favorite,
@@ -358,6 +359,7 @@ export function TreeRow({
   icon: React.ReactNode;
   label: string;
   sub?: string;
+  trailing?: string;
   badge?: number;
   selected?: boolean;
   favorite?: boolean;
@@ -368,7 +370,7 @@ export function TreeRow({
   return (
     <div
       onContextMenu={onContextMenu}
-      className={`group relative flex items-center gap-2 rounded-[9px] px-2.5 py-[6px] transition-colors duration-100 ease-out ${
+      className={`group relative flex h-8 items-center gap-2 rounded-[8px] px-3 transition-colors duration-100 ease-out ${
         selected ? 'bg-[var(--mc-hover)]' : 'hover:bg-[var(--mc-raised)]'
       }`}
     >
@@ -378,16 +380,19 @@ export function TreeRow({
         className="min-w-0 flex-1 !justify-start gap-2 text-left"
       >
         <span className="shrink-0 text-[var(--mc-muted)]">{icon}</span>
-        <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
           <span
-            className={`block truncate text-[14px] leading-5 ${
+            className={`truncate text-[13.5px] leading-5 ${
               badge ? 'font-semibold text-[var(--mc-text)]' : 'text-[var(--mc-secondary)]'
-            } ${selected ? '!text-[var(--mc-text)]' : ''}`}
+            } ${selected ? '!text-[var(--mc-text)]' : ''} ${sub ? 'max-w-[62%] shrink-0' : ''}`}
           >
             {label}
           </span>
-          {sub && <span className="block truncate text-[11px] leading-4 text-[var(--mc-muted)]">{sub}</span>}
+          {sub && <span className="truncate text-[12px] leading-4 text-[var(--mc-muted)]">{sub}</span>}
         </span>
+        {trailing && (
+          <span className="shrink-0 text-[11px] tabular-nums text-[var(--mc-muted)]">{trailing}</span>
+        )}
         {badge !== undefined && badge > 0 && (
           <span className="shrink-0 rounded-full bg-[var(--mc-primary)] px-1.5 py-px text-[10.5px] font-semibold tabular-nums text-[var(--mc-on-primary)]">
             {badge}
@@ -399,7 +404,7 @@ export function TreeRow({
           aria-label={favorite ? `Remove ${label} from favorites` : `Add ${label} to favorites`}
           aria-pressed={!!favorite}
           onClick={onToggleFavorite}
-          className={`h-5 w-5 shrink-0 rounded-full transition-opacity hover:bg-[var(--mc-hover)] ${
+          className={`absolute right-1 top-1/2 h-6 w-6 -translate-y-1/2 rounded-full transition-opacity hover:bg-[var(--mc-border)] ${
             favorite
               ? 'text-[var(--mc-text)] opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
               : 'text-[var(--mc-muted)] opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
@@ -413,15 +418,15 @@ export function TreeRow({
 }
 
 export function TreeEmpty({ children }: { children: React.ReactNode }) {
-  return <p className="px-2 py-1.5 text-[12px] leading-4 text-[var(--mc-muted)]">{children}</p>;
+  return <p className="px-3 py-1 text-[12.5px] leading-[18px] text-[var(--mc-muted)]">{children}</p>;
 }
 
 /** Plain honest state for surfaces whose backend does not exist yet. */
 export function NotBuiltNote({ title, body }: { title: string; body: string }) {
   return (
-    <div className="mx-auto w-full max-w-[520px] rounded-[14px] border border-[var(--mc-border)] bg-[var(--mc-panel)] px-5 py-5 text-center">
-      <p className="text-[14px] font-semibold text-[var(--mc-text)]">{title}</p>
-      <p className="mt-1.5 text-[13px] leading-5 text-[var(--mc-secondary)]">{body}</p>
+    <div className="w-full rounded-[12px] border border-[var(--mc-border)] bg-[var(--mc-raised)] px-4 py-3">
+      <p className="text-[13.5px] font-semibold text-[var(--mc-text)]">{title}</p>
+      <p className="mt-0.5 text-[12.5px] leading-[18px] text-[var(--mc-secondary)]">{body}</p>
     </div>
   );
 }
@@ -455,7 +460,7 @@ export function McDialog({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className={`mc-modal w-full ${wide ? 'max-w-[600px]' : 'max-w-[420px]'} rounded-[20px] border border-[var(--mc-border)] bg-[var(--mc-raised)] p-6 shadow-[var(--mc-shadow-lg)]`}>
+      <div className={`mc-modal w-full ${wide ? 'max-w-[520px]' : 'max-w-[420px]'} rounded-[20px] border border-[var(--mc-border)] bg-[var(--mc-raised)] px-7 py-6 shadow-[var(--mc-shadow-lg)]`}>
         <div className="flex items-start gap-3">
           <p className="min-w-0 flex-1 text-[20px] font-semibold tracking-tight text-[var(--mc-text)]">{title}</p>
           <McBtn aria-label="Close" onClick={onClose} className="h-7 w-7 shrink-0 rounded-full text-[var(--mc-secondary)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]">
@@ -591,7 +596,7 @@ export function McContextMenu({
     <div
       ref={ref}
       role="menu"
-      className="mc-menu fixed z-[80] overflow-hidden rounded-[12px] border border-[var(--mc-border)] bg-[var(--mc-raised)] p-1 shadow-[var(--mc-shadow)]"
+      className="mc-menu fixed z-[80] overflow-hidden rounded-[14px] border border-[var(--mc-border)] bg-[var(--mc-raised)] p-1.5 shadow-[var(--mc-shadow)]"
       style={{ left: Math.max(8, left), top: Math.max(8, top), width }}
     >
       {items.map((item) => (
@@ -604,15 +609,15 @@ export function McContextMenu({
             onClose();
             item.onSelect?.();
           }}
-          className={`w-full !justify-start rounded-[8px] px-2.5 py-2 text-left hover:bg-[var(--mc-hover)] ${
+          className={`h-9 w-full !justify-start rounded-[8px] px-2.5 text-left hover:bg-[var(--mc-border)] ${
             item.danger ? 'text-[var(--mc-danger)]' : 'text-[var(--mc-text)]'
           }`}
         >
           {item.icon && <span className="shrink-0 text-[var(--mc-muted)]">{item.icon}</span>}
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] leading-4">{item.label}</span>
+          <span className="flex min-w-0 flex-1 items-baseline gap-2">
+            <span className="truncate text-[13.5px] leading-5">{item.label}</span>
             {item.hint && (
-              <span className="block truncate text-[11px] leading-4 text-[var(--mc-muted)]">{item.hint}</span>
+              <span className="truncate text-[11px] leading-4 text-[var(--mc-muted)]">{item.hint}</span>
             )}
           </span>
           {item.shortcut && (

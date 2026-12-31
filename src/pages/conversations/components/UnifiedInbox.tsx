@@ -958,9 +958,9 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   };
 
   const sidebar = (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto px-3 pb-4 pt-2.5">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto px-2 pb-4 pt-[18px]">
       {/* Email title + chevron + hide */}
-      <div className="relative flex h-9 items-center">
+      <div className="relative flex h-8 items-center">
         <Button className="mi-title-btn" aria-haspopup="menu" aria-expanded={menu === 'email'}
           onClick={() => setMenu(menu === 'email' ? null : 'email')}>
           Email
@@ -996,7 +996,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
       </div>
 
       {/* Dark +New */}
-      <div className="relative mt-2">
+      <div className="relative mt-3">
         <Button className="mi-new-wide w-full" aria-haspopup="menu" aria-expanded={menu === 'new'}
           onClick={() => setMenu(menu === 'new' ? null : 'new')}>
           <Plus className="h-4 w-4" aria-hidden /> New
@@ -1005,12 +1005,14 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
       </div>
 
       {/* Accounts card */}
-      <div className="mi-accounts relative mt-3 px-3 py-2.5">
+      <div className="mi-accounts relative mt-2.5 px-3 py-2.5">
         <p className="mi-section-label !px-0">Accounts</p>
         {mailAccounts.length > 0 ? mailAccounts.map((c: any) => (
-          <div key={c.id ?? c.email} className="mt-1.5 flex items-center gap-2">
-            <InitialsDisc label={c.email || c.label || 'Stone AIO'} size={20} />
-            <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[var(--mi-text)]"
+          <div key={c.id ?? c.email} className="mt-3 flex items-center gap-2">
+            <span aria-hidden className="mi-account-disc">
+              {(c.email || c.label || 'S').replace(/[^a-zA-Z]/g, '').slice(0, 2).toUpperCase() || 'S'}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-[var(--mi-text)]"
               title={c.email || c.label}>
               {c.email || c.label}
             </span>
@@ -1039,7 +1041,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
             onSelect: () => setConnectOpen(true),
           },
         ])}
-        <div className="mt-2.5 border-t border-[var(--mi-border)] pt-2">
+        <div className="mt-1 border-t border-[var(--mi-border)] pt-2">
           <Button className="mi-connect-link" onClick={() => setConnectOpen(true)}>
             <Plus className="h-3.5 w-3.5" aria-hidden /> Connect another account
           </Button>
@@ -1047,7 +1049,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
       </div>
 
       {/* Main folders */}
-      <nav aria-label="Folders" className="mt-3 space-y-0.5">
+      <nav aria-label="Folders" className="mt-6 space-y-1.5">
         {MAIN_FOLDERS.map(({ id, label }) => (
           <Button key={id} className="mi-folder"
             aria-current={folder === id && !library && !activeView ? 'page' : undefined}
@@ -1062,8 +1064,8 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
       </nav>
 
       {/* Library */}
-      <p className="mi-section-label mt-5">Library</p>
-      <nav aria-label="Library" className="mt-1.5 space-y-0.5">
+      <p className="mi-section-label mt-6">Library</p>
+      <nav aria-label="Library" className="mt-2.5 space-y-1.5">
         {LIBRARY_FOLDERS.map(({ id, label }) => (
           <Button key={id} className="mi-folder"
             aria-current={folder === id && !library && !activeView ? 'page' : undefined}
@@ -1076,14 +1078,14 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
       </nav>
 
       {/* Saved views */}
-      <div className="mt-5 flex items-center">
+      <div className="mt-3 flex h-6 items-center">
         <p className="mi-section-label flex-1">Saved views</p>
         <Button className="mi-row-action !h-6 !w-6" iconOnly aria-label="Create saved view"
           onClick={openCreateView}
           icon={<Plus className="h-4 w-4" aria-hidden />} />
       </div>
       {savedViews.length > 0 && (
-        <nav aria-label="Saved views" className="mt-1.5 space-y-0.5">
+        <nav aria-label="Saved views" className="mt-2.5 space-y-1.5">
           {savedViews.map((v) => (
             <div key={v.id} className="group flex items-center">
               <Button className="mi-folder flex-1"
@@ -1104,50 +1106,44 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
         </nav>
       )}
       {savedViews.length === 0 && (
-        <div className="mi-saved-card mt-2 px-3.5 py-3.5">
+        <div className="mi-saved-card mt-3 px-6 py-3">
           <p className="text-[13px] font-semibold text-[var(--mi-text)]">Your go-to views</p>
-          <p className="mt-1 text-[12.5px] leading-[18px] text-[var(--mi-muted)]">
+          <p className="mt-1 text-[12.5px] leading-[18px] text-[var(--mi-secondary)] opacity-80">
             Save a set of senders, subjects, or filters to triage first.
           </p>
-          <Button className="mi-create-view-btn mt-3" onClick={openCreateView}>
+          <Button className="mi-create-view-btn mt-2" onClick={openCreateView}>
             <Plus className="h-3.5 w-3.5" aria-hidden /> Create view
           </Button>
         </div>
       )}
 
-      <div className="mt-auto pt-5">
-        <p className="px-2.5 text-[11.5px] leading-5 text-[var(--mi-muted)]">
-          <span className="mi-kbd">J/K</span> · <span className="mi-kbd">X</span> select ·{' '}
-          <span className="mi-kbd">⌘K</span>
-        </p>
-      </div>
     </div>
   );
 
   // ── Empty state (dashed tray, Jack's Favorites screenshot) ──
   const emptyPanel = (title: string, body: string, action?: ReactNode) => (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-16 text-center">
-      <svg width="150" height="104" viewBox="0 0 150 104" fill="none" aria-hidden
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-start px-6 pb-16 pt-[29vh] text-center">
+      <svg width="190" height="120" viewBox="0 0 190 120" fill="none" aria-hidden
         className="text-[var(--mi-muted)] opacity-70">
-        <path d="M75 8 140 42 75 76 10 42Z" stroke="currentColor" strokeDasharray="4 5" />
-        <path d="M38 34 75 16 112 34v18L75 70 38 52Z" stroke="currentColor" />
-        <path d="M38 52l14 8h46l14-8" stroke="currentColor" />
-        <path d="M10 58l65 34 65-34" stroke="currentColor" strokeDasharray="4 5" opacity="0.6" />
+        <path d="M95 6 182 48 95 90 8 48Z" stroke="currentColor" strokeDasharray="4 5" />
+        <path d="M42 46 78 28h34l10 6 26 12-53 26-53-26Z" stroke="currentColor" />
+        <path d="M42 46v14l53 26 53-26V46" stroke="currentColor" />
+        <path d="M8 68l87 42 87-42" stroke="currentColor" strokeDasharray="4 5" opacity="0.6" />
       </svg>
-      <p className="mt-6 text-[15px] font-semibold text-[var(--mi-text)]">{title}</p>
-      <p className="mx-auto mt-1.5 max-w-[440px] text-[13.5px] leading-5 text-[var(--mi-muted)]">{body}</p>
-      {action && <div className="mt-4 flex justify-center gap-2">{action}</div>}
+      <p className="mt-10 text-[15px] font-semibold text-[var(--mi-text)]">{title}</p>
+      <p className="mx-auto mt-2 max-w-[440px] text-[13.5px] leading-5 text-[var(--mi-secondary)] opacity-80">{body}</p>
+      {action && <div className="mi-empty-action mt-5 flex justify-center gap-2">{action}</div>}
     </div>
   );
 
   // ── List rows with date groups ──
   let lastGroup = '';
   const listBody = (
-    <div className="min-h-0 flex-1 overflow-y-auto pb-24 pt-1">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-16">
       {listQ.isLoading && threads.length === 0 && (
-        <div aria-hidden className="space-y-1 px-3 py-2">
+        <div aria-hidden className="space-y-1 px-2">
           {Array.from({ length: 10 }).map((_, i) => (
-            <div key={i} className="mi-skeleton h-[42px]" />
+            <div key={i} className="mi-skeleton h-[40px]" />
           ))}
         </div>
       )}
@@ -1217,7 +1213,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectThread(t, true); }
               }}
-              className="mi-row flex cursor-pointer items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-[var(--mi-secondary)]"
+              className="mi-row flex cursor-pointer items-center gap-2 focus-visible:outline-2 focus-visible:outline-[var(--mi-secondary)]"
             >
               <span className="flex w-4 shrink-0 items-center justify-center">
                 {isChecked ? (
@@ -1226,11 +1222,11 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                     onClick={(e) => { e.stopPropagation(); toggleChecked(t); }}
                     icon={<Check className="h-3 w-3" aria-hidden />} />
                 ) : unread ? (
-                  <span aria-hidden className="h-2 w-2 rounded-full bg-[var(--mi-text)]" />
+                  <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[var(--mi-text)]" />
                 ) : null}
               </span>
-              <span className="text-[var(--mi-muted)]"><ChannelIcon channel={t.channel} /></span>
-              <span className="mi-sender flex w-[180px] shrink-0 items-center gap-1.5">
+              <span className={unread ? 'text-[var(--mi-secondary)]' : 'text-[var(--mi-muted)]'}><ChannelIcon channel={t.channel} /></span>
+              <span className="mi-sender flex w-[150px] shrink-0 items-center gap-1.5">
                 {draftThreadKeys.has(key) && <span className="mi-draft-pill">Draft</span>}
                 <span
                   className={`min-w-0 truncate text-[13.5px] ${unread ? 'font-semibold text-[var(--mi-text)]' : 'font-medium text-[var(--mi-secondary)]'}`}
@@ -1239,7 +1235,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                   {folder === 'sent' ? 'me' : t.contactLabel}
                 </span>
               </span>
-              <span className="min-w-0 flex-1 truncate text-[13.5px]">
+              <span className="ml-1 min-w-0 flex-1 truncate text-[13.5px]">
                 <span className="font-medium text-[var(--mi-text)]">
                   {t.subject || t.preview || '(no subject)'}
                 </span>
@@ -1252,7 +1248,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                   </span>
                 )}
               </span>
-              <span className="mi-date-cell relative flex w-[92px] shrink-0 items-center justify-end">
+              <span className="mi-date-cell relative flex w-[72px] shrink-0 items-center justify-end pr-1.5">
                 <span className="mi-row-date whitespace-nowrap text-[12.5px] tabular-nums text-[var(--mi-muted)]"
                   title={t.lastActivityAt ? new Date(t.lastActivityAt).toLocaleString() : undefined}>
                   {rowDateLabel(t.lastActivityAt)}
@@ -1293,7 +1289,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
 
   const rightPanel = selected && thread ? (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center gap-1 px-3 py-2.5" role="tablist" aria-label="AI and contact">
+      <div className="flex shrink-0 items-center gap-1 px-3 py-3" role="tablist" aria-label="AI and contact">
         <Button className="mi-right-tab flex-1" role="tab" aria-selected={rightTab === 'ai'}
           icon={<Sparkles className="h-3.5 w-3.5" aria-hidden />}
           onClick={() => setRightTab('ai')}>AI</Button>
@@ -1374,7 +1370,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   const threadPane = selected && thread ? (
     <main aria-label="Conversation" className="flex min-h-0 min-w-0 flex-1 flex-col">
       {/* Thread header */}
-      <div className="flex shrink-0 items-center gap-1.5 px-3 py-2.5 sm:px-4">
+      <div className="flex shrink-0 items-center gap-1.5 px-3 py-3 sm:px-4">
         <Button className="mi-icon-btn md:hidden" iconOnly aria-label="Back to conversations"
           onClick={() => { setMobileThread(false); setThreadOpen(false); }}
           icon={<ArrowLeft className="h-4 w-4" aria-hidden />} />
@@ -1725,7 +1721,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
             {/* Main header (Jack's screenshots): title + Focus/Signal/
                 Noise segmented left; filter / reading pane / dark
                 +New / search circles right. */}
-            <div className="relative flex min-h-[52px] shrink-0 flex-wrap items-center gap-2 px-3 py-2 sm:h-[52px] sm:flex-nowrap sm:px-4 sm:py-0">
+            <div className="relative flex min-h-[56px] shrink-0 flex-wrap items-center gap-2 px-3 py-2 sm:h-[56px] sm:flex-nowrap sm:pb-0 sm:pl-5 sm:pr-6 sm:pt-2">
               <Button className="mi-circle-btn md:hidden" iconOnly aria-label="Open folders"
                 onClick={() => setFoldersOpen(true)}
                 icon={<PanelLeft className="h-4 w-4" aria-hidden />} />
@@ -1745,7 +1741,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                       : FOLDER_LABELS[folder]}
               </h1>
               {folder === 'inbox' && !library && !activeView && (
-                <div className="mi-segmented order-last w-full justify-center sm:order-none sm:w-auto" role="group" aria-label="Inbox triage">
+                <div className="mi-segmented order-last ml-0 w-full justify-center sm:order-none sm:ml-3 sm:w-auto" role="group" aria-label="Inbox triage">
                   {SEGMENTS.map((t) => (
                     <Button key={t.id} className="mi-segment" aria-pressed={segment === t.id}
                       onClick={() => setSegment(t.id)}>
@@ -1928,40 +1924,45 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
         <div className="mi-modal-overlay" role="dialog" aria-modal="true" aria-label="Connect email"
           onClick={() => setConnectOpen(false)}>
           <div className="mi-modal w-[440px]" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center gap-2 border-b border-[var(--mi-border)] px-4 py-3">
-              <Button className="mi-row-action" iconOnly aria-label="Close connect email"
+            <div className="flex items-center gap-1 border-b border-[var(--mi-border)] px-4 py-1.5">
+              <Button className="mi-row-action !h-7 !w-7" iconOnly aria-label="Close connect email"
                 onClick={() => setConnectOpen(false)}
                 icon={<X className="h-4 w-4" aria-hidden />} />
               <h2 className="text-[14px] font-semibold text-[var(--mi-text)]">Connect email</h2>
             </div>
-            <div className="space-y-2 px-4 py-4">
+            <div className="space-y-3 px-5 pb-6 pt-6">
               <Button className="mi-connect-row"
                 onClick={() => { setConnectOpen(false); navigate('/conversations/settings/channels'); }}>
-                <span aria-hidden className="mi-gmail-mark">M</span>
+                <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" className="shrink-0">
+                  <path fill="#4285f4" d="M2 20h4V10L2 7v13z" />
+                  <path fill="#34a853" d="M18 20h4V7l-4 3v10z" />
+                  <path fill="#fbbc04" d="M18 4v6l-6-4.5L6 10V4l6 4.5L18 4z" />
+                  <path fill="#ea4335" d="M6 10V4L2 7l4 3zM18 10l4-3-4-3v6z" />
+                </svg>
                 <span className="flex-1 text-left">Gmail</span>
                 <ChevronRight className="h-4 w-4 text-[var(--mi-muted)]" aria-hidden />
               </Button>
               <Button className="mi-connect-row" disabled
+                aria-label="Outlook / Microsoft 365 — not available at launch. Connect Gmail instead."
                 title="Outlook is not available at launch. Connect Gmail instead.">
                 <span aria-hidden className="mi-outlook-mark">O</span>
                 <span className="flex-1 text-left">
                   Outlook / Microsoft 365
                   <span className="mi-beta-pill">Beta</span>
                 </span>
-                <span className="text-[11.5px] text-[var(--mi-muted)]">Not at launch</span>
                 <ChevronRight className="h-4 w-4 text-[var(--mi-muted)]" aria-hidden />
               </Button>
               <Button className="mi-connect-row" disabled
+                aria-label="Other — not connected yet. Connect Gmail instead."
                 title="Other providers are not connected yet. Connect Gmail instead.">
                 <Mail className="h-4 w-4 text-[var(--mi-secondary)]" aria-hidden />
                 <span className="flex-1 text-left">
                   Other
                   <span className="mi-beta-pill">Beta</span>
                 </span>
-                <span className="text-[11.5px] text-[var(--mi-muted)]">Not connected yet</span>
                 <ChevronRight className="h-4 w-4 text-[var(--mi-muted)]" aria-hidden />
               </Button>
-              <p className="pt-1 text-[12.5px] text-[var(--mi-muted)]">
+              <p className="pt-3 text-[12.5px] text-[var(--mi-muted)]">
                 Keep all permissions checked on the next screen.
               </p>
             </div>
@@ -1974,7 +1975,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
       {createViewOpen && (
         <div className="mi-modal-overlay" role="dialog" aria-modal="true" aria-label="Save view"
           onClick={() => setCreateViewOpen(false)}>
-          <div className="mi-modal max-h-[calc(100vh-48px)] w-[560px] overflow-y-auto px-6 py-5"
+          <div className="mi-modal max-h-[calc(100vh-48px)] w-[600px] overflow-y-auto px-6 py-5"
             onClick={(e) => e.stopPropagation()}>
             <h2 className="text-[17px] font-semibold text-[var(--mi-text)]">Save view</h2>
             <label className="mi-view-label" htmlFor="mi-view-name">Name</label>
@@ -1982,7 +1983,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
               autoFocus
               onChange={(e) => setViewDraft({ ...viewDraft, name: e.target.value })}
               aria-label="View name" />
-            <div className="mt-4 flex gap-2.5 rounded-[10px] bg-[var(--mi-card)] px-3.5 py-3">
+            <div className="mi-agents-note mt-3.5 flex gap-2.5 rounded-[10px] px-3.5 py-3">
               <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--mi-secondary)]" aria-hidden />
               <p className="text-[13px] leading-5 text-[var(--mi-secondary)]">
                 Agents can also create Saved Views. Just tell the agent what you want, and
@@ -1994,7 +1995,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
               placeholder="Add people, companies, or domains"
               onChange={(e) => setViewDraft({ ...viewDraft, people: e.target.value })}
               aria-label="People" />
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <span className="mr-1 text-[12.5px] text-[var(--mi-muted)]">Match from</span>
               {['From', 'To', 'Cc', 'Bcc'].map((m) => (
                 <Button key={m} className="mi-match-chip"

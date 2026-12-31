@@ -1,6 +1,6 @@
 /**
  * Compose — full-page Macro-standard card. Borderless To/Cc/Bcc/Subject
- * with muted labels, body, toolbar (attach / format / emoji / AI draft /
+ * with muted labels, body, toolbar (attach / format / AI draft /
  * schedule menu), white circular send. Channel toggle Email | Text:
  * Text is a Twilio-ready design preview only — no number is connected,
  * the segment counter is real math, and nothing can send.
@@ -16,7 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft, ArrowUp, Bell, Bold, CalendarClock, Clock, Image as ImageIcon, Italic,
-  Link2, List, Mail, MessageSquare, Paperclip, Smile, Sparkles, Type, X,
+  Link2, List, Mail, MessageSquare, Paperclip, Sparkles, Type, X,
 } from 'lucide-react';
 import { Button, HiddenFileInput, TextAreaField, TextField, useToast } from '../../../components/shared';
 import { conversationsApi } from '../../../lib/api/conversations';
@@ -32,7 +32,6 @@ export interface ComposeInit {
   contextLabel?: string;
 }
 
-const EMOJI = ['👍', '🙏', '✅', '📅', '📞', '💬', '⭐', '🔥', '👋', '🤝', '📍', '⏰', '💡', '🎉', '❤️', '😊'];
 const DRAFT_KEY = 'stone-inbox-compose-draft';
 
 export default function MacroCompose({
@@ -58,7 +57,6 @@ export default function MacroCompose({
   const [recipients, setRecipients] = useState<Recipient[]>(
     init.to && init.to.includes('@') ? [{ label: init.to, email: init.to }] : [],
   );
-  const [autosavedAt, setAutosavedAt] = useState<string | null>(null);
   const [pendingSend, setPendingSend] = useState<number | null>(null); // seconds left
   const sendTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const [showCc, setShowCc] = useState(false);
@@ -70,7 +68,7 @@ export default function MacroCompose({
   const [files, setFiles] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [failedId, setFailedId] = useState<string | null>(null);
-  const [pop, setPop] = useState<'emoji' | 'schedule' | 'format' | null>(null);
+  const [pop, setPop] = useState<'schedule' | 'format' | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -98,7 +96,6 @@ export default function MacroCompose({
     const t = setTimeout(() => {
       try {
         localStorage.setItem(DRAFT_KEY, JSON.stringify({ recipients, subject, body, cc, bcc }));
-        setAutosavedAt(new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }));
       } catch { /* draft only */ }
     }, 600);
     return () => clearTimeout(t);
@@ -258,8 +255,8 @@ export default function MacroCompose({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3 sm:px-6 sm:py-4" aria-label="Compose">
-      <div className="mx-auto flex w-full max-w-[920px] flex-1 flex-col">
-        <div className="mb-2 flex h-9 items-center gap-2">
+      <div className="mx-auto flex w-full max-w-[886px] flex-1 flex-col">
+        <div className="mb-12 flex h-8 items-center gap-2">
           <Button className="mi-icon-btn" iconOnly aria-label="Back to inbox" onClick={onClose}
             icon={<ArrowLeft className="h-4 w-4" aria-hidden />} />
           {init.contextLabel && (
@@ -288,7 +285,7 @@ export default function MacroCompose({
           </p>
         )}
 
-        <div className="mi-compose-card flex min-h-[520px] flex-col px-5 py-4 sm:px-7 sm:py-5">
+        <div className="mi-compose-card flex min-h-[486px] flex-col px-4 pb-2.5 pt-8">
           {channel === 'email' ? (
             <>
               <div className="flex items-center gap-2 pb-1">
@@ -306,7 +303,7 @@ export default function MacroCompose({
                   </span>
                 )}
               </div>
-              <div className="flex items-start gap-2 border-b border-[var(--mi-border)]">
+              <div className="mt-4 flex items-start gap-2 border-b border-[var(--mi-border)] pb-4">
                 <span className="mi-field-label">To</span>
                 <div className="relative min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5 py-1">
@@ -370,7 +367,7 @@ export default function MacroCompose({
                   </div>
                 </>
               )}
-              <div className="flex items-start gap-2 border-b border-[var(--mi-border)]">
+              <div className="flex items-start gap-2 border-b border-[var(--mi-border)] pb-1 pt-1">
                 <span className="mi-field-label">Subject</span>
                 <TextField className="mi-borderless flex-1" value={subject}
                   onChange={(e) => setSubject(e.target.value)} aria-label="Subject"
@@ -388,7 +385,7 @@ export default function MacroCompose({
 
           <TextAreaField
             ref={bodyRef}
-            className="mi-borderless mt-2 min-h-[240px] flex-1"
+            className="mi-borderless mt-3 min-h-[200px] flex-1"
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder={channel === 'texts' ? 'Text message…' : 'Write your message…'}
@@ -425,7 +422,7 @@ export default function MacroCompose({
           {/* Toolbar — bottom right, Jack's screenshot order:
               attach / image / Aa format / schedule / draft / remind,
               white circular ↑ send. AI draft stays visible left. */}
-          <div className="relative flex flex-wrap items-center gap-1 pt-3">
+          <div className="relative flex flex-wrap items-center gap-2 pt-3">
             <HiddenFileInput ref={fileRef} multiple aria-label="Attach files"
               onChange={(e) => {
                 const names = [...(e.target.files ?? [])].map((f) => f.name);
@@ -444,10 +441,6 @@ export default function MacroCompose({
                 {segments.chars} chars · {segments.segments} segment{segments.segments === 1 ? '' : 's'}
                 {' '}({segments.encoding}, {segments.remainingInSegment} left)
               </span>
-            ) : autosavedAt ? (
-              <span className="ml-2 hidden text-[12px] text-[var(--mi-muted)] sm:inline">
-                Autosaved {autosavedAt} on this device
-              </span>
             ) : null}
             <span className="flex-1" />
             <Button className="mi-icon-btn" iconOnly aria-label="Attach file"
@@ -462,9 +455,6 @@ export default function MacroCompose({
               title="Formatting" aria-expanded={pop === 'format'}
               onClick={() => setPop(pop === 'format' ? null : 'format')}
               icon={<Type className="h-4 w-4" aria-hidden />} />
-            <Button className="mi-icon-btn" iconOnly aria-label="Emoji" aria-expanded={pop === 'emoji'}
-              onClick={() => setPop(pop === 'emoji' ? null : 'emoji')}
-              icon={<Smile className="h-4 w-4" aria-hidden />} />
             <Button className="mi-icon-btn" iconOnly aria-label="Schedule send"
               title="Schedule send" aria-expanded={pop === 'schedule'}
               onClick={() => setPop(pop === 'schedule' ? null : 'schedule')}
@@ -486,7 +476,7 @@ export default function MacroCompose({
               icon={<ArrowUp className="h-4 w-4" aria-hidden />} />
 
             {pop === 'format' && (
-              <div className="mi-pop absolute bottom-full right-40 z-20 mb-2 flex gap-0.5 p-1.5" role="menu" aria-label="Formatting">
+              <div className="mi-pop absolute bottom-full right-44 z-20 mb-2 flex gap-0.5 p-1.5" role="menu" aria-label="Formatting">
                 <Button className="mi-icon-btn" iconOnly aria-label="Bold"
                   onClick={() => wrapSelection('**')} icon={<Bold className="h-4 w-4" aria-hidden />} />
                 <Button className="mi-icon-btn" iconOnly aria-label="Italic"
@@ -496,16 +486,6 @@ export default function MacroCompose({
                 <Button className="mi-icon-btn" iconOnly aria-label="Insert link"
                   onClick={() => wrapSelection('[', '](https://)')}
                   icon={<Link2 className="h-4 w-4" aria-hidden />} />
-              </div>
-            )}
-            {pop === 'emoji' && (
-              <div className="mi-pop absolute bottom-full right-24 z-20 mb-2 grid grid-cols-8 gap-0.5 p-2" role="menu" aria-label="Emoji">
-                {EMOJI.map((e) => (
-                  <Button key={e} className="mi-icon-btn text-[16px]" iconOnly aria-label={`Insert ${e}`}
-                    onClick={() => { insertAtCursor(e); setPop(null); }}>
-                    {e}
-                  </Button>
-                ))}
               </div>
             )}
             {pop === 'schedule' && (
@@ -534,11 +514,7 @@ export default function MacroCompose({
             <Button className="mi-btn" onClick={undoSend}>Undo</Button>
             <Button className="mi-btn mi-btn-primary" onClick={sendNow}>Send now</Button>
           </div>
-        ) : (
-          <p className="mt-3 text-center text-[12px] text-[var(--mi-muted)]">
-            Nothing sends until you press the white send button on the exact text above.
-          </p>
-        )}
+        ) : null}
       </div>
     </div>
   );

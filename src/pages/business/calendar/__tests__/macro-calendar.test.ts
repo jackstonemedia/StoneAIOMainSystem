@@ -10,7 +10,7 @@ const src = readFileSync(
 
 describe('Calendar 1:1 with Jack screenshots (2026-12-30)', () => {
   it('page-local dark neutrals, solid blue events, green holidays, no Macro assets', () => {
-    for (const hex of ['#0F0F0F', '#141414', '#1A1A1A', '#1F1F1F', '#262626', '#0E96FF', '#0E8A4D']) {
+    for (const hex of ['#121212', '#171717', '#1F1F1F', '#262626', '#039BE5', '#0B8043']) {
       expect(src).toContain(hex);
     }
     expect(src).not.toMatch(/from '.*\.css'/);
@@ -19,7 +19,7 @@ describe('Calendar 1:1 with Jack screenshots (2026-12-30)', () => {
   });
 
   it('sidebar: Calendar chevron + hide, dark +New split, mini month, tasks, booking, upcoming, calendars, settings', () => {
-    expect(src).toContain('w-[248px]');
+    expect(src).toContain('w-[256px]');
     expect(src).toContain('Hide calendar sidebar');
     expect(src).toContain('More new options');
     for (const label of ['Assigned to me', 'Booking links', 'Manage all booking links',
@@ -83,6 +83,16 @@ describe('Calendar 1:1 with Jack screenshots (2026-12-30)', () => {
     }
     expect(src).toContain("'/api/crm/tasks'");
     expect(src).toContain('setOpenTask(t)');
+  });
+
+  it('measured geometry: 65px hour pitch, 18px pills, 54px agenda cards, 30px header controls', () => {
+    expect(src).toContain('const HOUR_H = 65');
+    expect(src).toContain('h-[18px]');
+    expect(src).toContain('py-[9px]');
+    expect(src).toContain('h-[30px]');
+    // Editor date/time/type/status inputs hide behind the clock row (clean ref editor).
+    expect(src).toContain('whenOpen');
+    expect(src).toContain('Edit date and time');
   });
 
   it('agenda collapses empty ranges with No events', () => {

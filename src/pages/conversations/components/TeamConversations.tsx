@@ -1,7 +1,7 @@
 /**
  * Conversations — Macro-standard shell, Stone identity (2026-12-30).
  *
- * One 252px Chat tree: Favorites / Direct messages / Team /
+ * One 256px Chat tree: Favorites / Direct messages / Team /
  * <workspace> channels / External. Single-row channel header
  * (# name, three-dot menu, Messages/Attachments/Calls/Participants
  * tabs, Ask Stone / Invite / Call), bottom-anchored stream, pill
@@ -46,7 +46,7 @@ import { useChannelConnections } from '../../../hooks/useConversations';
 import { useConversationsCtx } from '../context/ConversationsContext';
 import NewEmailConversationModal from './NewEmailConversationModal';
 import InboxContextPanel, { type ContextAction } from './InboxContextPanel';
-import { clockLabel, dayLabel, timeAgo, waitingLabel } from './inboxShared';
+import { clockLabel, dayLabel, timeAgo } from './inboxShared';
 import {
   DEFAULT_TREE_STATE, MC_VARS, NOT_BUILT, SECTION_LABELS, filterBySearch, loadTreeState,
   reorderSections, saveTreeState, toggleFavorite,
@@ -511,15 +511,13 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
 
   const externalRow = (t: UnifiedThread) => {
     const key = `external:${t.source}:${t.id}`;
-    const waiting = waitingLabel(t.waitingSince);
     return (
       <TreeRow
         key={key}
-        icon={<McAvatar label={t.contactLabel} avatarUrl={t.contactAvatarUrl} size={24} />}
+        icon={<McAvatar label={t.contactLabel} avatarUrl={t.contactAvatarUrl} size={20} />}
         label={t.contactLabel}
-        sub={[t.subject || t.preview || t.channelLabel, waiting && t.status === 'open' ? waiting : null]
-          .filter(Boolean)
-          .join(' · ')}
+        sub={t.subject || t.preview || t.channelLabel}
+        trailing={timeAgo(t.lastActivityAt)}
         badge={t.unreadCount}
         selected={selected?.id === t.id && selected?.source === t.source}
         favorite={isFav(key)}
@@ -588,7 +586,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
     return (
       <TreeRow
         key={key}
-        icon={<McAvatar label={m.displayName} size={24} />}
+        icon={<McAvatar label={m.displayName} size={20} />}
         label={m.displayName}
         selected={sel?.kind === 'dm' && sel.userId === m.userId}
         favorite={isFav(key)}
@@ -682,8 +680,8 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
         return members.length ? (
           <>{filterBySearch(members, searchInput, (m) => m.displayName).map(dmRow)}</>
         ) : (
-          <div className="mx-1.5 my-1 rounded-[12px] border border-[var(--mc-border)] bg-[var(--mc-raised)] px-3.5 py-3">
-            <p className="text-[13px] leading-5 text-[var(--mc-secondary)]">
+          <div className="mx-2 my-1 rounded-[10px] border border-[var(--mc-border)] px-4 py-3.5">
+            <p className="text-[13px] leading-[19px] text-[var(--mc-secondary)]">
               Message a teammate to start a conversation.
             </p>
           </div>
@@ -702,8 +700,8 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
         return teams.length ? (
           <>{filterBySearch(teams, searchInput, (t) => t.name).map(teamRow)}</>
         ) : (
-          <div className="mx-1.5 my-1 rounded-[12px] border border-[var(--mc-border)] bg-[var(--mc-raised)] px-3.5 py-3">
-            <p className="text-[13px] leading-5 text-[var(--mc-secondary)]">
+          <div className="mx-2 my-1 rounded-[10px] border border-[var(--mc-border)] px-4 py-3.5">
+            <p className="text-[13px] leading-[19px] text-[var(--mc-secondary)]">
               No teams yet. Teams route customer conversations to the right people.
             </p>
           </div>
@@ -722,8 +720,8 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
         return channels.length ? (
           <>{filterBySearch(channels, searchInput, (c) => c.name).map(channelRow)}</>
         ) : (
-          <div className="mx-1.5 my-1 rounded-[12px] border border-[var(--mc-border)] bg-[var(--mc-raised)] px-3.5 py-3">
-            <p className="text-[13px] leading-5 text-[var(--mc-secondary)]">
+          <div className="mx-2 my-1 rounded-[10px] border border-[var(--mc-border)] px-4 py-3.5">
+            <p className="text-[13px] leading-[19px] text-[var(--mc-secondary)]">
               No channels yet. Create one to chat with website visitors.
             </p>
           </div>
@@ -731,36 +729,6 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
       case 'external':
         return (
           <>
-            <div className="flex gap-1 overflow-x-auto px-2 pb-1.5 pt-0.5 [scrollbar-width:none]" aria-label="External filters">
-              {(Object.keys(VIEW_LABELS) as View[]).map((v) => (
-                <McBtn
-                  key={v}
-                  aria-pressed={view === v}
-                  onClick={() => setCtxView(v as any)}
-                  className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-px text-[11px] font-medium ${
-                    view === v
-                      ? 'border-transparent bg-[var(--mc-hover)] text-[var(--mc-text)]'
-                      : 'border-[var(--mc-border)] text-[var(--mc-muted)] hover:text-[var(--mc-secondary)]'
-                  }`}
-                >
-                  {VIEW_LABELS[v]}
-                </McBtn>
-              ))}
-              {(['all', 'email', 'live_chat'] as const).map((c) => (
-                <McBtn
-                  key={c}
-                  aria-pressed={channel === c}
-                  onClick={() => setChannel(c)}
-                  className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-px text-[11px] font-medium ${
-                    channel === c
-                      ? 'border-transparent bg-[var(--mc-hover)] text-[var(--mc-text)]'
-                      : 'border-[var(--mc-border)] text-[var(--mc-muted)] hover:text-[var(--mc-secondary)]'
-                  }`}
-                >
-                  {c === 'all' ? 'All channels' : c === 'email' ? 'Email' : 'Live chat'}
-                </McBtn>
-              ))}
-            </div>
             {listQ.isLoading && threads.length === 0 && <TreeEmpty>Loading conversations…</TreeEmpty>}
             {listQ.isError && threads.length === 0 && (
               <TreeEmpty>
@@ -794,21 +762,21 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
 
   const newMenuItems: McMenuItem[] = [
     {
-      id: 'new-email', label: 'Message', hint: 'New email to a customer',
+      id: 'new-email', label: 'Message', hint: 'New email',
       icon: <Mail className="h-4 w-4" aria-hidden />, onSelect: () => setShowNew(true),
     },
     {
-      id: 'new-dm', label: 'Direct message', hint: 'Not built yet — pick a teammate to see why',
+      id: 'new-dm', label: 'Direct message', hint: 'Not built yet',
       icon: <MessageSquare className="h-4 w-4" aria-hidden />,
       onSelect: () => setDialog({ kind: 'pick-dm', title: 'Direct message' }),
     },
     {
-      id: 'new-channel', label: 'Channel', hint: 'Customer live-chat channel',
+      id: 'new-channel', label: 'Channel', hint: 'Live-chat channel',
       icon: <Hash className="h-4 w-4" aria-hidden />,
       onSelect: () => setWizard({ step: 1, name: '', autoAdd: false, query: '' }),
     },
     {
-      id: 'new-team', label: 'Team', hint: 'Route conversations to a team',
+      id: 'new-team', label: 'Team', hint: 'Routing',
       icon: <Users className="h-4 w-4" aria-hidden />,
       onSelect: () => { setDialogValue(''); setDialog({ kind: 'create-team', title: 'New team' }); },
     },
@@ -860,13 +828,13 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
   const headerMenuItems: McMenuItem[] = [
     {
       id: 'mark-unread', label: 'Mark Unread', icon: <Mail className="h-4 w-4" aria-hidden />,
-      hint: sel?.kind === 'external' ? undefined : 'Customer conversations only',
+      hint: sel?.kind === 'external' ? undefined : 'Customer only',
       disabled: sel?.kind !== 'external',
       onSelect: () => markUnread.mutate(),
     },
     {
       id: 'rename', label: 'Rename', icon: <Pencil className="h-4 w-4" aria-hidden />, shortcut: 'R',
-      hint: canRename ? undefined : 'Not available on this conversation',
+      hint: canRename ? undefined : 'Not available',
       disabled: !canRename,
       onSelect: () => {
         setDialogValue(activeTeam?.name ?? activeChannel?.name ?? '');
@@ -911,12 +879,12 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
     {
       id: 'find', label: 'Find in channel', icon: <Search className="h-4 w-4" aria-hidden />,
       shortcut: 'Ctrl + F',
-      hint: sel?.kind === 'external' ? undefined : 'Searches loaded customer messages',
+      hint: sel?.kind === 'external' ? undefined : 'Loaded messages',
       onSelect: () => { setTab('messages'); setFindOpen(true); },
     },
     {
       id: 'ask', label: 'Ask Stone', icon: <Sparkles className="h-4 w-4" aria-hidden />,
-      onSelect: () => setAskOpen(true),
+      onSelect: () => { setTab('messages'); setAskOpen(true); },
     },
     ...(sel?.kind === 'external' && thread
       ? ([
@@ -953,7 +921,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
     {
       id: 'topic', label: activeChannel ? 'Welcome message' : 'Topic', separatorBefore: true,
       icon: <FileText className="h-4 w-4" aria-hidden />,
-      hint: canRename ? undefined : 'Not available on this conversation',
+      hint: canRename ? undefined : 'Not available',
       disabled: !canRename,
       onSelect: () => {
         setDialogValue(activeTeam?.description ?? activeChannel?.welcomeMessage ?? '');
@@ -962,11 +930,11 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
     },
     {
       id: 'members', label: 'Participants', icon: <Users className="h-4 w-4" aria-hidden />,
-      onSelect: () => setTab('participants'),
+      onSelect: () => { setAskOpen(false); setTab('participants'); },
     },
     {
       id: 'leave', label: 'Leave', danger: true, icon: <LogOut className="h-4 w-4" aria-hidden />,
-      hint: activeTeam || activeChannel ? undefined : 'Not available on this conversation',
+      hint: activeTeam || activeChannel ? undefined : 'Not available',
       disabled: !(activeTeam || activeChannel),
       onSelect: () => void leaveCurrent(),
     },
@@ -1106,9 +1074,9 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
   const composerEnabled = sel?.kind === 'external' && !!thread && !dndBlocked;
   const composerPlaceholder =
     sel?.kind === 'dm'
-      ? `Message ${activeDm?.displayName ?? 'teammate'} — direct messages are not built yet`
+      ? `Message ${activeDm?.displayName ?? 'teammate'}`
     : sel?.kind === 'team'
-      ? `Type @ to share with ${activeTeam?.name ?? 'the team'} — team chat is not built yet`
+      ? `Type @ to share with ${activeTeam?.name ?? 'the team'}`
     : sel?.kind === 'channel'
       ? `Type @ to share with #${activeChannel?.name ?? 'channel'}`
     : dndBlocked ? 'Do Not Contact is on — replies are blocked'
@@ -1191,10 +1159,10 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
           <workspace> channels / External) ─────────────────────── */}
       <aside
         aria-label="Conversations"
-        className={`${mobileMain ? 'hidden md:flex' : 'flex'} ${treeOpen ? '' : 'md:hidden'} w-full shrink-0 flex-col border-r border-[var(--mc-border)] bg-[var(--mc-panel)] md:w-[252px]`}
+        className={`${mobileMain ? 'hidden md:flex' : 'flex'} ${treeOpen ? '' : 'md:hidden'} w-full shrink-0 flex-col border-r border-[var(--mc-border)] bg-[var(--mc-panel)] md:w-[256px]`}
       >
-        <div className="shrink-0 px-3 pb-1 pt-3">
-          <div className="flex items-center gap-1 px-1">
+        <div className="shrink-0 px-2 pb-0 pt-4">
+          <div className="flex h-7 items-center gap-1 px-2">
             <span className="relative">
               <McBtn
                 aria-haspopup="menu"
@@ -1245,12 +1213,12 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
           </div>
 
           {/* New pill */}
-          <div className="relative mt-2.5">
+          <div className="relative mt-[18px]">
             <McBtn
               aria-haspopup="menu"
               aria-expanded={openMenu === 'new'}
               onClick={() => setOpenMenu(openMenu === 'new' ? null : 'new')}
-              className="w-full !justify-start rounded-full bg-[var(--mc-raised)] py-[7px] pl-3.5 pr-3 text-[14px] font-medium text-[var(--mc-text)] shadow-[inset_0_0_0_1px_var(--mc-border)] hover:bg-[var(--mc-hover)]"
+              className="h-8 w-full !justify-start rounded-full bg-[var(--mc-raised)] pl-3.5 pr-3 text-[13.5px] font-medium text-[var(--mc-text)] shadow-[inset_0_0_0_1px_var(--mc-border)] hover:bg-[var(--mc-hover)]"
             >
               <Plus className="h-4 w-4" aria-hidden /> New
               <span className="flex-1" />
@@ -1265,7 +1233,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
           </div>
 
           {searchOpen && (
-            <div className="mt-2.5 flex items-center gap-2 rounded-full border border-[var(--mc-border)] bg-[var(--mc-raised)] px-3 py-[6px] focus-within:border-[var(--mc-muted)]">
+            <div className="mt-2.5 flex h-8 items-center gap-2 rounded-full border border-[var(--mc-border)] bg-[var(--mc-raised)] px-3 focus-within:border-[var(--mc-muted)]">
               <Search className="h-3.5 w-3.5 shrink-0 text-[var(--mc-muted)]" aria-hidden />
               <McInput
                 autoFocus
@@ -1299,6 +1267,20 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
               }
               options={[
                 { id: 'add', label: sectionAdd[id].label, icon: <Plus className="h-4 w-4" aria-hidden />, onSelect: sectionAdd[id].run },
+                ...(id === 'external'
+                  ? [
+                      ...(Object.keys(VIEW_LABELS) as View[]).map((v) => ({
+                        id: `view-${v}`, label: VIEW_LABELS[v], checked: view === v,
+                        onSelect: () => setCtxView(v as any),
+                      })),
+                      ...(['all', 'email', 'live_chat'] as const).map((c) => ({
+                        id: `chan-${c}`,
+                        label: c === 'all' ? 'All channels' : c === 'email' ? 'Email only' : 'Live chat only',
+                        checked: channel === c, separatorBefore: c === 'all',
+                        onSelect: () => setChannel(c),
+                      })),
+                    ]
+                  : []),
                 {
                   id: 'collapse',
                   label: tree.collapsed[id] ? 'Expand section' : 'Collapse section',
@@ -1335,7 +1317,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
       >
         {!sel || !header ? (
           <>
-            <header className="flex shrink-0 items-center gap-2 px-4 pt-3.5">
+            <header className="flex h-[46px] shrink-0 items-center gap-2 px-4 pt-[18px]">
               {!treeOpen && (
                 <McBtn
                   aria-label="Show chat sidebar"
@@ -1348,22 +1330,18 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
               )}
               <p className="text-[14px] font-semibold tracking-tight">Chat</p>
             </header>
-            <div className="flex flex-1 items-center justify-center px-6">
-              <div className="max-w-[420px] text-center">
-                <p className="text-[15px] font-semibold">Select a conversation</p>
-                <p className="mt-1.5 text-[14px] leading-5 text-[var(--mc-secondary)]">
+            <div className="flex flex-1 items-center justify-center px-6 pb-10">
+              <div className="max-w-[400px] text-center">
+                <p className="text-[15px] font-semibold leading-5">Select a conversation</p>
+                <p className="mt-2 text-[14px] leading-5 text-[var(--mc-secondary)]">
                   Choose a channel or person from the sidebar to open the conversation here.
                 </p>
-                <p className="mt-2 text-[12.5px] leading-5 text-[var(--mc-muted)]">
-                  Customer email and live chat live under External. Direct messages and calls
-                  are not built yet.
-                </p>
-                <span className="relative mt-4 inline-block">
+                <span className="relative mt-5 inline-block">
                   <McBtn
                     aria-haspopup="menu"
                     aria-expanded={openMenu === 'empty-new'}
                     onClick={() => setOpenMenu(openMenu === 'empty-new' ? null : 'empty-new')}
-                    className="rounded-full bg-[var(--mc-raised)] px-4 py-[7px] text-[13.5px] font-medium text-[var(--mc-text)] shadow-[inset_0_0_0_1px_var(--mc-border)] hover:bg-[var(--mc-hover)]"
+                    className="h-8 rounded-full bg-[var(--mc-raised)] px-3.5 text-[13.5px] font-medium text-[var(--mc-text)] shadow-[inset_0_0_0_1px_var(--mc-border)] hover:bg-[var(--mc-hover)]"
                   >
                     <Plus className="h-4 w-4" aria-hidden /> New conversation
                   </McBtn>
@@ -1382,7 +1360,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
           <>
 
             {/* Channel header (reference single row) */}
-            <header className="shrink-0 px-3 pt-3 sm:px-4">
+            <header className="shrink-0 px-3 pt-[18px] sm:px-4">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-2 md:flex-nowrap">
                 <span className="md:hidden">
                   <McBtn
@@ -1405,7 +1383,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                 )}
                 {header.icon}
                 <p
-                  className="min-w-0 max-w-[38vw] truncate text-[14px] font-semibold leading-5 tracking-tight sm:max-w-[320px]"
+                  className={`min-w-0 max-w-[38vw] truncate text-[14px] font-semibold leading-5 tracking-tight ${askOpen || tab !== 'messages' ? 'sm:max-w-[180px] xl:max-w-[260px]' : 'sm:max-w-[340px]'}`}
                   title={`${header.title} — ${header.sub}`}
                 >
                   {header.title}
@@ -1416,7 +1394,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                     aria-haspopup="menu"
                     aria-expanded={openMenu === 'header'}
                     onClick={() => setOpenMenu(openMenu === 'header' ? null : 'header')}
-                    className="h-7 w-7 rounded-full text-[var(--mc-secondary)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]"
+                    className={`h-7 w-7 rounded-full text-[var(--mc-secondary)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)] ${openMenu === 'header' ? 'bg-[var(--mc-border)] text-[var(--mc-text)]' : ''}`}
                   >
                     <MoreHorizontal className="h-4 w-4" aria-hidden />
                   </McBtn>
@@ -1430,7 +1408,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                 <TabPill
                   ariaLabel="Conversation tabs"
                   value={tab}
-                  onChange={setTab}
+                  onChange={(t) => { setTab(t); if (t !== 'messages') setAskOpen(false); }}
                   tabs={[
                     { id: 'messages', label: 'Messages' },
                     { id: 'attachments', label: 'Attachments' },
@@ -1441,9 +1419,9 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                 <span className="flex-1" />
                 <McBtn
                   aria-pressed={askOpen}
-                  onClick={() => setAskOpen((v) => !v)}
+                  onClick={() => { if (!askOpen) setTab('messages'); setAskOpen((v) => !v); }}
                   title="Ask Stone about this conversation"
-                  className="h-8 shrink-0 whitespace-nowrap rounded-full bg-[var(--mc-raised)] px-3.5 text-[13px] font-medium text-[var(--mc-text)] shadow-[inset_0_0_0_1px_var(--mc-border)] hover:bg-[var(--mc-hover)]"
+                  className="h-7 shrink-0 whitespace-nowrap rounded-full bg-[var(--mc-raised)] px-3 text-[13px] font-medium text-[var(--mc-text)] shadow-[inset_0_0_0_1px_var(--mc-border)] hover:bg-[var(--mc-hover)]"
                 >
                   <Sparkles className="h-3.5 w-3.5" aria-hidden />
                   <span className="hidden sm:inline">{copilotLoading ? 'Asking…' : 'Ask Stone'}</span>
@@ -1457,25 +1435,25 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                   }
                   disabled={sel.kind === 'dm'}
                   title={sel.kind === 'dm' ? 'Nothing to invite someone to yet' : undefined}
-                  className="h-8 shrink-0 whitespace-nowrap rounded-full bg-[var(--mc-raised)] px-3.5 text-[13px] font-medium text-[var(--mc-text)] shadow-[inset_0_0_0_1px_var(--mc-border)] hover:bg-[var(--mc-hover)]"
+                  className="h-7 shrink-0 whitespace-nowrap rounded-full bg-[var(--mc-raised)] px-3 text-[13px] font-medium text-[var(--mc-text)] shadow-[inset_0_0_0_1px_var(--mc-border)] hover:bg-[var(--mc-hover)]"
                 >
                   <UserPlus className="h-3.5 w-3.5" aria-hidden />
-                  <span className={askOpen ? 'hidden' : 'hidden sm:inline'}>{sel.kind === 'external' ? 'Assign' : 'Invite'}</span>
+                  <span className={askOpen || tab !== 'messages' ? 'hidden' : 'hidden sm:inline'}>{sel.kind === 'external' ? 'Assign' : 'Invite'}</span>
                 </McBtn>
                 <McBtn
                   onClick={() => notBuilt('Calls are not built yet', NOT_BUILT.call)}
                   title={`Call — ${NOT_BUILT.call}`}
-                  className="h-8 shrink-0 whitespace-nowrap rounded-full bg-[var(--mc-raised)] px-3.5 text-[13px] font-medium text-[var(--mc-text)] shadow-[inset_0_0_0_1px_var(--mc-border)] hover:bg-[var(--mc-hover)]"
+                  className="h-7 shrink-0 whitespace-nowrap rounded-full bg-[var(--mc-raised)] px-3 text-[13px] font-medium text-[var(--mc-text)] shadow-[inset_0_0_0_1px_var(--mc-border)] hover:bg-[var(--mc-hover)]"
                 >
                   <Phone className="h-3.5 w-3.5" aria-hidden />
-                  <span className={askOpen ? 'hidden' : 'hidden sm:inline'}>Call</span>
+                  <span className={askOpen || tab !== 'messages' ? 'hidden' : 'hidden sm:inline'}>Call</span>
                 </McBtn>
                 {sel.kind === 'external' && (
                   <McBtn
                     aria-label="Customer panel"
                     title="Customer panel"
                     onClick={toggleContext}
-                    className="h-8 w-8 rounded-full text-[var(--mc-secondary)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]"
+                    className="h-7 w-7 rounded-full text-[var(--mc-secondary)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]"
                   >
                     <PanelRight className="h-4 w-4" aria-hidden />
                   </McBtn>
@@ -1507,241 +1485,6 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
               )}
             </header>
 
-            {/* Tab bodies */}
-            {tab === 'attachments' && (
-              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6">
-                <div className="mx-auto max-w-[920px] space-y-4">
-                  {[
-                    { title: 'Photos and Videos', empty: 'No photos or videos in this channel yet.' },
-                    { title: 'Documents', empty: 'No documents in this channel yet.' },
-                  ].map((card) => (
-                    <section
-                      key={card.title}
-                      aria-label={card.title}
-                      className="overflow-hidden rounded-[14px] border border-[var(--mc-border)] bg-[var(--mc-panel)]"
-                    >
-                      <p className="border-b border-[var(--mc-border)] px-5 py-3.5 text-[14px] font-semibold">
-                        {card.title}
-                      </p>
-                      <p className="px-5 py-10 text-center text-[13.5px] text-[var(--mc-secondary)]">
-                        {card.empty}
-                      </p>
-                    </section>
-                  ))}
-                  <p className="text-center text-[12px] text-[var(--mc-muted)]">
-                    {NOT_BUILT.attachments}
-                  </p>
-                </div>
-              </div>
-            )}
-            {tab === 'calls' && (
-              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6">
-                <div className="mx-auto max-w-[920px]">
-                  <section
-                    aria-label="Calls"
-                    className="overflow-hidden rounded-[14px] border border-[var(--mc-border)] bg-[var(--mc-panel)]"
-                  >
-                    <p className="border-b border-[var(--mc-border)] px-5 py-3.5 text-[14px] font-semibold">
-                      Calls
-                    </p>
-                    <p className="px-5 py-10 text-center text-[13.5px] text-[var(--mc-secondary)]">
-                      No calls in this channel yet.
-                    </p>
-                  </section>
-                  <p className="mt-3 text-center text-[12px] text-[var(--mc-muted)]">{NOT_BUILT.call}</p>
-                </div>
-              </div>
-            )}
-            {tab === 'participants' && (
-              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6">
-                <div className="mx-auto max-w-[800px] space-y-4">
-                  <section
-                    aria-label="Participants"
-                    className="overflow-hidden rounded-[14px] border border-[var(--mc-border)] bg-[var(--mc-panel)]"
-                  >
-                    <p className="border-b border-[var(--mc-border)] px-5 py-3.5 text-[14px] font-semibold">
-                      Participants
-                    </p>
-                    <div className="border-b border-[var(--mc-border)] px-5 py-4">
-                      <div className="flex items-center gap-2.5">
-                        <div className="flex min-w-0 flex-1 items-center rounded-full border border-[var(--mc-border)] bg-[var(--mc-raised)] px-4 py-2.5 focus-within:border-[var(--mc-muted)]">
-                          <McInput
-                            value={addParticipant}
-                            onChange={(e) => setAddParticipant(e.target.value)}
-                            placeholder="Add participants by name or email"
-                            aria-label="Add participants by name or email"
-                          />
-                        </div>
-                        <McBtn
-                          disabled={!addParticipant.trim() || sel.kind === 'dm'}
-                          onClick={() => {
-                            const q = addParticipant.trim().toLowerCase();
-                            const match = inviteCandidates.find(
-                              (m) => m.displayName.toLowerCase() === q,
-                            );
-                            if (match) {
-                              void inviteMember(match.userId);
-                              setAddParticipant('');
-                            } else if (q.includes('@')) {
-                              notBuilt(
-                                'Email invites are not built here yet',
-                                'Add a workspace teammate by name, or invite someone new to Stone AIO from Settings → Team.',
-                              );
-                            } else {
-                              setDialog({
-                                kind: 'invite',
-                                title: sel.kind === 'external' ? 'Assign conversation' : 'Invite members',
-                              });
-                            }
-                          }}
-                          className="shrink-0 rounded-full bg-[var(--mc-hover)] px-4 py-2.5 text-[13px] font-medium text-[var(--mc-secondary)] hover:text-[var(--mc-text)]"
-                        >
-                          Add Participant
-                        </McBtn>
-                      </div>
-                      {addParticipant.trim() &&
-                        inviteCandidates.filter((m) =>
-                          m.displayName.toLowerCase().includes(addParticipant.trim().toLowerCase()),
-                        ).length > 0 && (
-                          <div className="mt-2 overflow-hidden rounded-[12px] border border-[var(--mc-border)]">
-                            {inviteCandidates
-                              .filter((m) =>
-                                m.displayName.toLowerCase().includes(addParticipant.trim().toLowerCase()),
-                              )
-                              .map((m) => (
-                                <McBtn
-                                  key={m.userId}
-                                  onClick={() => { void inviteMember(m.userId); setAddParticipant(''); }}
-                                  className="w-full !justify-start gap-3 border-b border-[var(--mc-border)] px-3.5 py-2.5 text-left last:border-b-0 hover:bg-[var(--mc-raised)]"
-                                >
-                                  <McAvatar label={m.displayName} size={28} />
-                                  <span className="min-w-0 flex-1 truncate text-[13.5px]">{m.displayName}</span>
-                                  <span className="text-[12px] capitalize text-[var(--mc-muted)]">{m.role}</span>
-                                </McBtn>
-                              ))}
-                          </div>
-                        )}
-                      <div className="mt-4 flex items-center gap-2.5 px-1">
-                        <Search className="h-4 w-4 shrink-0 text-[var(--mc-muted)]" aria-hidden />
-                        <McInput
-                          value={participantSearch}
-                          onChange={(e) => setParticipantSearch(e.target.value)}
-                          placeholder="Search participants"
-                          aria-label="Search participants"
-                        />
-                      </div>
-                    </div>
-                    <div className="border-b border-[var(--mc-border)] px-5 py-4">
-                      <p className="text-[13px] font-medium">Tags</p>
-                      <McBtn
-                        onClick={() =>
-                          notBuilt(
-                            'Tags are not built yet',
-                            'Participant tags do not exist on this surface yet.',
-                          )
-                        }
-                        className="mt-1.5 rounded-full px-2 py-1 text-[13px] text-[var(--mc-secondary)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]"
-                      >
-                        <Plus className="h-3.5 w-3.5" aria-hidden /> Add
-                      </McBtn>
-                      <p className="mt-1 text-[12.5px] text-[var(--mc-muted)]">
-                        Only visible to your team — external members won't see tags.
-                      </p>
-                    </div>
-                    {visibleParticipants.length === 0 && (
-                      <p className="px-5 py-6 text-[13.5px] text-[var(--mc-muted)]">
-                        {participants.length === 0
-                          ? 'No participants yet. Use Invite to add a teammate.'
-                          : `No participants match “${participantSearch}”.`}
-                      </p>
-                    )}
-                    {visibleParticipants.map((pt) => (
-                      <div
-                        key={pt.userId}
-                        className="flex items-center gap-3.5 border-b border-[var(--mc-border)] px-5 py-3.5 last:border-b-0"
-                      >
-                        <McAvatar label={pt.name} size={40} />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-[14px] font-semibold text-[var(--mc-text)]">{pt.name}</p>
-                          <p className="truncate text-[13px] text-[var(--mc-muted)]">
-                            {pt.note ?? (pt.role === 'owner' || pt.role === 'admin' ? 'Workspace ' + pt.role : 'Workspace member')}
-                          </p>
-                        </div>
-                        <span className="shrink-0 rounded-full bg-[var(--mc-hover)] px-3 py-1 text-[12px] font-medium capitalize text-[var(--mc-secondary)]">
-                          {pt.role === 'owner' || pt.role === 'admin' ? pt.role : 'Member'}
-                        </span>
-                        {pt.removable && (
-                          <McBtn
-                            aria-label={`Remove ${pt.name}`}
-                            title={`Remove ${pt.name}`}
-                            onClick={pt.onRemove}
-                            className="h-7 w-7 shrink-0 rounded-full bg-[var(--mc-danger-bg)] text-[var(--mc-danger)] hover:bg-[var(--mc-danger-bg-hover)]"
-                          >
-                            <X className="h-3.5 w-3.5" aria-hidden />
-                          </McBtn>
-                        )}
-                      </div>
-                    ))}
-                    {sel.kind === 'external' && (
-                      <p className="px-5 py-3.5 text-[12.5px] leading-5 text-[var(--mc-muted)]">
-                        Everyone in the workspace can see this customer conversation. Assign sets
-                        who owns the reply.
-                      </p>
-                    )}
-                  </section>
-
-                  <section
-                    aria-label="Bots"
-                    className="overflow-hidden rounded-[14px] border border-[var(--mc-border)] bg-[var(--mc-panel)]"
-                  >
-                    <div className="flex items-start gap-3 border-b border-[var(--mc-border)] px-5 py-3.5">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[14px] font-semibold">Bots</p>
-                        <p className="text-[12.5px] text-[var(--mc-muted)]">
-                          Webhook-powered channel participants
-                        </p>
-                      </div>
-                      <McBtn
-                        onClick={() =>
-                          notBuilt('Bots are not built yet', 'Webhook bots do not exist in Stone AIO today.')
-                        }
-                        className="shrink-0 rounded-full px-2.5 py-1 text-[13px] font-medium text-[var(--mc-secondary)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]"
-                      >
-                        <Plus className="h-3.5 w-3.5" aria-hidden /> New bot
-                      </McBtn>
-                    </div>
-                    <div className="flex items-center gap-2.5 px-5 py-4">
-                      <div className="flex min-w-0 flex-1 items-center rounded-full border border-[var(--mc-border)] bg-[var(--mc-raised)] px-4 py-2.5">
-                        <McInput
-                          disabled
-                          placeholder="Search bots by name or handle"
-                          aria-label="Search bots by name or handle"
-                        />
-                      </div>
-                      <McBtn
-                        disabled
-                        title="Bots are not built yet"
-                        className="shrink-0 rounded-full bg-[var(--mc-hover)] px-4 py-2.5 text-[13px] font-medium text-[var(--mc-secondary)]"
-                      >
-                        Invite bot
-                      </McBtn>
-                    </div>
-                    <div className="px-5 pb-12 pt-16 text-center">
-                      <span className="mx-auto flex h-9 w-9 items-center justify-center rounded-[10px] bg-[var(--mc-hover)] text-[var(--mc-secondary)]">
-                        <Bot className="h-4.5 w-4.5" aria-hidden />
-                      </span>
-                      <p className="mt-3 text-[14px] font-semibold">No bots in this channel</p>
-                      <p className="mt-1 text-[13px] text-[var(--mc-muted)]">
-                        Bots are not built yet — invite or create one when they ship.
-                      </p>
-                    </div>
-                  </section>
-                </div>
-              </div>
-            )}
-
-            {tab === 'messages' && (
-              <>
                 {copilotOutput && sel.kind === 'external' && (
                   <div className="mx-4 mt-3 shrink-0 rounded-[14px] border border-[var(--mc-border)] bg-[var(--mc-panel)] p-4 md:mx-6">
                     <div className="flex items-center justify-between gap-2">
@@ -1769,7 +1512,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
 
                 <div
                   ref={streamRef}
-                  className="relative flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-5 md:px-6"
+                  className="relative flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4 pt-2 md:px-6"
                   onScroll={(e) => {
                     const el = e.currentTarget;
                     nearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
@@ -1778,23 +1521,43 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                 >
                   <div className="mt-auto" aria-hidden />
                   {sel.kind === 'dm' && activeDm && (
-                    <div className="flex items-start justify-center pt-10">
-                      <NotBuiltNote
-                        title={`No direct messages with ${activeDm.displayName} yet`}
-                        body={NOT_BUILT.directMessage}
-                      />
+                    <div className="mx-auto flex w-full max-w-[920px] items-start gap-3 px-2">
+                      <McAvatar label={activeDm.displayName} size={32} />
+                      <div className="min-w-0">
+                        <p className="text-[14px] font-semibold leading-5">
+                          No direct messages with {activeDm.displayName} yet
+                        </p>
+                        <p className="mt-0.5 max-w-[560px] text-[13px] leading-[19px] text-[var(--mc-secondary)]">
+                          {NOT_BUILT.directMessage}
+                        </p>
+                      </div>
                     </div>
                   )}
                   {(sel.kind === 'team' || sel.kind === 'channel') && (
-                    <div className="mx-auto max-w-[680px]">
-                      <NotBuiltNote
-                        title={sel.kind === 'team' ? 'Team chat is not built yet' : 'Channel chat is not built yet'}
-                        body={sel.kind === 'team' ? NOT_BUILT.teamChat : NOT_BUILT.channelChat}
-                      />
-                      <p className="mb-2 mt-6 text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--mc-muted)]">
-                        {sel.kind === 'team' ? 'Routed customer conversations' : 'Conversations through this channel'}
-                        {routedQ.data ? ` · ${routedQ.data.total}` : ''}
-                      </p>
+                    <div className="mx-auto w-full max-w-[920px]">
+                      <div className="flex items-start gap-3 px-2">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--mc-raised)] text-[var(--mc-secondary)]">
+                          {sel.kind === 'team'
+                            ? <Users className="h-4 w-4" aria-hidden />
+                            : <Hash className="h-4 w-4" aria-hidden />}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[14px] font-semibold leading-5">
+                            {sel.kind === 'team' ? 'Team chat is not built yet' : 'Channel chat is not built yet'}
+                          </p>
+                          <p className="mt-0.5 max-w-[560px] text-[13px] leading-[19px] text-[var(--mc-secondary)]">
+                            {sel.kind === 'team' ? NOT_BUILT.teamChat : NOT_BUILT.channelChat}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="my-5 flex items-center gap-4" aria-hidden>
+                        <span className="h-px flex-1 bg-[var(--mc-border)]" />
+                        <span className="text-[12px] font-medium text-[var(--mc-secondary)]">
+                          {sel.kind === 'team' ? 'Routed customer conversations' : 'Through this channel'}
+                          {routedQ.data ? ` · ${routedQ.data.total}` : ''}
+                        </span>
+                        <span className="h-px flex-[0.35] bg-[var(--mc-border)]" />
+                      </div>
                       {routedQ.isLoading && <p className="text-[13px] text-[var(--mc-muted)]">Loading…</p>}
                       {routedQ.isError && (
                         <p className="text-[13px] text-[var(--mc-secondary)]">
@@ -1805,25 +1568,25 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                         </p>
                       )}
                       {!routedQ.isLoading && !routedQ.isError && routed.length === 0 && (
-                        <p className="rounded-[12px] border border-[var(--mc-border)] bg-[var(--mc-panel)] px-4 py-4 text-[13px] text-[var(--mc-muted)]">
+                        <p className="px-2 text-[13px] leading-[19px] text-[var(--mc-muted)]">
                           None yet. Customer conversations{' '}
                           {sel.kind === 'team' ? 'assigned to this team' : 'that arrive through this channel'}{' '}
                           will list here and open in External.
                         </p>
                       )}
-                      <div className="overflow-hidden rounded-[14px] border border-[var(--mc-border)] bg-[var(--mc-panel)] empty:hidden">
+                      <div className="empty:hidden">
                         {routed.map((r) => (
                           <McBtn
                             key={r.id}
                             onClick={() => pick({ kind: 'external', source: 'live', id: r.id })}
-                            className="w-full !justify-start gap-3 border-b border-[var(--mc-border)] px-4 py-3 text-left last:border-b-0 hover:bg-[var(--mc-raised)]"
+                            className="w-full !justify-start gap-3 rounded-[12px] px-2 py-2 text-left hover:bg-[var(--mc-raised)]"
                           >
-                            <McAvatar label={r.inboxContact?.name || r.inboxContact?.email || 'Customer'} size={30} />
+                            <McAvatar label={r.inboxContact?.name || r.inboxContact?.email || 'Customer'} size={32} />
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[13.5px] font-medium text-[var(--mc-text)]">
+                              <span className="block truncate text-[14px] font-semibold leading-5 text-[var(--mc-text)]">
                                 {r.inboxContact?.name || r.inboxContact?.email || 'Customer'}
                               </span>
-                              <span className="block truncate text-[12px] text-[var(--mc-muted)]">
+                              <span className="block truncate text-[13.5px] leading-5 text-[var(--mc-secondary)]">
                                 {[r.subject, r.inboxChannel?.name, r.status !== 'open' ? r.status : null]
                                   .filter(Boolean)
                                   .join(' · ') || 'Live chat'}
@@ -1844,12 +1607,6 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                   )}
                   {sel.kind === 'external' && thread && (
                     <>
-                      <p className="mx-auto mb-2 max-w-[920px] text-[12.5px] text-[var(--mc-muted)]">
-                        {[thread.subject, thread.channelLabel, thread.status !== 'open' ? thread.status : null,
-                          thread.assignedUserId ? `Assigned to ${memberName(thread.assignedUserId)}` : 'Unassigned']
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </p>
                       {threadQ.isLoading && messages.length === 0 && (
                         <p className="text-[13px] text-[var(--mc-muted)]">Loading messages…</p>
                       )}
@@ -1885,7 +1642,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                 )}
 
                 {/* Composer */}
-                <div className="shrink-0 px-3 pb-3 pt-1 md:px-5 md:pb-4">
+                <div className="shrink-0 px-3 pb-3 pt-1 md:px-6 md:pb-4">
                   <div className="mx-auto max-w-[920px]">
                     {dndBlocked && sel.kind === 'external' && (
                       <p role="alert" className="mb-2 flex items-center gap-1.5 rounded-[12px] border border-[var(--mc-border)] bg-[var(--mc-raised)] px-3.5 py-2.5 text-[13px] text-[var(--mc-secondary)]">
@@ -1920,7 +1677,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                     )}
 
                     <div
-                      className={`relative flex min-h-[52px] items-end gap-1 rounded-[26px] border border-[var(--mc-border)] bg-[var(--mc-raised)] py-1.5 pl-2 pr-2 ${
+                      className={`relative flex min-h-[44px] items-end gap-1 rounded-[22px] border border-[var(--mc-border)] bg-[var(--mc-raised)] py-1 pl-2.5 pr-1.5 ${
                         composerEnabled ? 'focus-within:border-[var(--mc-muted)]' : ''
                       }`}
                     >
@@ -1931,7 +1688,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                           aria-expanded={openMenu === 'composer-plus'}
                           disabled={!composerEnabled}
                           onClick={() => setOpenMenu(openMenu === 'composer-plus' ? null : 'composer-plus')}
-                          className="h-9 w-9 rounded-full text-[var(--mc-secondary)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]"
+                          className="h-8 w-8 rounded-full text-[var(--mc-secondary)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]"
                         >
                           <Plus className="h-4.5 w-4.5" aria-hidden />
                         </McBtn>
@@ -2028,7 +1785,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                         placeholder={composerPlaceholder}
                         aria-label={privateNote ? 'Private note' : composerPlaceholder}
                         title="Enter to send · Shift+Enter for a new line"
-                        className="max-h-[140px] flex-1 px-1.5 py-[9px] !text-[14.5px]"
+                        className="max-h-[140px] flex-1 px-1.5 py-[7px] !text-[14px] placeholder:text-[var(--mc-muted)]"
                       />
                       {privateNote && sel.kind === 'external' && (
                         <span className="mb-2 shrink-0 rounded-full bg-[var(--mc-hover)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--mc-secondary)]">
@@ -2040,7 +1797,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                         title="Dictate"
                         disabled={!composerEnabled}
                         onClick={dictate}
-                        className="h-9 w-9 shrink-0 rounded-full text-[var(--mc-secondary)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]"
+                        className="h-8 w-8 shrink-0 rounded-full text-[var(--mc-secondary)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]"
                       >
                         <Mic className="h-4.5 w-4.5" aria-hidden />
                       </McBtn>
@@ -2049,7 +1806,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                         title={privateNote ? 'Save note' : 'Send'}
                         disabled={!composerEnabled || !draft.trim() || sendMutation.isPending}
                         onClick={doSend}
-                        className={`h-9 w-9 shrink-0 rounded-full ${
+                        className={`h-8 w-8 shrink-0 rounded-full ${
                           draft.trim() && composerEnabled
                             ? 'bg-[var(--mc-primary)] text-[var(--mc-on-primary)] hover:opacity-90'
                             : 'bg-[var(--mc-hover)] text-[var(--mc-muted)]'
@@ -2058,29 +1815,270 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                         <ArrowUp className="h-4.5 w-4.5" aria-hidden />
                       </McBtn>
                     </div>
-                    {sel.kind !== 'external' && (
-                      <p className="mt-2 text-center text-[11.5px] text-[var(--mc-muted)]">
-                        Composer is designed and ready — it turns on when{' '}
-                        {sel.kind === 'dm' ? 'direct messages' : sel.kind === 'team' ? 'team chat' : 'channel chat'}{' '}
-                        ships. Nothing typed here is sent or saved.
-                      </p>
-                    )}
                   </div>
                 </div>
-              </>
-            )}
           </>
         )}
       </main>
+
+      {/* Attachments / Calls / Participants — right panel over the
+          stream (same rail as Ask Stone), never a centered card. */}
+      {sel && header && tab !== 'messages' && (
+        <aside
+          aria-label={tab === 'attachments' ? 'Attachments' : tab === 'calls' ? 'Calls' : 'Participants'}
+          className="fixed inset-y-0 right-0 z-[60] flex w-full max-w-[460px] flex-col border-l border-[var(--mc-border)] bg-[var(--mc-panel)] shadow-[var(--mc-shadow-lg)] lg:static lg:z-auto lg:w-[440px] lg:max-w-none lg:shrink-0 lg:shadow-none xl:w-[500px]"
+        >
+          <div className="flex shrink-0 items-center gap-1 px-3 pt-[60px] lg:pt-3">
+            <McBtn
+              aria-label="Close panel"
+              onClick={() => setTab('messages')}
+              className="h-7 w-7 rounded-full text-[var(--mc-secondary)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]"
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </McBtn>
+            <PanelRight className="h-4 w-4 text-[var(--mc-muted)]" aria-hidden />
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-3">
+            <div className="space-y-3">
+            {tab === 'attachments' && (
+              <>
+                  {[
+                    { title: 'Photos and Videos', empty: 'No photos or videos in this channel yet.' },
+                    { title: 'Documents', empty: 'No documents in this channel yet.' },
+                  ].map((card) => (
+                    <section
+                      key={card.title}
+                      aria-label={card.title}
+                      className="overflow-hidden rounded-[12px] border border-[var(--mc-border)] bg-[var(--mc-panel)]"
+                    >
+                      <p className="border-b border-[var(--mc-border)] px-4 py-3 text-[14px] font-semibold">
+                        {card.title}
+                      </p>
+                      <p className="px-4 py-8 text-center text-[13px] text-[var(--mc-secondary)]">
+                        {card.empty}
+                      </p>
+                    </section>
+                  ))}
+                  <p className="px-1 text-[12px] leading-[18px] text-[var(--mc-muted)]">
+                    {NOT_BUILT.attachments}
+                  </p>
+              </>
+            )}
+            {tab === 'calls' && (
+              <>
+                  <section
+                    aria-label="Calls"
+                    className="overflow-hidden rounded-[12px] border border-[var(--mc-border)] bg-[var(--mc-panel)]"
+                  >
+                    <p className="border-b border-[var(--mc-border)] px-4 py-3 text-[14px] font-semibold">
+                      Calls
+                    </p>
+                    <p className="px-4 py-8 text-center text-[13px] text-[var(--mc-secondary)]">
+                      No calls in this channel yet.
+                    </p>
+                  </section>
+                  <p className="px-1 text-[12px] leading-[18px] text-[var(--mc-muted)]">{NOT_BUILT.call}</p>
+              </>
+            )}
+            {tab === 'participants' && (
+              <>
+                  <section
+                    aria-label="Participants"
+                    className="overflow-hidden rounded-[12px] border border-[var(--mc-border)] bg-[var(--mc-panel)]"
+                  >
+                    <p className="border-b border-[var(--mc-border)] px-4 py-3 text-[14px] font-semibold">
+                      Participants
+                    </p>
+                    <div className="border-b border-[var(--mc-border)] px-4 py-3.5">
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex h-10 min-w-0 flex-1 items-center rounded-full border border-[var(--mc-border)] bg-[var(--mc-raised)] px-4 focus-within:border-[var(--mc-muted)]">
+                          <McInput
+                            value={addParticipant}
+                            onChange={(e) => setAddParticipant(e.target.value)}
+                            placeholder="Add participants by name or email"
+                            aria-label="Add participants by name or email"
+                          />
+                        </div>
+                        <McBtn
+                          disabled={!addParticipant.trim() || sel.kind === 'dm'}
+                          onClick={() => {
+                            const q = addParticipant.trim().toLowerCase();
+                            const match = inviteCandidates.find(
+                              (m) => m.displayName.toLowerCase() === q,
+                            );
+                            if (match) {
+                              void inviteMember(match.userId);
+                              setAddParticipant('');
+                            } else if (q.includes('@')) {
+                              notBuilt(
+                                'Email invites are not built here yet',
+                                'Add a workspace teammate by name, or invite someone new to Stone AIO from Settings → Team.',
+                              );
+                            } else {
+                              setDialog({
+                                kind: 'invite',
+                                title: sel.kind === 'external' ? 'Assign conversation' : 'Invite members',
+                              });
+                            }
+                          }}
+                          className="h-10 shrink-0 whitespace-nowrap rounded-full bg-[var(--mc-hover)] px-3.5 text-[12.5px] font-medium text-[var(--mc-secondary)] hover:text-[var(--mc-text)]"
+                        >
+                          Add Participant
+                        </McBtn>
+                      </div>
+                      {addParticipant.trim() &&
+                        inviteCandidates.filter((m) =>
+                          m.displayName.toLowerCase().includes(addParticipant.trim().toLowerCase()),
+                        ).length > 0 && (
+                          <div className="mt-2 overflow-hidden rounded-[12px] border border-[var(--mc-border)]">
+                            {inviteCandidates
+                              .filter((m) =>
+                                m.displayName.toLowerCase().includes(addParticipant.trim().toLowerCase()),
+                              )
+                              .map((m) => (
+                                <McBtn
+                                  key={m.userId}
+                                  onClick={() => { void inviteMember(m.userId); setAddParticipant(''); }}
+                                  className="w-full !justify-start gap-3 border-b border-[var(--mc-border)] px-3.5 py-2.5 text-left last:border-b-0 hover:bg-[var(--mc-raised)]"
+                                >
+                                  <McAvatar label={m.displayName} size={28} />
+                                  <span className="min-w-0 flex-1 truncate text-[13.5px]">{m.displayName}</span>
+                                  <span className="text-[12px] capitalize text-[var(--mc-muted)]">{m.role}</span>
+                                </McBtn>
+                              ))}
+                          </div>
+                        )}
+                      <div className="mt-3.5 flex items-center gap-2.5 px-1">
+                        <Search className="h-4 w-4 shrink-0 text-[var(--mc-muted)]" aria-hidden />
+                        <McInput
+                          value={participantSearch}
+                          onChange={(e) => setParticipantSearch(e.target.value)}
+                          placeholder="Search participants"
+                          aria-label="Search participants"
+                        />
+                      </div>
+                    </div>
+                    <div className="border-b border-[var(--mc-border)] px-4 py-3.5">
+                      <p className="text-[13px] font-medium">Tags</p>
+                      <McBtn
+                        onClick={() =>
+                          notBuilt(
+                            'Tags are not built yet',
+                            'Participant tags do not exist on this surface yet.',
+                          )
+                        }
+                        className="mt-1.5 rounded-full px-2 py-1 text-[13px] text-[var(--mc-secondary)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]"
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden /> Add
+                      </McBtn>
+                      <p className="mt-1 text-[12.5px] text-[var(--mc-muted)]">
+                        Only visible to your team — external members won't see tags.
+                      </p>
+                    </div>
+                    {visibleParticipants.length === 0 && (
+                      <p className="px-4 py-5 text-[13px] text-[var(--mc-muted)]">
+                        {participants.length === 0
+                          ? 'No participants yet. Use Invite to add a teammate.'
+                          : `No participants match “${participantSearch}”.`}
+                      </p>
+                    )}
+                    {visibleParticipants.map((pt) => (
+                      <div
+                        key={pt.userId}
+                        className="flex items-center gap-3 border-b border-[var(--mc-border)] px-4 py-3 last:border-b-0"
+                      >
+                        <McAvatar label={pt.name} size={40} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[14px] font-semibold text-[var(--mc-text)]">{pt.name}</p>
+                          <p className="truncate text-[13px] text-[var(--mc-muted)]">
+                            {pt.note ?? (pt.role === 'owner' || pt.role === 'admin' ? 'Workspace ' + pt.role : 'Workspace member')}
+                          </p>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-[var(--mc-hover)] px-3 py-1 text-[12px] font-medium capitalize text-[var(--mc-secondary)]">
+                          {pt.role === 'owner' || pt.role === 'admin' ? pt.role : 'Member'}
+                        </span>
+                        {pt.removable && (
+                          <McBtn
+                            aria-label={`Remove ${pt.name}`}
+                            title={`Remove ${pt.name}`}
+                            onClick={pt.onRemove}
+                            className="h-7 w-7 shrink-0 rounded-full bg-[var(--mc-danger-bg)] text-[var(--mc-danger)] hover:bg-[var(--mc-danger-bg-hover)]"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden />
+                          </McBtn>
+                        )}
+                      </div>
+                    ))}
+                    {sel.kind === 'external' && (
+                      <p className="px-4 py-3 text-[12.5px] leading-[18px] text-[var(--mc-muted)]">
+                        Everyone in the workspace can see this customer conversation. Assign sets
+                        who owns the reply.
+                      </p>
+                    )}
+                  </section>
+
+                  <section
+                    aria-label="Bots"
+                    className="overflow-hidden rounded-[12px] border border-[var(--mc-border)] bg-[var(--mc-panel)]"
+                  >
+                    <div className="flex items-start gap-3 border-b border-[var(--mc-border)] px-4 py-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[14px] font-semibold">Bots</p>
+                        <p className="text-[12.5px] text-[var(--mc-muted)]">
+                          Webhook-powered channel participants
+                        </p>
+                      </div>
+                      <McBtn
+                        onClick={() =>
+                          notBuilt('Bots are not built yet', 'Webhook bots do not exist in Stone AIO today.')
+                        }
+                        className="shrink-0 rounded-full px-2.5 py-1 text-[13px] font-medium text-[var(--mc-secondary)] hover:bg-[var(--mc-hover)] hover:text-[var(--mc-text)]"
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden /> New bot
+                      </McBtn>
+                    </div>
+                    <div className="flex items-center gap-2.5 px-4 py-3.5">
+                      <div className="flex h-10 min-w-0 flex-1 items-center rounded-full border border-[var(--mc-border)] bg-[var(--mc-raised)] px-4">
+                        <McInput
+                          disabled
+                          placeholder="Search bots by name or handle"
+                          aria-label="Search bots by name or handle"
+                        />
+                      </div>
+                      <McBtn
+                        disabled
+                        title="Bots are not built yet"
+                        className="h-10 shrink-0 whitespace-nowrap rounded-full bg-[var(--mc-hover)] px-3.5 text-[12.5px] font-medium text-[var(--mc-secondary)]"
+                      >
+                        Invite bot
+                      </McBtn>
+                    </div>
+                    <div className="px-4 pb-9 pt-10 text-center">
+                      <span className="mx-auto flex h-9 w-9 items-center justify-center rounded-[10px] bg-[var(--mc-hover)] text-[var(--mc-secondary)]">
+                        <Bot className="h-4.5 w-4.5" aria-hidden />
+                      </span>
+                      <p className="mt-3 text-[14px] font-semibold">No bots in this channel</p>
+                      <p className="mt-1 text-[13px] text-[var(--mc-muted)]">
+                        Bots are not built yet — invite or create one when they ship.
+                      </p>
+                    </div>
+                  </section>
+              </>
+            )}
+
+            </div>
+          </div>
+        </aside>
+      )}
 
       {/* Ask Stone panel (reference right rail; real copilot actions
           on customer conversations, honest elsewhere) */}
       {askOpen && sel && header && (
         <aside
           aria-label="Ask Stone"
-          className="fixed inset-y-0 right-0 z-[60] flex w-full max-w-[420px] flex-col border-l border-[var(--mc-border)] bg-[var(--mc-panel)] shadow-[var(--mc-shadow-lg)] lg:static lg:z-auto lg:w-[400px] lg:max-w-none lg:shadow-none"
+          className="fixed inset-y-0 right-0 z-[60] flex w-full max-w-[460px] flex-col border-l border-[var(--mc-border)] bg-[var(--mc-panel)] shadow-[var(--mc-shadow-lg)] lg:static lg:z-auto lg:w-[440px] lg:max-w-none lg:shrink-0 lg:shadow-none xl:w-[500px]"
         >
-          <div className="flex shrink-0 items-center gap-1 px-3 pt-3">
+          <div className="flex shrink-0 items-center gap-1 px-3 pt-[60px] lg:pt-3">
             <McBtn
               aria-label="Close Ask Stone"
               onClick={() => setAskOpen(false)}
@@ -2088,16 +2086,15 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
             >
               <X className="h-4 w-4" aria-hidden />
             </McBtn>
-            <span className="flex-1" />
             <PanelRight className="h-4 w-4 text-[var(--mc-muted)]" aria-hidden />
           </div>
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-6">
             <div className="mt-auto" aria-hidden />
-            <p className="flex items-center justify-center gap-2.5 text-center text-[26px] font-medium tracking-tight">
+            <p className="flex items-center justify-center gap-2.5 text-center text-[24px] font-medium tracking-tight">
               <Sparkles className="h-6 w-6 shrink-0" aria-hidden />
               What should we work on?
             </p>
-            <div className="mt-6 rounded-[20px] border border-[var(--mc-border)] bg-[var(--mc-raised)] p-4">
+            <div className="mt-6 rounded-[20px] border border-[var(--mc-border)] bg-[var(--mc-raised)] px-4 pb-3 pt-4">
               <p className="flex items-center gap-1.5 text-[14px] font-medium">
                 {sel.kind === 'channel' ? <Hash className="h-3.5 w-3.5 text-[var(--mc-muted)]" aria-hidden /> : null}
                 <span className="truncate underline decoration-[var(--mc-muted)] underline-offset-4">
@@ -2231,8 +2228,8 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
         >
           {wizard.step === 1 && (
             <>
-              <p className="mb-2 mt-4 text-[14px] font-medium">Name</p>
-              <div className="flex items-center gap-2 rounded-full border border-[var(--mc-border)] bg-[var(--mc-hover)] px-4 py-3 focus-within:border-[var(--mc-muted)]">
+              <p className="mb-2 mt-5 text-[14px] font-medium">Name</p>
+              <div className="flex h-11 items-center gap-2 rounded-full border border-[var(--mc-border)] bg-[var(--mc-hover)] px-4 focus-within:border-[var(--mc-muted)]">
                 <Hash className="h-4 w-4 shrink-0 text-[var(--mc-muted)]" aria-hidden />
                 <McInput
                   autoFocus
@@ -2251,7 +2248,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                 Channels are where conversations happen around a topic. Use a name that is easy
                 to find and understand.
               </p>
-              <p className="mt-2 text-[12.5px] leading-5 text-[var(--mc-muted)]">
+              <p className="mt-1.5 text-[12.5px] leading-[18px] text-[var(--mc-muted)]">
                 This creates a real customer live-chat channel for your website. Internal
                 channel chat is not built yet.
               </p>
@@ -2286,7 +2283,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                 <McBtn
                   disabled={!wizard.name.trim()}
                   onClick={() => setWizard({ ...wizard, step: 2 })}
-                  className="rounded-full bg-[var(--mc-primary)] px-5 py-2 text-[14px] font-semibold text-[var(--mc-on-primary)] hover:opacity-90"
+                  className={`h-9 rounded-full px-4 text-[13.5px] font-semibold ${wizard.name.trim() ? 'bg-[var(--mc-primary)] text-[var(--mc-on-primary)] hover:opacity-90' : 'bg-[var(--mc-border)] text-[var(--mc-muted)]'}`}
                 >
                   Next
                 </McBtn>
@@ -2341,7 +2338,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                 </McBtn>
                 <McBtn
                   onClick={() => void wizardCreate()}
-                  className="rounded-full bg-[var(--mc-primary)] px-5 py-2 text-[14px] font-semibold text-[var(--mc-on-primary)] hover:opacity-90"
+                  className="h-9 rounded-full bg-[var(--mc-primary)] px-4 text-[13.5px] font-semibold text-[var(--mc-on-primary)] hover:opacity-90"
                 >
                   Create
                 </McBtn>
@@ -2350,7 +2347,7 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
           )}
           {wizard.step === 3 && (
             <>
-              <div className="mt-4 flex items-center gap-2 rounded-full border border-[var(--mc-border)] bg-[var(--mc-hover)] px-4 py-3 focus-within:border-[var(--mc-muted)]">
+              <div className="mt-4 flex h-11 items-center gap-2 rounded-full border border-[var(--mc-border)] bg-[var(--mc-hover)] px-4 focus-within:border-[var(--mc-muted)]">
                 <McInput
                   autoFocus
                   value={wizard.query}
@@ -2414,12 +2411,12 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
                 <p className="flex-1 text-[13.5px] text-[var(--mc-secondary)]">Step 3 of 3</p>
                 <McBtn
                   onClick={() => setWizard(null)}
-                  className="rounded-full bg-[var(--mc-primary)] px-5 py-2 text-[14px] font-semibold text-[var(--mc-on-primary)] hover:opacity-90"
+                  className="h-9 rounded-full bg-[var(--mc-primary)] px-4 text-[13.5px] font-semibold text-[var(--mc-on-primary)] hover:opacity-90"
                 >
                   Skip for now
                 </McBtn>
               </div>
-              <div className="mx-[-24px] mb-[-24px] mt-6 rounded-b-[20px] border-t border-[var(--mc-border)] bg-[var(--mc-panel)] px-6 py-4">
+              <div className="mx-[-28px] mb-[-24px] mt-6 rounded-b-[20px] border-t border-[var(--mc-border)] bg-[var(--mc-panel)] px-7 py-4">
                 <p className="flex gap-2.5 text-[13.5px] leading-5 text-[var(--mc-secondary)]">
                   <Globe className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                   <span>
@@ -2599,7 +2596,7 @@ function MessageStream({
         return (
           <div key={m.id}>
             {showDay && (
-              <div className="my-6 flex items-center gap-4" aria-hidden>
+              <div className="my-5 flex items-center gap-4" aria-hidden>
                 <span className="h-px flex-1 bg-[var(--mc-border)]" />
                 <span className="text-[12px] font-medium text-[var(--mc-secondary)]">{day}</span>
                 <span className="h-px flex-[0.35] bg-[var(--mc-border)]" />
@@ -2762,7 +2759,7 @@ function MessageBody({ body }: { body: string }) {
   const quoted = quoteAt > 0 ? lines.slice(quoteAt).join('\n') : null;
   return (
     <>
-      <p className="whitespace-pre-wrap break-words text-[15px] leading-[23px] text-[var(--mc-text)]">{renderMentions(main)}</p>
+      <p className="whitespace-pre-wrap break-words text-[14.5px] leading-[22px] text-[var(--mc-text)]">{renderMentions(main)}</p>
       {quoted && (
         <>
           <McBtn

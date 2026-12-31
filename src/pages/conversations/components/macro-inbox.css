@@ -9,7 +9,7 @@
    Profile panel and menus render on the same standard. */
 
 .macro-inbox {
-  --mi-bg: #0e0e0e;
+  --mi-bg: #121212;
   --mi-panel: #121212;
   --mi-card: #171717;
   --mi-raised: #1f1f1f;
@@ -27,7 +27,7 @@
   --mi-modal: 160ms ease-out;
 
   /* Remap shared-component vars page-locally. */
-  --bg: #0e0e0e;
+  --bg: #121212;
   --surface: #171717;
   --surface-hover: #1f1f1f;
   --border: #262626;
@@ -96,7 +96,7 @@
 
 /* White circular send */
 .macro-inbox .mi-send {
-  width: 36px; height: 36px; padding: 0;
+  width: 32px; height: 32px; padding: 0;
   border-radius: 999px;
   background: var(--mi-primary);
   color: var(--mi-on-primary);
@@ -105,14 +105,14 @@
 .macro-inbox .mi-send:hover:not(:disabled) { background: #e8e8e8; }
 .macro-inbox .mi-send:disabled { opacity: 0.35; }
 
-/* ── Folder sidebar (272px, Jack's screenshots) ── */
+/* ── Folder sidebar (292px measured, Jack's screenshots) ── */
 .macro-inbox .mi-folders {
-  width: 272px;
-  background: #111111;
+  width: 292px;
+  background: #121212;
   border-right: 1px solid var(--mi-border);
 }
 .macro-inbox .mi-title-btn {
-  height: 32px; padding: 0 6px;
+  height: 32px; padding: 0 8px;
   border-radius: var(--mi-r8);
   background: transparent; color: var(--mi-text);
   font-size: 14px; font-weight: 600;
@@ -121,55 +121,55 @@
 .macro-inbox .mi-title-btn:hover:not(:disabled) { background: var(--mi-card); }
 /* Dark +New (wide in sidebar, pill in header) — never white. */
 .macro-inbox .mi-new-wide {
-  height: 36px; justify-content: flex-start;
-  padding: 0 14px; border-radius: 999px;
-  background: var(--mi-raised); color: var(--mi-text);
+  height: 30px; justify-content: flex-start;
+  padding: 0 12px; border-radius: 999px;
+  background: #1c1c1c; color: var(--mi-text);
   font-size: 13.5px; font-weight: 500;
   transition: background var(--mi-hover);
 }
 .macro-inbox .mi-new-wide:hover:not(:disabled) { background: #262626; }
 .macro-inbox .mi-new-pill {
-  height: 34px; padding: 0 14px; border-radius: 999px;
-  background: var(--mi-raised); color: var(--mi-text);
+  height: 32px; padding: 0 12px; border-radius: 999px;
+  background: #1c1c1c; color: var(--mi-text);
   font-size: 13.5px; font-weight: 500;
   transition: background var(--mi-hover);
 }
 .macro-inbox .mi-new-pill:hover:not(:disabled) { background: #262626; }
 /* Header circles: filter / reading pane / search */
 .macro-inbox .mi-circle-btn {
-  width: 34px; height: 34px; padding: 0; border-radius: 999px;
-  background: var(--mi-card); color: var(--mi-secondary);
+  width: 32px; height: 32px; padding: 0; border-radius: 999px;
+  background: #1c1c1c; color: var(--mi-secondary);
   transition: background var(--mi-hover), color var(--mi-hover);
 }
-.macro-inbox .mi-circle-btn:hover:not(:disabled) { background: var(--mi-raised); color: var(--mi-text); }
-.macro-inbox .mi-circle-btn[aria-pressed="true"] { background: var(--mi-raised); color: var(--mi-text); }
+.macro-inbox .mi-circle-btn:hover:not(:disabled) { background: #262626; color: var(--mi-text); }
+.macro-inbox .mi-circle-btn[aria-pressed="true"] { background: #262626; color: var(--mi-text); }
 .macro-inbox .mi-accounts {
   background: var(--mi-card);
   border: 1px solid var(--mi-border);
-  border-radius: var(--mi-r12);
+  border-radius: 10px;
 }
 .macro-inbox .mi-connect-link {
   height: 26px; padding: 0 2px;
   background: transparent; color: var(--mi-secondary);
-  font-size: 12.5px; font-weight: 500;
+  font-size: 13px; font-weight: 500;
   transition: color var(--mi-hover);
 }
 .macro-inbox .mi-connect-link:hover:not(:disabled) { color: var(--mi-text); background: transparent; }
 .macro-inbox .mi-saved-card {
   border: 1px solid var(--mi-border);
-  border-radius: var(--mi-r12);
+  border-radius: 10px;
   background: transparent;
 }
 .macro-inbox .mi-create-view-btn {
-  height: 30px; padding: 0 12px; border-radius: 999px;
-  background: var(--mi-raised); color: var(--mi-text);
+  height: 28px; padding: 0 12px; border-radius: 999px;
+  background: #1c1c1c; color: var(--mi-text);
   font-size: 12.5px; font-weight: 500;
   transition: background var(--mi-hover);
 }
 .macro-inbox .mi-create-view-btn:hover:not(:disabled) { background: #262626; }
 .macro-inbox .mi-draft-pill {
   flex-shrink: 0; padding: 1px 7px; border-radius: 999px;
-  background: rgba(217, 119, 6, 0.22); color: #f0a35e;
+  background: rgba(217, 119, 6, 0.18); color: #eda33c;
   font-size: 11px; font-weight: 600; line-height: 16px;
 }
 .macro-inbox .mi-account {
@@ -180,9 +180,9 @@
 }
 .macro-inbox .mi-account:hover { background: var(--mi-raised); }
 .macro-inbox .mi-folder {
-  width: 100%; height: 34px;
+  width: 100%; height: 30px;
   justify-content: flex-start;
-  padding: 0 10px;
+  padding: 0 12px;
   border-radius: var(--mi-r8);
   background: transparent;
   color: var(--mi-secondary);
@@ -190,11 +190,11 @@
   transition: background var(--mi-hover), color var(--mi-hover);
 }
 .macro-inbox .mi-folder:hover:not(:disabled) { background: var(--mi-card); color: var(--mi-text); }
-.macro-inbox .mi-folder[aria-current="page"] { background: var(--mi-raised); color: var(--mi-text); font-weight: 600; }
+.macro-inbox .mi-folder[aria-current="page"] { background: #202020; color: var(--mi-text); font-weight: 600; }
 .macro-inbox .mi-folder .mi-count { margin-left: auto; color: var(--mi-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .macro-inbox .mi-folder[aria-current="page"] .mi-count { color: var(--mi-secondary); }
 .macro-inbox .mi-section-label {
-  padding: 0 10px;
+  padding: 0 12px;
   font-size: 12.5px; font-weight: 600;
   color: var(--mi-secondary);
 }
@@ -221,11 +221,11 @@
   background: var(--mi-card);
   border: 1px solid transparent;
   border-radius: 999px;
-  padding: 3px;
+  padding: 2px;
   gap: 2px;
 }
 .macro-inbox .mi-segment {
-  height: 27px; padding: 0 14px;
+  height: 26px; padding: 0 14px;
   border-radius: 999px;
   background: transparent;
   color: var(--mi-muted);
@@ -234,13 +234,12 @@
 }
 .macro-inbox .mi-segment:hover:not(:disabled) { color: var(--mi-text); }
 .macro-inbox .mi-segment[aria-pressed="true"] {
-  background: var(--mi-raised); color: var(--mi-text); font-weight: 600;
-  box-shadow: inset 0 0 0 1px var(--mi-border);
+  background: #262626; color: var(--mi-text); font-weight: 600;
 }
 
 /* Inline search replacing the triage pill */
 .macro-inbox .mi-search {
-  height: 34px;
+  height: 32px;
   background: var(--mi-card);
   border: 1px solid var(--mi-border);
   border-radius: 999px;
@@ -253,11 +252,11 @@
 .macro-inbox .mi-search:focus { border-color: #3a3a3a; box-shadow: none; }
 .macro-inbox .mi-search::placeholder { color: var(--mi-muted); }
 
-/* ── 42px rows ── */
+/* ── 40px rows (measured pitch) ── */
 .macro-inbox .mi-row {
-  height: 42px;
-  margin: 0 8px;
-  padding: 0 10px;
+  height: 40px;
+  margin: 0 8px 4px;
+  padding: 0 6px;
   border-radius: var(--mi-r8);
   transition: background var(--mi-hover);
 }
@@ -279,8 +278,9 @@
 .macro-inbox .mi-row-action:hover:not(:disabled) { background: #262626; color: var(--mi-text); }
 .macro-inbox .mi-row-action[aria-pressed="true"] { color: var(--mi-text); }
 .macro-inbox .mi-date-group {
-  padding: 20px 18px 6px;
+  padding: 17px 18px 3px 36px;
   font-size: 12px; font-weight: 500;
+  line-height: 20px;
   color: var(--mi-muted);
 }
 .macro-inbox .mi-check {
@@ -366,7 +366,7 @@
 .macro-inbox .mi-borderless:focus { box-shadow: none !important; }
 .macro-inbox textarea.mi-borderless { height: auto; resize: none; line-height: 22px; }
 .macro-inbox .mi-field-label {
-  width: 64px; flex-shrink: 0;
+  width: 56px; flex-shrink: 0;
   font-size: 13px; font-weight: 500;
   color: var(--mi-muted);
   padding-top: 8px;
@@ -420,7 +420,7 @@
 
 /* Right AI | Contact Profile tabs */
 .macro-inbox .mi-right-tab {
-  height: 34px; padding: 0 14px;
+  height: 32px; padding: 0 14px;
   border-radius: 999px;
   background: transparent; color: var(--mi-muted);
   font-size: 13px; font-weight: 500;
@@ -452,24 +452,24 @@
 /* ── Connect email / Save view modals ── */
 .macro-inbox .mi-modal-overlay {
   position: fixed; inset: 0; z-index: 60;
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(3px);
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
   display: flex; align-items: center; justify-content: center;
   padding: 24px 16px;
   animation: mi-overlay-in var(--mi-modal);
 }
 .macro-inbox .mi-modal {
   max-width: calc(100vw - 32px);
-  background: #161616;
+  background: #171717;
   border: 1px solid var(--mi-border);
   border-radius: 16px;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
   animation: mi-pop-in var(--mi-modal);
 }
 .macro-inbox .mi-connect-row {
-  width: 100%; height: 44px;
+  width: 100%; height: 36px;
   justify-content: flex-start; gap: 10px;
-  padding: 0 14px; border-radius: 999px;
+  padding: 0 16px; border-radius: 999px;
   background: var(--mi-raised); color: var(--mi-text);
   font-size: 13.5px; font-weight: 500;
   transition: background var(--mi-hover);
@@ -498,7 +498,7 @@
   font-size: 13px; font-weight: 600; color: var(--mi-text);
 }
 .macro-inbox .mi-view-field {
-  height: 38px; width: 100%;
+  height: 36px; width: 100%;
   background: var(--mi-raised);
   border: 1px solid transparent;
   border-radius: 999px;
@@ -511,13 +511,13 @@
 .macro-inbox .mi-view-field::placeholder { color: var(--mi-muted); }
 .macro-inbox .mi-match-chip {
   height: 28px; padding: 0 12px; border-radius: 999px;
-  background: transparent; color: var(--mi-secondary);
+  background: #1c1c1c; color: var(--mi-secondary);
   font-size: 12.5px; font-weight: 500;
   transition: background var(--mi-hover), color var(--mi-hover);
 }
-.macro-inbox .mi-match-chip:hover:not(:disabled) { background: var(--mi-card); color: var(--mi-text); }
+.macro-inbox .mi-match-chip:hover:not(:disabled) { background: #262626; color: var(--mi-text); }
 .macro-inbox .mi-match-chip[aria-pressed="true"] {
-  background: var(--mi-raised); color: var(--mi-text); font-weight: 600;
+  background: #262626; color: var(--mi-text); font-weight: 600;
 }
 
 /* Skeleton */
@@ -526,7 +526,7 @@
 
 @media (max-width: 639px) {
   .macro-inbox .mi-segment { padding: 0 9px; font-size: 12.5px; }
-  .macro-inbox .mi-folders { width: min(300px, 88vw); }
+  .macro-inbox .mi-folders { width: min(292px, 88vw); }
 }
 @media (max-width: 767px) {
   .macro-inbox .mi-sender { width: 118px; }
@@ -542,15 +542,15 @@
 
 /* Compose card (Jack's CreateEmail screenshot) */
 .macro-inbox .mi-compose-card {
-  background: #121212;
+  background: #171717;
   border: 1px solid var(--mi-border);
   border-radius: var(--mi-r24);
 }
 .macro-inbox .mi-from-pill {
   display: inline-flex; align-items: center; gap: 7px;
-  height: 30px; padding: 0 12px 0 5px;
+  height: 28px; padding: 0 10px 0 4px;
   border-radius: 999px;
-  background: var(--mi-raised);
+  background: #262626;
   color: var(--mi-text);
   font-size: 13px; font-weight: 500;
   max-width: 100%;
@@ -561,3 +561,19 @@
   background: #3a3a3a; color: var(--mi-secondary);
   font-size: 9px; font-weight: 700;
 }
+
+/* Empty-state action: pill, measured from Favorites screenshot */
+.macro-inbox .mi-empty-action .mi-btn {
+  border-radius: 999px;
+  padding: 0 16px;
+  background: #1c1c1c;
+}
+.macro-inbox .mi-empty-action .mi-btn:hover:not(:disabled) { background: #262626; }
+/* Account initials disc (grey, like the reference account row) */
+.macro-inbox .mi-account-disc {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; border-radius: 999px; flex-shrink: 0;
+  background: #3a3a3a; color: var(--mi-secondary);
+  font-size: 9px; font-weight: 700;
+}
+.macro-inbox .mi-agents-note { background: #1c1c1c; }

@@ -190,7 +190,7 @@ export function AssistantSidebar({
     <span className="relative">
       <button
         type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={openTool === kind}
-        className="ma-icon-btn" style={{ width: 24, height: 24 }}
+        className="ma-icon-btn" style={{ width: 22, height: 24 }}
         onClick={() => setOpenTool(openTool === kind ? null : kind)}
       >
         {icon}
@@ -212,7 +212,7 @@ export function AssistantSidebar({
   return (
     <aside className="ma-agents-panel w-[225px] h-full flex flex-col shrink-0 select-none overflow-hidden">
       {/* Title row: Agents chevron · search · hide */}
-      <div className="h-[50px] px-3 flex items-center gap-1 shrink-0">
+      <div className="h-[62px] px-3 flex items-center gap-1 shrink-0">
         <div ref={titleMenuRef} className="relative flex-1 min-w-0">
           <button
             type="button" aria-haspopup="menu" aria-expanded={titleMenuOpen}
@@ -254,7 +254,7 @@ export function AssistantSidebar({
       </div>
 
       {/* Dark +New pill */}
-      <div className="px-2.5 shrink-0">
+      <div className="px-2 shrink-0">
         <button
           type="button" onClick={onNewChat}
           className="ma-new-pill w-full flex items-center gap-1.5 px-3 text-[13.5px] font-medium cursor-pointer"
@@ -279,7 +279,7 @@ export function AssistantSidebar({
       </div>
 
       {/* Conversations + sort/group/filter */}
-      <div ref={toolsRef} className="px-3.5 pt-4 pb-1.5 flex items-center shrink-0">
+      <div ref={toolsRef} className="pl-3.5 pr-[18px] pt-4 pb-2 flex items-center shrink-0">
         <span className="flex-1 text-[12.5px] ma-secondary">Conversations</span>
         {toolMenu('sort', 'Sort conversations', <ArrowUpDown className="w-3.5 h-3.5" />, [
           { id: 'recent', label: 'Most recent', selected: sort === 'recent', onPick: () => setSort('recent') },
@@ -324,7 +324,7 @@ export function AssistantSidebar({
       </div>
 
       {/* Bottom: Agents / Archived */}
-      <div className="shrink-0 px-2 py-2" style={{ borderTop: '1px solid #1e1e1e' }}>
+      <div className="shrink-0 px-2 pt-[13px] pb-[23px]" style={{ borderTop: '1px solid #1e1e1e' }}>
         {archivedOpen && (
           <div className="space-y-0.5 mb-1 max-h-[180px] overflow-y-auto ma-scroll">
             {archivedProjects.length === 0 ? (
@@ -449,7 +449,7 @@ function ConversationRow({
 
   return (
     <div
-      className="ma-history-row group relative flex items-center px-2.5 cursor-pointer"
+      className="ma-history-row group relative flex items-center px-3.5 cursor-pointer"
       data-active={isActive}
       onClick={onClick}
     >
@@ -466,7 +466,7 @@ function ConversationRow({
               }}
             />
           )}
-        <span className={`truncate text-[13.5px] leading-tight ${isActive ? 'ma-text font-medium' : 'ma-secondary'}`}>
+        <span className={`truncate text-[14px] leading-tight ${isActive ? 'ma-text font-medium' : 'ma-secondary'}`}>
           {convo.title}
         </span>
         {convo.pinnedAt && <Pin className="w-3 h-3 ma-muted shrink-0" style={{ transform: 'rotate(45deg)' }} />}
