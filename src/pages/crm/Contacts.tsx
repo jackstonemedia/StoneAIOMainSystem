@@ -776,7 +776,7 @@ export default function Contacts() {
   );
 
   return (
-    <PageFrame
+    <PageFrame legacyHeader
       count={
         <>
           {totalContacts.toLocaleString()}
@@ -847,7 +847,7 @@ export default function Contacts() {
           />
         )
       ) : (
-        <DataTable
+        <DataTable legacyHeader
           ariaLabel="Contacts"
           columns={columns}
           rows={contacts}

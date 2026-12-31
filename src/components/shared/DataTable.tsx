@@ -40,6 +40,7 @@ export function DataTable<Row>({
   selectAllState,
   onRowClick,
   footer,
+  legacyHeader = false,
   ariaLabel,
 }: {
   columns: TableColumn<Row>[];
@@ -52,13 +53,17 @@ export function DataTable<Row>({
   onRowClick?: (row: Row) => void;
   /** Rendered inside the scroll area under the table (e.g. infinite-scroll sentinel). */
   footer?: ReactNode;
+  /** Hybrid restore: column-header strip in the sidebar color, matching
+   * the legacy PageFrame header (Jack 2026-12-23/31). No line under the
+   * column headers either way. */
+  legacyHeader?: boolean;
   ariaLabel?: string;
 }) {
   const selectable = !!selectedIds && !!onToggleRow;
   return (
     <div className="flex-1 overflow-auto min-h-0">
       <table aria-label={ariaLabel} className="w-full border-collapse text-left">
-        <thead className="sticky top-0 z-10 bg-[var(--ds-app)]">
+        <thead className={`sticky top-0 z-10 ${legacyHeader ? 'bg-[var(--sidebar-bg)]' : 'bg-[var(--ds-app)]'}`}>
           <tr>
             {selectable && (
               <th scope="col" className="w-11 pl-4 pr-1 py-2.5">

@@ -651,7 +651,7 @@ export default function OpportunitiesPage() {
   ];
 
   return (
-    <PageFrame
+    <PageFrame legacyHeader
       tabs={[
         { id: 'board', label: 'Board' },
         { id: 'list', label: 'List' },
@@ -1844,9 +1844,6 @@ function KanbanCard({
                   )}
                   {cardConfig.showContact && deal.contact && (
                     <span className="flex items-center gap-1.5 mt-2.5 text-caption text-[var(--text-muted)]">
-                      <span className="w-5 h-5 rounded-full bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] font-semibold text-caption flex items-center justify-center shrink-0">
-                        {deal.contact.firstName[0]}
-                      </span>
                       <span className="truncate">
                         {deal.contact.firstName} {deal.contact.lastName || ''}
                       </span>

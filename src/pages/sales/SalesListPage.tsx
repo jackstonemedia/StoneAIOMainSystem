@@ -395,7 +395,7 @@ export default function SalesListPage({ kind }: { kind: SalesKind }) {
   };
 
   return (
-    <PageFrame
+    <PageFrame legacyHeader
       tabs={meta.statuses}
       activeTab={status}
       onTabChange={setStatus}
@@ -406,7 +406,7 @@ export default function SalesListPage({ kind }: { kind: SalesKind }) {
           value={searchInput}
           onChange={setSearchInput}
           placeholder={`Search ${meta.plural}`}
-          className="w-[92px] sm:w-[220px]"
+          className="w-[92px] sm:w-56"
         />
       }
       mainAction={
@@ -425,7 +425,7 @@ export default function SalesListPage({ kind }: { kind: SalesKind }) {
       menuGroups={menuGroups}
       banner={
         selected.size > 0 ? (
-          <div className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--ds-app)] border-b border-[var(--border)]">
+          <div className="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-2 bg-[var(--sidebar-bg)] border-b border-[var(--border)]">
             <span className="text-caption text-[var(--text-muted)] tabular-nums">
               {selected.size.toLocaleString()} selected
             </span>
@@ -476,7 +476,7 @@ export default function SalesListPage({ kind }: { kind: SalesKind }) {
           }
         />
       ) : (
-        <DataTable
+        <DataTable legacyHeader
           ariaLabel={meta.plural}
           columns={columns}
           rows={rows}

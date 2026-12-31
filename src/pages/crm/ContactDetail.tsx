@@ -317,7 +317,7 @@ export default function ContactDetail() {
 
   const openRight = (tab: typeof rightTab) => { setRightTab(tab); setIsRightPanelOpen(true); };
   return (
-    <PageFrame
+    <PageFrame legacyHeader
       title={contact.name}
       totals={[contact.jobTitle, contact.businessName].filter(Boolean).join(' at ') || undefined}
       mainAction={

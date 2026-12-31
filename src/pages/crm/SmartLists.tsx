@@ -594,7 +594,6 @@ export default function SmartLists() {
       key: 'actions',
       label: 'Actions',
       align: 'right',
-      className: 'py-1.5',
       render: (l) => rowActions(l),
     },
   ];
@@ -615,7 +614,7 @@ export default function SmartLists() {
   );
 
   return (
-    <PageFrame
+    <PageFrame legacyHeader
       count={
         <>
           {processedLists.length.toLocaleString()}
@@ -662,7 +661,7 @@ export default function SmartLists() {
           }
         />
       ) : pageView === 'table' ? (
-        <DataTable
+        <DataTable legacyHeader
           ariaLabel="Smart Lists"
           columns={columns}
           rows={visibleLists}

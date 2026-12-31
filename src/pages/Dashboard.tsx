@@ -465,7 +465,7 @@ export default function Dashboard() {
     pct == null ? 'no previous-period comparison' : `${pct > 0 ? '+' : ''}${pct}% vs previous period`;
 
   return (
-    <PageFrame
+    <PageFrame legacyHeader
       title="Dashboard"
       count={`${todayLabel} · ${tzLabel}`}
       mainAction={(
@@ -479,7 +479,7 @@ export default function Dashboard() {
       menuGroups={menuGroups}
     >
       <div className="flex-1 overflow-y-auto min-h-0">
-        <div className="px-3 sm:px-4 py-4 space-y-4 w-full">
+        <div className="px-3 sm:px-4 py-4 space-y-4 max-w-[1600px] mx-auto w-full">
 
           {/* ── Today: money + work ─────────────────────────────────── */}
           {today.isLoading ? (

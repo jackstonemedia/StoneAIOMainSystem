@@ -114,7 +114,7 @@ export default function BulkActions() {
   ];
 
   return (
-    <PageFrame
+    <PageFrame legacyHeader
       count={
         <>
           {filtered.length.toLocaleString()}
@@ -167,7 +167,7 @@ export default function BulkActions() {
           }
         />
       ) : (
-        <DataTable columns={columns} rows={filtered} rowKey={a => a.id} ariaLabel="Bulk actions" />
+        <DataTable legacyHeader columns={columns} rows={filtered} rowKey={a => a.id} ariaLabel="Bulk actions" />
       )}
     </PageFrame>
   );

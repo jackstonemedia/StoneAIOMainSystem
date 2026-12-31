@@ -140,18 +140,19 @@ describe('PageFrame', () => {
     vi.unstubAllGlobals();
   });
 
-  it('legacy headerVariant: sidebar-color bar, no line under it (hybrid restore)', () => {
+  it('legacy header (headerVariant/legacyHeader): 52px sidebar-color bar for hybrid-restore pages', () => {
     ResizeObserverStub.width = 1440;
     vi.stubGlobal('ResizeObserver', ResizeObserverStub);
     render(
-      <PageFrame headerVariant="legacy" title="Contacts" count="12 contacts">
+      <PageFrame headerVariant="legacy" legacyHeader title="Contacts" count="12 contacts">
         <div>content</div>
       </PageFrame>,
     );
     const topbar = document.querySelector('.bg-\\[var\\(--sidebar-bg\\)\\]');
     expect(topbar).toBeTruthy();
-    expect(topbar?.className).not.toContain('border-b');
-    expect(document.querySelector('.bg-\\[var\\(--topbar-bg\\)\\]')).toBeNull();
+    expect(topbar?.className).toContain('h-[52px]');
+    expect(document.querySelector('.bg-\[var\(--topbar-bg\)\]')).toBeNull();
+    expect(screen.getByText(/12 contacts/)).toBeTruthy();
     vi.unstubAllGlobals();
   });
 

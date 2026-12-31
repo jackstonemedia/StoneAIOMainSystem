@@ -8,7 +8,8 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { opportunitiesApi } from '../../../lib/api/opportunities';
 import { useToast } from '../../../components/ui/Toast';
-import { PageFrame, Button } from '../../../components/shared';
+import { Button } from '../../../components/shared';
+import { HeaderPortal } from '../../../components/layout/HeaderPortal';
 import type { CustomField, Pipeline } from '../../../types/opportunities';
 
 const FIELD_TYPES = [
@@ -132,14 +133,32 @@ export default function CustomFieldsSettingsPage() {
   };
 
   return (
-    <PageFrame
-      title="Custom Field Builder"
-      count="Define custom data fields for opportunities, scoped globally or per-pipeline"
-      mainAction={(<><Link to="/crm/opportunities" className="inline-flex h-[var(--ds-control-h)] items-center gap-1 rounded-[var(--radius-control)] px-2 text-body font-medium text-[var(--text-muted)] transition-colors duration-100 hover:bg-[var(--surface-hover)] hover:text-[var(--text-main)]"><ChevronLeft className="w-4 h-4" aria-hidden />Back</Link><Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => { resetForm(); setShowModal(true); }}>New Field</Button></>)}
-    >
+    <div className="h-full flex flex-col bg-bg overflow-hidden">
+      {/* Pre-Macro structure: action in the legacy CRM bar, own px-8 header */}
+      <HeaderPortal>
+        <Button variant="primary" icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => { resetForm(); setShowModal(true); }}>New Field</Button>
+      </HeaderPortal>
+      <header className="px-8 py-4 border-b border-border bg-surface shrink-0 flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Link
+            to="/crm/opportunities"
+            aria-label="Back to Opportunities"
+            className="p-1.5 rounded-[var(--radius-control)] text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
+          >
+            <ChevronLeft className="w-5 h-5" aria-hidden />
+          </Link>
+          <div>
+            <h1 className="text-[20px] font-semibold leading-6 text-text-main flex items-center gap-2">
+              <Layers className="w-5 h-5 text-text-muted" aria-hidden />
+              Custom Field Builder
+            </h1>
+            <p className="text-[12px] text-text-muted mt-0.5">Define custom data fields for opportunities, scoped globally or per-pipeline</p>
+          </div>
+        </div>
+      </header>
 
       {/* Body Table */}
-      <div className="flex-1 overflow-auto px-4 py-4 w-full max-w-5xl">
+      <div className="flex-1 overflow-auto p-8 max-w-5xl">
         <div className="bg-surface border border-border rounded-[var(--radius-panel)] shadow-sm overflow-hidden">
           {isLoading ? (
             <div className="p-8 text-center text-text-muted text-sm">Loading custom fields...</div>
@@ -419,6 +438,6 @@ export default function CustomFieldsSettingsPage() {
           </div>
         )}
       </AnimatePresence>
-    </PageFrame>
+    </div>
   );
 }

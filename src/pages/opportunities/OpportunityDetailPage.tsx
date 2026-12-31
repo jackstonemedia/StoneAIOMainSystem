@@ -250,7 +250,7 @@ export default function OpportunityDetailPage() {
 
   const openRight = (tab: typeof rightTab) => { setRightTab(tab); setIsRightPanelOpen(true); };
   return (
-    <PageFrame
+    <PageFrame legacyHeader
       title={opp.title}
       totals={`${currentStage?.name || 'In Pipeline'} · $${(opp.amount || 0).toLocaleString()}`}
       mainAction={
