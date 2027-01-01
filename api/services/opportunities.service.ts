@@ -37,7 +37,6 @@ export const PIPELINE_TEMPLATES: Record<string, {
       { name: 'New Lead', color: '#818CF8', order: 0, probability: 20 },
       { name: 'Proposal Sent', color: '#FBBF24', order: 1, probability: 60 },
       { name: 'Closed', color: '#34D399', order: 2, probability: 100, isWon: true },
-      { name: 'Lost', color: '#F87171', order: 3, probability: 0, isLost: true },
     ],
     reasons: [
       { reason: 'Price / Budget fit', type: 'won' },

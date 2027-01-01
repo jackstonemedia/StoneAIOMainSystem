@@ -19,7 +19,7 @@ import type { Pipeline, Stage, WonLostReason, CustomField } from '../../../types
 const PIPELINE_PRESETS: Array<{ id: string; label: string; stages: string[] }> = [
   { id: 'home-services', label: 'Home Services Jobs', stages: ['New Lead', 'Estimate Scheduled', 'Quote Sent', 'Job Booked', 'Job Completed', 'Lost'] },
   { id: 'local-appointments', label: 'Local Appointments', stages: ['Inquiry', 'Booked', 'Showed Up', 'Became a Customer', 'No-Show / Lost'] },
-  { id: 'sales', label: 'Standard Sales', stages: ['New Lead', 'Proposal Sent', 'Closed', 'Lost'] },
+  { id: 'sales', label: 'Standard Sales', stages: ['New Lead', 'Proposal Sent', 'Closed'] },
   { id: 'consulting', label: 'Consulting & Agency', stages: ['Initial Inquiry', 'Scope Definition', 'Statement of Work (SOW)', 'Contract Sent', 'Engagement Signed', 'Declined'] },
   { id: 'realestate', label: 'Real Estate', stages: ['New Prospect', 'Showing / Viewing', 'Offer Submitted', 'Under Contract / Escrow', 'Deal Closed', 'Terminated'] },
   { id: 'saas', label: 'SaaS Inbound & Expansion', stages: ['Trial / Demo Request', 'Product Demo Completed', 'Proof of Concept (POC)', 'Security & Legal Review', 'Active Subscription (Won)', 'Churned / Disqualified'] },
