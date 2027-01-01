@@ -1517,6 +1517,11 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
           <Button className="mi-btn mi-btn-ghost" onClick={() => openRight('profile')}>
             <TagIcon className="h-3.5 w-3.5" aria-hidden /> Details
           </Button>
+          {!thread.contactId && thread.contactEmail && (
+            <Button className="mi-btn mi-btn-ghost" onClick={() => openRight('profile')}>
+              <Plus className="h-3.5 w-3.5" aria-hidden /> Add to contacts
+            </Button>
+          )}
         </div>
         {threadQ.isLoading && messages.length === 0 && (
           <p className="mx-auto max-w-[76ch] py-4 text-[13px] text-[var(--mi-muted)]">Loading messages…</p>

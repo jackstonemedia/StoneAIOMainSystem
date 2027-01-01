@@ -522,17 +522,16 @@ export async function ingestGmailMessage(
     let convo = await db.conversation.findFirst({
       where: { workspaceId: conn.workspaceId, externalId: threadId },
     });
-    let contact = contactEmail ? await db.contact.findFirst({
+    // No auto-contacts from email (Jack, 2027-01-01): random inbound
+    // senders were populating Contacts. Mail still imports exactly
+    // as before; an EXISTING contact still matches/links, an unknown
+    // sender stays unlinked with their name/email on the thread
+    // (participantName/Email) until manually added from the thread.
+    const contact = contactEmail ? await db.contact.findFirst({
       where: { workspaceId: conn.workspaceId, email: contactEmail },
     }) : null;
-    if (!contact && contactEmail) {
-      const rawName = contactHeader.split('<')[0].trim().replace(/^"|"$/g, '');
-      const firstName = rawName.split(' ')[0] || contactEmail.split('@')[0];
-      const lastName = rawName.split(' ').slice(1).join(' ') || '';
-      contact = await db.contact.create({
-        data: { workspaceId: conn.workspaceId, email: contactEmail, firstName, lastName, status: 'Lead' },
-      }).catch(() => null);
-    }
+    const participantName = contactHeader.split('<')[0].trim().replace(/^"|"$/g, '')
+      || (contactEmail ? contactEmail.split('@')[0] : null);
     if (!convo) {
       convo = await db.conversation.create({
         data: {
@@ -544,12 +543,22 @@ export async function ingestGmailMessage(
           subject,
           externalId: threadId,
           channelConnectionId: conn.id,
+          participantName,
+          participantEmail: contactEmail || null,
           lastMessageAt: validDate,
           unreadCount: 0,
         },
       });
-    } else if (!convo.contactId && contact) {
-      await db.conversation.update({ where: { id: convo.id }, data: { contactId: contact.id } }).catch(() => null);
+    } else if ((!convo.contactId && contact) || (!convo.participantEmail && contactEmail)) {
+      await db.conversation.update({
+        where: { id: convo.id },
+        data: {
+          ...(!convo.contactId && contact ? { contactId: contact.id } : {}),
+          ...(!convo.participantEmail && contactEmail
+            ? { participantName, participantEmail: contactEmail }
+            : {}),
+        },
+      }).catch(() => null);
     }
 
     const msgMeta = JSON.stringify({ fromEmail: from, subject, date, htmlBody: cleanedHtml });

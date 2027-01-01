@@ -1121,6 +1121,8 @@ function conversationWhere(workspaceId: string, filters: Record<string, any> = {
         { contact: { lastName: { contains: q } } },
         { contact: { email: { contains: q } } },
         { contact: { phone: { contains: q } } },
+        { participantName: { contains: q } },
+        { participantEmail: { contains: q } },
         { messages: { some: { body: { contains: q } } } },
       ],
     });

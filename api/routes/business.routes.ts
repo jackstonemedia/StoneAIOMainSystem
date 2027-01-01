@@ -273,21 +273,13 @@ export async function dispatchOutboundMessage({
       throw dndErr;
     }
 
+    // No auto-contacts (Jack, 2027-01-01): replying links an EXISTING
+    // contact only; unknown recipients stay unlinked until manually
+    // added from the thread.
     if (recipientEmail && !convo?.contactId) {
-      let contact = await db.contact.findFirst({
+      const contact = await db.contact.findFirst({
         where: { workspaceId, email: recipientEmail },
       });
-      if (!contact) {
-        contact = await db.contact.create({
-          data: {
-            workspaceId,
-            email: recipientEmail,
-            firstName: recipientEmail.split('@')[0],
-            lastName: '',
-            status: 'Lead',
-          },
-        }).catch(() => null);
-      }
       if (contact) {
         await db.conversation.update({
           where: { id: conversationId },
@@ -544,17 +536,9 @@ router.post('/conversations', async (req, res) => {
           ],
         },
       });
-      if (!existingContact && isEmail) {
-        existingContact = await db.contact.create({
-          data: {
-            workspaceId: req.workspaceId,
-            email: to,
-            firstName: to.split('@')[0],
-            lastName: '',
-            status: 'Lead',
-          },
-        });
-      }
+      // No auto-contacts (Jack, 2027-01-01): composing to a new
+      // address does not create a Contact; thread carries the
+      // participant identity until manually added.
       if (existingContact) {
         resolvedContactId = existingContact.id;
       }
@@ -569,6 +553,8 @@ router.post('/conversations', async (req, res) => {
         status: 'open',
         unreadCount: 0,
         channelConnectionId: fromChannelId ?? null,
+        participantEmail: to && to.includes('@') ? to : null,
+        participantName: to && to.includes('@') ? to.split('@')[0] : null,
       },
       include: {
         contact: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, color: true, avatarUrl: true } },

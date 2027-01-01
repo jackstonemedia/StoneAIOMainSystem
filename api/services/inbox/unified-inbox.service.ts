@@ -61,10 +61,14 @@ export interface UnifiedMessage {
   private?: boolean;
 }
 
-function legacyContactLabel(c: any): string {
-  if (!c) return 'Unknown';
-  const name = [c.firstName, c.lastName].filter(Boolean).join(' ').trim();
-  return name || c.email || c.phone || 'Unknown';
+function legacyContactLabel(c: any, row?: any): string {
+  if (c) {
+    const name = [c.firstName, c.lastName].filter(Boolean).join(' ').trim();
+    return name || c.email || c.phone || 'Unknown';
+  }
+  // Unlinked thread (no auto-contacts from email, 2027-01-01): show
+  // the sender identity stored on the conversation itself.
+  return row?.participantName || row?.participantEmail || 'Unknown';
 }
 
 function liveContactLabel(c: any, displayId: number): string {
@@ -112,8 +116,8 @@ function toUnifiedLegacy(row: any, hasOutbound = false): UnifiedThread {
     id: row.id,
     source: 'legacy',
     contactId: row.contactId ?? row.contact?.id ?? null,
-    contactEmail: row.contact?.email ?? null,
-    contactLabel: legacyContactLabel(row.contact),
+    contactEmail: row.contact?.email ?? row.participantEmail ?? null,
+    contactLabel: legacyContactLabel(row.contact, row),
     channel: row.channel ?? 'sms',
     channelLabel: channelLabel(row.channel ?? 'sms'),
     subject: row.subject ?? null,
