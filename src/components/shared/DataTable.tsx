@@ -26,9 +26,12 @@ export interface TableColumn<Row> {
   sortDirection?: 'asc' | 'desc' | null;
   onSort?: () => void;
   className?: string;
+  /** Fixed-layout column width (e.g. '14%'). Only used with fixedLayout. */
+  width?: string;
 }
 
 const hideClass = { sm: 'hidden sm:table-cell', md: 'hidden md:table-cell', lg: 'hidden lg:table-cell' } as const;
+const hideColClass = { sm: 'hidden sm:table-column', md: 'hidden md:table-column', lg: 'hidden lg:table-column' } as const;
 
 export function DataTable<Row>({
   columns,
@@ -41,6 +44,7 @@ export function DataTable<Row>({
   onRowClick,
   footer,
   legacyHeader = false,
+  fixedLayout = false,
   ariaLabel,
 }: {
   columns: TableColumn<Row>[];
@@ -57,12 +61,24 @@ export function DataTable<Row>({
    * the legacy PageFrame header (Jack 2026-12-23/31). No line under the
    * column headers either way. */
   legacyHeader?: boolean;
+  /** Pin column widths (colgroup + table-fixed) so infinite-scroll pages
+   * with longer values cannot move the fields while scrolling. Opt-in:
+   * pages that don't pass it keep auto layout exactly as before. */
+  fixedLayout?: boolean;
   ariaLabel?: string;
 }) {
   const selectable = !!selectedIds && !!onToggleRow;
   return (
-    <div className="flex-1 overflow-auto min-h-0">
-      <table aria-label={ariaLabel} className="w-full border-collapse text-left">
+    <div className={cn('flex-1 overflow-auto min-h-0', fixedLayout && 'overflow-x-hidden [scrollbar-gutter:stable]')}>
+      <table aria-label={ariaLabel} className={cn('w-full border-collapse text-left', fixedLayout && 'table-fixed')}>
+        {fixedLayout && (
+          <colgroup>
+            {selectable && <col style={{ width: '4.5%' }} />}
+            {columns.map((col) => (
+              <col key={col.key} style={col.width ? { width: col.width } : undefined} className={col.hideBelow ? hideColClass[col.hideBelow] : undefined} />
+            ))}
+          </colgroup>
+        )}
         <thead className={`sticky top-0 z-10 ${legacyHeader ? 'bg-[var(--sidebar-bg)]' : 'bg-[var(--ds-app)]'}`}>
           <tr>
             {selectable && (
@@ -82,6 +98,7 @@ export function DataTable<Row>({
                 aria-sort={col.sortDirection ? (col.sortDirection === 'asc' ? 'ascending' : 'descending') : undefined}
                 className={cn(
                   'px-3 py-2.5 text-caption font-medium whitespace-nowrap text-[var(--ds-text-muted)]',
+                  fixedLayout && 'overflow-hidden text-ellipsis',
                   i === 0 && !selectable && 'pl-4',
                   i === columns.length - 1 && 'pr-4',
                   col.align === 'right' && 'text-right',

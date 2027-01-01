@@ -251,6 +251,25 @@ describe('DataTable', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select row' }));
     expect(onToggleRow).toHaveBeenCalledWith('1');
   });
+
+  it('fixedLayout pins column widths so infinite-scroll pages cannot move fields; default stays auto', () => {
+    const cols = [
+      { key: 'name', label: 'Name', width: '60%', render: (r: any) => r.name },
+      { key: 'email', label: 'Email', width: '40%', hideBelow: 'md' as const, render: (r: any) => r.email },
+    ];
+    const { rerender } = render(
+      <DataTable ariaLabel="Contacts" fixedLayout rows={[{ id: '1', name: 'Jane', email: 'j@x.co' }]} rowKey={(r) => r.id} columns={cols} />,
+    );
+    expect(document.querySelector('table')?.className).toContain('table-fixed');
+    const colEls = [...document.querySelectorAll('colgroup col')];
+    expect(colEls.map((c) => (c as HTMLElement).style.width)).toEqual(['60%', '40%']);
+    expect(colEls[1].className).toContain('md:table-column');
+    rerender(
+      <DataTable ariaLabel="Contacts" rows={[{ id: '1', name: 'Jane', email: 'j@x.co' }]} rowKey={(r) => r.id} columns={cols} />,
+    );
+    expect(document.querySelector('table')?.className).not.toContain('table-fixed');
+    expect(document.querySelector('colgroup')).toBeNull();
+  });
 });
 
 describe('EmptyState + Tag', () => {
