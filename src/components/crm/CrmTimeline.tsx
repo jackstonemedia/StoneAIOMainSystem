@@ -114,7 +114,7 @@ export default function CrmTimeline({ endpoint, queryKey }: { endpoint: string; 
   };
 
   return (
-    <div className="space-y-3">
+    <div className="flex min-h-full flex-col gap-3">
       <div className="flex flex-wrap gap-1.5">
         {KIND_FILTERS.map((f) => (
           <button
@@ -149,7 +149,7 @@ export default function CrmTimeline({ endpoint, queryKey }: { endpoint: string; 
         <EmptyState
           title="No activity yet"
           description="Notes, messages, appointments, opportunities, tasks, and campaign activity will appear here."
-          className="py-10"
+          className="flex-1 py-10"
         />
       ) : (
         <div className="relative flex flex-col">
