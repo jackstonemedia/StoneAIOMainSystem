@@ -159,7 +159,7 @@ export default function Billing() {
       price: '$0',
       period: 'forever',
       desc: 'For exploring the platform.',
-      features: ['Starter daily AI allowance', 'AI Agent on every tier', 'CRM access', 'Community support'],
+      features: ['Starter daily AI allowance', 'AI Agent on every tier', 'CRM access', 'Discord community support'],
     },
     {
       id: 'basic',
@@ -167,7 +167,7 @@ export default function Billing() {
       price: '$19',
       period: '/month',
       desc: 'For solo service businesses getting organized.',
-      features: ['Everyday daily AI allowance', 'AI Agent on every tier', 'CRM access', 'Email support'],
+      features: ['Everyday daily AI allowance', 'AI Agent on every tier', 'CRM access', 'Discord community support'],
       popular: true,
     },
     {
@@ -176,7 +176,7 @@ export default function Billing() {
       price: '$49',
       period: '/month',
       desc: 'For professionals and growing businesses.',
-      features: ['Higher daily AI allowance', 'Everything in Basic', 'Email marketing + automations', 'Priority support', 'Advanced analytics'],
+      features: ['Higher daily AI allowance', 'Everything in Basic', 'Email marketing + automations', 'Discord community support', 'Advanced analytics'],
     },
     {
       id: 'complete',
@@ -184,7 +184,7 @@ export default function Billing() {
       price: '$99',
       period: '/month',
       desc: 'For teams that need everything.',
-      features: ['Highest daily AI allowance', 'Everything in Plus', 'Team workspaces', 'Dedicated support'],
+      features: ['Highest daily AI allowance', 'Everything in Plus', 'Team workspaces', 'Discord community support'],
     },
   ];
 

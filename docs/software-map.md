@@ -6,6 +6,7 @@
 > - Branch for this map: `agent/software-map`
 > - Base commit audited: `374ed22` — `refactor(email-marketing): remove GrapesJS block builder and restore plain-email authoring`
 > - Map written: 2026-10-15 (from code on `main` at `374ed22`)
+> - Current-state AI sections refreshed 2027-01-01 (§1 stack/layout/routes, §4.10): single-model Qwen on DeepInfra (see §12.130). Dated §10–§12 entries that mention Gemini are historical record of their time, not current state.
 > - How to use: briefs and Blueprints must use the entity names, status values, and route names below. If reality and this map disagree, the builder flags it in Deviations and the map gets fixed.
 
 ## 1. Tech stack + repo layout
@@ -19,7 +20,7 @@
 | Data | PostgreSQL (Prisma ORM, `prisma-client-js`, `binaryTargets = ["native", "windows", "debian-openssl-3.0.x"]`). `DATABASE_URL` is `postgresql://…` in production. `.env.example` also documents SQLite `file:./prisma/dev.db` as a local-dev fallback when `DATABASE_URL` is not set — but `infrastructure/config/env.ts` forbids `file:` / SQLite in production. |
 | Queues / realtime | Redis: BullMQ (primary) + legacy `bull` (workflow engine only, see below). SSE via `api/services/channels/realtime.service.ts` with Redis pub/sub, falling back to an in-memory `EventEmitter` when `REDIS_URL` is not set. |
 | Auth | Clerk (`@clerk/clerk-react`, `@clerk/express`, JWT `verifyToken`). Dev bypass when `CLERK_SECRET_KEY` is missing — see §7. |
-| AI | Google Gemini via `@google/genai` (`packages/ai/client.ts`, `DEFAULT_MODEL = 'gemini-3.8-flash'`, env-overridable via `GEMINI_MODEL`) and `@google/generative-ai` (legacy import still present). |
+| AI | Single model only: `Qwen/Qwen4-35B-A3B` hosted directly by DeepInfra (`packages/ai/client.ts` — `DEFAULT_MODEL = QWEN_MODEL_ID`, `packages/ai/qwen-client.ts`, pinned `https://api.deepinfra.com/v1/openai`, env `DEEPINFRA_API_KEY` / optional `QWEN_MODEL` / `QWEN_BASE_URL`; any non-launch model or non-DeepInfra host is rejected, no provider pool/fallback). No Gemini packages in `package.json` and no `GEMINI*` env in code (verified 2027-01-01). AI web search: Exa (`EXA_API_KEY`, tier caps). |
 | Email | Gmail-only sending via the workspace Gmail OAuth connection (`api/services/channels/gmail.service.ts`); the `resend` package was REMOVED 2026-10-21 and the Resend webhook handler + mount are gone. MJML (`mjml`) + `@templatical/editor` / `@templatical/renderer` for templates. Vestigial names kept deliberately: `CampaignRecipient.resendMessageId` (holds the Gmail message id), `SendingDomain.resendDomainId`, `RESEND_RATE_LIMIT_PER_SECOND` (a plain send rate limit). |
 | Feature flags | `infrastructure/config/features.ts` (backend, `FEATURE_*` env) + `src/config/features.ts` (frontend, `VITE_FEATURE_*` env). Flags: ads, sdr, leads, agents, marketplace, assistant, projects, reputation, inboxHelpCenter, legacyAi — ALL default OFF and undocumented in `.env.example` (see §7). The assistant + legacy AI mounts are flag-gated (see §1.1). |
 | SMS / Voice | Twilio (`twilio`, `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_PHONE_NUMBER`), Retell (`retell-sdk`, `retell-client-js-sdk`, `RETELL_API_KEY`). |
@@ -77,7 +78,7 @@ StoneAIOMainSystem/
     schema.prisma            # single source of truth for the data model (§2)
     migrations_baseline.sql
     seed.ts / seed-templates.ts
-  packages/ai/               # Gemini client + workflow-gen prompt
+  packages/ai/               # Qwen/DeepInfra client (client.ts, qwen-client.ts, engine/, generate.ts) + workflow-gen prompt
   src/
     App.tsx                  # React Router tree (see §1.2)
     pages/                   # route pages: crm/, opportunities via crm/, email-marketing/,
@@ -116,7 +117,7 @@ File → mount mapping (representative; file name = route file):
 | `api/routes/workflows.routes.ts` | `/api/workflows` — workflows, folders, runs, credentials, templates, publish/pause |
 | `api/routes/tables.routes.ts` | `/api/tables` — automation tables |
 | `api/routes/workflow-ai.routes.ts` | `/api/workflow-ai` |
-| `api/routes/ai.routes.ts` | `/api/ai` — Gemini endpoints |
+| `api/routes/ai.routes.ts` | `/api/ai` — legacy-AI endpoints (flag-gated off, §1.1; model calls go through the single Qwen client) |
 | `api/routes/ai-actions.routes.ts` | `/api/ai/actions` |
 | `api/routes/chat.routes.ts` | `/api/conversations` (AI chat) |
 | `api/routes/agents.routes.ts` | `/api/agents` — legacy Agent / AgentRun |
@@ -471,7 +472,7 @@ Values: `RUNNING`, `SUCCEEDED`, `FAILED`, `PAUSED`.
 
 ### 4.10 AI / Copilots (messaging-adjacent)
 
-- Gemini: `packages/ai/client.ts` (`GoogleGenAI`, `DEFAULT_MODEL = 'gemini-2.5-flash'`). `api/routes/ai.routes.ts` — unified Gemini endpoints with CRM function declarations. `api/services/email-marketing/ai-copilot.service.ts`, `api/services/inbox/copilot.service.ts`, `api/routes/email-copilot.routes.ts`, `api/routes/inbox-copilot.routes.ts`, `src/components/crm/CRMAIAssistant.tsx`, `src/components/ai/AIAssistant.tsx`.
+- AI model: `packages/ai/client.ts` (`getQwenClient()` / `tryGetQwenClient()`, `DEFAULT_MODEL = QWEN_MODEL_ID` = `Qwen/Qwen4-35B-A3B` on DeepInfra via `packages/ai/qwen-client.ts`; unconfigured key = honest not-configured error, never a fallback model). `api/routes/ai.routes.ts` — legacy-AI endpoints (flag-gated off) with CRM function declarations. `api/services/email-marketing/ai-copilot.service.ts`, `api/services/inbox/copilot.service.ts`, `api/routes/email-copilot.routes.ts`, `api/routes/inbox-copilot.routes.ts`, `src/components/crm/CRMAIAssistant.tsx`, `src/components/ai/AIAssistant.tsx`.
 - SDR: `api/services/sdr/` — `sdr-orchestrator.service.ts`, `reply-classifier.service.ts`, `sdr-store.ts`. Dossier flow in §3.14.
 - Workflow AI: `api/routes/workflow-ai.routes.ts`, `packages/ai/prompts/workflow-gen.v1.ts`.
 
@@ -1957,3 +1958,14 @@ Branch `agent/macro-preview-stone-shell` integrates shell tokens + Agent + Calen
 - Change: brighter line scoped to the AI page via new token `--ds-ai-sidebar-border` (dark #383838, light #D4D4D4) used only by the Agents panel border-right (AI home) and the folded main rail border-right on assistant thread routes. Shared `--ds-page-sidebar-border` back to pre-12.125 values (dark #1A1A1A, light #EDEDED), so Settings nav, CRM Documents, sidebar footer, AI Agents bottom-section, and Inbox folder/account/card lines return to prior. Calendar sidebar back to hardcoded #1F1F1F; Conversations `--mc-sidebar-border` back to #1A1A1A. AI fold timing (12.126), text sizes, copy, sidebar structure/colors/Search, flush shell untouched.
 - Guard: `full-bleed.test.ts` asserts shared token back, AI token #383838 ×2 / #D4D4D4, Agents panel + thread rail use AI token, Calendar #1F1F1F, Conversations #1A1A1A.
 - Verification: targeted vitest 35/35 (full-bleed 31, Sidebar 4); build PASS. Computed-style measured 1600x1000: AI home Agents panel border-right 1px rgb(56,56,56), main sidebar border 0; AI thread rail 60px border-right rgb(56,56,56); Calendar sidebar border-right rgb(31,31,31) (#1F1F1F); Conversations folders border-right rgb(26,26,26) (#1A1A1A); zero page errors. Screenshots `workspace/ai-divider-only-2026-12-31/shots/final/` (AI home, Calendar, Conversations).
+
+### 12.129 Launch-audit copy honesty: support tiers + Lead Finder preset (2026-12-31)
+- Launch audit blocker 9 / can-do #4 (no-Jack-decision subset only; team-gating copy deliberately untouched, awaiting Jack's pick). Billing plan cards promised support that does not exist — Basic "Email support", Plus "Priority support", Complete "Dedicated support" — while support is Discord-only (Landing FAQ + Terms already said so). All four tiers in `src/pages/Billing.tsx` now read "Discord community support" (Free was "Community support").
+- Agent preset in `src/components/assistant/AgentLibrary.tsx` (`STONE_AGENT_PRESETS`, id `lead-finder` kept stable for saved enable-state): "Lead Finder" / "Finds and qualifies new leads that match your best customers, ready for your review." overpromised — presets only prefill the composer (see file header). Renamed "Lead Planning", description now "A prompt starter that helps you plan who to look for and how to qualify leads you bring in. It does not find new leads for you.", prefill prompt rewritten as a planning ask ("I will bring in the actual leads").
+- Trial wording: no product copy claims a 7-day trial (grep of `src/` clean; beta link is the trial, Landing FAQ states 30 days). Nothing changed there. No tests asserted the old copy.
+- Verification: baseline targeted vitest 15/15 (Landing, MacroAgentPage) + build PASS before changes; same 15/15 + build PASS after; old-claim grep clean; screenshots from running dev build `workspace/proactivity/2026-12-31-evening/shots/` (Billing plan cards, Agents library) with DOM text checks (4× "Discord community support", no old support claims, "Lead Planning" + honest description, zero page errors).
+
+### 12.130 Software Map current-state AI refresh + copy-honesty merge (2027-01-01)
+- Stale Gemini mentions in the map's current-state sections refreshed to code reality: §1 stack AI row, repo-layout `packages/ai/` line, §1.1 `ai.routes.ts` row, and §4.10 now state the single launch model `Qwen/Qwen4-35B-A3B` on DeepInfra (`packages/ai/client.ts` + `qwen-client.ts`, pinned DeepInfra host, `DEEPINFRA_API_KEY`, no pool/fallback, Exa for web search). Verified against code 2027-01-01: no `@google/genai` / `@google/generative-ai` in `package.json`, no `GEMINI*` references in `api/ packages/ infrastructure/ src/ server.ts`. This supersedes the §12 note that the §1 header was stale (Gemini/Retell era) for the AI row; other header-era rows were not re-audited in this pass.
+- Dated entries in §10–§12 that mention Gemini (evals, key blockers, migrations) are kept verbatim as historical record — they describe the system at their date and are not current-state claims. Do not cite them for the current model/provider.
+- Same merge ships §12.129 copy honesty (Discord community support on all Billing tiers; Lead Finder preset renamed Lead Planning) to `main`.
