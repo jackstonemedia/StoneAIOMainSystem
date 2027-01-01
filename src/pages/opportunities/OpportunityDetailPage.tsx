@@ -22,6 +22,7 @@ import CustomerWorkflowsPanel from '../../components/crm/CustomerWorkflowsPanel'
 import { Button, PageFrame, Tag as TagPill, TagColorPicker, EditableTag } from '../../components/shared';
 import { getTagColor } from '../../lib/tagColors';
 import { saveTagColor } from '../../lib/saveTagColor';
+import { ProfileStrip, StageProgress } from '../crm/components/ProfileStrip';
 
 function parseJsonSafe<T>(jsonStr: any, fallback: T): T {
   if (!jsonStr) return fallback;
@@ -595,8 +596,28 @@ export default function OpportunityDetailPage() {
           {/* Column 2: Activity Canvas & Messaging Area (flex-1) */}
           <div className="flex-1 flex flex-col bg-[var(--bg)] lg:border-r border-border relative min-w-0 min-h-[560px] lg:min-h-0">
             {/* Conversation / Activity Canvas */}
-            <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] p-6">
+            <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] px-4 py-4 sm:px-6">
               <div className="flex flex-col gap-4">
+                {/* Deal-specific panel: shared profile shell, deal numbers */}
+                <ProfileStrip
+                  title="Deal"
+                  items={[
+                    { label: 'Value', value: `$${(opp.amount || 0).toLocaleString()}` },
+                    { label: 'Stage', value: currentStage?.name || '—', hint: opp.daysInStage != null ? `${opp.daysInStage} days in stage` : undefined },
+                    { label: 'Close date', value: opp.closeDate ? new Date(opp.closeDate).toLocaleDateString() : null, danger: Boolean(opp.closeDate && new Date(opp.closeDate).getTime() < Date.now() && !currentStage?.isWon && !currentStage?.isLost) },
+                    { label: 'Probability', value: opp.probability != null ? `${opp.probability}%` : null },
+                    { label: 'Weighted value', value: opp.probability != null ? `$${Math.round((opp.amount || 0) * opp.probability / 100).toLocaleString()}` : null },
+                    { label: 'Next step', value: dealTasks.find((t: any) => t.status !== 'completed' && t.status !== 'done')?.title || null },
+                    { label: 'Contact', value: opp.contact ? `${opp.contact.firstName} ${opp.contact.lastName || ''}`.trim() : null },
+                    { label: 'Company', value: opp.company?.name || null },
+                  ]}
+                >
+                  <StageProgress
+                    stages={stages}
+                    currentId={currentStage?.id}
+                    onSelect={(stageId) => { const s = stages.find((x) => x.id === stageId); if (s) handleStageSelect(s); }}
+                  />
+                </ProfileStrip>
                 {/* Stage Banner Event */}
                 <div className="p-4 rounded-xl bg-surface/50 border border-border/50 text-[13px] flex items-center justify-between">
                   <div className="flex items-center gap-2.5">

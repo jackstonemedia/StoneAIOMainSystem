@@ -675,7 +675,7 @@ export default function SmartLists() {
           footer={sentinel}
         />
       ) : (
-        <div className="flex-1 overflow-auto min-h-0 p-3 sm:p-4">
+        <div className="flex-1 overflow-auto min-h-0 px-3 py-3 sm:px-4 sm:py-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 content-start">
             {visibleLists.map((l) => {
               const count = activeConditions(l).length;

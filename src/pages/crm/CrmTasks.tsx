@@ -765,7 +765,7 @@ export default function CrmTasks() {
                   : 'bg-transparent border-[var(--border)] text-transparent hover:bg-transparent hover:border-[var(--text-muted)]'
               }`}
             />
-            <Tag tone={isDone ? 'success' : 'neutral'}>{isDone ? 'Completed' : 'Pending'}</Tag>
+            <span className={isDone ? 'text-caption font-medium text-[var(--ds-success)]' : 'text-caption text-[var(--text-muted)]'}>{isDone ? 'Completed' : 'Pending'}</span>
           </span>
         );
       },
@@ -861,9 +861,11 @@ export default function CrmTasks() {
       key: 'priority',
       label: 'Priority',
       render: (t) => (
-        <Tag tone={t.priority === 'high' ? 'danger' : t.priority === 'low' ? 'neutral' : 'warning'}>
-          {(t.priority || 'medium').replace(/^./, c => c.toUpperCase())}
-        </Tag>
+        t.priority === 'high' ? (
+          <Tag tone="danger">High</Tag>
+        ) : (
+          <span className="text-caption text-[var(--text-muted)]">{(t.priority || 'medium').replace(/^./, c => c.toUpperCase())}</span>
+        )
       ),
     },
     Type: {
