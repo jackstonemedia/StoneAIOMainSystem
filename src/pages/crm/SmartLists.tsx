@@ -36,6 +36,7 @@ import {
   type MenuGroup,
   type TableColumn,
 } from '../../components/shared';
+import { CreateDialog } from '../../components/ui/CreateDialog';
 import type { FilterCondition, ViewMode } from '../../store/useSmartListStore';
 import { apiFetch } from '../../lib/apiClient';
 
@@ -751,7 +752,8 @@ export default function SmartLists() {
       </SidePanel>
 
       {/* Create / edit panel — conditions builder */}
-      <SidePanel
+      <CreateDialog
+        presentation={editingListId ? 'side' : 'center'}
         open={panelOpen}
         title={editingListId ? 'Edit Smart List' : 'Create Smart List'}
         width={420}
@@ -981,7 +983,7 @@ export default function SmartLists() {
             </div>
           )}
         </div>
-      </SidePanel>
+      </CreateDialog>
 
       <ConfirmDialog
         open={pendingDelete !== null}

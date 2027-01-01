@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { SlideOverPanel } from '../../../components/ui/SlideOverPanel';
+import { CreateDialog } from '../../../components/ui/CreateDialog';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
@@ -263,7 +263,7 @@ export default function CustomFieldsSettingsPage() {
       </div>
 
       {/* New / Edit Custom Field Modal */}
-      <SlideOverPanel isOpen={!!(showModal)} onClose={() => setShowModal(false)} title={editingFieldId ? 'Edit Custom Field' : 'Create Custom Field'}>
+      <CreateDialog presentation={editingFieldId ? 'side' : 'center'} isOpen={!!(showModal)} onClose={() => setShowModal(false)} title={editingFieldId ? 'Edit Custom Field' : 'Create Custom Field'}>
               
 
               <div className="space-y-4">
@@ -420,7 +420,7 @@ export default function CustomFieldsSettingsPage() {
                   {editingFieldId ? 'Save Changes' : 'Create Field'}
                 </button>
               </div>
-      </SlideOverPanel>
+      </CreateDialog>
     </div>
   );
 }

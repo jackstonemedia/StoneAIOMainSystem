@@ -376,4 +376,14 @@ describe('CRM menus + saved tag colors (2027-01-01)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Mint' }));
     expect(onChange).toHaveBeenCalledWith('#2E9163');
   });
+
+  it('EditableTag opens the simple color picker inline, no management page', async () => {
+    const { EditableTag } = await import('../panels');
+    const onColorChange = vi.fn();
+    render(<EditableTag name="VIP" onColorChange={onColorChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'VIP' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Mint' }));
+    expect(onColorChange).toHaveBeenCalledWith('#2E9163');
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+  });
 });

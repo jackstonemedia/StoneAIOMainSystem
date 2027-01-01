@@ -1,10 +1,10 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { SlideOverPanel } from '../../components/ui/SlideOverPanel';
+import { CreateDialog } from '../../components/ui/CreateDialog';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
   Plus, Filter, ChevronDown, ChevronRight, MoreVertical, LayoutGrid,
-  Upload, Download, Sliders, Layers, Tag as TagIcon,
+  Upload, Download, Sliders, Layers,
   Bookmark, ArrowUpDown, Trash2, Edit2, User, Building2, Clock, AlertTriangle,
   X, Trophy, XCircle, ArrowRight, GripVertical
 } from '../../components/shared/icons';
@@ -639,12 +639,6 @@ export default function OpportunitiesPage() {
           label: 'Manage Custom Fields',
           icon: <Layers className="w-4 h-4" aria-hidden />,
           onSelect: () => navigate('/crm/opportunities/settings/fields'),
-        },
-        {
-          id: 'manage-tags',
-          label: 'Manage Tags',
-          icon: <TagIcon className="w-4 h-4" aria-hidden />,
-          onSelect: () => navigate('/crm/opportunities/settings/tags'),
         },
       ],
     },
@@ -1580,7 +1574,7 @@ export default function OpportunitiesPage() {
       />
 
       {/* Create New Pipeline Modal */}
-      <SlideOverPanel isOpen={!!(showNewPipelineModal)} onClose={() => setShowNewPipelineModal(false)} title={'Create New Pipeline'}>
+      <CreateDialog isOpen={!!(showNewPipelineModal)} onClose={() => setShowNewPipelineModal(false)} title={'Create New Pipeline'}>
               
 
               <div className="space-y-3">
@@ -1629,7 +1623,7 @@ export default function OpportunitiesPage() {
                   <span>{createPipelineMut.isPending ? 'Creating...' : 'Create Pipeline'}</span>
                 </button>
               </div>
-      </SlideOverPanel>
+      </CreateDialog>
 
     </PageFrame>
   );

@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { TAG_PALETTE as TAG_PALETTE_DEFS, getTagColor, resolveTagColor } from '../../lib/tagColors';
 import { X } from './icons';
 import { Button } from './Button';
+import { Popover } from './Menu';
 import { cn } from '../../lib/utils';
 
 /** Side panel — create/edit surface for list & board pages (Outline Step 2.3). */
@@ -382,5 +383,44 @@ export function TagColorPicker({
         );
       })}
     </div>
+  );
+}
+
+/**
+ * EditableTag — a tag pill where it already lives; click it for the
+ * simple color picker (Jack 2027-01-01: no tag management page, just
+ * a simple way to change the color). Picking saves via onColorChange;
+ * the saved color then shows everywhere the tag is reused.
+ */
+export function EditableTag({
+  name,
+  onRemove,
+  onColorChange,
+}: {
+  name: string;
+  onRemove?: () => void;
+  onColorChange: (hex: string) => void;
+}) {
+  const savedColor = useSavedTagColor(name);
+  return (
+    <Popover
+      label={`Change color of tag ${name}`}
+      trigger={({ toggle }) => (
+        <Tag onClick={toggle} onRemove={onRemove} removeLabel={`Remove tag ${name}`} title={`Click to change the color of ${name}`}>
+          {name}
+        </Tag>
+      )}
+    >
+      {(close) => (
+        <div className="p-2">
+          <p className="mb-2 text-caption font-medium text-[var(--ds-text-secondary)]">{name} color</p>
+          <TagColorPicker
+            value={resolveTagColor(name, savedColor)}
+            label={`Color for tag ${name}`}
+            onChange={(hex) => { onColorChange(hex); close(); }}
+          />
+        </div>
+      )}
+    </Popover>
   );
 }

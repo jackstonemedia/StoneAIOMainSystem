@@ -86,7 +86,6 @@ const SalesListPage             = lazy(() => import('./pages/sales/SalesListPage
 const OpportunityDetailPage     = lazy(() => import('./pages/opportunities/OpportunityDetailPage'));
 const PipelineSettingsPage      = lazy(() => import('./pages/opportunities/settings/PipelineSettingsPage'));
 const CustomFieldsSettingsPage  = lazy(() => import('./pages/opportunities/settings/CustomFieldsSettingsPage'));
-const TagsSettingsPage          = lazy(() => import('./pages/opportunities/settings/TagsSettingsPage'));
 
 // Ad Manager
 const AdsLayout              = lazy(() => import('./pages/ads/AdsLayout'));
@@ -288,7 +287,6 @@ function AppRoutes({ withAuth = false }: { withAuth?: boolean }) {
               <Route path="opportunities/:id"                element={<ErrorBoundary><OpportunityDetailPage /></ErrorBoundary>} />
               <Route path="opportunities/settings/pipelines" element={<ErrorBoundary><PipelineSettingsPage /></ErrorBoundary>} />
               <Route path="opportunities/settings/fields"    element={<ErrorBoundary><CustomFieldsSettingsPage /></ErrorBoundary>} />
-              <Route path="opportunities/settings/tags"      element={<ErrorBoundary><TagsSettingsPage /></ErrorBoundary>} />
               <Route path="tasks"           element={<ErrorBoundary><CrmTasks /></ErrorBoundary>} />
               <Route path="documents"       element={<ErrorBoundary><CrmDocuments /></ErrorBoundary>} />
               <Route path="smart-lists"     element={<ErrorBoundary><SmartLists /></ErrorBoundary>} />
@@ -308,7 +306,6 @@ function AppRoutes({ withAuth = false }: { withAuth?: boolean }) {
             <Route path="/opportunities/:id"                element={<RedirectOpportunityDetail />} />
             <Route path="/opportunities/settings/pipelines" element={<Navigate to="/crm/opportunities/settings/pipelines" replace />} />
             <Route path="/opportunities/settings/fields"    element={<Navigate to="/crm/opportunities/settings/fields" replace />} />
-            <Route path="/opportunities/settings/tags"      element={<Navigate to="/crm/opportunities/settings/tags" replace />} />
 
             {/* Shared */}
             <Route path="/billing"           element={<Navigate to="/settings?tab=billing" replace />} />

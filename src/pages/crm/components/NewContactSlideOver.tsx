@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { X, ChevronDown, Plus, Check } from '../../../components/shared/icons';
 import { apiFetch } from '../../../lib/apiClient';
-import { Button, Field, SelectField, SidePanel, Tag, TagColorPicker, TextField, useEscapeClose } from '../../../components/shared';
+import { Button, Field, SelectField, Tag, TagColorPicker, TextField, useEscapeClose } from '../../../components/shared';
+import { CreateDialog } from '../../../components/ui/CreateDialog';
 import { getTagColor } from '../../../lib/tagColors';
 import { saveTagColor } from '../../../lib/saveTagColor';
 
@@ -201,7 +202,7 @@ export function NewContactSlideOver({
   };
 
   return (
-    <SidePanel
+    <CreateDialog
       open={isOpen}
       onClose={onClose}
       title="Add Contact"
@@ -421,6 +422,6 @@ export function NewContactSlideOver({
           <TagColorPicker value={newTagColor ?? getTagColor(newContactTagInput || 'Tag')} onChange={setNewTagColor} label="New tag color" />
         </div>
       </div>
-    </SidePanel>
+    </CreateDialog>
   );
 }

@@ -11,6 +11,6 @@ export { Tabs, type FrameTab } from './Tabs';
 export { PageFrame, LEGACY_PAGE_HEADER_CLASS } from './PageFrame';
 export { DataTable, type TableColumn } from './DataTable';
 export { Field, TextField, TextAreaField, SelectField, SearchInput, Checkbox, Radio, HiddenFileInput } from './fields';
-export { SidePanel, Modal, ConfirmDialog, EmptyState, StatCard, Tag, BoardCard, TagColorsProvider, TagColorPicker, useSavedTagColor } from './panels';
+export { SidePanel, Modal, ConfirmDialog, EmptyState, StatCard, Tag, BoardCard, TagColorsProvider, TagColorPicker, EditableTag, useSavedTagColor } from './panels';
 export { Spinner, LoadingState, SkeletonRows, ToastProvider, useToast } from './feedback';
 export { ShellRow, SidebarRow, ShellSectionLabel, SectionHeader, ShortcutHint, ComposerShell, Pill, PageSkeleton, ShortcutsDialog, type ShellRowProps, type SectionHeaderProps } from './shell';

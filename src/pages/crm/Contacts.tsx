@@ -28,7 +28,6 @@ import {
   Radio,
   SearchInput,
   SelectField,
-  SidePanel,
   SkeletonRows,
   Spinner,
   Tag,
@@ -43,6 +42,7 @@ import { ImportContactsModal } from './components/ImportContactsModal';
 import { apiFetch } from '../../lib/apiClient';
 import { getTagColor } from '../../lib/tagColors';
 import { saveTagColor } from '../../lib/saveTagColor';
+import { CreateDialog } from '../../components/ui/CreateDialog';
 
 /**
  * Contacts — Outline Step 2.6 proof page. Built only from the shared
@@ -927,7 +927,8 @@ export default function Contacts() {
         />
       )}
 
-      <SidePanel
+      <CreateDialog
+        presentation={panelOpen === 'bulk_tags' ? 'center' : 'side'}
         open={panelOpen !== null && panelOpen !== 'new_contact'}
         title={panelTitle}
         onClose={() => setPanelOpen(null)}
@@ -1241,7 +1242,7 @@ export default function Contacts() {
             {columnToggles}
           </div>
         )}
-      </SidePanel>
+      </CreateDialog>
 
       <NewContactSlideOver
         isOpen={panelOpen === 'new_contact'}

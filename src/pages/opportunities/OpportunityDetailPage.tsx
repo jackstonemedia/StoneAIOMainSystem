@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { SlideOverPanel } from '../../components/ui/SlideOverPanel';
+import { CreateDialog } from '../../components/ui/CreateDialog';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -19,7 +19,7 @@ import type { Opportunity, Pipeline, Stage, CustomField, Tag } from '../../types
 import CrmTimeline from '../../components/crm/CrmTimeline';
 import CustomFieldValues from '../../components/crm/CustomFieldValues';
 import CustomerWorkflowsPanel from '../../components/crm/CustomerWorkflowsPanel';
-import { Button, PageFrame, Tag as TagPill, TagColorPicker } from '../../components/shared';
+import { Button, PageFrame, Tag as TagPill, TagColorPicker, EditableTag } from '../../components/shared';
 import { getTagColor } from '../../lib/tagColors';
 import { saveTagColor } from '../../lib/saveTagColor';
 
@@ -530,9 +530,7 @@ export default function OpportunityDetailPage() {
 
                 <div className="flex flex-wrap gap-1.5">
                   {(opp.tags || []).map(tag => (
-                    <TagPill key={tag} onRemove={() => handleRemoveTag(tag)} removeLabel={`Remove tag ${tag}`}>
-                      {tag}
-                    </TagPill>
+                    <EditableTag key={tag} name={tag} onRemove={() => handleRemoveTag(tag)} onColorChange={(hex) => { void saveTagColor(tag, hex).then(() => qc.invalidateQueries({ queryKey: ['workspace-tags'] })); }} />
                   ))}
                   {(opp.tags || []).length === 0 && !isAddingTag && (
                     <span className="text-[11px] text-text-muted italic">No tags added</span>
@@ -887,7 +885,7 @@ export default function OpportunityDetailPage() {
       />
 
       {/* Link Contact Modal */}
-      <SlideOverPanel isOpen={!!(linkContactOpen)} onClose={() => setLinkContactOpen(false)} title={'Link Existing Contact'}>
+      <CreateDialog isOpen={!!(linkContactOpen)} onClose={() => setLinkContactOpen(false)} title={'Link Existing Contact'}>
               
 
               <div className="space-y-3">
@@ -967,7 +965,7 @@ export default function OpportunityDetailPage() {
                   {updateMut.isPending ? 'Linking...' : 'Link Contact'}
                 </button>
               </div>
-      </SlideOverPanel>
+      </CreateDialog>
     </PageFrame>
   );
 }

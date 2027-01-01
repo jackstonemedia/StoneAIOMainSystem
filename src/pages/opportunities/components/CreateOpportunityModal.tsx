@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { SlideOverPanel } from '../../../components/ui/SlideOverPanel';
+import { CreateDialog } from '../../../components/ui/CreateDialog';
 import { Tag as TagPill, TagColorPicker } from '../../../components/shared';
 import { getTagColor } from '../../../lib/tagColors';
 import { saveTagColor } from '../../../lib/saveTagColor';
@@ -215,7 +215,7 @@ export function CreateOpportunityModal({
   if (!isOpen) return null;
 
   return (
-    <SlideOverPanel isOpen={isOpen} onClose={onClose} title={'New Opportunity'} width="w-[560px]">
+    <CreateDialog isOpen={isOpen} onClose={onClose} title={'New Opportunity'} width={560}>
         
 
         {/* Form Body */}
@@ -652,7 +652,7 @@ export function CreateOpportunityModal({
             {createMut.isPending ? 'Creating...' : 'Create Opportunity'}
           </button>
         </div>
-      </SlideOverPanel>
+      </CreateDialog>
   );
 }
 

@@ -6,6 +6,7 @@ import {
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../../lib/apiClient';
 import { SlideOverPanel } from '../../components/ui/SlideOverPanel';
+import { CreateDialog } from '../../components/ui/CreateDialog';
 import { ConfirmDelete } from '../../components/ui/ConfirmDelete';
 import { useToast } from '../../components/ui/Toast';
 import {
@@ -1032,7 +1033,7 @@ export default function CrmTasks() {
 
       {/* ── SlideOver Panels ── */}
       {(panelOpen === 'new_task' || panelOpen === 'edit_task') && (
-        <SlideOverPanel
+        <CreateDialog presentation={isEdit ? 'side' : 'center'}
           isOpen={true}
           onClose={closeFormPanel}
           title={isEdit ? 'Edit Task' : 'Create New Task'}
@@ -1054,7 +1055,7 @@ export default function CrmTasks() {
           }
         >
           {renderFormBody()}
-        </SlideOverPanel>
+        </CreateDialog>
       )}
 
       {/* Filter Panel */}

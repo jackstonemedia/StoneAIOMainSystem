@@ -19,7 +19,7 @@ import { NotionEditor } from '../../components/editor/NotionEditor';
 import LeadScoreRing from '../../components/crm/LeadScoreRing';
 import { SalesQuickActions } from '../sales/SalesQuickActions';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Button, EmptyState, PageFrame, Tag as TagPill, TagColorPicker } from '../../components/shared';
+import { Button, EmptyState, PageFrame, Tag as TagPill, TagColorPicker, EditableTag } from '../../components/shared';
 import { getTagColor } from '../../lib/tagColors';
 import { saveTagColor } from '../../lib/saveTagColor';
 
@@ -492,9 +492,7 @@ export default function ContactDetail() {
                 )}
 
                 {(contact.tags || []).map((t: string) => (
-                  <TagPill key={t} onRemove={() => handleRemoveTag(t)} removeLabel={`Remove tag ${t}`}>
-                    {t}
-                  </TagPill>
+                  <EditableTag key={t} name={t} onRemove={() => handleRemoveTag(t)} onColorChange={(hex) => { void saveTagColor(t, hex).then(() => qc.invalidateQueries({ queryKey: ['workspace-tags'] })); }} />
                 ))}
               </div>
 

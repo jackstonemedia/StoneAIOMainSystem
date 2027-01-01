@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { SlideOverPanel } from '../../components/ui/SlideOverPanel';
+import { CreateDialog } from '../../components/ui/CreateDialog';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   ChevronLeft, Building2, Globe, MapPin, Users, DollarSign,
@@ -16,7 +16,7 @@ import LeadScoreRing from '../../components/crm/LeadScoreRing';
 import { SalesQuickActions } from '../sales/SalesQuickActions';
 import CrmTimeline from '../../components/crm/CrmTimeline';
 import CustomFieldValues from '../../components/crm/CustomFieldValues';
-import { Button, PageFrame, Tag as TagPill, TagColorPicker } from '../../components/shared';
+import { Button, PageFrame, Tag as TagPill, TagColorPicker, EditableTag } from '../../components/shared';
 import { getTagColor } from '../../lib/tagColors';
 import { saveTagColor } from '../../lib/saveTagColor';
 
@@ -545,9 +545,7 @@ export default function CompanyDetail() {
 
                 <div className="flex flex-wrap gap-1.5">
                   {parsedTags.map(tag => (
-                    <TagPill key={tag} onRemove={() => handleRemoveTag(tag)} removeLabel={`Remove tag ${tag}`}>
-                      {tag}
-                    </TagPill>
+                    <EditableTag key={tag} name={tag} onRemove={() => handleRemoveTag(tag)} onColorChange={(hex) => { void saveTagColor(tag, hex).then(() => qc.invalidateQueries({ queryKey: ['workspace-tags'] })); }} />
                   ))}
                   {parsedTags.length === 0 && !isAddingTag && (
                     <span className="text-[11px] text-[var(--text-muted)] italic">No tags added</span>
@@ -937,7 +935,7 @@ export default function CompanyDetail() {
       </div>
 
       {/* New Opportunity Modal */}
-      <SlideOverPanel isOpen={!!(newDealOpen)} onClose={() => setNewDealOpen(false)} title={`New Opportunity for ${company.name}`}>
+      <CreateDialog isOpen={!!(newDealOpen)} onClose={() => setNewDealOpen(false)} title={`New Opportunity for ${company.name}`}>
               
 
               <div className="space-y-3">
@@ -995,10 +993,10 @@ export default function CompanyDetail() {
                   Create Opportunity
                 </button>
               </div>
-      </SlideOverPanel>
+      </CreateDialog>
 
       {/* Link Contact Modal */}
-      <SlideOverPanel isOpen={!!(linkContactOpen)} onClose={() => setLinkContactOpen(false)} title={'Link Existing Contact'}>
+      <CreateDialog isOpen={!!(linkContactOpen)} onClose={() => setLinkContactOpen(false)} title={'Link Existing Contact'}>
               
 
               <div className="space-y-2">
@@ -1083,7 +1081,7 @@ export default function CompanyDetail() {
                   Link to {company.name}
                 </button>
               </div>
-      </SlideOverPanel>
+      </CreateDialog>
     </PageFrame>
   );
 }

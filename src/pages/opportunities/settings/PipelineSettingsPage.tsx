@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ConfirmDialog } from '../../../components/shared';
-import { SlideOverPanel } from '../../../components/ui/SlideOverPanel';
+import { CreateDialog } from '../../../components/ui/CreateDialog';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
@@ -561,7 +561,7 @@ export default function PipelineSettingsPage() {
       </div>
 
       {/* New Pipeline Modal */}
-      <SlideOverPanel isOpen={!!(showNewPipelineModal)} onClose={() => setShowNewPipelineModal(false)} title={'Create New Pipeline'}>
+      <CreateDialog isOpen={!!(showNewPipelineModal)} onClose={() => setShowNewPipelineModal(false)} title={'Create New Pipeline'}>
               
 
               <div className="space-y-3">
@@ -665,7 +665,7 @@ export default function PipelineSettingsPage() {
                   Create Pipeline
                 </button>
               </div>
-      </SlideOverPanel>
+      </CreateDialog>
 
       {/* Delete Pipeline Confirmation Modal */}
             <ConfirmDialog
