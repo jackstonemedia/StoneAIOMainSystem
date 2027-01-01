@@ -184,6 +184,7 @@ export default function Contacts() {
 
   // Infinite scroll sentinel
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const cancelledEditRef = useRef<string | null>(null);
   useEffect(() => {
     const el = sentinelRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
@@ -522,25 +523,64 @@ export default function Contacts() {
     },
   ];
 
+  // Phone/email (Jack): click the field in the main view and just type —
+  // full-height click target even when empty, existing text selected so
+  // typing replaces it, Enter/click-away saves immediately (no banner
+  // shifting the table). Business name keeps the pending-edits flow.
+  const commitQuickEdit = async (c: Contact, field: 'phone' | 'email', raw: string) => {
+    const value = raw.trim();
+    if (value === (pendingEdits[c.id]?.[field] ?? c[field] ?? '')) return;
+    const clearPending = () =>
+      setPendingEdits((prev) => {
+        const entry = { ...prev[c.id] };
+        delete entry[field];
+        const next = { ...prev };
+        if (Object.keys(entry).length > 0) next[c.id] = entry;
+        else delete next[c.id];
+        return next;
+      });
+    setPendingEdits((prev) => ({ ...prev, [c.id]: { ...prev[c.id], [field]: value } }));
+    try {
+      await updateContact.mutateAsync({ id: c.id, data: { [field]: value } });
+    } catch {
+      // updateContact's onError already toasts; drop the optimistic value.
+    } finally {
+      clearPending();
+    }
+  };
+
   const editableCell = (c: Contact, field: 'phone' | 'email' | 'businessName', display: React.ReactNode) => {
+    const quick = field === 'phone' || field === 'email';
     if (editingCell?.id === c.id && editingCell.field === field) {
       return (
         <TextField
           autoFocus
+          type={field === 'email' ? 'email' : field === 'phone' ? 'tel' : 'text'}
+          inputMode={field === 'email' ? 'email' : field === 'phone' ? 'tel' : undefined}
+          autoComplete="off"
+          placeholder={quick ? (field === 'phone' ? 'Add phone' : 'Add email') : undefined}
           defaultValue={pendingEdits[c.id]?.[field] ?? c[field] ?? ''}
           aria-label={`Edit ${field}`}
           onClick={(e) => e.stopPropagation()}
+          onFocus={quick ? (e) => e.currentTarget.select() : undefined}
           onBlur={(e) => {
-            if (e.target.value !== (c[field] || '')) {
+            const cancelled = cancelledEditRef.current === `${c.id}:${field}`;
+            cancelledEditRef.current = null;
+            if (!cancelled && quick) {
+              void commitQuickEdit(c, field, e.target.value);
+            } else if (!cancelled && e.target.value !== (c[field] || '')) {
               setPendingEdits((prev) => ({ ...prev, [c.id]: { ...prev[c.id], [field]: e.target.value } }));
             }
             setEditingCell(null);
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter') e.currentTarget.blur();
-            if (e.key === 'Escape') setEditingCell(null);
+            if (e.key === 'Escape') {
+              cancelledEditRef.current = `${c.id}:${field}`;
+              e.currentTarget.blur();
+            }
           }}
-          className="min-w-[120px]"
+          className={quick ? 'block w-full min-w-0 h-6 -my-[3px] px-2 text-[length:var(--text-body)]' : 'min-w-[120px]'}
         />
       );
     }
@@ -549,7 +589,7 @@ export default function Contacts() {
         role="button"
         tabIndex={0}
         title="Click to edit"
-        className="block truncate cursor-text border-b border-transparent hover:border-[var(--border)] transition-colors"
+        className={`block truncate cursor-text border-b border-transparent hover:border-[var(--border)] transition-colors${quick ? ' min-h-[18px] leading-[18px]' : ''}`}
         onClick={(e) => {
           e.stopPropagation();
           setEditingCell({ id: c.id, field });
@@ -561,7 +601,7 @@ export default function Contacts() {
           }
         }}
       >
-        {display}
+        {quick && !display ? '\u00A0' : display}
       </span>
     );
   };
@@ -581,10 +621,11 @@ export default function Contacts() {
       ? [
           {
             key: 'name',
+            width: '14.5%',
             label: 'Contact name',
             ...sortHeader('name'),
             render: (c: Contact) => (
-              <span className="font-medium whitespace-nowrap truncate max-w-[180px] sm:max-w-none block">
+              <span className="font-medium whitespace-nowrap truncate block">
                 {c.name ?? 'Unknown'}
               </span>
             ),
@@ -595,10 +636,11 @@ export default function Contacts() {
       ? [
           {
             key: 'phone',
+            width: '12.5%',
             label: 'Phone',
             hideBelow: 'sm' as const,
             render: (c: Contact) => (
-              <span className="whitespace-nowrap">{editableCell(c, 'phone', pendingEdits[c.id]?.phone ?? c.phone)}</span>
+              <span className="block">{editableCell(c, 'phone', pendingEdits[c.id]?.phone ?? c.phone)}</span>
             ),
           } as TableColumn<Contact>,
         ]
@@ -607,9 +649,10 @@ export default function Contacts() {
       ? [
           {
             key: 'email',
+            width: '15%',
             label: 'Email',
             render: (c: Contact) => (
-              <span className="block max-w-[150px] sm:max-w-[220px]">
+              <span className="block">
                 {editableCell(c, 'email', pendingEdits[c.id]?.email ?? c.email)}
               </span>
             ),
@@ -620,10 +663,11 @@ export default function Contacts() {
       ? [
           {
             key: 'businessName',
+            width: '14.5%',
             label: 'Business name',
             hideBelow: 'md' as const,
             render: (c: Contact) => (
-              <span className="block max-w-[180px]">
+              <span className="block truncate">
                 {editableCell(c, 'businessName', pendingEdits[c.id]?.businessName ?? c.businessName)}
               </span>
             ),
@@ -634,11 +678,12 @@ export default function Contacts() {
       ? [
           {
             key: 'createdAt',
+            width: '13.5%',
             label: 'Created',
             hideBelow: 'lg' as const,
             ...sortHeader('createdAt'),
             render: (c: Contact) => (
-              <span className="text-caption text-[var(--text-muted)] whitespace-nowrap">{formatDate(c.createdAt)}</span>
+              <span className="text-caption text-[var(--text-muted)] whitespace-nowrap truncate block">{formatDate(c.createdAt)}</span>
             ),
           } as TableColumn<Contact>,
         ]
@@ -647,11 +692,12 @@ export default function Contacts() {
       ? [
           {
             key: 'updatedAt',
+            width: '13.5%',
             label: 'Last activity',
             hideBelow: 'lg' as const,
             ...sortHeader('updatedAt'),
             render: (c: Contact) => (
-              <span className="text-caption text-[var(--text-muted)] whitespace-nowrap">{formatDate(c.updatedAt)}</span>
+              <span className="text-caption text-[var(--text-muted)] whitespace-nowrap truncate block">{formatDate(c.updatedAt)}</span>
             ),
           } as TableColumn<Contact>,
         ]
@@ -660,10 +706,11 @@ export default function Contacts() {
       ? [
           {
             key: 'tags',
+            width: '12%',
             label: 'Tags',
             hideBelow: 'md' as const,
             render: (c: Contact) => (
-              <span className="flex items-center gap-1.5 flex-wrap max-w-[180px]">
+              <span className="flex items-center gap-1.5 flex-nowrap overflow-hidden">
                 {(c.tags || []).slice(0, 2).map((tag) => (
                   <Tag key={tag}>{tag}</Tag>
                 ))}
@@ -675,14 +722,15 @@ export default function Contacts() {
       : []),
   ];
 
-  const hasPendingEdits = Object.keys(pendingEdits).length > 0;
+  const manualPendingCount = Object.values(pendingEdits).filter((e) => e.businessName !== undefined).length;
+  const hasPendingEdits = manualPendingCount > 0;
   const banner =
     selected.size > 0 || hasPendingEdits ? (
       <div className="shrink-0">
         {hasPendingEdits && (
           <div className="flex items-center gap-2 px-3 sm:px-4 py-2 border-b border-[var(--border)] bg-[var(--surface)]">
             <span className="text-body text-[var(--text-muted)] mr-1">
-              {Object.keys(pendingEdits).length} unsaved change{Object.keys(pendingEdits).length === 1 ? '' : 's'}
+              {manualPendingCount} unsaved change{manualPendingCount === 1 ? '' : 's'}
             </span>
             <Button variant="primary" icon={<Check className="w-4 h-4" aria-hidden />} onClick={handleSaveEdits}>
               Save changes
@@ -847,7 +895,7 @@ export default function Contacts() {
           />
         )
       ) : (
-        <DataTable legacyHeader
+        <DataTable legacyHeader fixedLayout
           ariaLabel="Contacts"
           columns={columns}
           rows={contacts}
