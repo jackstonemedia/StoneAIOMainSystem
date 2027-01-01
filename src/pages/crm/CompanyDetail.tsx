@@ -16,6 +16,7 @@ import { SalesQuickActions } from '../sales/SalesQuickActions';
 import CrmTimeline from '../../components/crm/CrmTimeline';
 import CustomFieldValues from '../../components/crm/CustomFieldValues';
 import { Button, PageFrame, Tag as TagPill } from '../../components/shared';
+import { ProfileStrip } from './components/ProfileStrip';
 
 interface Company {
   id: string;
@@ -592,8 +593,22 @@ export default function CompanyDetail() {
           {/* Column 2: Messaging / Activity Canvas (flex-1) */}
           <div className="flex-1 flex flex-col bg-[var(--bg)] lg:border-r border-border relative min-w-0 min-h-[560px] lg:min-h-0">
             {/* Conversation Canvas */}
-            <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] p-6">
+            <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] px-4 py-4 sm:px-6">
               <div className="flex flex-col gap-4">
+                {/* Company-specific panel: shared profile shell, company numbers */}
+                <ProfileStrip
+                  title="Company"
+                  items={[
+                    { label: 'Contacts', value: companyContacts.length.toLocaleString() },
+                    { label: 'Open deals', value: companyDeals.length.toLocaleString(), hint: companyDeals.length ? `$${companyDeals.reduce((s, d) => s + (d.amount || 0), 0).toLocaleString()} total` : undefined },
+                    { label: 'Open tasks', value: companyTasks.filter((t) => t.status !== 'completed' && t.status !== 'done').length.toLocaleString() },
+                    { label: 'Website', value: company.website ? company.website.replace(/^https?:\/\//, '').replace(/\/$/, '') : null },
+                    { label: 'Industry', value: company.industry || null },
+                    { label: 'Location', value: company.location || null },
+                    { label: 'Health', value: company.healthScore != null ? `${company.healthScore}` : null },
+                    { label: 'Next step', value: companyTasks.find((t) => t.status !== 'completed' && t.status !== 'done')?.title || null },
+                  ]}
+                />
                 {events.map((evt: any) => {
                   let meta: any = {};
                   if (typeof evt.metadataJson === 'string') {

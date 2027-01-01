@@ -209,7 +209,7 @@ export default function Documents() {
                     Retry
                   </Button>
                 }
-                className="px-4 py-10"
+                className="h-full px-4"
               />
             ) : filteredDocs.length === 0 ? (
               searchQuery ? (
@@ -221,7 +221,7 @@ export default function Documents() {
                       Clear search
                     </Button>
                   }
-                  className="px-4 py-10"
+                  className="h-full px-4"
                 />
               ) : (
                 <EmptyState
@@ -237,7 +237,7 @@ export default function Documents() {
                       New Document
                     </Button>
                   }
-                  className="px-4 py-10"
+                  className="h-full px-4"
                 />
               )
             ) : (
@@ -259,7 +259,12 @@ export default function Documents() {
                         className={`w-4 h-4 shrink-0 ${selected ? 'text-[var(--ds-button-text)]' : 'text-[var(--text-muted)]'}`}
                         aria-hidden
                       />
-                      <span className="truncate">{doc.title || 'Untitled Document'}</span>
+                      <span className="min-w-0 text-left">
+                        <span className="block truncate">{doc.title || 'Untitled Document'}</span>
+                        <span className="block text-caption font-normal text-[var(--text-muted)]">
+                          {doc.updatedAt ? `Updated ${new Date(doc.updatedAt).toLocaleDateString()}` : ''}
+                        </span>
+                      </span>
                     </Button>
                     <Button
                       variant="quiet"

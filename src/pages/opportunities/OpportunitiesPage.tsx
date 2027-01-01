@@ -1002,18 +1002,18 @@ export default function OpportunitiesPage() {
         </div>
       ) : (
           /* ── Grouped-by-stage List View ────────── */
-          <div className="flex-1 overflow-y-auto p-4">
+          <div className="flex-1 overflow-y-auto">
             <DragDropContext onDragEnd={handleDragEnd}>
-              <div className="space-y-6 w-full pb-8">
+              <div className="w-full pb-8">
                 {stages.map(stage => {
                   const stageDeals = dealsByStage[stage.id] || [];
                   const stageTotal = stageDeals.reduce((sum, d) => sum + (d.amount || 0), 0);
                   const isCollapsed = collapsedStageIds.includes(stage.id);
 
                   return (
-                    <div key={stage.id} className="flex flex-col space-y-2.5">
+                    <div key={stage.id} className="flex flex-col">
                       {/* Stage Group Header */}
-                      <div className="flex items-center justify-between px-1">
+                      <div className="flex items-center justify-between px-3 sm:px-4 py-3">
                         <div className="flex items-center gap-2.5">
                           <button
                             type="button"
@@ -1163,16 +1163,11 @@ export default function OpportunitiesPage() {
 
                       {/* Stage table: sidebar header strip, no line under headers */}
                       {!isCollapsed && (
-                        <div className="bg-transparent border border-transparent rounded-[var(--radius-panel)] overflow-hidden">
+                        <div className="bg-transparent overflow-x-auto">
                           <table className="w-full text-left border-collapse text-body">
-                            <thead className="bg-[var(--ds-app)] text-caption font-semibold text-[var(--sidebar-text-muted)] uppercase tracking-[0.06em]">
+                            <thead className="bg-[var(--sidebar-bg)] text-caption font-medium text-[var(--ds-text-muted)]">
                               <tr>
-                                <th className="py-2.5 px-3 w-8 text-center relative">
-                                  <div
-                                    className="w-[4px] absolute left-0 top-0 bottom-0"
-                                    style={{ backgroundColor: stage.color }}
-                                  />
-                                </th>
+<th className="py-2.5 px-3 w-8" />
                                 <th className="py-2.5 px-3 w-10 text-center">
                                   <span className="flex justify-center">
                                     <Checkbox
@@ -1189,11 +1184,11 @@ export default function OpportunitiesPage() {
                                     />
                                   </span>
                                 </th>
-                                <th className="py-2.5 px-4 font-semibold min-w-[200px]">Opportunity</th>
-                                <th className="py-2.5 px-4 font-semibold text-center min-w-[130px]">Stage</th>
-                                <th className="py-2.5 px-4 font-semibold text-center min-w-[110px]">Opportunity Value</th>
-                                <th className="py-2.5 px-4 font-semibold min-w-[140px]">Contacts</th>
-                                <th className="py-2.5 px-4 font-semibold min-w-[140px]">Companies</th>
+                                <th className="py-2.5 px-3 font-medium min-w-[200px]">Opportunity</th>
+                                <th className="py-2.5 px-3 font-medium text-center min-w-[130px]">Stage</th>
+                                <th className="py-2.5 px-3 font-medium text-center min-w-[110px]">Opportunity Value</th>
+                                <th className="py-2.5 px-3 font-medium min-w-[140px]">Contacts</th>
+                                <th className="py-2.5 px-3 font-medium min-w-[140px]">Companies</th>
                                 <th className="py-2.5 px-3 text-right w-12"></th>
                               </tr>
                             </thead>
@@ -1233,10 +1228,6 @@ export default function OpportunitiesPage() {
                                                 onClick={e => e.stopPropagation()}
                                               >
                                                 <div
-                                                  className="w-[4px] absolute left-0 top-0 bottom-0"
-                                                  style={{ backgroundColor: stage.color }}
-                                                />
-                                                <div
                                                   {...drag.dragHandleProps}
                                                   className="flex items-center justify-center cursor-grab active:cursor-grabbing opacity-0 group-hover/row:opacity-70 hover:opacity-100 p-0.5"
                                                 >
@@ -1256,7 +1247,7 @@ export default function OpportunitiesPage() {
                                               </td>
 
                                               {/* Opportunity Title */}
-                                              <td className="py-2.5 px-4 font-medium text-[var(--text-main)]">
+                                              <td className="py-2.5 px-3 text-row font-medium text-[var(--text-main)]">
                                                 <div className="flex items-center gap-2">
                                                   <span className="text-body">
                                                     {deal.title}
@@ -1265,7 +1256,7 @@ export default function OpportunitiesPage() {
                                               </td>
 
                                               {/* Stage Pill (translucent stage color) */}
-                                              <td className="py-2.5 px-4 text-center" onClick={e => e.stopPropagation()}>
+                                              <td className="py-2.5 px-3 text-center" onClick={e => e.stopPropagation()}>
                                                 <div
                                                   style={{ backgroundColor: `color-mix(in srgb, ${stage.color} 34%, transparent)` }}
                                                   className="text-[var(--text-main)] text-caption font-medium py-1 px-2.5 rounded-full text-center inline-block min-w-[100px] cursor-default"
@@ -1275,12 +1266,12 @@ export default function OpportunitiesPage() {
                                               </td>
 
                                               {/* Opportunity Value */}
-                                              <td className="py-2.5 px-4 text-center font-semibold tabular-nums text-[var(--text-main)] text-body">
+                                              <td className="py-2.5 px-3 text-center font-medium tabular-nums text-[var(--text-main)] text-body">
                                                 ${deal.amount.toLocaleString()}
                                               </td>
 
                                               {/* Contacts Pill */}
-                                              <td className="py-2.5 px-4 text-caption" onClick={e => e.stopPropagation()}>
+                                              <td className="py-2.5 px-3 text-caption" onClick={e => e.stopPropagation()}>
                                                 {deal.contact ? (
                                                   <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--ds-selected)] text-[var(--text-main)] font-medium">
                                                     <User className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden />
@@ -1292,7 +1283,7 @@ export default function OpportunitiesPage() {
                                               </td>
 
                                               {/* Company Pill */}
-                                              <td className="py-2.5 px-4 text-caption" onClick={e => e.stopPropagation()}>
+                                              <td className="py-2.5 px-3 text-caption" onClick={e => e.stopPropagation()}>
                                                 {deal.company ? (
                                                   <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--ds-selected)] text-[var(--text-main)] font-medium">
                                                     <Building2 className="w-3.5 h-3.5 text-[var(--text-muted)]" />
@@ -1332,13 +1323,9 @@ export default function OpportunitiesPage() {
                                     className="hover:bg-[var(--surface-hover)] cursor-pointer text-caption font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors"
                                   >
                                     <td className="py-2.5 px-3 text-center relative">
-                                      <div
-                                        className="w-[4px] absolute left-0 top-0 bottom-0 opacity-40"
-                                        style={{ backgroundColor: stage.color }}
-                                      />
                                     </td>
                                     <td className="py-2.5 px-3"></td>
-                                    <td colSpan={7} className="py-2.5 px-4">
+                                    <td colSpan={7} className="py-2.5 px-3">
                                       <div className="flex items-center gap-2">
                                         <Plus className="w-3.5 h-3.5" aria-hidden />
                                         <span className="font-medium">Add deal</span>
@@ -1351,7 +1338,7 @@ export default function OpportunitiesPage() {
                           </table>
 
                           {/* Group Summary Footer Row */}
-                          <div className="bg-[var(--ds-app)] px-4 py-2.5 flex items-center justify-between text-caption">
+                          <div className="px-4 py-2.5 flex items-center justify-between text-caption border-b border-[var(--border)]">
                             <div className="flex items-center gap-3">
                               <div
                                 className="h-2 w-28 rounded-full"
@@ -1380,7 +1367,7 @@ export default function OpportunitiesPage() {
                 })}
 
                 {/* Bottom Add Stage Button in List View */}
-                <div className="pt-2 flex items-center justify-center">
+                <div className="px-4 pt-4 flex items-center justify-center">
                   <Button
                     variant="secondary"
                     icon={<Plus className="w-4 h-4" aria-hidden />}
