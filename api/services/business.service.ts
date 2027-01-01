@@ -1050,7 +1050,7 @@ export async function generateAiScheduleSuggestion(workspaceId: string, data: an
   };
 }
 
-function conversationWhere(workspaceId: string, filters: Record<string, any> = {}, currentUserId?: string) {
+export function conversationWhere(workspaceId: string, filters: Record<string, any> = {}, currentUserId?: string) {
   const andClauses: any[] = [{ workspaceId }];
 
   if (filters.channel && filters.channel !== 'all') {
@@ -1080,6 +1080,29 @@ function conversationWhere(workspaceId: string, filters: Record<string, any> = {
   }
   if (filters.assignedNotNull === true) {
     andClauses.push({ assignedUserId: { not: null } });
+  }
+  // Conversations surface (Jack, 2027-01-01): all mail comes through
+  // the Inbox, but Conversations shows only REAL conversations — a
+  // random imported email (unknown sender, never replied to) stays
+  // Inbox-only. An email thread counts as real when it is linked to
+  // a contact, the workspace has sent in it (emailed first / replied),
+  // its participant matches an existing contact's email, or a human
+  // promoted it (starred / assigned). Non-email channels (live chat,
+  // Meta, SMS) are customer-initiated conversations by definition.
+  if (filters.realOnly === true) {
+    const knownEmails = Array.isArray(filters.knownParticipantEmails)
+      ? filters.knownParticipantEmails.filter((e: any) => typeof e === 'string' && e)
+      : [];
+    andClauses.push({
+      OR: [
+        { channel: { notIn: ['email', 'gmail', 'outlook'] } },
+        { contactId: { not: null } },
+        { messages: { some: { direction: 'outbound' } } },
+        { starred: true },
+        { assignedUserId: { not: null } },
+        ...(knownEmails.length ? [{ participantEmail: { in: knownEmails } }] : []),
+      ],
+    });
   }
 
   if (filters.assignedUserId) {
@@ -1140,6 +1163,14 @@ function conversationWhere(workspaceId: string, filters: Record<string, any> = {
 
 export async function countConversations(workspaceId: string, filters: Record<string, any> = {}, currentUserId?: string) {
   return db.conversation.count({ where: conversationWhere(workspaceId, filters, currentUserId) });
+}
+
+export async function sumConversationUnread(workspaceId: string, filters: Record<string, any> = {}, currentUserId?: string) {
+  const agg = await db.conversation.aggregate({
+    where: conversationWhere(workspaceId, filters, currentUserId),
+    _sum: { unreadCount: true },
+  });
+  return agg._sum.unreadCount ?? 0;
 }
 
 export async function listConversations(workspaceId: string, filters: Record<string, any> = {}, currentUserId?: string) {
