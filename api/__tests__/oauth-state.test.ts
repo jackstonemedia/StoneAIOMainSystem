@@ -244,6 +244,8 @@ describe('Meta OAuth (integrations router)', () => {
     expect(upsertMock).toHaveBeenCalledTimes(1);
     const args = upsertMock.mock.calls[0][0];
     expect(args.where.workspaceId_provider.workspaceId).toBe('ws_state');
-    expect(args.create.accessToken).toBe('long_token');
+    expect(args.create.accessToken).not.toBe('long_token');
+    const { decryptString } = await import('../services/channels/encryption.js');
+    expect(decryptString(args.create.accessToken)).toBe('long_token');
   });
 });

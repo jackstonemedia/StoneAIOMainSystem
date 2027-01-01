@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { appAuthUrl } from '../lib/appHost';
 import {
-  ArrowRight, ArrowLeft, ChevronDown, Play, Star, Check, Inbox, BellRing,
+  ArrowRight, ArrowLeft, ChevronDown, Play, Check, Inbox, BellRing,
   CalendarClock, FileText, Receipt, Workflow, Sparkles, Megaphone, Wallet,
   LayoutGrid, ShieldCheck, Menu,
 } from '../components/shared/icons';
@@ -79,16 +79,6 @@ function Astronaut({ suit = BLUE, skin = '#f2c49b', hair = '#3a2a20', pose = 'wa
   );
 }
 
-function Stars() {
-  return (
-    <span className="inline-flex gap-0.5" aria-hidden>
-      {Array.from({ length: 5 }).map((_, i) => (
-        <Star key={i} className="w-[18px] h-[18px]" fill="#ffa211" color="#ffa211" />
-      ))}
-    </span>
-  );
-}
-
 const TABS = [
   { id: 'inbox', label: 'Inbox', icon: Inbox, title: 'Today — replies waiting on you', rows: [['New lead · quote request', 'Draft ready', BLUE], ['Estimate sent Tuesday', 'Follow-up due', '#fc5f35'], ['Appointment tomorrow 9:00', 'Reminder queued', '#8e40cc'], ['Invoice paid by card', 'Your Stripe', '#1ebd66']] },
   { id: 'followup', label: 'Follow-up', icon: BellRing, title: 'Follow-up recipes running', rows: [['New-lead follow-up', 'Active', '#1ebd66'], ['Quote reminder · step 2', 'Tomorrow', BLUE], ['No-show recovery', 'Draft first', '#ffa211'], ['Reactivation', 'Review', '#8e40cc']] },
@@ -111,7 +101,7 @@ const KNOW = [
 const PLANS = [
   { name: 'Free', price: '$0', period: 'forever', desc: 'Explore the platform.', features: ['CRM & contacts', 'AI Agent included', 'Starter AI allowance', 'Community support'] },
   { name: 'Basic', price: '$19', period: '/month', desc: 'Solo service businesses getting organized.', features: ['Everything in Free', 'Everyday AI allowance', 'Calendar & booking'] },
-  { name: 'Plus', price: '$49', period: '/month', desc: 'Growing businesses that live on follow-up.', features: ['Everything in Basic', 'Email marketing + automations', 'Higher AI allowance', 'Advanced analytics'] },
+  { name: 'Plus', price: '$49', period: '/month', desc: 'Growing businesses that live on follow-up.', features: ['Everything in Basic', 'Email marketing + automations', 'Higher AI allowance'] },
   { name: 'Complete', price: '$99', period: '/month', desc: 'Businesses running on Stone AIO.', features: ['Everything in Plus', 'Highest AI allowance', 'Team workspaces', 'AI included — no add-on fee'] },
 ];
 
@@ -157,6 +147,7 @@ export default function Landing() {
   const { hash } = useLocation();
   const [tab, setTab] = useState<(typeof TABS)[number]>(TABS[0]);
   const [know, setKnow] = useState(KNOW[1]);
+  const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => { if (hash) document.querySelector(hash)?.scrollIntoView(); }, [hash]);
 
   return (
@@ -183,10 +174,20 @@ export default function Landing() {
           <div className="flex items-center gap-4">
             <a href={appAuthUrl('/signup')} className={`${btnBlue} px-5 py-2.5 text-[16px]`} style={btnStyle}>Start free</a>
             <a href={appAuthUrl('/login')} className="hidden text-[16px] font-medium sm:block" style={{ color: BLUE }}>Log in</a>
-            <Menu className="h-6 w-6 lg:hidden" style={{ color: INK }} />
+            <button type="button" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="lg:hidden"><Menu className="h-6 w-6" style={{ color: INK }} /></button>
           </div>
         </nav>
       </div>
+
+      {menuOpen && (
+        <nav aria-label="Mobile" className="lg:hidden" style={{ background: CREAM }}>
+          <div className={`${wrap} flex flex-col gap-1 pb-5`}>
+            {[['Platform', '#features'], ['Switch to Stone', '#beta'], ['Built for', '#built'], ['Pricing', '#pricing'], ['Resources', '#faq']].map(([l, href]) => (
+              <a key={l} href={href} onClick={() => setMenuOpen(false)} className="py-2 text-[16px] font-medium" style={{ color: INK }}>{l}</a>
+            ))}
+          </div>
+        </nav>
+      )}
 
       {/* hero */}
       <header className="relative" style={{ background: CREAM }}>
@@ -217,12 +218,12 @@ export default function Landing() {
             <a href="#beta" className="inline-flex h-12 items-center rounded-[10px] border bg-white px-7 text-[16px] font-medium transition-all hover:-translate-y-0.5" style={{ borderColor: LINE, color: INK }}>Join the free beta</a>
           </div>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 text-[15px]" style={{ color: INK }}>
-            <Stars /> <span><strong>AI included on every plan</strong> · 14-day refund on your first paid charge</span>
+            <span><strong>AI included on every plan</strong> · 14-day refund on your first paid charge</span>
           </div>
 
           {/* tab pill bar */}
           <div className="mt-14 flex items-center justify-center gap-3">
-            <button aria-label="Previous" className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full border bg-white md:flex" style={{ borderColor: LINE, color: MUTED }}><ArrowLeft className="h-5 w-5" /></button>
+            <button aria-label="Previous" onClick={() => setTab(TABS[(TABS.indexOf(tab) + TABS.length - 1) % TABS.length])} className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full border bg-white md:flex" style={{ borderColor: LINE, color: MUTED }}><ArrowLeft className="h-5 w-5" /></button>
             <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border bg-white/70 p-1.5" style={{ borderColor: LINE }} role="tablist" aria-label="Platform areas">
               {TABS.map((t) => (
                 <button key={t.id} role="tab" aria-selected={tab.id === t.id} onClick={() => setTab(t)}
@@ -232,7 +233,7 @@ export default function Landing() {
                 </button>
               ))}
             </div>
-            <button aria-label="Next" className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full border bg-white md:flex" style={{ borderColor: LINE, color: INK }}><ArrowRight className="h-5 w-5" /></button>
+            <button aria-label="Next" onClick={() => setTab(TABS[(TABS.indexOf(tab) + 1) % TABS.length])} className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full border bg-white md:flex" style={{ borderColor: LINE, color: INK }}><ArrowRight className="h-5 w-5" /></button>
           </div>
 
           {/* product shot */}
@@ -479,7 +480,7 @@ export default function Landing() {
               {[
                 ['Today', 'Get started', ['Import contacts or capture your first lead', 'Connect Gmail — or skip it, your call', 'Switch on one follow-up recipe'], true],
                 ['Day 5', 'Get comfortable', ['New leads answered with approved drafts', 'Estimates approved, jobs created', 'Invoices paid to your Stripe'], false],
-                ['Day 30', 'Your call, your data', ['Active testers get extensions', 'Pick a plan or drop to Free', 'Nothing deleted, ever'], false],
+                ['Day 30', 'Your call, your data', ['Active testers get extensions', 'Pick a plan or drop to Free', 'Your data stays if you drop to Free'], false],
               ].map(([when, title, items, active]) => (
                 <div key={when as string} className="rounded-2xl p-6" style={{ background: active ? '#edf6ff' : 'transparent' }}>
                   <p className="text-[14px] font-semibold" style={{ color: MUTED }}>{when as string}</p>
@@ -587,7 +588,7 @@ export default function Landing() {
         <div className={`${wrap} relative py-24 text-center md:py-32`}>
           <Astronaut suit="#fc5f35" pose="wave" skin="#8a5a3b" className="floaty absolute left-[4%] top-24 hidden w-[130px] lg:block" />
           <Astronaut suit="#1ebd66" pose="point" className="floaty absolute right-[4%] top-24 hidden w-[130px] lg:block" />
-          <h2 className={`${h2cls} mx-auto max-w-[900px]`}>Start free to see why owners are switching.</h2>
+          <h2 className={`${h2cls} mx-auto max-w-[900px]`}>Start free and run your business from one place.</h2>
           <a href={appAuthUrl('/signup')} className={`${btnBlue} mt-10 h-12 px-8 text-[16px]`} style={btnStyle}>Start free</a>
           <p className="mt-14 flex items-center justify-center gap-3 text-[15px]" style={{ color: MUTED }}>
             Ask the crew about Stone

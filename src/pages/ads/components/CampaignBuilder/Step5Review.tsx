@@ -102,9 +102,9 @@ export function Step5Review({
                 <p className="text-caption text-text-muted">{(draft.creative?.finalUrl || 'yourwebsite.com').replace(/^https?:\/\//, '').split('/')[0]}</p>
                 <p className="text-body font-medium text-text-main">{draft.creative?.headlines?.[0] || 'Your headline'}</p>
               </div>
-              <button className="px-3 py-1.5 bg-[var(--surface-hover)] text-text-main rounded-[var(--radius-control)] text-caption font-semibold border border-primary/30">
+              <span aria-hidden className="px-3 py-1.5 bg-[var(--surface-hover)] text-text-main rounded-[var(--radius-control)] text-caption font-semibold border border-primary/30">
                 {draft.creative?.callToAction?.replace(/_/g, ' ') || 'Learn More'}
-              </button>
+              </span>
             </div>
           </div>
         )}

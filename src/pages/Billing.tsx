@@ -176,7 +176,7 @@ export default function Billing() {
       price: '$49',
       period: '/month',
       desc: 'For professionals and growing businesses.',
-      features: ['Higher daily AI allowance', 'Everything in Basic', 'Email marketing + automations', 'Discord community support', 'Advanced analytics'],
+      features: ['Higher daily AI allowance', 'Everything in Basic', 'Email marketing + automations', 'Discord community support'],
     },
     {
       id: 'complete',

@@ -173,9 +173,9 @@ function AdPreview({ campaign }: { campaign: any }) {
             <p className="text-body font-medium text-text-main">{headlines[0] || 'Ad headline'}</p>
             {descs[0] && <p className="text-caption text-text-muted mt-0.5">{descs[0]}</p>}
           </div>
-          <button className="shrink-0 h-[var(--ds-control-h)] px-3 bg-[var(--ds-button-bg)] text-text-main rounded-[var(--radius-control)] text-body font-medium hover:bg-[var(--ds-button-bg-hover)] transition-colors duration-100 cursor-pointer">
+          <span aria-hidden className="shrink-0 inline-flex items-center h-[var(--ds-control-h)] px-3 bg-[var(--ds-button-bg)] text-text-main rounded-[var(--radius-control)] text-body font-medium">
             {cta}
-          </button>
+          </span>
         </div>
       </div>
     </div>

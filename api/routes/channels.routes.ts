@@ -30,7 +30,7 @@ router.get('/connections', async (req, res) => {
       orderBy: { createdAt: 'desc' },
     });
     res.json(connections);
-  } catch (e) { res.status(500).json({ error: String(e) }); }
+  } catch (e) { console.error('[Channels]', e); res.status(500).json({ error: 'Something went wrong. Please try again.' }); }
 });
 
 
@@ -45,7 +45,7 @@ router.delete('/connections/:id', async (req, res) => {
     if (conn.userId !== req.userId) return res.status(403).json({ error: 'You can only disconnect your own accounts' });
     await db.channelConnection.delete({ where: { id: req.params.id } });
     res.json({ success: true });
-  } catch (e) { res.status(500).json({ error: String(e) }); }
+  } catch (e) { console.error('[Channels]', e); res.status(500).json({ error: 'Something went wrong. Please try again.' }); }
 });
 
 // ── Manual Gmail sync (backfill if never done, else poll + rescan) ──────
@@ -314,7 +314,8 @@ router.post('/sms/connect', (req,res,next)=>{ if(process.env.ENABLE_SMS!=='true'
     });
     res.json({ success: true, id: conn.id, label: conn.label, phoneNumber: conn.twilioPhoneNumber });
   } catch (e) {
-    res.status(500).json({ error: String(e) });
+    console.error('[Channels]', e);
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -380,7 +381,7 @@ router.patch('/connections/:id', async (req, res) => {
     // leave the server, same select as GET /connections.
     const { credentialsJson: _omit, ...safe } = updated as any;
     res.json(safe);
-  } catch (e) { res.status(500).json({ error: String(e) }); }
+  } catch (e) { console.error('[Channels]', e); res.status(500).json({ error: 'Something went wrong. Please try again.' }); }
 });
 
 // ── Search available Twilio numbers by area code ──────────────────────────────
@@ -408,7 +409,7 @@ router.get('/sms/available-numbers', (req,res,next)=>{ if(process.env.ENABLE_SMS
     })));
   } catch (e) {
     console.error('[Twilio] Available numbers lookup failed:', e);
-    res.status(502).json({ error: `Could not search Twilio for available numbers: ${e instanceof Error ? e.message : String(e)}` });
+    res.status(502).json({ error: 'Could not search for available numbers. Please try again.' });
   }
 });
 
@@ -455,7 +456,7 @@ router.post('/sms/provision', (req,res,next)=>{ if(process.env.ENABLE_SMS!=='tru
     res.json({ success: true, connection: safeProvisioned });
   } catch (e) {
     console.error('[Twilio] Provision failed:', e);
-    res.status(502).json({ error: `Could not provision this number from Twilio: ${e instanceof Error ? e.message : String(e)}` });
+    res.status(502).json({ error: 'Could not provision this number. Please try again.' });
   }
 });
 
