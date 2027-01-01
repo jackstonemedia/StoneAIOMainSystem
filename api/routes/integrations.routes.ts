@@ -3,6 +3,15 @@ import { db } from '../../infrastructure/database/client.js';
 import axios from 'axios';
 import twilio from 'twilio';
 import { signOAuthState, verifyOAuthState } from '../services/channels/oauth-state.js';
+import { encryptString, decryptString } from '../services/channels/encryption.js';
+
+/** Integration tokens are stored AES-256-GCM encrypted (same as channel
+ *  credentials). Rows written before this fix hold plaintext — decrypt
+ *  falls back to the stored value so existing connections keep working
+ *  and are re-encrypted on next connect. */
+function readIntegrationToken(stored: string): string {
+  try { return decryptString(stored); } catch { return stored; }
+}
 
 const router = Router();
 
@@ -15,10 +24,8 @@ router.get('/', async (req, res) => {
       return acc;
     }, {} as Record<string, boolean>);
 
-    if (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) {
-      formatted['sms'] = true;
-    }
-
+    // SMS is not part of the launch offer — never report it connected
+    // just because server Twilio env vars exist.
     res.json(formatted);
   } catch {
     res.status(500).json({ error: 'Failed to fetch integrations' });
@@ -118,8 +125,8 @@ router.get('/callback/:provider', (req,res,next)=>{ if(process.env.ENABLE_META!=
       // req.workspaceId — this callback runs past the JWT bypass, so there is
       // no session workspace here.
       where: { workspaceId_provider: { workspaceId: state.workspaceId, provider } },
-      update: { accessToken, accountId: accountId ?? undefined, updatedAt: new Date() },
-      create: { workspaceId: state.workspaceId, provider, accessToken, accountId: accountId ?? undefined },
+      update: { accessToken: encryptString(accessToken), accountId: accountId ?? undefined, updatedAt: new Date() },
+      create: { workspaceId: state.workspaceId, provider, accessToken: encryptString(accessToken), accountId: accountId ?? undefined },
     });
 
     res.redirect('/conversations/chat?integration_success=true');
@@ -164,7 +171,7 @@ router.post('/messages/send', (req,res,next)=>{ if(process.env.ENABLE_META!=='tr
       const response = await axios.post(
         'https://graph.facebook.com/v18.0/me/messages',
         { recipient: { id: to }, message: { text: body }, messaging_type: 'RESPONSE' },
-        { headers: { Authorization: `Bearer ${integration.accessToken}` } },
+        { headers: { Authorization: `Bearer ${readIntegrationToken(integration.accessToken)}` } },
       );
       return res.json({ success: true, messageId: response.data.message_id });
     }
