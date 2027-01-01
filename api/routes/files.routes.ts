@@ -27,6 +27,7 @@ import { requireRole } from '../middleware/requireRole.js';
 import {
   StorageError,
   storageStatus,
+  workspaceQuotaBytes,
   validateUpload,
   buildStorageKey,
   putObject,
@@ -34,6 +35,7 @@ import {
   deleteObject,
   LOGO_MIME_TYPES,
   FILE_MIME_TYPES,
+  MEDIA_MIME_TYPES,
   MAX_LOGO_BYTES,
   MAX_FILE_BYTES,
 } from '../services/storage/storage.service.js';
@@ -58,13 +60,60 @@ const presentFile = (row: any) => ({
   fileName: row.fileName,
   mimeType: row.mimeType,
   sizeBytes: row.sizeBytes,
+  folderId: row.folderId ?? null,
+  isFavorite: !!row.isFavorite,
+  tags: (() => { try { const t = JSON.parse(row.tagsJson || '[]'); return Array.isArray(t) ? t : []; } catch { return []; } })(),
   createdAt: row.createdAt,
+  updatedAt: row.updatedAt ?? row.createdAt,
   contentUrl: `/api/files/${row.id}/content`,
 });
 
 router.get('/status', (_req, res) => {
   res.json(storageStatus());
 });
+
+// Usage meter: bytes stored for this workspace vs quota, with alert level
+// so the UI (and logs) surface near-quota state before any bill can grow.
+router.get('/usage', async (req, res) => {
+  try {
+    const agg = await (db as any).storedFile.aggregate({
+      where: { workspaceId: ws(req) },
+      _sum: { sizeBytes: true },
+      _count: { _all: true },
+    });
+    const usedBytes = agg._sum.sizeBytes ?? 0;
+    const quotaBytes = workspaceQuotaBytes();
+    const percent = quotaBytes > 0 ? Math.round((usedBytes / quotaBytes) * 1000) / 10 : 0;
+    res.json({
+      usedBytes,
+      quotaBytes,
+      percent,
+      fileCount: agg._count._all,
+      alertLevel: percent >= 100 ? 'full' : percent >= 80 ? 'warning' : 'ok',
+      storage: storageStatus(),
+    });
+  } catch (e) { sendErr(res, e); }
+});
+
+/** Refuse uploads that would cross the per-workspace quota (no surprise bill). */
+async function assertWithinQuota(workspaceId: string, incomingBytes: number) {
+  const agg = await (db as any).storedFile.aggregate({
+    where: { workspaceId },
+    _sum: { sizeBytes: true },
+  });
+  const used = agg._sum.sizeBytes ?? 0;
+  const quota = workspaceQuotaBytes();
+  if (used + incomingBytes > quota) {
+    throw new StorageError(
+      413,
+      'STORAGE_QUOTA_EXCEEDED',
+      `Workspace storage is full (${Math.round(used / (1024 * 1024))} MB of ${Math.round(quota / (1024 * 1024))} MB used). Delete files or raise STORAGE_WORKSPACE_QUOTA_BYTES.`,
+    );
+  }
+  if (used + incomingBytes > quota * 0.8) {
+    console.warn(`[storage] workspace ${workspaceId} past 80% of storage quota (${used + incomingBytes}/${quota} bytes)`);
+  }
+}
 
 // Raw-body parsers scoped to the upload routes only. `type: () => true`
 // accepts any claimed Content-Type; validateUpload sniffs the real type.
@@ -138,25 +187,87 @@ router.delete('/logo', requireRole('admin'), async (req, res) => {
 router.post('/', requireRole('member'), fileBody, async (req, res) => {
   try {
     const body = Buffer.isBuffer(req.body) ? req.body : undefined;
-    const mimeType = validateUpload(body, FILE_MIME_TYPES, MAX_FILE_BYTES, 'file');
+    // Library: purpose=document (PDF/office/text/images) | media (photos/video).
+    const purpose = req.query.purpose === 'media' ? 'media' : 'document';
+    const fileName = typeof req.query.fileName === 'string' ? req.query.fileName.slice(0, 200) : 'file';
+    const mimeType = validateUpload(
+      body,
+      purpose === 'media' ? MEDIA_MIME_TYPES : FILE_MIME_TYPES,
+      MAX_FILE_BYTES,
+      purpose === 'media' ? 'media file' : 'file',
+      fileName,
+    );
     const workspaceId = ws(req);
-    const key = buildStorageKey(workspaceId, 'document', mimeType);
+    let folderId: string | null = null;
+    if (typeof req.query.folderId === 'string' && req.query.folderId) {
+      const folder = await (db as any).libraryFolder.findFirst({
+        where: { id: req.query.folderId, workspaceId }, select: { id: true },
+      });
+      if (!folder) return res.status(400).json({ error: 'folder not found in this workspace' });
+      folderId = folder.id;
+    }
+    await assertWithinQuota(workspaceId, body!.length);
+    const key = buildStorageKey(workspaceId, purpose, mimeType);
     const { driver } = await putObject(key, body!, mimeType);
     const row = await (db as any).storedFile.create({
       data: {
         workspaceId,
         uploadedBy: user(req),
-        purpose: 'document',
+        purpose,
+        folderId,
         entityType: typeof req.query.entityType === 'string' ? req.query.entityType.slice(0, 50) : null,
         entityId: typeof req.query.entityId === 'string' ? req.query.entityId.slice(0, 100) : null,
-        fileName: typeof req.query.fileName === 'string' ? req.query.fileName.slice(0, 200) : 'file',
+        fileName,
         mimeType,
         sizeBytes: body!.length,
         storageKey: key,
         driver,
       },
     });
-    res.status(201).json(presentFile(row));
+    // Uploaded documents get a Library document wrapper so they share
+    // folders/favorites/tags/links/sharing with written documents.
+    let documentId: string | null = null;
+    if (purpose === 'document' && req.query.library !== '0') {
+      const doc = await (db as any).crmDocument.create({
+        data: {
+          workspaceId,
+          kind: 'file',
+          title: fileName.replace(/\.[^.]+$/, '') || fileName,
+          content: '',
+          folderId,
+          storedFileId: row.id,
+          createdBy: user(req),
+        },
+      });
+      documentId = doc.id;
+    }
+    res.status(201).json({ ...presentFile(row), documentId });
+  } catch (e) { sendErr(res, e); }
+});
+
+// Library organization for a stored file (media favorite/folder/tags).
+router.patch('/:id', requireRole('member'), async (req, res) => {
+  try {
+    const workspaceId = ws(req);
+    const row = await (db as any).storedFile.findFirst({ where: { id: req.params.id, workspaceId } });
+    if (!row) return res.status(404).json({ error: 'File not found' });
+    const data: any = {};
+    if (typeof req.body?.isFavorite === 'boolean') data.isFavorite = req.body.isFavorite;
+    if (req.body?.folderId !== undefined) {
+      if (req.body.folderId) {
+        const folder = await (db as any).libraryFolder.findFirst({
+          where: { id: req.body.folderId, workspaceId }, select: { id: true },
+        });
+        if (!folder) return res.status(400).json({ error: 'folder not found in this workspace' });
+        data.folderId = folder.id;
+      } else data.folderId = null;
+    }
+    if (Array.isArray(req.body?.tags)) {
+      data.tagsJson = JSON.stringify(req.body.tags.filter((t: unknown) => typeof t === 'string').slice(0, 20));
+    }
+    if (Object.keys(data).length === 0) return res.status(400).json({ error: 'Nothing to update' });
+    const updated = await (db as any).storedFile.update({ where: { id: row.id }, data });
+    res.json(presentFile(updated));
   } catch (e) { sendErr(res, e); }
 });
 
@@ -167,9 +278,14 @@ router.get('/', async (req, res) => {
         workspaceId: ws(req),
         ...(typeof req.query.entityType === 'string' ? { entityType: req.query.entityType } : {}),
         ...(typeof req.query.entityId === 'string' ? { entityId: req.query.entityId } : {}),
+        ...(typeof req.query.purpose === 'string' ? { purpose: req.query.purpose } : {}),
+        ...(typeof req.query.folderId === 'string' && req.query.folderId ? { folderId: req.query.folderId } : {}),
+        ...(req.query.favorite === '1' ? { isFavorite: true } : {}),
+        ...(typeof req.query.q === 'string' && req.query.q.trim()
+          ? { fileName: { contains: req.query.q.trim(), mode: 'insensitive' } } : {}),
       },
       orderBy: { createdAt: 'desc' },
-      take: 200,
+      take: 500,
     });
     res.json(rows.map(presentFile));
   } catch (e) { sendErr(res, e); }
@@ -185,19 +301,29 @@ router.get('/:id/content', async (req, res) => {
     const bytes = await getObject(row.storageKey, row.driver);
     res.setHeader('Content-Type', row.mimeType);
     res.setHeader('Content-Length', String(bytes.length));
-    res.setHeader('Content-Disposition', `inline; filename="${String(row.fileName).replace(/["\r\n]/g, '')}"`);
+    const inlineSafe = row.mimeType.startsWith('image/') || row.mimeType.startsWith('video/') || row.mimeType === 'application/pdf';
+    res.setHeader('Content-Disposition', `${inlineSafe ? 'inline' : 'attachment'}; filename="${String(row.fileName).replace(/["\r\n]/g, '')}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'private, max-age=300');
     res.send(bytes);
   } catch (e) { sendErr(res, e); }
 });
 
-router.delete('/:id', requireRole('admin'), async (req, res) => {
+router.delete('/:id', requireRole('member'), async (req, res) => {
   try {
     const workspaceId = ws(req);
     const row = await (db as any).storedFile.findFirst({
       where: { id: req.params.id, workspaceId },
     });
     if (!row) return res.status(404).json({ error: 'File not found' });
+    if (row.purpose === 'logo') {
+      const member = await db.workspaceMember.findFirst({
+        where: { workspaceId, userId: user(req) }, select: { role: true },
+      }).catch(() => null);
+      if (member?.role !== 'admin' && member?.role !== 'owner') {
+        return res.status(403).json({ error: 'Only workspace admins can delete the logo' });
+      }
+    }
     const workspace = await db.workspace.findUnique({
       where: { id: workspaceId },
       select: { logoStoredFileId: true } as any,

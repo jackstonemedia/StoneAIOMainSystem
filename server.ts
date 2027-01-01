@@ -24,6 +24,7 @@ import crmRouter           from './api/routes/crm.routes.js';
 import opportunitiesRouter from './api/routes/opportunities.routes.js';
 import customerWorkflowsRouter, { publicCustomerWorkflowsRouter } from './api/routes/customer-workflows.routes.js';
 import filesRouter, { publicLogoRouter } from './api/routes/files.routes.js';
+import libraryRouter, { publicLibraryRouter } from './api/routes/library.routes.js';
 import { requireWriteAccess } from './api/middleware/tenant-guard.js';
 import businessRouter      from './api/routes/business.routes.js';
 import settingsRouter      from './api/routes/settings.routes.js';
@@ -370,6 +371,8 @@ async function startServer() {
   app.use('/api/public/customer-workflows', publicCustomerWorkflowsRouter);
   // Public business logo (branding on estimate/invoice/booking pages).
   app.use('/api/public/logo', publicLogoRouter);
+  // Public view-only Library share links (hashed token, revocable).
+  app.use('/api/public/library', publicLibraryRouter);
 
   // ── Public landing pages / funnel steps (no JWT) — PARKED for launch ────
   // Customer landing pages + funnels are parked (Lead Capture Kit instead);
@@ -420,6 +423,7 @@ async function startServer() {
   app.use('/api/opportunities',  opportunitiesRouter);
   app.use('/api/customer-workflows', customerWorkflowsRouter);
   app.use('/api/files', filesRouter);
+  app.use('/api/library', libraryRouter);
   app.use('/api/crm',            crmRouter);
   app.use('/api/business',       businessRouter);
   app.use('/api/landing-pages',  parkedGate(FEATURES.landingFunnels, 'Landing pages'), landingPagesRouter);

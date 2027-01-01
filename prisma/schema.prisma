@@ -57,6 +57,7 @@ model Workspace {
   contacts          Contact[]
   companies         Company[]
   crmDocuments      CrmDocument[]
+  libraryFolders    LibraryFolder[]
   crmSettings       CrmSettings?
   bulkActions       BulkAction[]
   deals             Deal[]
@@ -1051,6 +1052,19 @@ model CrmDocument {
   dealId      String?  @map("deal_id")
   title       String   @default("Untitled Document")
   content     String?  @default("") @db.Text
+  // Library (2027-01-01): kind 'doc' = written in Stone, 'file' = uploaded
+  // file (bytes in StoredFile via storedFileId). Folder/favorite/tags/
+  // visibility/sharing live on the same row so existing documents, contact
+  // tabs, and estimate/invoice references keep working untouched.
+  kind           String    @default("doc")
+  folderId       String?   @map("folder_id")
+  isFavorite     Boolean   @default(false) @map("is_favorite")
+  tagsJson       String    @default("[]") @map("tags_json")
+  visibility     String    @default("workspace") // workspace | private | shared
+  sharedWithJson String    @default("[]") @map("shared_with_json")
+  shareTokenHash String?   @map("share_token_hash")
+  shareCreatedAt DateTime? @map("share_created_at")
+  storedFileId   String?   @unique @map("stored_file_id")
   createdBy   String?  @map("created_by")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
@@ -1060,6 +1074,8 @@ model CrmDocument {
   deal        Deal?     @relation(fields: [dealId], references: [id], onDelete: SetNull)
   estimates   Estimate[]
   customerInvoices CustomerInvoice[]
+  folder      LibraryFolder? @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  storedFile  StoredFile?    @relation(fields: [storedFileId], references: [id], onDelete: SetNull)
 
   @@index([workspaceId])
   @@index([workspaceId, contactId])
@@ -1381,12 +1397,39 @@ model StoredFile {
   sizeBytes   Int       @map("size_bytes")
   storageKey  String    @map("storage_key")
   driver      String
+  // Library (2027-01-01): purpose also 'media'; folder/favorite/tags for
+  // Media Storage organization.
+  folderId    String?   @map("folder_id")
+  isFavorite  Boolean   @default(false) @map("is_favorite")
+  tagsJson    String    @default("[]") @map("tags_json")
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at")
   createdAt   DateTime  @default(now()) @map("created_at")
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  folder      LibraryFolder? @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  libraryDocument CrmDocument?
 
   @@index([workspaceId, purpose])
   @@index([entityType, entityId])
   @@map("stored_files")
+}
+
+
+// Library folders (2027-01-01): kind 'documents' | 'media'. Flat (no
+// nesting) — simple organization for Library + Media Storage.
+model LibraryFolder {
+  id          String   @id @default(uuid())
+  workspaceId String   @map("workspace_id")
+  name        String
+  kind        String   @default("documents")
+  createdBy   String?  @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  documents   CrmDocument[]
+  files       StoredFile[]
+
+  @@index([workspaceId, kind])
+  @@map("library_folders")
 }
 
 // ── Native Workflow Models ──────────────────────────────────────────────────

@@ -6,7 +6,6 @@ const PAGES = [
   'src/pages/opportunities/OpportunitiesPage.tsx',
   'src/pages/crm/Companies.tsx',
   'src/pages/crm/CrmTasks.tsx',
-  'src/pages/crm/Documents.tsx',
   'src/pages/crm/SmartLists.tsx',
 ];
 

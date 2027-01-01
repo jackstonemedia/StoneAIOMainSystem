@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import React, { lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ClerkProvider, Show, RedirectToSignIn } from '@clerk/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
@@ -80,7 +80,8 @@ const CrmSettings   = lazy(() => import('./pages/crm/Settings'));
 const SmartLists    = lazy(() => import('./pages/crm/SmartLists'));
 const BulkActions   = lazy(() => import('./pages/crm/BulkActions'));
 const CrmTasks      = lazy(() => import('./pages/crm/CrmTasks'));
-const CrmDocuments  = lazy(() => import('./pages/crm/Documents'));
+const LibraryPage   = lazy(() => import('./pages/library/Library'));
+const SharedDocument = lazy(() => import('./pages/library/SharedDocument'));
 const OpportunitiesPage         = lazy(() => import('./pages/opportunities/OpportunitiesPage'));
 const SalesListPage             = lazy(() => import('./pages/sales/SalesListPage'));
 const OpportunityDetailPage     = lazy(() => import('./pages/opportunities/OpportunityDetailPage'));
@@ -151,6 +152,14 @@ function Protect({ children, withAuth }: { children: React.ReactNode; withAuth: 
 // `/opportunities/:id` alias redirected to the literal URL
 // `/crm/opportunities/:id` (detail page for an opportunity literally
 // named ":id"). This wrapper reads the param and builds the real URL.
+// Old Documents home -> Library. Effect-based (not <Navigate>) so the
+// redirect fires even when the route mounts inside the shell remount key.
+function RedirectToLibrary() {
+  const navigate = useNavigate();
+  useEffect(() => { navigate('/library', { replace: true }); }, [navigate]);
+  return null;
+}
+
 function RedirectOpportunityDetail() {
   const { id } = useParams();
   return <Navigate to={`/crm/opportunities/${id}`} replace />;
@@ -184,6 +193,8 @@ function AppRoutes({ withAuth = false }: { withAuth?: boolean }) {
           <Route path="/invite/:token" element={<InviteAcceptPage />} />
           <Route path="/access/:token" element={<AccessPage />} />
           <Route path="/estimate/:token" element={<CustomerWorkflowPage kind="estimate" />} />
+          {/* Library view-only share links (revocable token, no login) */}
+          <Route path="/library/shared/:token" element={<SharedDocument />} />
           <Route path="/invoice/:token" element={<CustomerWorkflowPage kind="invoice" />} />
 
           {/* ── Protected shell ────────────────────────────────────────────── */}
@@ -276,6 +287,9 @@ function AppRoutes({ withAuth = false }: { withAuth?: boolean }) {
               <Route path="reputation"  element={FEATURES.reputation ? <ErrorBoundary><Reputation /></ErrorBoundary> : <Navigate to="/business" replace />} />
             </Route>
 
+            {/* Library — documents + media storage (replaced CRM Documents) */}
+            <Route path="/library" element={<ErrorBoundary><Protect withAuth={withAuth}><LibraryPage /></Protect></ErrorBoundary>} />
+
             {/* CRM — canonical location: /crm/* (removed from /business nesting) */}
             <Route path="/crm" element={<ErrorBoundary><Protect withAuth={withAuth}><CrmLayout /></Protect></ErrorBoundary>}>
               <Route index                  element={<Navigate to="contacts" replace />} />
@@ -288,7 +302,7 @@ function AppRoutes({ withAuth = false }: { withAuth?: boolean }) {
               <Route path="opportunities/settings/pipelines" element={<ErrorBoundary><PipelineSettingsPage /></ErrorBoundary>} />
               <Route path="opportunities/settings/fields"    element={<ErrorBoundary><CustomFieldsSettingsPage /></ErrorBoundary>} />
               <Route path="tasks"           element={<ErrorBoundary><CrmTasks /></ErrorBoundary>} />
-              <Route path="documents"       element={<ErrorBoundary><CrmDocuments /></ErrorBoundary>} />
+              <Route path="documents"       element={<RedirectToLibrary />} />
               <Route path="smart-lists"     element={<ErrorBoundary><SmartLists /></ErrorBoundary>} />
               <Route path="bulk-actions"    element={<ErrorBoundary><BulkActions /></ErrorBoundary>} />
               <Route path="pipeline"        element={<Navigate to="/crm/opportunities" replace />} />

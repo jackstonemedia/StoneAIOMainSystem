@@ -13,7 +13,7 @@ const PAGES = [
   'src/pages/crm/CrmTasks.tsx',
   'src/pages/crm/SmartLists.tsx',
   'src/pages/crm/BulkActions.tsx',
-  'src/pages/crm/Documents.tsx',
+  'src/pages/library/Library.tsx',
   'src/pages/crm/ContactDetail.tsx',
   'src/pages/crm/CompanyDetail.tsx',
   'src/pages/opportunities/OpportunityDetailPage.tsx',

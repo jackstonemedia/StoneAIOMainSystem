@@ -44,10 +44,25 @@ export interface StorageStatus {
   reason: string | null;
   maxLogoBytes: number;
   maxFileBytes: number;
+  /** Per-workspace storage quota (bytes). Uploads past it are refused. */
+  workspaceQuotaBytes: number;
+}
+
+/**
+ * Per-workspace quota so a bucket can never turn into a surprise bill
+ * (Jack, 2027-01-01: Cloudflare R2 target — 10GB free/mo, then
+ * ~$0.0185/GB-mo, free egress). Default 5GB per workspace; override with
+ * STORAGE_WORKSPACE_QUOTA_BYTES. At the default, even several full
+ * workspaces stay inside/near R2's free tier, and usage is metered in
+ * GET /api/files/usage with an 80% alert level.
+ */
+export function workspaceQuotaBytes(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = Number(env.STORAGE_WORKSPACE_QUOTA_BYTES);
+  return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 5 * 1024 * 1024 * 1024;
 }
 
 export const MAX_LOGO_BYTES = 2 * 1024 * 1024;
-export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_FILE_BYTES = 25 * 1024 * 1024; // Library uploads incl. short video (raw-body, in-memory)
 
 /** MIME types accepted for generic file upload, by magic-byte sniffing. */
 export const FILE_MIME_TYPES = [
@@ -56,7 +71,26 @@ export const FILE_MIME_TYPES = [
   'image/webp',
   'image/gif',
   'application/pdf',
+  // Library (2027-01-01): office docs + text + video. Office formats are
+  // ZIP containers — sniffed by PK magic + extension (see sniffMimeType).
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'text/plain',
+  'text/csv',
+  'text/markdown',
+  'video/mp4',
+  'video/quicktime',
+  'video/webm',
 ] as const;
+/** Media Storage uploads: photos + video only. */
+export const MEDIA_MIME_TYPES = [
+  'image/png', 'image/jpeg', 'image/webp', 'image/gif',
+  'video/mp4', 'video/quicktime', 'video/webm',
+] as const;
+/** Document uploads: PDF / office / text (images belong in Media Storage,
+ *  but are accepted here too so a dropped screenshot still lands). */
+export const DOCUMENT_MIME_TYPES = FILE_MIME_TYPES;
 /** Logos: raster only. SVG is excluded (script-bearing; needs sanitizing). */
 export const LOGO_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 
@@ -66,15 +100,49 @@ const EXT_BY_MIME: Record<string, string> = {
   'image/webp': '.webp',
   'image/gif': '.gif',
   'application/pdf': '.pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': '.pptx',
+  'text/plain': '.txt',
+  'text/csv': '.csv',
+  'text/markdown': '.md',
+  'video/mp4': '.mp4',
+  'video/quicktime': '.mov',
+  'video/webm': '.webm',
 };
+const MIME_BY_EXT: Record<string, string> = Object.fromEntries(
+  Object.entries(EXT_BY_MIME).map(([mime, ext]) => [ext, mime]),
+);
 
-/** Sniffs the real type from magic bytes — never trusts Content-Type. */
-export function sniffMimeType(buf: Buffer): string | null {
+/** Sniffs the real type from magic bytes — never trusts Content-Type.
+ *  `fileName` only disambiguates container formats that share magic bytes
+ *  (DOCX/XLSX/PPTX are all ZIP; TXT/CSV/MD have no magic and must be
+ *  printable UTF-8). A renamed file still has to pass the magic check for
+ *  its claimed family, and downloads of office/text types are served as
+ *  attachments with nosniff (see files.routes). */
+export function sniffMimeType(buf: Buffer, fileName?: string): string | null {
   if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
   if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
   if (buf.length >= 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
   if (buf.length >= 6 && ['GIF87a', 'GIF89a'].includes(buf.toString('ascii', 0, 6))) return 'image/gif';
   if (buf.length >= 5 && buf.toString('ascii', 0, 5) === '%PDF-') return 'application/pdf';
+  // Video: MP4/MOV share the ftyp box; brand distinguishes QuickTime.
+  if (buf.length >= 12 && buf.toString('ascii', 4, 8) === 'ftyp') {
+    return buf.toString('ascii', 8, 12).startsWith('qt') ? 'video/quicktime' : 'video/mp4';
+  }
+  if (buf.length >= 4 && buf.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))) return 'video/webm';
+  const ext = fileName ? path.extname(fileName).toLowerCase() : '';
+  // Office Open XML: ZIP container (PK\x03\x04) + office extension.
+  if (buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04) {
+    const mime = MIME_BY_EXT[ext];
+    return mime && mime.includes('openxmlformats') ? mime : null;
+  }
+  // Plain text family: printable UTF-8 only (no NUL / control bytes).
+  if (['.txt', '.csv', '.md'].includes(ext)) {
+    const sample = buf.subarray(0, Math.min(buf.length, 8192));
+    const printable = sample.every((b) => b === 0x09 || b === 0x0a || b === 0x0d || b >= 0x20);
+    if (printable) return MIME_BY_EXT[ext];
+  }
   return null;
 }
 
@@ -103,7 +171,7 @@ function s3Config(env: NodeJS.ProcessEnv): S3Config | null {
 
 export function storageStatus(env: NodeJS.ProcessEnv = process.env): StorageStatus {
   const forced = env.STORAGE_DRIVER?.trim().toLowerCase();
-  const base = { maxLogoBytes: MAX_LOGO_BYTES, maxFileBytes: MAX_FILE_BYTES };
+  const base = { maxLogoBytes: MAX_LOGO_BYTES, maxFileBytes: MAX_FILE_BYTES, workspaceQuotaBytes: workspaceQuotaBytes(env) };
   if (forced === 'none') {
     return { ...base, available: false, driver: 'none', reason: 'File storage is disabled (STORAGE_DRIVER=none).' };
   }
@@ -294,6 +362,7 @@ export function validateUpload(
   allowed: readonly string[],
   maxBytes: number,
   label: string,
+  fileName?: string,
 ): string {
   if (!body || body.length === 0) {
     throw new StorageError(400, 'EMPTY_UPLOAD', `No ${label} data was received. Send the raw file bytes as the request body.`);
@@ -301,7 +370,7 @@ export function validateUpload(
   if (body.length > maxBytes) {
     throw new StorageError(413, 'FILE_TOO_LARGE', `${label} is too large (max ${Math.floor(maxBytes / (1024 * 1024))} MB).`);
   }
-  const mime = sniffMimeType(body);
+  const mime = sniffMimeType(body, fileName);
   if (!mime || !allowed.includes(mime)) {
     throw new StorageError(
       400,
