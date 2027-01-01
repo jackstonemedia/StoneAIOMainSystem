@@ -66,6 +66,17 @@ describe('mail audit geometry', () => {
     expect(tsx).toContain('setConnectOpen(false);\n      setCreateViewOpen(false);');
   });
 
+  it('right AI | Contact Profile panel starts folded, opens manually per conversation', () => {
+    // Jack (2027-01-01): folded automatically on entry, manual-open menu.
+    // Open state is keyed to the conversation, so switching refolds it.
+    expect(tsx).toContain('const [rightOpenFor, setRightOpenFor] = useState<string | null>(null);');
+    expect(tsx).toContain('const showRight = rightOpenFor !== null && rightOpenFor === selectedKey;');
+    expect(tsx).toContain('const rightSheet = rightSheetFor !== null && rightSheetFor === selectedKey;');
+    expect(tsx).not.toContain("localStorage.getItem('inbox-context-open')");
+    expect(tsx).toContain("'Show AI and contact profile panel'");
+    expect(tsx).toContain('aria-label="Close AI and contact profile panel"');
+  });
+
   it('one shared New style at 32px; background tokens unchanged; Stone surfaces preserved', () => {
     expect(css).toMatch(/\.mi-new-wide,\s*\n\.macro-inbox \.mi-new-pill \{\s*\n\s*height: 32px;/);
     expect(css).toContain('--mi-bg: #121212;');
