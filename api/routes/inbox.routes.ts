@@ -126,6 +126,7 @@ router.get('/unified', async (req, res) => {
     status,
     unreadOnly: req.query.unreadOnly === 'true',
     channel: typeof req.query.channel === 'string' ? req.query.channel : undefined,
+    folder: typeof req.query.folder === 'string' ? req.query.folder : undefined,
     assignedUserId,
     callerUserId: (req as any).userId,
     page: Number(req.query.page || 1),
@@ -181,10 +182,10 @@ router.patch('/unified/:source/:id', async (req, res) => {
   const { patchUnifiedThread, UnifiedPatchError } = await import('../services/inbox/unified-inbox.service.js');
   const source = req.params.source as 'legacy' | 'live';
   if (source !== 'legacy' && source !== 'live') return res.status(400).json({ error: 'source must be legacy or live' });
-  const { assignedUserId, status, snoozedUntil, contactId } = req.body ?? {};
+  const { assignedUserId, status, snoozedUntil, contactId, starred } = req.body ?? {};
   try {
     const thread = await patchUnifiedThread((req as any).workspaceId, source, req.params.id, {
-      assignedUserId, status, snoozedUntil, contactId,
+      assignedUserId, status, snoozedUntil, contactId, starred,
     });
     res.json({ thread });
   } catch (e: any) {

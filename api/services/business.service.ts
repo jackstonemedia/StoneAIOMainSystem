@@ -1050,15 +1050,36 @@ export async function generateAiScheduleSuggestion(workspaceId: string, data: an
   };
 }
 
-export async function listConversations(workspaceId: string, filters: Record<string, any> = {}, currentUserId?: string) {
+function conversationWhere(workspaceId: string, filters: Record<string, any> = {}, currentUserId?: string) {
   const andClauses: any[] = [{ workspaceId }];
 
   if (filters.channel && filters.channel !== 'all') {
     andClauses.push({ channel: filters.channel });
   }
+  if (Array.isArray(filters.channels) && filters.channels.length > 0) {
+    andClauses.push({ channel: { in: filters.channels } });
+  }
 
   if (filters.status && filters.status !== 'all') {
     andClauses.push({ status: filters.status });
+  }
+  if (Array.isArray(filters.statusIn) && filters.statusIn.length > 0) {
+    andClauses.push({ status: { in: filters.statusIn } });
+  }
+  if (Array.isArray(filters.statusNotIn) && filters.statusNotIn.length > 0) {
+    andClauses.push({ status: { notIn: filters.statusNotIn } });
+  }
+  if (filters.starred === true) {
+    andClauses.push({ starred: true });
+  }
+  if (filters.hasOutbound === true) {
+    andClauses.push({ messages: { some: { direction: 'outbound' } } });
+  }
+  if (filters.hasInbound === true) {
+    andClauses.push({ messages: { some: { direction: 'inbound' } } });
+  }
+  if (filters.assignedNotNull === true) {
+    andClauses.push({ assignedUserId: { not: null } });
   }
 
   if (filters.assignedUserId) {
@@ -1112,7 +1133,15 @@ export async function listConversations(workspaceId: string, filters: Record<str
     andClauses.push({ createdAt: { lte: new Date(filters.dateTo) } });
   }
 
-  const where = { AND: andClauses };
+  return { AND: andClauses };
+}
+
+export async function countConversations(workspaceId: string, filters: Record<string, any> = {}, currentUserId?: string) {
+  return db.conversation.count({ where: conversationWhere(workspaceId, filters, currentUserId) });
+}
+
+export async function listConversations(workspaceId: string, filters: Record<string, any> = {}, currentUserId?: string) {
+  const where = conversationWhere(workspaceId, filters, currentUserId);
 
   let orderBy: any = [{ lastMessageAt: 'desc' }, { updatedAt: 'desc' }];
   if (filters.sort === 'oldest') {
@@ -1125,17 +1154,30 @@ export async function listConversations(workspaceId: string, filters: Record<str
     contact: {
       select: { id: true, firstName: true, lastName: true, email: true, phone: true, color: true, avatarUrl: true, tagsJson: true },
     },
-    messages: { take: 1, orderBy: { createdAt: 'desc' as const } },
+    // Bounded list calls (unified inbox) get a lean latest-message:
+    // Gmail rows carry the full HTML body in `attachments`, and pulling
+    // that for every thread made Conversations fail to load after a
+    // large Gmail import (2027-01-01). Unbounded legacy callers keep
+    // the full row exactly as before.
+    messages: filters.limit
+      ? {
+          take: 1,
+          orderBy: { createdAt: 'desc' as const },
+          select: { id: true, body: true, direction: true, createdAt: true },
+        }
+      : { take: 1, orderBy: { createdAt: 'desc' as const } },
   };
+  const take = filters.limit ? Math.max(1, Number(filters.limit)) : undefined;
 
   try {
     return await db.conversation.findMany({
       where,
       include,
       orderBy,
+      ...(take ? { take } : {}),
     });
   } catch {
-    return await db.conversation.findMany({ where, include, orderBy: [{ updatedAt: 'desc' }] });
+    return await db.conversation.findMany({ where, include, orderBy: [{ updatedAt: 'desc' }], ...(take ? { take } : {}) });
   }
 }
 

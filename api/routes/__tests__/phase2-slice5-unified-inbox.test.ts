@@ -27,6 +27,7 @@ vi.mock('../../../infrastructure/database/client.js', () => ({
 }));
 vi.mock('../../services/business.service.js', () => ({
   listConversations: vi.fn(async () => []),
+  countConversations: vi.fn(async () => 0),
   sendConversationMessage: vi.fn(),
 }));
 vi.mock('../../services/inbox/inbox-conversation.service.js', () => ({

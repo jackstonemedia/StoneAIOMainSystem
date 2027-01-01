@@ -32,7 +32,18 @@ const legacyCtl = vi.hoisted(() => ({
     if (filters.view === 'unread') rows = rows.filter((r) => r.unreadCount > 0);
     if (filters.assignedUserId === 'me') rows = rows.filter((r) => r.assignedUserId === callerUserId);
     if (filters.assignedUserId === 'unassigned') rows = rows.filter((r) => !r.assignedUserId);
-    return rows;
+    if (Array.isArray(filters.channels)) rows = rows.filter((r) => filters.channels.includes(r.channel));
+    if (Array.isArray(filters.statusIn)) rows = rows.filter((r) => filters.statusIn.includes(r.status));
+    if (Array.isArray(filters.statusNotIn)) rows = rows.filter((r) => !filters.statusNotIn.includes(r.status));
+    if (filters.starred) rows = rows.filter((r) => r.starred === true);
+    if (filters.hasOutbound) rows = rows.filter((r) => state.legacyMessages.some((m) => m.conversationId === r.id && m.direction === 'outbound') || (r.messages ?? []).some((m: any) => m.direction === 'outbound'));
+    if (filters.hasInbound) rows = rows.filter((r) => state.legacyMessages.some((m) => m.conversationId === r.id && m.direction === 'inbound') || (r.messages ?? []).some((m: any) => m.direction === 'inbound'));
+    if (filters.assignedNotNull) rows = rows.filter((r) => !!r.assignedUserId);
+    return filters.limit ? rows.slice(0, filters.limit) : rows;
+  }),
+  count: vi.fn(async (_ws: string, filters: any = {}, callerUserId?: string) => {
+    const rows = await legacyCtl.list(_ws, { ...filters, limit: undefined }, callerUserId);
+    return rows.length;
   }),
   send: vi.fn(async (conversationId: string, body: string, sender: string, direction: string) => {
     const msg = { id: `lm-${legacyCtl.sent.length + 1}`, conversationId, sender, body, direction, status: 'sent', createdAt: new Date() };
@@ -102,8 +113,14 @@ const fakeDb = vi.hoisted(() => {
       }),
     },
     conversationMessage: {
-      findMany: async ({ where }: any) =>
-        state.legacyMessages.filter((m) => m.conversationId === where.conversationId),
+      findMany: async ({ where }: any) => {
+        if (where.conversationId?.in) {
+          return state.legacyMessages.filter((m) =>
+            where.conversationId.in.includes(m.conversationId) &&
+            (!where.direction || m.direction === where.direction));
+        }
+        return state.legacyMessages.filter((m) => m.conversationId === where.conversationId);
+      },
     },
     inboxConversation: {
       findFirst: async ({ where }: any) => state.live.find((r) => r.id === where.id && r.workspaceId === where.workspaceId) ?? null,
@@ -129,7 +146,8 @@ const fakeDb = vi.hoisted(() => {
           if (typeof where.conversationId === 'string') rows = rows.filter((m) => m.conversationId === where.conversationId);
           else if (where.conversationId.in) rows = rows.filter((m) => where.conversationId.in.includes(m.conversationId));
         }
-        const dir = orderBy?.createdAt === 'asc' ? 1 : -1;
+        if (where.senderType) rows = rows.filter((m) => m.senderType === where.senderType && m.private === where.private);
+        const dir = (Array.isArray(orderBy) ? orderBy[1]?.createdAt : orderBy?.createdAt) === 'asc' ? 1 : -1;
         return [...rows].sort((a, b) => dir * (+new Date(a.createdAt) - +new Date(b.createdAt)));
       },
     },
@@ -140,6 +158,7 @@ const fakeDb = vi.hoisted(() => {
 vi.mock('../../infrastructure/database/client.js', () => ({ db: fakeDb }));
 vi.mock('../services/business.service.js', () => ({
   listConversations: legacyCtl.list,
+  countConversations: legacyCtl.count,
   sendConversationMessage: legacyCtl.send,
 }));
 vi.mock('../services/inbox/inbox-conversation.service.js', () => ({
@@ -307,6 +326,44 @@ describe('unified inbox (complete-platform item 2)', () => {
     expect(email.threads.map((t) => t.id)).toEqual(['leg-1']); // gmail in, sms + live out
     const live = await listUnifiedThreads('ws1', { channel: 'live_chat' });
     expect(live.threads.map((t) => t.id)).toEqual(['live-1']);
+  });
+
+  it('large mailbox: legacy fetch is bounded, total from count, preview is a snippet', async () => {
+    // 2027-01-01: after the 90-day Gmail import the unbounded legacy
+    // fetch (full HTML per thread) made Conversations fail to load.
+    for (let i = 0; i < 300; i++) {
+      state.legacy.push({
+        id: `bulk-${i}`, workspaceId: 'ws1', contactId: null, channel: 'email', status: 'open',
+        unreadCount: 0, subject: `Bulk ${i}`, lastMessageAt: T('2026-11-18T10:00:00Z'),
+        updatedAt: T('2026-11-18T10:00:00Z'), createdAt: T('2026-11-18T09:00:00Z'), assignedUserId: null,
+        contact: { id: `ct-${i}`, firstName: 'Bulk', lastName: `${i}`, email: `bulk${i}@example.com`, phone: null },
+        messages: [{ body: 'x'.repeat(5000), direction: 'inbound', createdAt: T('2026-11-18T10:00:00Z') }],
+      });
+    }
+    const { threads, total } = await listUnifiedThreads('ws1', { page: 1, pageSize: 25 });
+    expect(legacyCtl.list).toHaveBeenCalledWith('ws1', expect.objectContaining({ limit: 50 }), undefined);
+    expect(total).toBe(303); // 302 legacy + 1 live, from count not fetched rows
+    expect(threads).toHaveLength(25);
+    for (const t of threads) expect((t.preview ?? '').length).toBeLessThanOrEqual(240);
+  });
+
+  it('folders load their proper mail server-side (favorites/drafts/sent/spam/trash)', async () => {
+    state.legacy[0].starred = true;
+    state.legacy.push(
+      { id: 'leg-draft', workspaceId: 'ws1', contactId: null, channel: 'email', status: 'draft', unreadCount: 0, subject: 'Draft one', lastMessageAt: T('2026-11-19T09:00:00Z'), updatedAt: T('2026-11-19T09:00:00Z'), createdAt: T('2026-11-19T09:00:00Z'), assignedUserId: null, contact: null, messages: [{ body: 'draft body', direction: 'outbound' }] },
+      { id: 'leg-spam', workspaceId: 'ws1', contactId: null, channel: 'email', status: 'spam', unreadCount: 0, subject: 'Spam one', lastMessageAt: T('2026-11-19T09:00:00Z'), updatedAt: T('2026-11-19T09:00:00Z'), createdAt: T('2026-11-19T09:00:00Z'), assignedUserId: null, contact: null, messages: [{ body: 'spam body', direction: 'inbound' }] },
+      { id: 'leg-trash', workspaceId: 'ws1', contactId: null, channel: 'email', status: 'trash', unreadCount: 0, subject: 'Trash one', lastMessageAt: T('2026-11-19T09:00:00Z'), updatedAt: T('2026-11-19T09:00:00Z'), createdAt: T('2026-11-19T09:00:00Z'), assignedUserId: null, contact: null, messages: [{ body: 'trash body', direction: 'inbound' }] },
+    );
+    expect((await listUnifiedThreads('ws1', { folder: 'favorites' })).threads.map((t) => t.id)).toEqual(['leg-1']);
+    expect((await listUnifiedThreads('ws1', { folder: 'drafts' })).threads.map((t) => t.id)).toEqual(['leg-draft']);
+    expect((await listUnifiedThreads('ws1', { folder: 'spam' })).threads.map((t) => t.id)).toEqual(['leg-spam']);
+    expect((await listUnifiedThreads('ws1', { folder: 'trash' })).threads.map((t) => t.id)).toEqual(['leg-trash']);
+    const sent = await listUnifiedThreads('ws1', { folder: 'sent' });
+    expect(sent.threads.map((t) => t.id)).toContain('leg-1'); // has outbound reply
+    expect(sent.threads.map((t) => t.id)).not.toContain('leg-draft');
+    const inbox = await listUnifiedThreads('ws1', { folder: 'inbox' });
+    expect(inbox.threads.map((t) => t.id)).not.toContain('leg-spam');
+    expect(inbox.threads.map((t) => t.id)).not.toContain('leg-draft');
   });
 
   it('row enrichment: tags, waiting-since, priority from real store data', async () => {

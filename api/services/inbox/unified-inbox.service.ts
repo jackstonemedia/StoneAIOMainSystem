@@ -13,7 +13,7 @@
 // so nothing about delivery changes; only the surface is unified.
 
 import { db } from '../../../infrastructure/database/client.js';
-import { listConversations as listLegacyConversations, sendConversationMessage } from '../business.service.js';
+import { countConversations as countLegacyConversations, listConversations as listLegacyConversations, sendConversationMessage } from '../business.service.js';
 import { listConversations as listInboxConversations } from './inbox-conversation.service.js';
 import { createMessage as createInboxMessage } from './inbox-message.service.js';
 import { dispatchOutboundMessage } from '../../routes/business.routes.js';
@@ -44,6 +44,8 @@ export interface UnifiedThread {
   // customer spoke last, real avatar URL when one exists, live
   // priority when set. Null/empty when the store has nothing.
   tags: string[];
+  starred: boolean;
+  hasOutbound: boolean;
   waitingSince: Date | string | null;
   contactAvatarUrl: string | null;
   priority: string | null;
@@ -84,6 +86,13 @@ function channelLabel(channel: string): string {
   return labels[channel] ?? channel;
 }
 
+// List previews are snippets, never full bodies: imported Gmail text
+// can be tens of KB per thread and the list refetches every 10s.
+function previewSnippet(raw: unknown): string | null {
+  if (typeof raw !== 'string' || !raw) return null;
+  return raw.length > 240 ? raw.slice(0, 240) : raw;
+}
+
 function parseTags(raw: unknown): string[] {
   if (Array.isArray(raw)) return raw.filter((t): t is string => typeof t === 'string');
   if (typeof raw === 'string') {
@@ -97,7 +106,7 @@ function parseTags(raw: unknown): string[] {
   return [];
 }
 
-function toUnifiedLegacy(row: any): UnifiedThread {
+function toUnifiedLegacy(row: any, hasOutbound = false): UnifiedThread {
   const latest = row.messages?.[0];
   return {
     id: row.id,
@@ -108,20 +117,22 @@ function toUnifiedLegacy(row: any): UnifiedThread {
     channel: row.channel ?? 'sms',
     channelLabel: channelLabel(row.channel ?? 'sms'),
     subject: row.subject ?? null,
-    preview: latest?.body ?? null,
+    preview: previewSnippet(latest?.body),
     lastActivityAt: row.lastMessageAt ?? row.updatedAt ?? row.createdAt ?? null,
     unreadCount: row.unreadCount ?? 0,
     status: row.status ?? 'open',
     assignedUserId: row.assignedUserId ?? null,
     snoozedUntil: row.snoozedUntil ?? null,
     tags: parseTags(row.contact?.tags ?? row.contact?.tagsJson),
+    starred: row.starred === true,
+    hasOutbound,
     waitingSince: latest?.direction === 'inbound' ? latest.createdAt ?? null : null,
     contactAvatarUrl: row.contact?.avatarUrl ?? null,
     priority: null,
   };
 }
 
-function toUnifiedLive(row: any, latestByConversation: Map<string, any>): UnifiedThread {
+function toUnifiedLive(row: any, latestByConversation: Map<string, any>, hasOutbound = false): UnifiedThread {
   const latest = latestByConversation.get(row.id);
   return {
     id: row.id,
@@ -132,7 +143,7 @@ function toUnifiedLive(row: any, latestByConversation: Map<string, any>): Unifie
     channel: row.inboxChannel?.channelType ?? 'live_chat',
     channelLabel: channelLabel(row.inboxChannel?.channelType ?? 'live_chat'),
     subject: row.subject ?? null,
-    preview: latest?.content ?? null,
+    preview: previewSnippet(latest?.content),
     lastActivityAt: row.lastActivityAt ?? row.updatedAt ?? row.createdAt ?? null,
     unreadCount: row.unreadCount ?? 0,
     status: row.status ?? 'open',
@@ -141,6 +152,8 @@ function toUnifiedLive(row: any, latestByConversation: Map<string, any>): Unifie
     tags: Array.isArray(row.labels)
       ? row.labels.map((l: any) => l?.label?.name ?? l?.name).filter((t: any): t is string => typeof t === 'string')
       : [],
+    starred: false,
+    hasOutbound,
     waitingSince:
       row.waitingSince ?? (latest?.senderType === 'contact' ? latest.createdAt ?? null : null),
     contactAvatarUrl: row.inboxContact?.avatarUrl ?? null,
@@ -155,6 +168,7 @@ export interface UnifiedListFilters {
   assignedUserId?: string; // 'me' | 'unassigned' | a user id
   callerUserId?: string;
   channel?: string; // 'email' | 'live_chat' (Inbox rebuild filter)
+  folder?: string; // inbox|favorites|drafts|sent|reminders|all|archived|shared|spam|trash
   page?: number;
   pageSize?: number;
 }
@@ -169,8 +183,8 @@ export async function listUnifiedThreads(
   const page = Number(filters.page || 1);
   // Pagination is approximate across two stores: over-fetch, merge by
   // recency, slice to the page. Fetch depth grows with the requested
-  // page so infinite scroll can actually reach deeper live threads
-  // (legacy list returns every match). Exact cross-store paging would
+  // page so infinite scroll can actually reach deeper threads in
+  // both stores. Exact cross-store paging would
   // need a single merged table — stated, not hidden.
   const fetchN = Math.max(pageSize * 2, page * pageSize);
 
@@ -180,17 +194,44 @@ export async function listUnifiedThreads(
   if (filters.unreadOnly) legacyFilters.view = 'unread';
   if (filters.assignedUserId) legacyFilters.assignedUserId = filters.assignedUserId;
 
+  if (filters.channel === 'email') legacyFilters.channels = [...EMAIL_CHANNELS];
+  // Folder filtering server-side (2027-01-01): folders used to filter
+  // client-side over inbox pages, so Favorites/Drafts/Sent/Spam/Trash
+  // showed nothing. Legacy store carries Gmail folder state in
+  // status/starred; live store only joins folders it really has.
+  const folder = filters.folder;
+  const legacyOnlyFolder = folder === 'favorites' || folder === 'drafts' || folder === 'spam' || folder === 'trash';
+  if (folder === 'inbox') { legacyFilters.statusNotIn = ['archived', 'resolved', 'snoozed', 'spam', 'trash', 'draft']; legacyFilters.hasInbound = true; }
+  else if (folder === 'all') legacyFilters.statusNotIn = ['spam', 'trash', 'draft'];
+  else if (folder === 'favorites') legacyFilters.starred = true;
+  else if (folder === 'drafts') legacyFilters.status = 'draft';
+  else if (folder === 'spam') legacyFilters.status = 'spam';
+  else if (folder === 'trash') legacyFilters.status = 'trash';
+  else if (folder === 'sent') { legacyFilters.hasOutbound = true; legacyFilters.statusNotIn = ['spam', 'trash', 'draft']; }
+  else if (folder === 'archived') legacyFilters.statusIn = ['archived', 'resolved'];
+  else if (folder === 'reminders') legacyFilters.status = 'snoozed';
+  else if (folder === 'shared') { legacyFilters.statusNotIn = ['archived', 'resolved', 'spam', 'trash', 'draft']; legacyFilters.assignedNotNull = true; }
   const wantLegacy = filters.channel !== 'live_chat';
-  const wantLive = filters.channel !== 'email';
-  const [legacyRows, inboxPage] = await Promise.all([
+  const wantLive = filters.channel !== 'email' && !legacyOnlyFolder;
+  // Bounded legacy fetch (2027-01-01 Conversations load failure): this
+  // used to load EVERY legacy thread with its full latest message —
+  // after the 90-day/2,000-email Gmail import that query carried the
+  // whole mailbox's HTML on every 10s refetch and the list failed.
+  // Fetch the same window as the live store; total comes from a count.
+  const [legacyRows, legacyTotal, inboxPage] = await Promise.all([
     wantLegacy
-      ? listLegacyConversations(workspaceId, legacyFilters, filters.callerUserId)
+      ? listLegacyConversations(workspaceId, { ...legacyFilters, limit: fetchN }, filters.callerUserId)
       : Promise.resolve([] as any[]),
+    wantLegacy
+      ? countLegacyConversations(workspaceId, legacyFilters, filters.callerUserId)
+      : Promise.resolve(0),
     wantLive
       ? listInboxConversations(workspaceId, {
           q: filters.q,
-          status: filters.status,
-          assignedUserId: filters.assignedUserId,
+          status: folder === 'archived' ? 'resolved' : folder === 'reminders' ? 'snoozed' : filters.status,
+          statusNotIn: folder === 'inbox' ? ['resolved', 'snoozed'] : undefined,
+          unreadOnly: filters.unreadOnly,
+          assignedUserId: folder === 'shared' ? 'assigned' : filters.assignedUserId,
           callerUserId: filters.callerUserId,
           page: 1,
           pageSize: fetchN,
@@ -204,16 +245,37 @@ export async function listUnifiedThreads(
   if (inboxIds.length > 0) {
     const latest = await db.inboxMessage.findMany({
       where: { conversationId: { in: inboxIds } },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ conversationId: 'asc' }, { createdAt: 'desc' }],
+      distinct: ['conversationId'],
+      select: { id: true, conversationId: true, content: true, senderType: true, createdAt: true },
     });
     for (const m of latest) {
       if (!latestByConversation.has(m.conversationId)) latestByConversation.set(m.conversationId, m);
     }
   }
 
+  const [legacyOutbound, liveOutbound] = await Promise.all([
+    legacyRows.length
+      ? db.conversationMessage.findMany({
+          where: { conversationId: { in: legacyRows.map((r: any) => r.id) }, direction: 'outbound' },
+          distinct: ['conversationId'],
+          select: { conversationId: true },
+        })
+      : Promise.resolve([] as any[]),
+    inboxPage.conversations.length
+      ? db.inboxMessage.findMany({
+          where: { conversationId: { in: inboxPage.conversations.map((c: any) => c.id) }, senderType: 'agent', private: false },
+          distinct: ['conversationId'],
+          select: { conversationId: true },
+        })
+      : Promise.resolve([] as any[]),
+  ]);
+  const legacyOutboundIds = new Set(legacyOutbound.map((m: any) => m.conversationId));
+  const liveOutboundIds = new Set(liveOutbound.map((m: any) => m.conversationId));
+
   const threads: UnifiedThread[] = [
-    ...legacyRows.map(toUnifiedLegacy),
-    ...inboxPage.conversations.map((c: any) => toUnifiedLive(c, latestByConversation)),
+    ...legacyRows.map((r: any) => toUnifiedLegacy(r, legacyOutboundIds.has(r.id))),
+    ...inboxPage.conversations.map((c: any) => toUnifiedLive(c, latestByConversation, liveOutboundIds.has(c.id))),
   ];
 
   // Channel + unread filters enforced once on the merged list so a
@@ -222,6 +284,7 @@ export async function listUnifiedThreads(
   if (filters.channel === 'email') visible = visible.filter((t) => EMAIL_CHANNELS.has(t.channel));
   if (filters.channel === 'live_chat') visible = visible.filter((t) => t.channel === 'live_chat');
   if (filters.unreadOnly) visible = visible.filter((t) => t.unreadCount > 0);
+  if (folder === 'sent') visible = visible.filter((t) => t.hasOutbound);
 
   visible.sort((a, b) => {
     const ta = a.lastActivityAt ? new Date(a.lastActivityAt).getTime() : 0;
@@ -229,14 +292,11 @@ export async function listUnifiedThreads(
     return tb - ta;
   });
 
-  // Honest total: legacy returns every match; the live store reports
-  // its own filtered count. Channel/unread post-filters make the sum
-  // inexact, so those views report the merged visible count instead
-  // of inventing a workspace total.
-  const postFiltered = !!filters.channel || !!filters.unreadOnly;
-  const total = postFiltered
-    ? visible.length
-    : legacyRows.length + (inboxPage.total ?? inboxPage.conversations.length);
+  // Honest total: legacy count query (same filters, incl. email
+  // channels / unread) + the live store's own filtered count.
+  const total = folder === 'sent'
+    ? legacyTotal + visible.filter((t) => t.source === 'live').length
+    : legacyTotal + (inboxPage.total ?? inboxPage.conversations.length);
   const sliced = visible.slice((page - 1) * pageSize, page * pageSize);
   // Unread total is workspace-true (both stores aggregated), not the
   // loaded window — the header count must never understate.
@@ -416,6 +476,7 @@ export interface UnifiedThreadPatch {
   // Link/unlink the CRM customer (Unified slice C). The contact must
   // belong to this workspace; null unlinks.
   contactId?: string | null;
+  starred?: boolean;
 }
 
 export async function patchUnifiedThread(
@@ -495,8 +556,14 @@ export async function patchUnifiedThread(
     contactLink = { contactId: patch.contactId };
   }
 
+  if (patch.starred !== undefined) {
+    if (typeof patch.starred !== 'boolean') throw new UnifiedPatchError(400, 'starred must be a boolean');
+    if (source !== 'legacy') throw new UnifiedPatchError(400, 'Starring is only available on email threads');
+    data.starred = patch.starred;
+  }
+
   if (Object.keys(data).length === 0 && !contactLink) {
-    throw new UnifiedPatchError(400, 'Nothing to update: send assignedUserId, status, snoozedUntil, and/or contactId');
+    throw new UnifiedPatchError(400, 'Nothing to update: send assignedUserId, status, snoozedUntil, contactId, and/or starred');
   }
 
   if (source === 'legacy') {

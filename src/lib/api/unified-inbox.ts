@@ -19,6 +19,8 @@ export interface UnifiedThread {
   snoozedUntil: string | null;
   /** Contact tags (legacy) / conversation labels (live). */
   tags?: string[];
+  starred?: boolean;
+  hasOutbound?: boolean;
   /** When the customer last spoke and is still waiting on a reply. */
   waitingSince?: string | null;
   contactAvatarUrl?: string | null;
@@ -41,6 +43,7 @@ export interface UnifiedListParams {
   unreadOnly?: boolean;
   assignedUserId?: string;
   channel?: 'email' | 'live_chat';
+  folder?: string;
   page?: number;
   pageSize?: number;
 }
@@ -74,7 +77,7 @@ export const unifiedInboxApi = {
   patchThread: (
     source: UnifiedSource,
     id: string,
-    patch: { assignedUserId?: string | null; status?: string; snoozedUntil?: string | null; contactId?: string | null },
+    patch: { assignedUserId?: string | null; status?: string; snoozedUntil?: string | null; contactId?: string | null; starred?: boolean },
   ) =>
     apiClient
       .patch<{ thread: UnifiedThread }>(`/inbox/unified/${source}/${id}`, patch)

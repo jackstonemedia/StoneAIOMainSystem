@@ -327,7 +327,6 @@ export interface GmailSyncSummary {
 
 // Always excluded, even in all-mail mode: Gmail already judged these
 // not-inbox. SENT is checked separately (own mail, not inbound).
-const GMAIL_ALWAYS_SKIP_LABELS = ['SPAM', 'TRASH'];
 // Only excluded when the account has turned all-mail OFF
 // (allowColdInbound=false), restoring the pre-2026-12-31 filtering.
 const GMAIL_CATEGORY_SKIP_LABELS = [
@@ -424,8 +423,29 @@ export async function ingestGmailMessage(
 ): Promise<'imported' | 'duplicate' | 'filtered' | 'skipped'> {
   const alreadyStored = await db.conversationMessage.findFirst({
     where: { externalId: msgId, conversation: { workspaceId: conn.workspaceId } },
+    select: { conversationId: true },
   });
-  if (alreadyStored) return 'duplicate';
+  if (alreadyStored) {
+    // Folder-flag sync for mail imported before folder sync existed
+    // (2027-01-01): a rescan refreshes starred/spam/trash/draft state
+    // from Gmail labels instead of skipping the thread entirely.
+    try {
+      const meta = await gmail.users.messages.get({ userId: 'me', id: msgId, format: 'metadata' });
+      const labels: string[] = meta.data.labelIds ?? [];
+      const data: Record<string, unknown> = {};
+      if (labels.includes('STARRED')) data.starred = true;
+      if (labels.includes('SPAM')) data.status = 'spam';
+      else if (labels.includes('TRASH')) data.status = 'trash';
+      else if (labels.includes('DRAFT')) data.status = 'draft';
+      if (Object.keys(data).length > 0) {
+        await db.conversation.updateMany({
+          where: { id: alreadyStored.conversationId, workspaceId: conn.workspaceId },
+          data,
+        }).catch(() => null);
+      }
+    } catch { /* flag sync is best-effort on duplicates */ }
+    return 'duplicate';
+  }
 
   let fullMsg: any;
   try {
@@ -436,20 +456,31 @@ export async function ingestGmailMessage(
   }
 
   const labelIds: string[] = fullMsg.data.labelIds ?? [];
-  if (labelIds.includes('SENT')) return 'skipped';
-  if (GMAIL_ALWAYS_SKIP_LABELS.some(l => labelIds.includes(l))) return 'filtered';
+  // Folder sync (2027-01-01, Jack: Favorites/Drafts/Sent/Spam/Trash
+  // must load their proper mail): Gmail labels decide direction and
+  // folder status. Readonly scope already covers reading all labels.
+  const isSent = labelIds.includes('SENT');
+  const isDraft = labelIds.includes('DRAFT');
+  const folderStatus = labelIds.includes('SPAM') ? 'spam'
+    : labelIds.includes('TRASH') ? 'trash'
+    : isDraft ? 'draft' : 'open';
+  const isStarred = labelIds.includes('STARRED');
 
   const headers: Array<{ name: string; value: string }> = fullMsg.data.payload?.headers ?? [];
   const from = headers.find(h => h.name === 'From')?.value ?? '';
   const subject = headers.find(h => h.name === 'Subject')?.value ?? '(no subject)';
   const threadId = fullMsg.data.threadId!;
   const senderEmail = from.match(/<([^>]+)>/)?.[1] ?? (from.includes('@') ? from.trim() : '');
+  const to = headers.find(h => h.name === 'To')?.value ?? '';
+  const recipientEmail = to.match(/<([^>]+)>/)?.[1] ?? (to.includes('@') ? to.split(',')[0].trim() : '');
+  const contactEmail = isSent || isDraft ? recipientEmail : senderEmail;
+  const contactHeader = isSent || isDraft ? to : from;
 
   // All-mail mode (default since 2026-12-31): everything Gmail put in
   // INBOX comes through. Only an explicit per-account opt-out
   // (allowColdInbound=false) re-enables the old filters below.
   const allMail = conn.allowColdInbound ?? true;
-  if (!allMail) {
+  if (!allMail && !isSent && !isDraft && folderStatus === 'open') {
     if (GMAIL_CATEGORY_SKIP_LABELS.some(l => labelIds.includes(l))) return 'filtered';
 
     const hasListHeader = headers.some(h =>
@@ -459,7 +490,7 @@ export async function ingestGmailMessage(
     const autoSubmitted = headers.find(h => h.name.toLowerCase() === 'auto-submitted')?.value?.toLowerCase();
     const isListMail = hasListHeader || precedence === 'bulk' || precedence === 'list' || (autoSubmitted && autoSubmitted !== 'no');
 
-    const sentFirst = senderEmail ? await hasSentEmailToRecipient(conn.workspaceId, senderEmail, threadId) : false;
+    const sentFirst = isSent || isDraft || folderStatus !== 'open' ? true : senderEmail ? await hasSentEmailToRecipient(conn.workspaceId, senderEmail, threadId) : false;
     const isAutomatedSender = /(noreply|no-reply|notifications?|updates?|alerts?|billing|newsletters?|marketing|mailer-daemon|postmaster|donotreply|security|verify|digest|support@|accounts?@|info@|sales@|orders?@|receipts?@|bounce)/i.test(senderEmail);
     const isKnownBotDomain = /(github\.com|xfinity\.com|render\.com|railway\.app|meta\.com|notion\.com|activecampaign\.com|mailchimp\.com|sendgrid\.net|hubspot\.com|slack\.com|intercom\.io)/i.test(senderEmail);
     if (!sentFirst && (isListMail || isAutomatedSender || isKnownBotDomain)) {
@@ -491,15 +522,15 @@ export async function ingestGmailMessage(
     let convo = await db.conversation.findFirst({
       where: { workspaceId: conn.workspaceId, externalId: threadId },
     });
-    let contact = senderEmail ? await db.contact.findFirst({
-      where: { workspaceId: conn.workspaceId, email: senderEmail },
+    let contact = contactEmail ? await db.contact.findFirst({
+      where: { workspaceId: conn.workspaceId, email: contactEmail },
     }) : null;
-    if (!contact && senderEmail) {
-      const rawName = from.split('<')[0].trim().replace(/^"|"$/g, '');
-      const firstName = rawName.split(' ')[0] || senderEmail.split('@')[0];
+    if (!contact && contactEmail) {
+      const rawName = contactHeader.split('<')[0].trim().replace(/^"|"$/g, '');
+      const firstName = rawName.split(' ')[0] || contactEmail.split('@')[0];
       const lastName = rawName.split(' ').slice(1).join(' ') || '';
       contact = await db.contact.create({
-        data: { workspaceId: conn.workspaceId, email: senderEmail, firstName, lastName, status: 'Lead' },
+        data: { workspaceId: conn.workspaceId, email: contactEmail, firstName, lastName, status: 'Lead' },
       }).catch(() => null);
     }
     if (!convo) {
@@ -508,7 +539,8 @@ export async function ingestGmailMessage(
           workspaceId: conn.workspaceId,
           contactId: contact?.id ?? null,
           channel: 'email',
-          status: 'open',
+          status: folderStatus,
+          starred: isStarred,
           subject,
           externalId: threadId,
           channelConnectionId: conn.id,
@@ -526,7 +558,8 @@ export async function ingestGmailMessage(
         conversationId: convo.id,
         sender: from,
         body: bodyStr,
-        direction: 'inbound',
+        direction: isSent || isDraft ? 'outbound' : 'inbound',
+        status: isDraft ? 'draft' : 'sent',
         externalId: msgId,
         channel: 'email',
         attachments: msgMeta,
@@ -535,13 +568,15 @@ export async function ingestGmailMessage(
     });
 
     // Backfill respects Gmail read state; live mail is new by definition.
-    const countUnread = mode === 'poll' || labelIds.includes('UNREAD');
+    const countUnread = !isSent && !isDraft && folderStatus === 'open' && (mode === 'poll' || labelIds.includes('UNREAD'));
     // Never move lastMessageAt backwards (a continuation chunk imports
     // older mail into threads that may already hold newer messages).
     const prevLast = convo.lastMessageAt ? new Date(convo.lastMessageAt).getTime() : 0;
     await db.conversation.update({
       where: { id: convo.id },
       data: {
+        ...(isStarred ? { starred: true } : {}),
+        ...(folderStatus !== 'open' ? { status: folderStatus } : {}),
         ...(countUnread ? { unreadCount: { increment: 1 } } : {}),
         ...(validDate.getTime() >= prevLast ? { lastMessageAt: validDate } : {}),
         updatedAt: new Date(),
@@ -664,9 +699,13 @@ export async function backfillGmailInbox(
     // oldest message. before:<epoch+1> re-includes that boundary
     // second; dedupe skips what already imported.
     const beforeClause = cursorEpoch !== null ? ` before:${cursorEpoch + 1}` : '';
+    // in:anywhere so Sent/Starred/Drafts/Spam/Trash sync too, not
+    // just INBOX (2027-01-01 folder fix). Opted-out accounts keep the
+    // category exclusions for inbox mail; their own sent/starred
+    // still comes through via label handling in ingest.
     const listQuery = (allMail
-      ? `newer_than:${GMAIL_BACKFILL_DAYS}d -in:spam -in:trash`
-      : `newer_than:${GMAIL_BACKFILL_DAYS}d -category:promotions -category:social -category:updates -category:forums -in:spam -in:trash`)
+      ? `in:anywhere newer_than:${GMAIL_BACKFILL_DAYS}d`
+      : `in:anywhere newer_than:${GMAIL_BACKFILL_DAYS}d -category:promotions -category:social -category:updates -category:forums`)
       + beforeClause;
 
     const listed: Array<{ id: string; threadId: string }> = [];
@@ -675,7 +714,6 @@ export async function backfillGmailInbox(
     while (listed.length < cap) {
       const page = await gmail.users.messages.list({
         userId: 'me',
-        labelIds: ['INBOX'],
         q: listQuery,
         maxResults: Math.min(100, cap - listed.length),
         ...(pageToken ? { pageToken } : {}),
@@ -825,7 +863,6 @@ export async function fetchGmailHistory(connectionId: string): Promise<GmailSync
         userId: 'me',
         startHistoryId,
         historyTypes: ['messageAdded'],
-        labelId: 'INBOX',
         ...(pageToken ? { pageToken } : {}),
       });
       pages.push(page);

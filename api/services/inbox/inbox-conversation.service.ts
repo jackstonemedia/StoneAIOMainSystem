@@ -7,8 +7,11 @@ export async function listConversations(workspaceId: string, filters: any) {
 
   const where: Prisma.InboxConversationWhereInput = { workspaceId };
   if (status && status !== 'all') where.status = status;
+  if (filters.unreadOnly) where.unreadCount = { gt: 0 };
+  if (Array.isArray(filters.statusNotIn) && filters.statusNotIn.length > 0) where.status = { notIn: filters.statusNotIn };
   if (assignedUserId === 'me' && filters.callerUserId) where.assignedUserId = filters.callerUserId;
   else if (assignedUserId === 'unassigned') where.assignedUserId = null;
+  else if (assignedUserId === 'assigned') where.assignedUserId = { not: null };
   else if (assignedUserId) where.assignedUserId = assignedUserId;
   if (teamId) where.teamId = teamId;
   if (inboxChannelId) where.inboxChannelId = inboxChannelId;

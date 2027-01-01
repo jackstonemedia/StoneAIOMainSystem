@@ -1,7 +1,8 @@
 /** Gmail all-mail (Jack, 2026-12-31: "all mail comes through for
  *  now"): allowColdInbound defaults ON for new + existing connections;
- *  while on, poll and backfill import everything in INBOX except
- *  SPAM/TRASH/SENT. Toggle off restores the old filtering. The
+ *  while on, poll and backfill import everything in INBOX; since
+ *  2027-01-01 folder sync also imports SENT/STARRED/DRAFT/SPAM/TRASH
+ *  into their folders. Toggle off restores inbox filtering. The
  *  migration clears the backfill marker so previously filtered mail
  *  re-scans in, deduped. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -74,6 +75,7 @@ const h = vi.hoisted(() => {
         return c;
       }),
       update: vi.fn(async () => ({})),
+      updateMany: vi.fn(async () => ({ count: 1 })),
     },
     contact: {
       findFirst: vi.fn(async () => null),
@@ -139,7 +141,9 @@ function allMailMessages() {
     ['bot1', msg('bot1', 'notifications@github.com', ['INBOX'])],
     ['spam1', msg('spam1', 'Spam <spam@bad.example>', ['SPAM'])],
     ['trash1', msg('trash1', 'Trash <trash@bad.example>', ['TRASH'])],
-    ['sent1', msg('sent1', 'Jack <jack@example.com>', ['SENT'])],
+    ['sent1', msg('sent1', 'Jack <jack@example.com>', ['SENT'], [{ name: 'To', value: 'Customer <customer@shop.com>' }])],
+    ['star1', msg('star1', 'Customer <customer@shop.com>', ['INBOX', 'STARRED'])],
+    ['draft1', msg('draft1', 'Jack <jack@example.com>', ['DRAFT'], [{ name: 'To', value: 'Customer <customer@shop.com>' }])],
   ]);
 }
 
@@ -170,23 +174,30 @@ describe('Gmail all-mail default', () => {
     expect(sql).toMatch(/SET "gmail_backfill_completed_at" = NULL/);
   });
 
-  it('backfill imports cold/promo/social/updates/forums/list/automated; spam/trash/sent excluded', async () => {
+  it('backfill imports inbox mail plus sent/starred/draft/spam/trash folders', async () => {
     const summary = await backfillGmailInbox('conn_1');
-    expect(summary).toMatchObject({ imported: 8, duplicates: 0, filtered: 2, backfilled: true });
+    expect(summary).toMatchObject({ imported: 13, duplicates: 0, filtered: 0, backfilled: true });
     const ids = h.state.createdMessages.map((m: any) => m.externalId).sort();
-    expect(ids).toEqual(['auto1', 'bot1', 'cold1', 'forums1', 'list1', 'promo1', 'social1', 'updates1']);
+    expect(ids).toEqual(['auto1', 'bot1', 'cold1', 'draft1', 'forums1', 'list1', 'promo1', 'sent1', 'social1', 'spam1', 'star1', 'trash1', 'updates1']);
+    const byExternal = Object.fromEntries(h.state.createdConversations.map((c: any) => [c.externalId, c]));
+    expect(byExternal['thread_spam1'].status).toBe('spam');
+    expect(byExternal['thread_trash1'].status).toBe('trash');
+    expect(byExternal['thread_draft1'].status).toBe('draft');
+    expect(byExternal['thread_star1'].starred).toBe(true);
+    const sentMsg = h.state.createdMessages.find((m: any) => m.externalId === 'sent1');
+    expect(sentMsg.direction).toBe('outbound');
     // Whole-INBOX listing: no category exclusions in all-mail mode.
-    expect(h.state.listCalls[0].q).toContain('newer_than:90d');
+    expect(h.state.listCalls[0].q).toContain('in:anywhere newer_than:90d');
     expect(h.state.listCalls[0].q).not.toContain('category:');
   });
 
-  it('live poll imports cold/promo/automated inbox mail; spam excluded', async () => {
+  it('live poll imports inbox mail plus spam/sent into their folders', async () => {
     h.state.conn.gmailBackfillCompletedAt = new Date();
     h.state.historyIds = ['cold1', 'promo1', 'auto1', 'spam1', 'sent1'];
     const summary = await fetchGmailHistory('conn_1');
-    expect(summary).toMatchObject({ imported: 3, filtered: 1 });
+    expect(summary).toMatchObject({ imported: 5, filtered: 0 });
     expect(h.state.createdMessages.map((m: any) => m.externalId).sort())
-      .toEqual(['auto1', 'cold1', 'promo1']);
+      .toEqual(['auto1', 'cold1', 'promo1', 'sent1', 'spam1']);
     expect(h.state.conn.filteredColdCount).toBe(0);
   });
 
@@ -209,7 +220,7 @@ describe('Gmail all-mail default', () => {
     const summary = await fetchGmailHistory('conn_1');
     expect(summary.backfilled).toBe(true);
     expect(summary.duplicates).toBe(1);
-    expect(summary.imported).toBe(7);
+    expect(summary.imported).toBe(12);
     const ids = h.state.createdMessages.map((m: any) => m.externalId);
     expect(ids).not.toContain('cold1');
     expect(new Set(ids).size).toBe(ids.length);

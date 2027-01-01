@@ -14,7 +14,7 @@ export type MacroFolder =
 export type ChannelChip = 'all' | 'email' | 'texts';
 
 /** Folders with no server store yet — shown honestly, never faked. */
-export const UNCONNECTED_FOLDERS: MacroFolder[] = ['scheduled', 'spam', 'trash'];
+export const UNCONNECTED_FOLDERS: MacroFolder[] = ['scheduled'];
 
 /** Inbox segmented triage (Jack's screenshots: Focus / Signal / Noise). */
 export type InboxSegment = 'focus' | 'signal' | 'noise';
@@ -221,6 +221,8 @@ export interface ClassifiableThread {
   contactEmail: string | null;
   channel: string;
   tags?: string[];
+  starred?: boolean;
+  hasOutbound?: boolean;
 }
 
 export function classifyThread(t: ClassifiableThread): InboxSegment {
@@ -254,21 +256,25 @@ export function inFolder(
   const key = threadKey(t.source, t.id);
   switch (folder) {
     case 'inbox':
-      return !ARCHIVED.has(t.status) && t.status !== 'snoozed';
+      return !ARCHIVED.has(t.status) && !['snoozed', 'spam', 'trash', 'draft'].includes(t.status);
     case 'favorites':
-      return local.starred.has(key);
+      return t.starred === true || local.starred.has(key);
     case 'drafts':
-      return local.draftKeys.has(key);
+      return t.status === 'draft' || local.draftKeys.has(key);
     case 'sent':
-      return !t.waitingSince && !!t.preview && !ARCHIVED.has(t.status);
+      return t.hasOutbound === true && !['spam', 'trash', 'draft'].includes(t.status);
     case 'reminders':
       return t.status === 'snoozed';
     case 'all':
-      return true;
+      return !['spam', 'trash', 'draft'].includes(t.status);
     case 'archived':
       return ARCHIVED.has(t.status);
+    case 'spam':
+      return t.status === 'spam';
+    case 'trash':
+      return t.status === 'trash';
     case 'shared':
-      return !!t.assignedUserId && !ARCHIVED.has(t.status);
+      return !!t.assignedUserId && !ARCHIVED.has(t.status) && !['spam', 'trash', 'draft'].includes(t.status);
     default:
       return false;
   }

@@ -259,6 +259,9 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     else if (view === 'snoozed') p.status = 'snoozed';
     else if (view === 'archived') p.status = 'archived';
     if (chip === 'email') p.channel = 'email';
+    // Server-side folder filtering: every folder loads its own mail,
+    // not a client filter over inbox pages (2027-01-01).
+    if (folder !== 'texts' && folder !== 'scheduled') p.folder = folder;
     return p;
   }, [search, view, chip, folder]);
 
@@ -446,7 +449,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     },
   });
 
-  type Patch = { assignedUserId?: string | null; status?: string; snoozedUntil?: string | null; contactId?: string | null };
+  type Patch = { assignedUserId?: string | null; status?: string; snoozedUntil?: string | null; contactId?: string | null; starred?: boolean };
   const patchMutation = useMutation({
     mutationFn: (input: { source: UnifiedSource; id: string; patch: Patch }) =>
       unifiedInboxApi.patchThread(input.source, input.id, input.patch),
@@ -582,8 +585,11 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     });
     setThreadOpen(false);
   };
-  const toggleStar = (t: UnifiedThread) =>
+  const toggleStar = (t: UnifiedThread) => {
+    const nextStarred = !(t.starred === true || starred.has(threadKey(t.source, t.id)));
     setStarred(toggleStarred(starred, threadKey(t.source, t.id)));
+    if (t.source === 'legacy') patchFor(t, { starred: nextStarred });
+  };
   const toggleChecked = (t: UnifiedThread) => {
     setChecked((prev) => {
       const next = new Set(prev);
@@ -779,7 +785,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     ];
     if (target === 'general') return general;
     const t = target;
-    const isStarred = starred.has(threadKey(t.source, t.id));
+    const isStarred = t.starred === true || starred.has(threadKey(t.source, t.id));
     return [
       {
         label: t.contactLabel,
@@ -1201,22 +1207,26 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                     <Button className="mi-btn" onClick={() => goFolder('all')}>All mail</Button>
                   </>)
             : folder === 'favorites'
-              ? emptyPanel('No favorite emails', 'Star an email to keep it here for easy access.',
+              ? emptyPanel('No favorite emails', 'Star an email in Stone or Gmail to keep it here. Gmail starred mail syncs here automatically.',
                   <Button className="mi-btn" onClick={() =>
                     toast('success', 'Favorites', 'Hover a row and press the star, or select a row and press S. Favorites are saved on this device.')}>
                     Documentation
                   </Button>)
               : folder === 'drafts'
-                ? emptyPanel('No drafts', 'Reply drafts you start are saved here on this device until you send them.',
+                ? emptyPanel('No drafts', 'Gmail drafts sync here, and reply drafts you start in Stone are saved on this device until you send them.',
                     <Button className="mi-btn" onClick={() => setCompose({})}>New email</Button>)
                 : folder === 'reminders'
                   ? emptyPanel('No reminders', 'Snooze an email to return to it later. It comes back to your inbox at the time you pick.',
                       <Button className="mi-btn" onClick={() => goFolder('inbox')}>Back to Inbox</Button>)
                   : folder === 'sent'
-                    ? emptyPanel('Nothing sent yet', 'Threads where your message is the latest one land here, in order. Nothing is hidden.')
+                    ? emptyPanel('Nothing sent yet', 'Mail you sent from Gmail or Stone lands here, in order. Nothing is hidden.')
                     : folder === 'shared'
                       ? emptyPanel('Nothing shared yet', 'Conversations assigned to a teammate land here, so the whole team can see who owns what.')
-                      : folder === 'archived'
+                      : folder === 'spam'
+                      ? emptyPanel('No spam', 'Gmail spam syncs here. There is none in the last 90 days.')
+                      : folder === 'trash'
+                        ? emptyPanel('Trash is empty', 'Gmail trash syncs here. Done archives a thread instead of deleting it.')
+                        : folder === 'archived'
                         ? emptyPanel('Nothing archived yet', 'Done archives a thread here instead of deleting it, so customer history is never destroyed.')
                         : folder === 'inbox' && segment === 'focus'
                           ? emptyPanel('Nothing needs you right now', 'Focus is mail waiting on your reply, plus unread mail from linked CRM customers.')
@@ -1241,7 +1251,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
         const isSelected = selected?.id === t.id && selected?.source === t.source;
         const unread = t.unreadCount > 0;
         const isChecked = checked.has(key);
-        const isStarred = starred.has(key);
+        const isStarred = t.starred === true || starred.has(key);
         const group = dateGroupLabel(t.lastActivityAt);
         const showGroup = group !== lastGroup;
         lastGroup = group;
