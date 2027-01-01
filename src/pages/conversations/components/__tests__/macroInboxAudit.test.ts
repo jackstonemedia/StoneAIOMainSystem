@@ -37,10 +37,11 @@ describe('mail audit geometry', () => {
     expect(css).toMatch(/\.mi-segment\[aria-pressed="true"\] \{\s*\n\s*background: #262626; border-color: #333333;/);
   });
 
-  it('filter/column icons are Phosphor; column button never looks stuck active', () => {
+  it('filter icon is Phosphor; pressed circle never looks stuck active', () => {
     expect(tsx).toContain("from '@phosphor-icons/react'");
     expect(tsx).toContain('icon={<PhFunnel size={16} aria-hidden />}');
-    expect(tsx).toContain('icon={<PhColumns size={16} aria-hidden />}');
+    // No reading-pane toggle: an opened email replaces the list (2027-01-01).
+    expect(tsx).not.toContain('Toggle reading pane');
     expect(css).toMatch(/\.mi-circle-btn\[aria-pressed="true"\] \{ background: var\(--ds-raised\);/);
   });
 
@@ -75,6 +76,18 @@ describe('mail audit geometry', () => {
     expect(tsx).not.toContain("localStorage.getItem('inbox-context-open')");
     expect(tsx).toContain("'Show AI and contact profile panel'");
     expect(tsx).toContain('aria-label="Close AI and contact profile panel"');
+  });
+
+  it('clicking an email replaces the list in place; Back returns (no split panel)', () => {
+    // Jack (2027-01-01): opened email takes up the list screen instead of
+    // creating a new panel; folders stay, Back restores list + scroll.
+    expect(tsx).toContain('const threadReplacesList = showThreadPane && !library');
+    expect(tsx).toContain("className={`${threadReplacesList ? 'hidden' : 'flex'} min-w-0 flex-1 flex-col`}");
+    expect(tsx).toContain('aria-label="Back to list"');
+    expect(tsx).toContain('savedListScrollRef.current = listScrollRef.current?.scrollTop ?? 0;');
+    expect(tsx).not.toContain('readingPane');
+    expect(tsx).not.toContain('mi-split');
+    expect(css).not.toContain('.mi-split');
   });
 
   it('one shared New style at 32px; background tokens unchanged; Stone surfaces preserved', () => {

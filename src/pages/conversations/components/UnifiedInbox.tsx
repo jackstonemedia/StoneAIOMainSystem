@@ -42,8 +42,7 @@ import {
   Sparkles, Star, Tag as TagIcon, X,
 } from 'lucide-react';
 import {
-  Archive as PhArchive, Bell as PhBell, Clock as PhClock, Columns as PhColumns,
-  EnvelopeSimple as PhEnvelope, FileText as PhFileText, Funnel as PhFunnel,
+  Archive as PhArchive, Bell as PhBell, Clock as PhClock, EnvelopeSimple as PhEnvelope, FileText as PhFileText, Funnel as PhFunnel,
   MagnifyingGlass as PhSearch, PaperPlaneTilt as PhSent, Plus as PhPlus,
   Prohibit as PhSpam, Star as PhStar, Trash as PhTrash, Tray as PhTray,
   Users as PhUsers,
@@ -141,11 +140,10 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchInput, setSearchInput] = useState(search);
   const [selected, setSelected] = useState<{ source: UnifiedSource; id: string } | null>(null);
-  const [mobileThread, setMobileThread] = useState(false);
-  const [threadOpen, setThreadOpen] = useState(false); // reading pane off → full thread
-  const [readingPane, setReadingPane] = useState(() => {
-    try { return localStorage.getItem('inbox-reading-pane') !== '0'; } catch { return true; }
-  });
+  // Jack (2027-01-01): clicking an email opens it IN PLACE OF the email
+  // list — folders stay, the list area becomes the opened email, no extra
+  // panel. Back returns to the list (folder/search/scroll preserved).
+  const [threadOpen, setThreadOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [replyExpanded, setReplyExpanded] = useState(false);
   const [aiDraft, setAiDraft] = useState(false);
@@ -175,6 +173,8 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   });
   const [foldersOpen, setFoldersOpen] = useState(false); // mobile drawer
   const streamRef = useRef<HTMLDivElement>(null);
+  const listScrollRef = useRef<HTMLDivElement>(null);
+  const savedListScrollRef = useRef(0);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const nearBottomRef = useRef(true);
@@ -346,7 +346,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     const inList = threads.find((t) => t.id === initialId);
     if (inList) {
       setSelected({ source: inList.source, id: inList.id });
-      setMobileThread(true);
+      setThreadOpen(true);
       return;
     }
     if (!listQ.isLoading) {
@@ -355,7 +355,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
           try {
             await unifiedInboxApi.getThread(source, initialId);
             setSelected({ source, id: initialId });
-            setMobileThread(true);
+            setThreadOpen(true);
             return;
           } catch { /* not in this store */ }
         }
@@ -562,8 +562,12 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
 
   const selectThread = (t: UnifiedThread, open = false, viaKeyboard = false) => {
     setSelected({ source: t.source, id: t.id });
-    if (!viaKeyboard) setMobileThread(true);
-    if (open || (!readingPane && !viaKeyboard)) setThreadOpen(true);
+    // A click (or explicit open) replaces the list with the email.
+    // J/K browsing in the list only highlights; Enter/click opens.
+    if (open || !viaKeyboard) {
+      if (!threadOpen) savedListScrollRef.current = listScrollRef.current?.scrollTop ?? 0;
+      setThreadOpen(true);
+    }
   };
   const openRight = (tab: 'ai' | 'profile', target?: { source: UnifiedSource; id: string } | null) => {
     setRightTab(tab);
@@ -576,6 +580,13 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     setRightOpenFor(null);
     setRightSheetFor(null);
   };
+  const backToList = () => {
+    setThreadOpen(false);
+    closeRight();
+    requestAnimationFrame(() => {
+      if (listScrollRef.current) listScrollRef.current.scrollTop = savedListScrollRef.current;
+    });
+  };
   const openContextAction = (action: Exclude<ContextAction, null>) => {
     setActionRequest({ action, nonce: Date.now() });
     openRight('profile');
@@ -583,13 +594,6 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   const toggleRight = () => {
     if (showRight || rightSheet) closeRight();
     else openRight(rightTab);
-  };
-  const toggleReadingPane = () => {
-    setReadingPane((v) => {
-      try { localStorage.setItem('inbox-reading-pane', v ? '0' : '1'); } catch { /* pref only */ }
-      return !v;
-    });
-    setThreadOpen(false);
   };
   const toggleStar = (t: UnifiedThread) => {
     const nextStarred = !(t.starred === true || starred.has(threadKey(t.source, t.id)));
@@ -649,6 +653,11 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
         setPaletteFor(selectedThread ?? 'general');
         return;
       }
+      if (e.key === 'Escape' && threadOpen && !typing && !paletteFor && !compose) {
+        e.preventDefault();
+        backToList();
+        return;
+      }
       if (typing || e.metaKey || e.ctrlKey || e.altKey || paletteFor || compose) return;
       const key = e.key.toLowerCase();
       const idx = visibleThreads.findIndex((t) => t.id === selected?.id && t.source === selected?.source);
@@ -667,7 +676,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
       } else if (key === 'c') {
         setCompose({});
       } else if (selectedThread && key === 'r') {
-        setMobileThread(true); setThreadOpen(true); setReplyExpanded(true);
+        setThreadOpen(true); setReplyExpanded(true);
         requestAnimationFrame(() => composerRef.current?.focus());
       } else if (selectedThread && key === 'f') {
         forwardThread(selectedThread);
@@ -686,7 +695,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visibleThreads, selected, selectedThread, paletteFor, compose, starred, readingPane]);
+  }, [visibleThreads, selected, selectedThread, paletteFor, compose, starred, threadOpen]);
 
   const { data: connections = [] } = useChannelConnections();
   const mailAccount = (connections as any[]).find(
@@ -711,7 +720,6 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     setLibrary(null);
     setMenu(null);
     setFoldersOpen(false);
-    setMobileThread(false);
     setThreadOpen(false);
     if (f !== 'texts') setChip((c) => (c === 'texts' ? 'all' : c));
   };
@@ -930,8 +938,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     ];
   };
 
-  const splitThread = readingPane && !!selected && !threadOpen;
-  const showThreadPane = !!selected && !!thread && (splitThread || threadOpen || mobileThread);
+  const showThreadPane = !!selected && threadOpen;
 
   type PopItem = {
     id: string; label: string; hint?: string; checked?: boolean;
@@ -1182,7 +1189,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   // ── List rows with date groups ──
   let lastGroup = '';
   const listBody = (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-16">
+    <div ref={listScrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-16">
       {listQ.isLoading && threads.length === 0 && (
         <div aria-hidden className="space-y-1 px-2">
           {Array.from({ length: 10 }).map((_, i) => (
@@ -1444,14 +1451,11 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     <main aria-label="Conversation" className="flex min-h-0 min-w-0 flex-1 flex-col">
       {/* Thread header */}
       <div className="flex shrink-0 items-center gap-1.5 px-3 py-3 sm:px-4">
-        <Button className="mi-icon-btn md:hidden" iconOnly aria-label="Back to conversations"
-          onClick={() => { setMobileThread(false); setThreadOpen(false); }}
-          icon={<ArrowLeft className="h-4 w-4" aria-hidden />} />
-        {threadOpen && !mobileThread && (
-          <Button className="mi-icon-btn hidden md:inline-flex" iconOnly aria-label="Back to list"
-            onClick={() => setThreadOpen(false)}
-            icon={<ArrowLeft className="h-4 w-4" aria-hidden />} />
-        )}
+        <Button className="mi-btn mi-btn-ghost shrink-0" aria-label="Back to list"
+          onClick={backToList}
+          icon={<ArrowLeft className="h-4 w-4" aria-hidden />}>
+          Back
+        </Button>
         <InitialsDisc label={thread.contactLabel} avatarUrl={thread.contactAvatarUrl} size={30} />
         <div className="min-w-0 flex-1 px-1">
           <p className="truncate text-[14px] font-semibold text-[var(--mi-text)]">{thread.contactLabel}</p>
@@ -1747,6 +1751,12 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     </div>
   ) : null;
 
+  // The opened email replaces the list (and its header) in the content
+  // area; folders stay. Library/Texts/unconnected panels keep their own
+  // screens, so they never count as a replaced list.
+  const threadReplacesList = showThreadPane && !library
+    && folder !== 'texts' && chip !== 'texts' && !unconnectedPanel;
+
   return (
     <div className="macro-inbox relative flex h-full min-h-0 w-full overflow-hidden">
       {/* Folder sidebar — inline on md+, drawer on mobile */}
@@ -1785,7 +1795,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
             onSent={(id) => {
               setCompose(null);
               setSelected({ source: 'legacy', id });
-              setMobileThread(true);
+              setThreadOpen(true);
               setThreadOpen(true);
             }}
             onAiDraft={selected ? () => runCopilot('draft', selected) : null}
@@ -1793,9 +1803,10 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
           />
         ) : (
           <>
-            {/* Main header (Jack's screenshots): title + Focus/Signal/
-                Noise segmented left; filter / reading pane / dark
-                +New / search circles right. */}
+            {/* List header (Jack's screenshots): title + Focus/Signal/
+                Noise segmented left; filter / dark +New / search circles
+                right. Hidden while an email replaces the list. */}
+            {!threadReplacesList && (
             <div className="relative flex min-h-[56px] shrink-0 flex-wrap items-center gap-2 px-3 py-2 sm:h-[56px] sm:flex-nowrap sm:pb-0 sm:pl-5 sm:pr-6 sm:pt-2">
               <Button className="mi-circle-btn md:hidden" iconOnly aria-label="Open folders"
                 onClick={() => setFoldersOpen(true)}
@@ -1895,11 +1906,6 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                       },
                     ], 'right')}
                   </span>
-                  <Button className="mi-circle-btn hidden md:inline-flex" iconOnly
-                    aria-label="Toggle reading pane" title="Reading pane"
-                    aria-pressed={readingPane}
-                    onClick={toggleReadingPane}
-                    icon={<PhColumns size={16} aria-hidden />} />
                   <span className="relative">
                     <Button className="mi-new-pill" aria-haspopup="menu"
                       aria-expanded={menu === 'new-header'}
@@ -1915,6 +1921,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
                 </>
               )}
             </div>
+            )}
 
             {/* Body */}
             {library ? libraryPanel
@@ -1922,23 +1929,31 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
               : unconnectedPanel ? unconnectedPanel
               : (
                 <div className="flex min-h-0 flex-1">
-                  {/* List */}
+                  {/* List — stays mounted (hidden) while an email is open
+                      so folder/search/scroll are exactly as left. */}
                   <nav
                     aria-label="Conversations"
-                    className={`${
-                      showThreadPane && selected ? 'hidden min-[1101px]:flex' : 'flex'
-                    } ${
-                      splitThread
-                        ? 'mi-split min-[1101px]:w-[380px] min-[1101px]:shrink-0 min-[1101px]:border-r min-[1101px]:border-[var(--mi-border)]'
-                        : 'flex-1'
-                    } ${threadOpen ? 'min-[1101px]:hidden' : ''} min-w-0 flex-col`}
+                    className={`${threadReplacesList ? 'hidden' : 'flex'} min-w-0 flex-1 flex-col`}
                   >
                     {listBody}
                   </nav>
-                  {/* Reading pane */}
-                  {showThreadPane && (
+                  {/* Opened email, in place of the list — not a new panel */}
+                  {threadReplacesList && (
                     <div className="flex min-w-0 flex-1">
-                      {threadPane}
+                      {threadPane ?? (
+                        <main aria-label="Conversation" className="flex min-h-0 min-w-0 flex-1 flex-col">
+                          <div className="flex shrink-0 items-center px-3 py-3 sm:px-4">
+                            <Button className="mi-btn mi-btn-ghost shrink-0" aria-label="Back to list"
+                              onClick={backToList}
+                              icon={<ArrowLeft className="h-4 w-4" aria-hidden />}>
+                              Back
+                            </Button>
+                          </div>
+                          <p className="px-6 py-16 text-center text-[13.5px] text-[var(--mi-muted)]">
+                            Loading conversation…
+                          </p>
+                        </main>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1947,7 +1962,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
         )}
 
         {/* Bulk action pill (X select) */}
-        {checkedThreads.length > 0 && !compose && (
+        {checkedThreads.length > 0 && !compose && !threadReplacesList && (
           <div className="mi-bulk-pill" role="toolbar" aria-label="Bulk actions">
             <span className="pr-2 text-[13px] font-semibold text-[var(--mi-text)]">
               {checkedThreads.length} selected

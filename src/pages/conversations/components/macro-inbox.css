@@ -130,14 +130,14 @@
 .macro-inbox .mi-new-wide { justify-content: flex-start; }
 .macro-inbox .mi-new-wide:hover:not(:disabled),
 .macro-inbox .mi-new-pill:hover:not(:disabled) { background: #262626; }
-/* Header circles: filter / reading pane / search */
+/* Header circles: filter / search */
 .macro-inbox .mi-circle-btn {
   width: 32px; height: 32px; padding: 0; border-radius: 999px;
   background: var(--ds-raised); color: var(--mi-secondary);
   transition: background var(--mi-hover), color var(--mi-hover);
 }
 .macro-inbox .mi-circle-btn:hover:not(:disabled) { background: #262626; color: var(--mi-text); }
-/* Pressed (reading pane on / filter set) keeps the sibling bg — never stuck-active. */
+/* Pressed (filter set) keeps the sibling bg — never stuck-active. */
 .macro-inbox .mi-circle-btn[aria-pressed="true"] { background: var(--ds-raised); color: var(--mi-secondary); }
 .macro-inbox .mi-circle-btn[aria-pressed="true"]:hover:not(:disabled) { background: #262626; color: var(--mi-text); }
 .macro-inbox .mi-accounts {
@@ -327,10 +327,6 @@
   border: 1px solid var(--mi-border);
   border-radius: 20px;
 }
-/* Split view (>1100px): sender column narrows so subject survives. */
-.macro-inbox .mi-split .mi-sender { width: 96px; }
-.macro-inbox .mi-split .mi-date-cell { width: 62px; }
-.macro-inbox .mi-split .mi-unread-count { display: none; }
 .macro-inbox .mi-recipient-chip {
   display: inline-flex; align-items: center; gap: 6px;
   height: 28px; padding: 0 6px 0 12px;
