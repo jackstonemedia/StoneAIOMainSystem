@@ -201,7 +201,10 @@ export default function TeamConversations({ initialId }: { initialId?: string | 
 
   /* ── Live data ─────────────────────────────────────────────────── */
   const listParams = useMemo(() => {
-    const p: Record<string, any> = {};
+    // Conversations = real conversations only (Jack, 2027-01-01):
+    // all mail lives in the Inbox; random imported email must not
+    // show here. Server-side filter, so search/total/unread agree.
+    const p: Record<string, any> = { surface: 'conversations' };
     if (search?.trim()) p.q = search.trim();
     if (view === 'unread') p.unreadOnly = true;
     else if (view === 'unassigned') p.assignedUserId = 'unassigned';

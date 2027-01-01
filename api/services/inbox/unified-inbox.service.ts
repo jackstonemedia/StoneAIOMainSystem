@@ -13,7 +13,7 @@
 // so nothing about delivery changes; only the surface is unified.
 
 import { db } from '../../../infrastructure/database/client.js';
-import { countConversations as countLegacyConversations, listConversations as listLegacyConversations, sendConversationMessage } from '../business.service.js';
+import { countConversations as countLegacyConversations, listConversations as listLegacyConversations, sendConversationMessage, sumConversationUnread } from '../business.service.js';
 import { listConversations as listInboxConversations } from './inbox-conversation.service.js';
 import { createMessage as createInboxMessage } from './inbox-message.service.js';
 import { dispatchOutboundMessage } from '../../routes/business.routes.js';
@@ -173,6 +173,9 @@ export interface UnifiedListFilters {
   callerUserId?: string;
   channel?: string; // 'email' | 'live_chat' (Inbox rebuild filter)
   folder?: string; // inbox|favorites|drafts|sent|reminders|all|archived|shared|spam|trash
+  // 'inbox' (default): ALL mail. 'conversations': real conversations
+  // only — random imported email stays Inbox-only (Jack, 2027-01-01).
+  surface?: string;
   page?: number;
   pageSize?: number;
 }
@@ -217,6 +220,29 @@ export async function listUnifiedThreads(
   else if (folder === 'shared') { legacyFilters.statusNotIn = ['archived', 'resolved', 'spam', 'trash', 'draft']; legacyFilters.assignedNotNull = true; }
   const wantLegacy = filters.channel !== 'live_chat';
   const wantLive = filters.channel !== 'email' && !legacyOnlyFolder;
+  // Conversations surface: hide random mail server-side so list,
+  // search, total, and unread all agree. Promotion is automatic —
+  // Add to contacts links contactId, a reply adds an outbound
+  // message, starring/assigning marks human intent; any of those
+  // makes the thread appear here on the next refetch. Nothing is
+  // deleted; the thread remains fully visible in the Inbox.
+  const conversationsSurface = filters.surface === 'conversations';
+  if (conversationsSurface) {
+    legacyFilters.realOnly = true;
+    // Spam/trash/drafts are mail folders, never conversations.
+    const excluded = ['spam', 'trash', 'draft'];
+    legacyFilters.statusNotIn = [...new Set([...(legacyFilters.statusNotIn ?? []), ...excluded])];
+    // A participant who matches an existing contact (contact created
+    // after import, thread not yet linked) is a real conversation.
+    const contacts = await db.contact.findMany({
+      where: { workspaceId, email: { not: null } },
+      select: { email: true },
+      distinct: ['email'],
+    }).catch(() => [] as any[]);
+    legacyFilters.knownParticipantEmails = contacts
+      .map((c: any) => c.email)
+      .filter((e: any) => typeof e === 'string' && e);
+  }
   // Bounded legacy fetch (2027-01-01 Conversations load failure): this
   // used to load EVERY legacy thread with its full latest message —
   // after the 90-day/2,000-email Gmail import that query carried the
@@ -289,6 +315,20 @@ export async function listUnifiedThreads(
   if (filters.channel === 'live_chat') visible = visible.filter((t) => t.channel === 'live_chat');
   if (filters.unreadOnly) visible = visible.filter((t) => t.unreadCount > 0);
   if (folder === 'sent') visible = visible.filter((t) => t.hasOutbound);
+  // Defense in depth on the merged list (the legacy query already
+  // filters): a random email thread can never surface here even if a
+  // store-level filter regresses. Live-chat threads are real by
+  // definition; known-participant matching is query-side only.
+  if (conversationsSurface) {
+    visible = visible.filter((t) =>
+      t.source === 'live' ||
+      !EMAIL_CHANNELS.has(t.channel) ||
+      t.contactId != null ||
+      t.hasOutbound ||
+      t.starred ||
+      t.assignedUserId != null ||
+      (t.contactEmail != null && (legacyFilters.knownParticipantEmails ?? []).includes(t.contactEmail)));
+  }
 
   visible.sort((a, b) => {
     const ta = a.lastActivityAt ? new Date(a.lastActivityAt).getTime() : 0;
@@ -303,8 +343,17 @@ export async function listUnifiedThreads(
     : legacyTotal + (inboxPage.total ?? inboxPage.conversations.length);
   const sliced = visible.slice((page - 1) * pageSize, page * pageSize);
   // Unread total is workspace-true (both stores aggregated), not the
-  // loaded window — the header count must never understate.
-  const unreadTotal = await getUnifiedUnread(workspaceId);
+  // loaded window — the header count must never understate. On the
+  // Conversations surface it counts real conversations only, so
+  // random mail never inflates that badge; Inbox keeps the full count.
+  const unreadTotal = conversationsSurface
+    ? (await sumConversationUnread(workspaceId, {
+        realOnly: true,
+        knownParticipantEmails: legacyFilters.knownParticipantEmails,
+        statusNotIn: ['spam', 'trash', 'draft'],
+      })) +
+      ((await db.inboxConversation.aggregate({ where: { workspaceId }, _sum: { unreadCount: true } }))._sum.unreadCount ?? 0)
+    : await getUnifiedUnread(workspaceId);
 
   return { threads: sliced, total, unreadTotal };
 }

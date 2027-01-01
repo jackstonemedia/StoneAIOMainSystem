@@ -44,6 +44,8 @@ export interface UnifiedListParams {
   assignedUserId?: string;
   channel?: 'email' | 'live_chat';
   folder?: string;
+  /** 'conversations' = real conversations only; omitted = Inbox, all mail. */
+  surface?: 'conversations';
   page?: number;
   pageSize?: number;
 }

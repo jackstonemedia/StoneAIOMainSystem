@@ -127,6 +127,7 @@ router.get('/unified', async (req, res) => {
     unreadOnly: req.query.unreadOnly === 'true',
     channel: typeof req.query.channel === 'string' ? req.query.channel : undefined,
     folder: typeof req.query.folder === 'string' ? req.query.folder : undefined,
+    surface: req.query.surface === 'conversations' ? 'conversations' : undefined,
     assignedUserId,
     callerUserId: (req as any).userId,
     page: Number(req.query.page || 1),
