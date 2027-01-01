@@ -68,12 +68,12 @@ export const STONE_AGENT_PRESETS: StoneAgentPreset[] = [
   },
   {
     id: 'lead-finder',
-    name: 'Lead Finder',
-    description: 'Finds and qualifies new leads that match your best customers, ready for your review.',
+    name: 'Lead Planning',
+    description: 'A prompt starter that helps you plan who to look for and how to qualify leads you bring in. It does not find new leads for you.',
     icon: <Search className="w-5 h-5" />,
     mode: 'draft',
     thinking: 'auto',
-    prompt: 'Find new leads that match my best current customers and summarize why each one fits.',
+    prompt: 'Help me plan which new leads to look for based on my best current customers: describe the profile to target and how to qualify them. I will bring in the actual leads.',
   },
   {
     id: 'approvals-reviewer',
