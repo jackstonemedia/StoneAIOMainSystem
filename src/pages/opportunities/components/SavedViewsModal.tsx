@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { motion } from 'motion/react';
+import { SlideOverPanel } from '../../../components/ui/SlideOverPanel';
 import { Bookmark, X, Check, Trash2 } from '../../../components/shared/icons';
 import { opportunitiesApi } from '../../../lib/api/opportunities';
 import { useToast } from '../../../components/ui/Toast';
@@ -78,31 +78,8 @@ export function SavedViewsModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 8 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 8 }}
-        className="w-full max-w-md bg-surface border border-border rounded-[20px] shadow-2xl overflow-hidden flex flex-col"
-      >
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-surface-hover/30">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center">
-              <Bookmark className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-[16px] font-bold text-text-main">Saved Views</h2>
-              <p className="text-[12px] text-text-muted">Save your filters, columns & sorting</p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <SlideOverPanel isOpen={isOpen} onClose={onClose} title={'Saved Views'}>
+        
 
         {/* Content */}
         <div className="p-6 space-y-5">
@@ -171,7 +148,6 @@ export function SavedViewsModal({
             </div>
           )}
         </div>
-      </motion.div>
-    </div>
+      </SlideOverPanel>
   );
 }

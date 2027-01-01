@@ -4,6 +4,24 @@ import { Settings, Search, Bell, Command, Bot, X } from '../../components/shared
 import { useUnreadNotificationsCount } from '../../hooks/useUnreadNotificationsCount';
 import { FEATURES } from '../../config/features';
 import NotificationPanel from '../../components/ui/NotificationPanel';
+import { useQuery } from '@tanstack/react-query';
+import { TagColorsProvider } from '../../components/shared';
+import { apiFetch } from '../../lib/apiClient';
+import { isSavedTagColor } from '../../lib/tagColors';
+
+/** Saved tag colors once for all CRM surfaces (Jack 2027-01-01). */
+function useTagColors(): Record<string, string> {
+  const { data } = useQuery({
+    queryKey: ['workspace-tags'],
+    queryFn: () => apiFetch('/api/crm/tags').then((r) => (r.ok ? r.json() : [])),
+    staleTime: 30_000,
+  });
+  const colors: Record<string, string> = {};
+  for (const t of Array.isArray(data) ? data : []) {
+    if (t?.name && isSavedTagColor(t.color)) colors[String(t.name).trim().toLowerCase()] = t.color;
+  }
+  return colors;
+}
 
 export default function CrmLayout() {
   const [isNotifOpen, setIsNotifOpen] = React.useState(false);
@@ -24,16 +42,20 @@ export default function CrmLayout() {
     '/crm/smart-lists',
     '/crm/bulk-actions',
   ]);
+  const tagColors = useTagColors();
   const isRecordPage = /^\/crm\/(contacts|companies|opportunities)\/[^/]+$/.test(location.pathname);
   if (MIGRATED.has(location.pathname) || isRecordPage) {
     return (
-      <div className="flex flex-col h-full w-full text-sm font-sans relative z-0 bg-bg">
-        <Outlet />
-      </div>
+      <TagColorsProvider colors={tagColors}>
+        <div className="flex flex-col h-full w-full text-sm font-sans relative z-0 bg-bg">
+          <Outlet />
+        </div>
+      </TagColorsProvider>
     );
   }
 
   return (
+    <TagColorsProvider colors={tagColors}>
     <div className="flex flex-col h-full w-full text-sm font-sans relative z-0 bg-bg">
       {/* CRM Nav Bar */}
       <div className="w-full flex items-center justify-between pr-8 pl-0 pt-3 pb-0 shrink-0 border-b border-[var(--sidebar-border)] bg-[var(--sidebar-bg)] text-[var(--sidebar-text-main)] z-30 sticky top-0">
@@ -81,5 +103,6 @@ export default function CrmLayout() {
       {/* Notifications Panel */}
       <NotificationPanel isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} />
     </div>
+    </TagColorsProvider>
   );
 }

@@ -1,4 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { SlideOverPanel } from '../../../components/ui/SlideOverPanel';
+import { Tag as TagPill, TagColorPicker } from '../../../components/shared';
+import { getTagColor } from '../../../lib/tagColors';
+import { saveTagColor } from '../../../lib/saveTagColor';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   X, Plus, UserPlus, DollarSign, Calendar, Tag as TagIcon,
@@ -56,6 +60,8 @@ export function CreateOpportunityModal({
   // Tag creation
   const [tagInput, setTagInput] = useState('');
   const [isTagDropOpen, setIsTagDropOpen] = useState(false);
+  const [newTagColor, setNewTagColor] = useState<string | null>(null);
+  const [pendingTagColors, setPendingTagColors] = useState<Record<string, string>>({});
 
   // ── Queries ──────────────────────────────────────────────────────────────────
   const { data: pipelines = [] } = useQuery<Pipeline[]>({
@@ -173,7 +179,9 @@ export function CreateOpportunityModal({
         customFields: customFieldValues,
       });
     },
-    onSuccess: (newDeal) => {
+    onSuccess: async (newDeal) => {
+      for (const [name, color] of Object.entries(pendingTagColors)) await saveTagColor(name, color);
+      if (Object.keys(pendingTagColors).length) qc.invalidateQueries({ queryKey: ['workspace-tags'] });
       qc.invalidateQueries({ queryKey: ['opportunities'] });
       qc.invalidateQueries({ queryKey: ['opportunities-pipelines'] });
       toast('success', 'Opportunity created successfully');
@@ -207,29 +215,8 @@ export function CreateOpportunityModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 8 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 8 }}
-        className="w-full max-w-2xl bg-surface border border-border rounded-[20px] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] my-auto"
-      >
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-surface-hover/30">
-          <div>
-            <h2 className="text-[17px] font-bold text-text-main flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-primary" />
-              New Opportunity
-            </h2>
-            <p className="text-[12px] text-text-muted mt-0.5">Track a new deal through your sales pipeline</p>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <SlideOverPanel isOpen={isOpen} onClose={onClose} title={'New Opportunity'} width="w-[560px]">
+        
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
@@ -284,7 +271,7 @@ export function CreateOpportunityModal({
                       initial={{ opacity: 0, y: -4 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -4 }}
-                      className="absolute top-full left-0 right-0 mt-1 z-30 bg-surface border border-border rounded-xl shadow-2xl p-2 max-h-60 overflow-y-auto"
+                      className="absolute top-full left-0 right-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-[var(--shadow-luxury)] animate-fade-in"
                     >
                       <div className="relative mb-2">
                         <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-text-muted" />
@@ -509,19 +496,9 @@ export function CreateOpportunityModal({
             </label>
             <div className="flex flex-wrap gap-1.5 p-2 bg-surface-hover/40 border border-border rounded-xl min-h-[42px] items-center">
               {selectedTags.map(tag => (
-                <span
-                  key={tag}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-primary/20 border border-primary/30 text-text-main text-[11px] font-medium"
-                >
+                <TagPill key={tag} onRemove={() => setSelectedTags(t => t.filter(x => x !== tag))} removeLabel={`Remove tag ${tag}`}>
                   {tag}
-                  <button
-                    type="button"
-                    onClick={() => setSelectedTags(t => t.filter(x => x !== tag))}
-                    className="hover:text-[var(--ds-danger)]"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </span>
+                </TagPill>
               ))}
 
               <div className="relative flex-1 min-w-[120px]">
@@ -538,6 +515,7 @@ export function CreateOpportunityModal({
                       e.preventDefault();
                       const t = tagInput.trim();
                       if (!selectedTags.includes(t)) setSelectedTags(prev => [...prev, t]);
+                      if (newTagColor) { setPendingTagColors(prev => ({ ...prev, [t]: newTagColor })); setNewTagColor(null); }
                       setTagInput('');
                     }
                   }}
@@ -550,7 +528,7 @@ export function CreateOpportunityModal({
                       initial={{ opacity: 0, y: -4 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -4 }}
-                      className="absolute top-full left-0 mt-1 z-30 bg-surface border border-border rounded-xl shadow-xl p-1.5 max-h-40 overflow-y-auto min-w-[160px]"
+                      className="absolute top-full left-0 z-30 mt-1.5 max-h-40 min-w-[200px] overflow-y-auto rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-[var(--shadow-luxury)] animate-fade-in"
                     >
                       {workspaceTags.filter(t => t.name.toLowerCase().includes(tagInput.toLowerCase())).map(t => (
                         <div
@@ -560,16 +538,16 @@ export function CreateOpportunityModal({
                             setTagInput('');
                             setIsTagDropOpen(false);
                           }}
-                          className="px-2.5 py-1.5 text-[12px] text-text-main hover:bg-surface-hover rounded-md cursor-pointer flex items-center gap-2"
+                          className="flex min-h-[var(--ds-control-h)] cursor-pointer items-center gap-2 rounded-[var(--radius-control)] px-2.5 text-body text-[var(--text-main)] hover:bg-[var(--surface-hover)]"
                         >
-                          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: t.color }} />
-                          {t.name}
+                          <TagPill color={t.color}>{t.name}</TagPill>
                         </div>
                       ))}
                       <div
                         onClick={() => {
                           const t = tagInput.trim();
                           if (!selectedTags.includes(t)) setSelectedTags(prev => [...prev, t]);
+                          if (newTagColor) { setPendingTagColors(prev => ({ ...prev, [t]: newTagColor })); setNewTagColor(null); }
                           setTagInput('');
                           setIsTagDropOpen(false);
                         }}
@@ -583,6 +561,8 @@ export function CreateOpportunityModal({
               </div>
             </div>
           </div>
+
+          <TagColorPicker value={newTagColor ?? getTagColor(tagInput || 'Tag')} onChange={setNewTagColor} label="New tag color" />
 
           {/* Dynamic Custom Fields */}
           {customFields.length > 0 && (
@@ -672,8 +652,7 @@ export function CreateOpportunityModal({
             {createMut.isPending ? 'Creating...' : 'Create Opportunity'}
           </button>
         </div>
-      </motion.div>
-    </div>
+      </SlideOverPanel>
   );
 }
 

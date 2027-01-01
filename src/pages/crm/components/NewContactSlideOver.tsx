@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { X, ChevronDown, Plus, Check } from '../../../components/shared/icons';
 import { apiFetch } from '../../../lib/apiClient';
-import { Button, Field, SelectField, SidePanel, Tag, TextField } from '../../../components/shared';
+import { Button, Field, SelectField, SidePanel, Tag, TagColorPicker, TextField, useEscapeClose } from '../../../components/shared';
+import { getTagColor } from '../../../lib/tagColors';
+import { saveTagColor } from '../../../lib/saveTagColor';
 
 interface NewContactSlideOverProps {
   isOpen: boolean;
@@ -41,6 +43,7 @@ function CustomSelectWithAdd({
   addPlaceholder?: string;
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  useEscapeClose(isOpen, () => setIsOpen(false));
   const [newInput, setNewInput] = useState('');
 
   const handleAdd = () => {
@@ -173,6 +176,8 @@ export function NewContactSlideOver({
 
   // Phone popover state
   const [showPhonePopover, setShowPhonePopover] = useState(false);
+  useEscapeClose(showPhonePopover, () => setShowPhonePopover(false));
+  const [newTagColor, setNewTagColor] = useState<string | null>(null);
   const [tempPhoneNumber, setTempPhoneNumber] = useState('+1 ');
   const [tempPhoneExt, setTempPhoneExt] = useState('');
 
@@ -186,6 +191,7 @@ export function NewContactSlideOver({
       if (!customTags.includes(tag)) {
         setCustomTags((prev) => [...prev, tag]);
       }
+      if (newTagColor) { void saveTagColor(tag, newTagColor); setNewTagColor(null); }
       setNewContactTagInput('');
     }
   };
@@ -374,7 +380,7 @@ export function NewContactSlideOver({
               return (
                 <Tag
                   key={t}
-                  tone={isSelected ? 'success' : 'neutral'}
+                  selected={isSelected}
                   onClick={() => {
                     const current = newContact.tags || [];
                     setNewContact({
@@ -412,6 +418,7 @@ export function NewContactSlideOver({
               Add Tag
             </Button>
           </div>
+          <TagColorPicker value={newTagColor ?? getTagColor(newContactTagInput || 'Tag')} onChange={setNewTagColor} label="New tag color" />
         </div>
       </div>
     </SidePanel>

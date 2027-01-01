@@ -13,6 +13,7 @@ import {
 } from '../schemas/validation.js';
 import { validate } from '../middleware/validate.js';
 import * as crm from '../services/crm.service.js';
+import { validateTagColor, TAG_COLOR_UNSET } from '../services/tagColor.js';
 import { getContactTimeline, getCompanyTimeline } from '../services/crm-timeline.service.js';
 import { emitTrigger } from '../services/trigger-emitter.service.js';
 import { scopedFindOrThrow, findScopedStageOrThrow, requireRole } from '../middleware/tenant-guard.js';
@@ -692,14 +693,16 @@ router.get('/tags', async (req, res) => {
 
 router.post('/tags', async (req, res) => {
   try {
+    const color = validateTagColor(req.body.color);
+    if (color === null) return res.status(400).json({ error: 'Tag color must be one of the tag palette colors' });
     const { db } = await import('../../infrastructure/database/client.js');
-    res.json(await db.tag.create({ data: { workspaceId: req.workspaceId, name: req.body.name, color: req.body.color ?? '#cbd5e1' } }));
+    res.json(await db.tag.create({ data: { workspaceId: req.workspaceId, name: req.body.name, color: color ?? TAG_COLOR_UNSET } }));
   } catch (e) { dbErr(res, e); }
 });
 
 router.put('/tags/:id', async (req, res) => {
   try {
-    res.json(await crm.renameTag(req.params.id, req.workspaceId, req.body.name));
+    res.json(await crm.updateTag(req.params.id, req.workspaceId!, { name: req.body.name, color: req.body.color }));
   } catch (e) { dbErr(res, e); }
 });
 

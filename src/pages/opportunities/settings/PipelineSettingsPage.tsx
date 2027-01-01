@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { ConfirmDialog } from '../../../components/shared';
+import { SlideOverPanel } from '../../../components/ui/SlideOverPanel';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
@@ -559,21 +561,8 @@ export default function PipelineSettingsPage() {
       </div>
 
       {/* New Pipeline Modal */}
-      <AnimatePresence>
-        {showNewPipelineModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.96 }}
-              className="w-full max-w-md bg-surface border border-border rounded-[20px] shadow-2xl p-6 space-y-4"
-            >
-              <div className="flex items-center justify-between border-b border-border pb-3">
-                <h3 className="text-[16px] font-bold text-text-main">Create New Pipeline</h3>
-                <button onClick={() => setShowNewPipelineModal(false)} className="text-text-muted hover:text-text-main">
-                  <XCircle className="w-5 h-5" />
-                </button>
-              </div>
+      <SlideOverPanel isOpen={!!(showNewPipelineModal)} onClose={() => setShowNewPipelineModal(false)} title={'Create New Pipeline'}>
+              
 
               <div className="space-y-3">
                 <div className="space-y-1.5">
@@ -676,71 +665,34 @@ export default function PipelineSettingsPage() {
                   Create Pipeline
                 </button>
               </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      </SlideOverPanel>
 
       {/* Delete Pipeline Confirmation Modal */}
-      <AnimatePresence>
-        {showDeletePipelineModal && activePipeline && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.96 }}
-              className="w-full max-w-md bg-surface border border-[var(--ds-danger-bg)] rounded-[20px] shadow-2xl p-6 space-y-4"
+            <ConfirmDialog
+        open={showDeletePipelineModal && !!activePipeline}
+        title={activePipeline ? `Delete "${activePipeline.name}"?` : 'Delete pipeline?'}
+        body={activePipeline?.opportunityCount && activePipeline.opportunityCount > 0 ? (
+          <span className="block space-y-2">
+            <span className="block">This action cannot be undone. This pipeline currently holds <strong className="text-[var(--text-main)]">{activePipeline.opportunityCount} active opportunities</strong>. Choose a destination stage in another pipeline to reassign them:</span>
+            <select
+              aria-label="Reassignment stage"
+              value={reassignmentStageId}
+              onChange={e => setReassignmentStageId(e.target.value)}
+              className="w-full rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-caption text-[var(--text-main)] focus:border-[var(--ds-accent)] focus:outline-none"
             >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] flex items-center justify-center shrink-0">
-                  <ShieldAlert className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-[16px] font-bold text-text-main">Delete "{activePipeline.name}"?</h3>
-                  <p className="text-[12px] text-text-muted">This action cannot be undone</p>
-                </div>
-              </div>
-
-              {activePipeline.opportunityCount && activePipeline.opportunityCount > 0 ? (
-                <div className="space-y-2 p-3 bg-[var(--ds-danger-bg)] border border-[var(--ds-danger-bg)] rounded-xl text-xs text-[var(--ds-danger)]">
-                  <p>
-                    This pipeline currently holds <strong>{activePipeline.opportunityCount} active opportunities</strong>.
-                    You must choose a destination stage in another pipeline to reassign them:
-                  </p>
-                  <select
-                    value={reassignmentStageId}
-                    onChange={e => setReassignmentStageId(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-surface border border-border rounded-lg text-text-main"
-                  >
-                    <option value="">Choose reassignment stage...</option>
-                    {otherStagesForReassignment.map(s => (
-                      <option key={s.id} value={s.id}>{s.pipeline?.name || 'Pipeline'} → {s.name}</option>
-                    ))}
-                  </select>
-                </div>
-              ) : null}
-
-              <div className="pt-3 border-t border-border flex items-center justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowDeletePipelineModal(false)}
-                  className="px-4 py-2 text-xs font-semibold text-text-muted hover:text-text-main"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => deletePipelineMut.mutate()}
-                  disabled={Boolean(activePipeline.opportunityCount && activePipeline.opportunityCount > 0 && !reassignmentStageId)}
-                  className="px-5 py-2 bg-[var(--ds-danger)] hover:bg-[var(--ds-danger)] text-white text-xs font-semibold rounded-xl disabled:opacity-50"
-                >
-                  Delete Pipeline
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+              <option value="">Choose reassignment stage...</option>
+              {otherStagesForReassignment.map(s => (
+                <option key={s.id} value={s.id}>{s.pipeline?.name || 'Pipeline'} → {s.name}</option>
+              ))}
+            </select>
+          </span>
+        ) : 'This action cannot be undone.'}
+        confirmLabel="Delete Pipeline"
+        danger
+        loading={deletePipelineMut.isPending}
+        onCancel={() => setShowDeletePipelineModal(false)}
+        onConfirm={() => { if (activePipeline?.opportunityCount && activePipeline.opportunityCount > 0 && !reassignmentStageId) { toast('error', 'Choose a reassignment stage first'); return; } deletePipelineMut.mutate(); }}
+      />
     </div>
   );
 }

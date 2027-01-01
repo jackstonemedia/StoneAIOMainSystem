@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SlideOverPanel } from '../../components/ui/SlideOverPanel';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   ChevronLeft, Building2, Globe, MapPin, Users, DollarSign,
@@ -15,7 +16,9 @@ import LeadScoreRing from '../../components/crm/LeadScoreRing';
 import { SalesQuickActions } from '../sales/SalesQuickActions';
 import CrmTimeline from '../../components/crm/CrmTimeline';
 import CustomFieldValues from '../../components/crm/CustomFieldValues';
-import { Button, PageFrame, Tag as TagPill } from '../../components/shared';
+import { Button, PageFrame, Tag as TagPill, TagColorPicker } from '../../components/shared';
+import { getTagColor } from '../../lib/tagColors';
+import { saveTagColor } from '../../lib/saveTagColor';
 
 interface Company {
   id: string;
@@ -91,6 +94,7 @@ export default function CompanyDetail() {
   // Tag state
   const [isAddingTag, setIsAddingTag] = useState(false);
   const [newTagInput, setNewTagInput] = useState('');
+  const [newTagColor, setNewTagColor] = useState<string | null>(null);
 
   // Modals state
   const [linkContactOpen, setLinkContactOpen] = useState(false);
@@ -275,11 +279,20 @@ export default function CompanyDetail() {
       : company.tagsJson
     : [];
 
+  const commitNewTag = () => {
+    const name = newTagInput.trim();
+    if (!name) return;
+    if (!parsedTags.includes(name)) {
+      updateCompany.mutate({ tagsJson: JSON.stringify([...parsedTags, name]) });
+    }
+    if (newTagColor) {
+      void saveTagColor(name, newTagColor).then(() => qc.invalidateQueries({ queryKey: ['workspace-tags'] }));
+      setNewTagColor(null);
+    }
+  };
   const handleAddTag = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && newTagInput.trim()) {
-      if (!parsedTags.includes(newTagInput.trim())) {
-        updateCompany.mutate({ tagsJson: JSON.stringify([...parsedTags, newTagInput.trim()]) });
-      }
+      commitNewTag();
       setNewTagInput('');
       setIsAddingTag(false);
     } else if (e.key === 'Escape') {
@@ -555,19 +568,18 @@ export default function CompanyDetail() {
                     <button
                       type="button"
                       onClick={() => {
-                        if (newTagInput.trim()) {
-                          if (!parsedTags.includes(newTagInput.trim())) {
-                            updateCompany.mutate({ tagsJson: JSON.stringify([...parsedTags, newTagInput.trim()]) });
-                          }
-                          setNewTagInput('');
-                          setIsAddingTag(false);
-                        }
+                        commitNewTag();
+                        setNewTagInput('');
+                        setIsAddingTag(false);
                       }}
                       className="px-2.5 py-1 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded text-[11px] font-bold"
                     >
                       Add
                     </button>
                   </div>
+                )}
+                {isAddingTag && (
+                  <TagColorPicker value={newTagColor ?? getTagColor(newTagInput || 'Tag')} onChange={setNewTagColor} label="New tag color" />
                 )}
               </div>
 
@@ -925,21 +937,8 @@ export default function CompanyDetail() {
       </div>
 
       {/* New Opportunity Modal */}
-      <AnimatePresence>
-        {newDealOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md bg-surface border border-border rounded-[20px] p-6 space-y-4 shadow-2xl"
-            >
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-[var(--text-main)]">New Opportunity for {company.name}</h3>
-                <button onClick={() => setNewDealOpen(false)} className="text-text-muted hover:text-[var(--text-main)]">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+      <SlideOverPanel isOpen={!!(newDealOpen)} onClose={() => setNewDealOpen(false)} title={`New Opportunity for ${company.name}`}>
+              
 
               <div className="space-y-3">
                 <div>
@@ -996,27 +995,11 @@ export default function CompanyDetail() {
                   Create Opportunity
                 </button>
               </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      </SlideOverPanel>
 
       {/* Link Contact Modal */}
-      <AnimatePresence>
-        {linkContactOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md bg-surface border border-border rounded-[20px] p-6 space-y-4 shadow-2xl"
-            >
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-[var(--text-main)]">Link Existing Contact</h3>
-                <button onClick={() => setLinkContactOpen(false)} className="text-text-muted hover:text-[var(--text-main)]">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+      <SlideOverPanel isOpen={!!(linkContactOpen)} onClose={() => setLinkContactOpen(false)} title={'Link Existing Contact'}>
+              
 
               <div className="space-y-2">
                 <label className="text-xs font-semibold text-[var(--text-muted)] block">Search & Select Contact</label>
@@ -1100,10 +1083,7 @@ export default function CompanyDetail() {
                   Link to {company.name}
                 </button>
               </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      </SlideOverPanel>
     </PageFrame>
   );
 }

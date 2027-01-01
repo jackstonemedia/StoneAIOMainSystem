@@ -10,7 +10,7 @@ import { ConfirmDelete } from '../../components/ui/ConfirmDelete';
 import { useToast } from '../../components/ui/Toast';
 import {
   PageFrame, Button, SearchInput, DataTable, Tag, EmptyState, SkeletonRows,
-  Field, TextField, TextAreaField, SelectField,
+  Field, TextField, TextAreaField, SelectField, useEscapeClose,
   type MenuGroup, type TableColumn,
 } from '../../components/shared';
 import { useUser } from '@clerk/react';
@@ -156,6 +156,7 @@ export default function CrmTasks() {
   const [contactSearch, setContactSearch] = useState('');
   const [contactDropOpen, setContactDropOpen] = useState(false);
   const contactRef = useRef<HTMLDivElement>(null);
+  useEscapeClose(contactDropOpen, () => setContactDropOpen(false));
 
   // Close contact dropdown on outside click
   useEffect(() => {

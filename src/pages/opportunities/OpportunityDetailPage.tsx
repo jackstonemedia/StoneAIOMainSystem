@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { SlideOverPanel } from '../../components/ui/SlideOverPanel';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -18,7 +19,9 @@ import type { Opportunity, Pipeline, Stage, CustomField, Tag } from '../../types
 import CrmTimeline from '../../components/crm/CrmTimeline';
 import CustomFieldValues from '../../components/crm/CustomFieldValues';
 import CustomerWorkflowsPanel from '../../components/crm/CustomerWorkflowsPanel';
-import { Button, PageFrame, Tag as TagPill } from '../../components/shared';
+import { Button, PageFrame, Tag as TagPill, TagColorPicker } from '../../components/shared';
+import { getTagColor } from '../../lib/tagColors';
+import { saveTagColor } from '../../lib/saveTagColor';
 
 function parseJsonSafe<T>(jsonStr: any, fallback: T): T {
   if (!jsonStr) return fallback;
@@ -53,6 +56,7 @@ export default function OpportunityDetailPage() {
   // Tag state
   const [isAddingTag, setIsAddingTag] = useState(false);
   const [newTagText, setNewTagText] = useState('');
+  const [newTagColor, setNewTagColor] = useState<string | null>(null);
 
   // Modals & prompts
   const [showWonLostModal, setShowWonLostModal] = useState<'won' | 'lost' | null>(null);
@@ -214,6 +218,10 @@ export default function OpportunityDetailPage() {
     const currentTags = opp.tags || [];
     if (!currentTags.includes(tagName)) {
       updateMut.mutate({ tags: [...currentTags, tagName] });
+    }
+    if (newTagColor) {
+      void saveTagColor(tagName, newTagColor).then(() => qc.invalidateQueries({ queryKey: ['workspace-tags'] }));
+      setNewTagColor(null);
     }
     setNewTagText('');
     setIsAddingTag(false);
@@ -560,6 +568,9 @@ export default function OpportunityDetailPage() {
                     </button>
                   </div>
                 )}
+                {isAddingTag && (
+                  <TagColorPicker value={newTagColor ?? getTagColor(newTagText || 'Tag')} onChange={setNewTagColor} label="New tag color" />
+                )}
               </div>
 
               {/* Custom fields — workspace definitions + this opportunity's values */}
@@ -876,21 +887,8 @@ export default function OpportunityDetailPage() {
       />
 
       {/* Link Contact Modal */}
-      <AnimatePresence>
-        {linkContactOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md bg-surface border border-border rounded-[20px] p-6 space-y-4 shadow-2xl"
-            >
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-[var(--text-main)]">Link Contact to Opportunity</h3>
-                <button onClick={() => setLinkContactOpen(false)} className="text-text-muted hover:text-[var(--text-main)]">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+      <SlideOverPanel isOpen={!!(linkContactOpen)} onClose={() => setLinkContactOpen(false)} title={'Link Existing Contact'}>
+              
 
               <div className="space-y-3">
                 <p className="text-xs text-text-muted">
@@ -969,10 +967,7 @@ export default function OpportunityDetailPage() {
                   {updateMut.isPending ? 'Linking...' : 'Link Contact'}
                 </button>
               </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      </SlideOverPanel>
     </PageFrame>
   );
 }

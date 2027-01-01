@@ -5,6 +5,7 @@
 import { db } from '../../infrastructure/database/client.js';
 import { emitTrigger } from './trigger-emitter.service.js';
 import { AppError } from '../middleware/error.js';
+import { validateTagColor, TAG_COLOR_UNSET } from './tagColor.js';
 
 // Workspace isolation: a foreign-key id supplied by a caller must name a
 // row in the caller's own workspace, otherwise attaching it leaks the
@@ -2070,11 +2071,30 @@ export async function getSmartListContacts(
 // ── Tags ──────────────────────────────────────────────────────────────────────
 
 export async function renameTag(id: string, workspaceId: string, newName: string) {
-  const tag = await db.tag.findUnique({ where: { id, workspaceId } });
-  if (!tag) throw new Error('Tag not found');
-  const oldName = tag.name;
+  return updateTag(id, workspaceId, { name: newName });
+}
 
-  await db.tag.update({ where: { id }, data: { name: newName } });
+/**
+ * Update a tag's name and/or saved color (Jack 2027-01-01), workspace
+ * scoped: a tag id from another workspace is "not found", never edited.
+ * Color must be a palette hex (an unchanged legacy color is allowed);
+ * omitted color leaves the saved color untouched.
+ */
+export async function updateTag(id: string, workspaceId: string, data: { name?: string; color?: string }) {
+  const tag = await db.tag.findUnique({ where: { id, workspaceId } });
+  if (!tag) throw new AppError(404, 'Tag not found');
+  const oldName = tag.name;
+  const newName = data.name?.trim() ? data.name.trim() : oldName;
+  let color = tag.color;
+  if (data.color !== undefined) {
+    const validated = validateTagColor(data.color);
+    if (validated === null && data.color.toLowerCase() !== tag.color.toLowerCase()) {
+      throw new AppError(400, 'Tag color must be one of the tag palette colors');
+    }
+    color = validated ?? data.color;
+  }
+  const updated = await db.tag.update({ where: { id, workspaceId }, data: { name: newName, color } });
+  if (newName === oldName) return updated;
 
   const contacts = await db.contact.findMany({ where: { workspaceId } });
   for (const c of contacts) {
@@ -2087,7 +2107,7 @@ export async function renameTag(id: string, workspaceId: string, newName: string
       emitTrigger(workspaceId, 'contact.tag_added', { contactId: c.id, tag: newName }).catch((err) => console.error('[trigger]', err));
     }
   }
-  return { success: true };
+  return updated;
 }
 
 export async function deleteTag(id: string, workspaceId: string) {
@@ -2158,7 +2178,7 @@ export async function syncContactTagsToWorkspace(workspaceId: string, tagsInput:
         });
         if (!existing) {
           await db.tag.create({
-            data: { workspaceId, name: cleanName, color: '#cbd5e1' },
+            data: { workspaceId, name: cleanName, color: TAG_COLOR_UNSET },
           });
         }
       } catch { /* ignore — best-effort */ }
@@ -2176,7 +2196,7 @@ export async function getWorkspaceTags(workspaceId: string): Promise<Array<{ id:
 
   for (const t of dbTags) {
     if (t?.name) {
-      tagMap.set(t.name.toLowerCase().trim(), { id: t.id, name: t.name, color: t.color || '#cbd5e1' });
+      tagMap.set(t.name.toLowerCase().trim(), { id: t.id, name: t.name, color: t.color || TAG_COLOR_UNSET });
     }
   }
 
@@ -2193,9 +2213,9 @@ export async function getWorkspaceTags(workspaceId: string): Promise<Array<{ id:
           const clean = t.trim();
           const lower = clean.toLowerCase();
           if (!tagMap.has(lower)) {
-            const newObj = { id: `tag_${lower}`, name: clean, color: '#cbd5e1' };
+            const newObj = { id: `tag_${lower}`, name: clean, color: TAG_COLOR_UNSET };
             tagMap.set(lower, newObj);
-            db.tag.create({ data: { workspaceId, name: clean, color: '#cbd5e1' } }).catch(() => {});
+            db.tag.create({ data: { workspaceId, name: clean, color: TAG_COLOR_UNSET } }).catch(() => {});
           }
         }
       }

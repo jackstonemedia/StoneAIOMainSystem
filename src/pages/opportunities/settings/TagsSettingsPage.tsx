@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { SlideOverPanel } from '../../../components/ui/SlideOverPanel';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
@@ -8,28 +9,25 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { opportunitiesApi } from '../../../lib/api/opportunities';
 import { useToast } from '../../../components/ui/Toast';
-import { Button } from '../../../components/shared';
+import { Button, ConfirmDialog, Tag as TagPill, TagColorPicker } from '../../../components/shared';
+import { getTagColor, resolveTagColor } from '../../../lib/tagColors';
 import { HeaderPortal } from '../../../components/layout/HeaderPortal';
 import type { Tag } from '../../../types/opportunities';
 
-const COLOR_SWATCHES = [
-  '#52677D', '#818CF8', '#60A5FA', '#34D399', '#10B981',
-  '#FBBF24', '#F59E0B', '#F472B6', '#EC4899', '#A78BFA',
-  '#8B5CF6', '#94A3B8', '#F87171', '#EF4444',
-];
 
 export default function TagsSettingsPage() {
   const qc = useQueryClient();
   const { toast } = useToast();
 
   const [newTagName, setNewTagName] = useState('');
-  const [newTagColor, setNewTagColor] = useState('#52677D');
+  const [newTagColor, setNewTagColor] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Tag | null>(null);
   const [newTagShared, setNewTagShared] = useState(true);
 
   // Edit tag state
   const [editingTag, setEditingTag] = useState<Tag | null>(null);
   const [editName, setEditName] = useState('');
-  const [editColor, setEditColor] = useState('#52677D');
+  const [editColor, setEditColor] = useState(getTagColor('Tag'));
 
   // Merge modal state
   const [showMergeModal, setShowMergeModal] = useState(false);
@@ -44,11 +42,11 @@ export default function TagsSettingsPage() {
   const createTagMut = useMutation({
     mutationFn: () => opportunitiesApi.createTag({
       name: newTagName.trim(),
-      color: newTagColor,
+      color: newTagColor ?? getTagColor(newTagName.trim() || 'Tag'),
       isShared: newTagShared,
     }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['opportunities-tags'] });
+      qc.invalidateQueries({ queryKey: ['opportunities-tags'] }); qc.invalidateQueries({ queryKey: ['workspace-tags'] }); qc.invalidateQueries({ queryKey: ['crm_tags'] });
       setNewTagName('');
       toast('success', 'Tag created');
     },
@@ -64,7 +62,7 @@ export default function TagsSettingsPage() {
       });
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['opportunities-tags'] });
+      qc.invalidateQueries({ queryKey: ['opportunities-tags'] }); qc.invalidateQueries({ queryKey: ['workspace-tags'] }); qc.invalidateQueries({ queryKey: ['crm_tags'] });
       setEditingTag(null);
       toast('success', 'Tag updated');
     },
@@ -74,7 +72,7 @@ export default function TagsSettingsPage() {
   const deleteTagMut = useMutation({
     mutationFn: (id: string) => opportunitiesApi.deleteTag(id),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['opportunities-tags'] });
+      qc.invalidateQueries({ queryKey: ['opportunities-tags'] }); qc.invalidateQueries({ queryKey: ['workspace-tags'] }); qc.invalidateQueries({ queryKey: ['crm_tags'] });
       toast('success', 'Tag removed');
     },
     onError: (err: any) => toast('error', 'Failed to delete tag', err.message),
@@ -83,7 +81,7 @@ export default function TagsSettingsPage() {
   const mergeTagsMut = useMutation({
     mutationFn: () => opportunitiesApi.mergeTags(sourceTagId, targetTagId),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['opportunities-tags'] });
+      qc.invalidateQueries({ queryKey: ['opportunities-tags'] }); qc.invalidateQueries({ queryKey: ['workspace-tags'] }); qc.invalidateQueries({ queryKey: ['crm_tags'] });
       setShowMergeModal(false);
       setSourceTagId('');
       setTargetTagId('');
@@ -95,7 +93,7 @@ export default function TagsSettingsPage() {
   const handleOpenEdit = (t: Tag) => {
     setEditingTag(t);
     setEditName(t.name);
-    setEditColor(t.color);
+    setEditColor(resolveTagColor(t.name, t.color));
   };
 
   return (
@@ -137,18 +135,8 @@ export default function TagsSettingsPage() {
               className="flex-1 min-w-[200px] h-[var(--ds-control-h)] px-3 bg-[var(--ds-panel)] border border-[var(--border)] rounded-[var(--radius-control)] text-[13px] text-text-main focus:outline-none focus:border-[var(--ds-accent)]"
             />
 
-            {/* Color Swatch Picker */}
-            <div className="flex items-center gap-1 p-1 bg-surface-hover/50 border border-border rounded-xl">
-              {COLOR_SWATCHES.slice(0, 8).map(c => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setNewTagColor(c)}
-                  className={`w-5 h-5 rounded-full transition-transform ${newTagColor === c ? 'scale-125 ring-2 ring-white/50' : 'hover:scale-110'}`}
-                  style={{ backgroundColor: c }}
-                />
-              ))}
-            </div>
+            <TagColorPicker value={newTagColor ?? getTagColor(newTagName || 'Tag')} onChange={setNewTagColor} label="New tag color" />
+            {newTagName.trim() && <TagPill color={newTagColor ?? getTagColor(newTagName)}>{newTagName.trim()}</TagPill>}
 
             <label className="flex items-center gap-2 text-xs text-text-main cursor-pointer px-2">
               <input
@@ -191,19 +179,10 @@ export default function TagsSettingsPage() {
                 {tags.map(t => (
                   <tr key={t.id} className="hover:bg-surface-hover/40 transition-colors">
                     <td className="py-3 px-4 text-center">
-                      <span className="w-3.5 h-3.5 rounded-full inline-block" style={{ backgroundColor: t.color }} />
+                      <span className="inline-block h-3.5 w-3.5 rounded-full" style={{ backgroundColor: `color-mix(in srgb, ${resolveTagColor(t.name, t.color)} 55%, transparent)` }} />
                     </td>
                     <td className="py-3 px-4 font-semibold">
-                      <span
-                        className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium border"
-                        style={{
-                          backgroundColor: `${t.color}20`,
-                          borderColor: `${t.color}40`,
-                          color: t.color,
-                        }}
-                      >
-                        {t.name}
-                      </span>
+<TagPill color={t.color}>{t.name}</TagPill>
                     </td>
                     <td className="py-3 px-4">
                       <span className="text-xs text-[var(--ds-text)]">{t.usageCount || 0} deals / contacts</span>
@@ -222,7 +201,7 @@ export default function TagsSettingsPage() {
                           <Edit2 className="w-4 h-4" />
                         </button>
                         <button
-                          onClick={() => deleteTagMut.mutate(t.id)}
+                          onClick={() => setDeleteTarget(t)}
                           className="p-1.5 rounded-lg text-text-muted hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)] transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -238,21 +217,8 @@ export default function TagsSettingsPage() {
       </div>
 
       {/* Edit Tag Modal */}
-      <AnimatePresence>
-        {editingTag && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.96 }}
-              className="w-full max-w-sm bg-surface border border-border rounded-[20px] shadow-2xl p-6 space-y-4"
-            >
-              <div className="flex items-center justify-between border-b border-border pb-3">
-                <h3 className="text-[16px] font-bold text-text-main">Edit Tag</h3>
-                <button onClick={() => setEditingTag(null)} className="text-text-muted hover:text-text-main">
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+      <SlideOverPanel isOpen={!!(editingTag)} onClose={() => setEditingTag(null)} title={'Edit Tag'}>
+              
 
               <div className="space-y-3">
                 <div className="space-y-1.5">
@@ -267,17 +233,7 @@ export default function TagsSettingsPage() {
 
                 <div className="space-y-1.5">
                   <label className="text-[12px] font-semibold text-text-muted">Color</label>
-                  <div className="flex flex-wrap gap-1.5 p-2 bg-surface-hover/30 rounded-xl">
-                    {COLOR_SWATCHES.map(c => (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => setEditColor(c)}
-                        className={`w-6 h-6 rounded-full transition-transform ${editColor === c ? 'scale-125 ring-2 ring-white' : 'hover:scale-110'}`}
-                        style={{ backgroundColor: c }}
-                      />
-                    ))}
-                  </div>
+<TagColorPicker value={editColor} onChange={setEditColor} label="Tag color" />
                 </div>
               </div>
 
@@ -298,30 +254,11 @@ export default function TagsSettingsPage() {
                   Save Changes
                 </button>
               </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      </SlideOverPanel>
 
       {/* Merge Tags Modal */}
-      <AnimatePresence>
-        {showMergeModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.96 }}
-              className="w-full max-w-md bg-surface border border-border rounded-[20px] shadow-2xl p-6 space-y-4"
-            >
-              <div className="flex items-center justify-between border-b border-border pb-3">
-                <div className="flex items-center gap-2">
-                  <GitMerge className="w-5 h-5 text-primary" />
-                  <h3 className="text-[16px] font-bold text-text-main">Merge Duplicate Tags</h3>
-                </div>
-                <button onClick={() => setShowMergeModal(false)} className="text-text-muted hover:text-text-main">
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+      <SlideOverPanel isOpen={!!(showMergeModal)} onClose={() => setShowMergeModal(false)} title={'Merge Duplicate Tags'}>
+              
 
               <p className="text-xs text-text-muted">
                 All records currently labeled with the source tag will be updated to the target tag, and the source tag will be deleted.
@@ -374,10 +311,17 @@ export default function TagsSettingsPage() {
                   Merge Tags
                 </button>
               </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      </SlideOverPanel>
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Delete tag?"
+        body={deleteTarget ? `Delete "${deleteTarget.name}" from all deals? This cannot be undone.` : ''}
+        confirmLabel="Delete"
+        danger
+        loading={deleteTagMut.isPending}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => { if (deleteTarget) deleteTagMut.mutate(deleteTarget.id); setDeleteTarget(null); }}
+      />
     </div>
   );
 }

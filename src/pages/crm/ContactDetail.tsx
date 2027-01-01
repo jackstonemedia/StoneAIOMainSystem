@@ -19,7 +19,9 @@ import { NotionEditor } from '../../components/editor/NotionEditor';
 import LeadScoreRing from '../../components/crm/LeadScoreRing';
 import { SalesQuickActions } from '../sales/SalesQuickActions';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Button, EmptyState, PageFrame, Tag as TagPill } from '../../components/shared';
+import { Button, EmptyState, PageFrame, Tag as TagPill, TagColorPicker } from '../../components/shared';
+import { getTagColor } from '../../lib/tagColors';
+import { saveTagColor } from '../../lib/saveTagColor';
 
 
 export default function ContactDetail() {
@@ -44,8 +46,9 @@ export default function ContactDetail() {
   
   const [isAddingTag, setIsAddingTag] = useState(false);
   const [newTagText, setNewTagText] = useState('');
+  const [newTagColor, setNewTagColor] = useState<string | null>(null);
 
-  const { data: workspaceTags = [] } = useQuery<string[]>({
+  const { data: workspaceTags = [] } = useQuery<any[]>({
     queryKey: ['workspace-tags'],
     queryFn: () => apiFetch('/api/crm/tags').then(r => r.ok ? r.json() : []),
   });
@@ -192,12 +195,21 @@ export default function ContactDetail() {
     onError: () => toast('error', 'Failed to update contact')
   });
 
+  const commitNewTag = () => {
+    const name = newTagText.trim();
+    if (!name) return;
+    const currentTags = contact.tags || [];
+    if (!currentTags.includes(name)) {
+      updateContact.mutate({ tagsJson: JSON.stringify([...currentTags, name]) });
+    }
+    if (newTagColor) {
+      void saveTagColor(name, newTagColor).then(() => qc.invalidateQueries({ queryKey: ['workspace-tags'] }));
+      setNewTagColor(null);
+    }
+  };
   const handleAddTag = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && newTagText.trim()) {
-      const currentTags = contact.tags || [];
-      if (!currentTags.includes(newTagText.trim())) {
-        updateContact.mutate({ tagsJson: JSON.stringify([...currentTags, newTagText.trim()]) });
-      }
+      commitNewTag();
       setNewTagText('');
       setIsAddingTag(false);
     } else if (e.key === 'Escape') {
@@ -502,13 +514,8 @@ export default function ContactDetail() {
                     <button
                       type="button"
                       onClick={() => {
-                        if (newTagText.trim()) {
-                          const currentTags = contact.tags || [];
-                          if (!currentTags.includes(newTagText.trim())) {
-                            updateContact.mutate({ tagsJson: JSON.stringify([...currentTags, newTagText.trim()]) });
-                          }
-                          setNewTagText('');
-                        }
+                        commitNewTag();
+                        setNewTagText('');
                         setIsAddingTag(false);
                       }}
                       className="px-3 py-1.5 bg-[var(--ds-button-bg)] hover:bg-[var(--ds-button-hover)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)] rounded text-[11px] font-semibold transition-all"
@@ -524,26 +531,27 @@ export default function ContactDetail() {
                     </button>
                   </div>
 
+                  <TagColorPicker value={newTagColor ?? getTagColor(newTagText || 'Tag')} onChange={setNewTagColor} label="New tag color" />
                   {/* Preset Quick Tags */}
                   {workspaceTags.length > 0 && (
                     <div className="flex flex-wrap gap-1 pt-1">
                       <span className="text-[10px] text-text-muted/70 w-full mb-0.5">Existing tags:</span>
                       {workspaceTags
-                        .filter((t: string) => !(contact.tags || []).includes(t))
+                        .map((t: any) => (typeof t === 'string' ? { name: t } : t))
+                        .filter((t: any) => t?.name && !(contact.tags || []).includes(t.name))
                         .slice(0, 10)
-                        .map((t: string) => (
-                          <button
-                            key={t}
-                            type="button"
+                        .map((t: any) => (
+                          <TagPill
+                            key={t.id || t.name}
+                            color={t.color}
                             onClick={() => {
                               const currentTags = contact.tags || [];
-                              updateContact.mutate({ tagsJson: JSON.stringify([...currentTags, t]) });
+                              updateContact.mutate({ tagsJson: JSON.stringify([...currentTags, t.name]) });
                               setIsAddingTag(false);
                             }}
-                            className="text-[11px] bg-surface-hover hover:bg-[var(--surface-hover)] text-text-muted hover:text-text-main px-2 py-0.5 rounded border border-border transition-all"
                           >
-                            + {t}
-                          </button>
+                            {t.name}
+                          </TagPill>
                         ))}
                     </div>
                   )}
