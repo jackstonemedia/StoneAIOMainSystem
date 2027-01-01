@@ -983,6 +983,12 @@ model Conversation {
   subject             String? // email subject line
   externalId          String?               @map("external_id") // threadId from provider (Gmail, Outlook, PSID for Meta)
   channelConnectionId String?               @map("channel_connection_id")
+  // Counterparty identity for threads with no linked CRM contact
+  // (2027-01-01: inbound email no longer auto-creates contacts, so
+  // the sender name/email lives on the thread until Jack manually
+  // adds/links a contact).
+  participantName     String?               @map("participant_name")
+  participantEmail    String?               @map("participant_email")
   lastMessageAt       DateTime?             @map("last_message_at")
   assignedUserId      String?               @map("assigned_user_id")
   starred             Boolean               @default(false)
