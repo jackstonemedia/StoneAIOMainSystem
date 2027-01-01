@@ -732,7 +732,7 @@ export default function OpportunitiesPage() {
           <LoadingState label="Loading opportunities…" />
         ) : viewMode === 'board' ? (
           /* ── Board (Kanban) View with Add Stage on Right ─────────────────────── */
-          <div className="flex-1 overflow-x-auto overflow-y-hidden px-4 pt-4">
+          <div className="flex-1 overflow-x-auto overflow-y-hidden px-4 pt-4 pb-4">
             <DragDropContext onDragEnd={handleDragEnd}>
               <Droppable droppableId="board-all-stages" direction="horizontal" type="STAGE">
                 {(stageDroppableProvided) => (
@@ -754,7 +754,7 @@ export default function OpportunitiesPage() {
                                 ref={stageDraggableProvided.innerRef}
                                 {...stageDraggablePropsWithoutStyle}
                                 style={stageStyle as React.CSSProperties}
-                                className={`w-80 h-full flex flex-col bg-transparent border border-b-0 border-[var(--border-subtle)] rounded-t-[var(--radius-panel)] overflow-hidden shrink-0 select-none ${
+                                className={`w-80 h-full flex flex-col bg-transparent border border-[var(--border-subtle)] rounded-[var(--radius-panel)] overflow-hidden shrink-0 select-none ${
                                   stageSnapshot.isDragging
                                     ? 'ring-2 ring-[var(--text-muted)] shadow-[var(--shadow-luxury)] z-50'
                                     : ''
@@ -895,7 +895,7 @@ export default function OpportunitiesPage() {
                     {stageDroppableProvided.placeholder}
 
                 {/* ── Add Stage Column (Same size as other columns) ─────────────── */}
-                <div className="w-80 h-full shrink-0 flex flex-col bg-[var(--ds-raised)] border border-b-0 border-dashed border-[var(--border)] rounded-t-[var(--radius-panel)] overflow-hidden">
+                <div className="w-80 h-full shrink-0 flex flex-col bg-[var(--ds-raised)] border border-dashed border-[var(--border)] rounded-[var(--radius-panel)] overflow-hidden">
                   {isAddingNewStage ? (
                     <div className="flex flex-col h-full bg-transparent">
                       {/* Column Header */}
