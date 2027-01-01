@@ -14,6 +14,7 @@ import {
   Sparkles, CheckSquare, Megaphone, Inbox, Zap, Activity, Receipt, Wrench, ClipboardList,
 } from '../shared/icons';
 import { apiFetch } from '../../lib/apiClient';
+import { Button, EmptyState } from '../shared';
 
 export interface TimelineItem {
   id: string;
@@ -119,7 +120,8 @@ export default function CrmTimeline({ endpoint, queryKey }: { endpoint: string; 
           <button
             key={f.id || 'all'}
             onClick={() => changeKind(f.id)}
-            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors ${kind === f.id ? 'bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] border-transparent text-[var(--text-main)]' : 'bg-bg border border-border text-text-muted hover:text-text-main'}`}
+            aria-pressed={kind === f.id}
+            className={`flex h-6 items-center rounded-full px-2.5 text-caption transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)] ${kind === f.id ? 'bg-[var(--ds-button-bg)] font-semibold text-[var(--ds-button-text)]' : 'bg-surface-hover/60 font-medium text-text-muted hover:text-text-main'}`}
           >
             {f.label}
           </button>
@@ -140,39 +142,35 @@ export default function CrmTimeline({ endpoint, queryKey }: { endpoint: string; 
         </div>
       ) : error ? (
         <div className="text-center py-8 space-y-2">
-          <p className="text-[13px] text-[var(--ds-danger)]">{(error as Error).message}</p>
-          <button onClick={() => refetch()} className="text-[12px] font-semibold text-[var(--text-main)] hover:underline">
-            Retry
-          </button>
+          <p className="text-body text-[var(--ds-danger)]">{(error as Error).message}</p>
+          <Button onClick={() => refetch()}>Retry</Button>
         </div>
       ) : items.length === 0 ? (
-        <div className="text-center py-10">
-          <CalendarDays className="w-8 h-8 mx-auto mb-2 text-text-muted opacity-40" />
-          <p className="text-[13px] font-medium text-text-main">No activity yet</p>
-          <p className="text-[12px] text-text-muted mt-1">
-            Notes, messages, appointments, opportunities, tasks, and campaign activity will appear here.
-          </p>
-        </div>
+        <EmptyState
+          title="No activity yet"
+          description="Notes, messages, appointments, opportunities, tasks, and campaign activity will appear here."
+          className="py-10"
+        />
       ) : (
         <div className="relative flex flex-col">
           {items.map((item) => {
             const Icon = KIND_ICONS[item.kind] || Activity;
             const card = (
-              <div className="border-b border-border/50 py-3 flex flex-col gap-1">
+              <div className="border-b border-[var(--ds-page-sidebar-border)] py-3 flex flex-col gap-1">
                 <div className="flex items-start gap-2.5">
-                  <div className="shrink-0 w-6 h-6 rounded flex items-center justify-center bg-[var(--surface-hover)] border border-transparent mt-0.5">
+                  <div className="shrink-0 w-6 h-6 rounded-[var(--radius-control)] flex items-center justify-center bg-[var(--surface-hover)] mt-0.5">
                     <Icon className="w-3.5 h-3.5 text-[var(--text-main)]" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <span className="font-bold text-[13px] text-text-main block">{item.title}</span>
+                    <span className="font-semibold text-row text-text-main block break-words">{item.title}</span>
                     {item.body && (
-                      <div className="mt-1 text-[12.5px] text-text-muted max-w-none break-words whitespace-pre-wrap">
+                      <div className="mt-1 text-body text-text-muted max-w-none break-words whitespace-pre-wrap">
                         {item.body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}
                       </div>
                     )}
-                    <div className="mt-1.5 flex items-center gap-2 flex-wrap text-[11px] text-text-muted">
+                    <div className="mt-1.5 flex items-center gap-2 flex-wrap text-caption text-text-muted">
                       <span>{formatWhen(item.occurredAt)}</span>
-                      <span className="uppercase tracking-wider font-bold text-[10px]">{item.kind}</span>
+                      <span className="capitalize">{item.kind}</span>
                       {item.actor && (
                         <span className={item.actor === 'AI Assistant' ? 'text-[var(--ds-success)] font-semibold' : ''}>
                           {item.actor === 'AI Assistant' ? 'Created by AI Assistant' : item.actor}
@@ -184,22 +182,20 @@ export default function CrmTimeline({ endpoint, queryKey }: { endpoint: string; 
               </div>
             );
             return item.href ? (
-              <Link key={item.id} to={item.href} className="block hover:opacity-90 transition-opacity">
+              <Link key={item.id} to={item.href} className="block rounded-[var(--radius-control)] transition-colors hover:bg-surface-hover/40 focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]">
                 {card}
               </Link>
             ) : (
               <div key={item.id}>{card}</div>
             );
           })}
-          {moreError && <p className="text-[12px] text-[var(--ds-danger)] text-center">{moreError}</p>}
+          {moreError && <p className="text-caption text-[var(--ds-danger)] text-center">{moreError}</p>}
           {nextCursor && (
-            <button
-              onClick={loadMore}
-              disabled={loadingMore}
-              className="self-center px-4 py-1.5 border border-border rounded-[var(--radius-control)] text-[12px] font-semibold text-text-main hover:bg-surface-hover transition-colors disabled:opacity-50"
-            >
-              {loadingMore ? 'Loading…' : 'Load more'}
-            </button>
+            <span className="self-center pt-3">
+              <Button onClick={loadMore} disabled={loadingMore} loading={loadingMore}>
+                {loadingMore ? 'Loading…' : 'Load more'}
+              </Button>
+            </span>
           )}
         </div>
       )}

@@ -1,6 +1,11 @@
 /**
- * Contact profile (clean redesign, branch agent/contact-profile-clean —
- * NOT merged, awaiting Jack's verdict from screenshots).
+ * Contact profile (clean redesign + quality pass, branch
+ * agent/contact-profile-quality — NOT merged, Jack screenshots gate).
+ * Elements aligned to the shared design system: shared Button (solid
+ * borderless uniform), Tag pills (translucent, same-tag-same-color),
+ * Tabs underline language, EmptyState, SearchInput/TextField, type
+ * scale (caption/body/body-lg/row), subtle --ds-page-sidebar-border
+ * lines (not the brighter AI divider), Phosphor icons.
  *
  * Layout: identity strip (name/company/tags/status/DND + uniform actions)
  * and a real-data money/next-step strip under the 52px legacy header;
@@ -19,7 +24,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import {
   ChevronLeft, Plus, Phone, CheckCircle2, Mail, Copy, Check,
   ChevronDown, Lock, FileText, RefreshCw, CheckSquare, Briefcase,
-  X, Calendar, Search, Tag, FolderOpen,
+  X, Calendar, Tag, FolderOpen,
 } from '../../components/shared/icons';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -33,7 +38,7 @@ import { useToast } from '../../components/ui/Toast';
 import { apiFetch } from '../../lib/apiClient';
 import { NotionEditor } from '../../components/editor/NotionEditor';
 import LeadScoreRing from '../../components/crm/LeadScoreRing';
-import { Button, PageFrame, Tag as TagPill } from '../../components/shared';
+import { Button, EmptyState, PageFrame, SearchInput, Tag as TagPill, TextField } from '../../components/shared';
 
 const money = (cents: number, currency = 'USD') =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: cents % 100 === 0 ? 0 : 2 }).format(cents / 100);
@@ -45,14 +50,14 @@ const fmtDate = (iso?: string | null) =>
 function Section({ title, children, defaultOpen = true }: { title: string; children: ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <section className="border-b border-border/60 px-4 py-3">
+    <section className="border-b border-[var(--ds-page-sidebar-border)] px-4 py-3">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         className="flex w-full items-center gap-1 text-left"
       >
-        <span className="flex-1 text-[13px] font-semibold text-text-main">{title}</span>
+        <span className="flex-1 text-body font-semibold text-text-main">{title}</span>
         <ChevronDown className={`w-4 h-4 text-text-muted transition-transform duration-100 ${open ? '' : '-rotate-90'}`} aria-hidden />
       </button>
       {open && <div className="mt-1.5">{children}</div>}
@@ -77,13 +82,15 @@ function PropRow({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const [copied, setCopied] = useState(false);
+  const cancelled = useRef(false);
   const commit = () => {
+    if (cancelled.current) { cancelled.current = false; return; }
     setEditing(false);
     if (draft !== value) onSave(draft.trim());
   };
   return (
     <div className="group flex items-center gap-3 py-[5px]">
-      <span className="w-[104px] shrink-0 text-[12px] text-text-muted">{label}</span>
+      <span className="w-[104px] shrink-0 text-caption text-text-muted">{label}</span>
       {editing ? (
         <input
           autoFocus
@@ -93,18 +100,18 @@ function PropRow({
           onBlur={commit}
           onKeyDown={(e) => {
             if (e.key === 'Enter') commit();
-            if (e.key === 'Escape') { setDraft(value); setEditing(false); }
+            if (e.key === 'Escape') { cancelled.current = true; setDraft(value); setEditing(false); }
           }}
           aria-label={label}
-          className="min-w-0 flex-1 rounded-[var(--radius-control)] bg-surface px-2 py-1 text-[13px] font-medium text-text-main outline-none ring-1 ring-[var(--ds-accent)]"
+          className="min-w-0 flex-1 rounded-[var(--radius-control)] bg-surface px-2 py-1 text-body font-medium text-text-main outline-none ring-1 ring-[var(--ds-accent)]"
         />
       ) : (
         <>
           <button
             type="button"
-            title={`Edit ${label.toLowerCase()}`}
-            onClick={() => { setDraft(value); setEditing(true); }}
-            className="min-w-0 flex-1 truncate rounded-[var(--radius-control)] px-2 py-1 -ml-2 text-left text-[13px] font-medium text-text-main hover:bg-surface-hover/60 focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]"
+            title={(display ?? value) ? `${display ?? value} — click to edit` : `Add ${label.toLowerCase()}`}
+            onClick={() => { cancelled.current = false; setDraft(value); setEditing(true); }}
+            className="min-w-0 flex-1 truncate rounded-[var(--radius-control)] px-2 py-1 -ml-2 text-left text-body font-medium text-text-main hover:bg-surface-hover/60 focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]"
           >
             {display ?? value ?? ''}
             {!(display ?? value) && <span className="font-normal text-text-muted/60">Add</span>}
@@ -390,21 +397,17 @@ export default function ContactDetail() {
 
   if (!contactLoading && !contactError && !contact) return (
     <div className="flex flex-col items-center justify-center h-full w-full bg-bg space-y-3 p-12 text-center">
-      <h2 className="text-[18px] font-bold text-text-main">Contact not found</h2>
-      <p className="text-[13px] text-text-muted">This contact does not exist in your workspace, or was deleted.</p>
-      <Link to="/crm/contacts" className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-[12px] font-semibold rounded-[var(--radius-control)]">
-        Back to Contacts
-      </Link>
+      <h2 className="text-[18px] font-semibold text-text-main">Contact not found</h2>
+      <p className="text-body text-text-muted">This contact does not exist in your workspace, or was deleted.</p>
+      <Button variant="primary" onClick={() => navigate('/crm/contacts')}>Back to Contacts</Button>
     </div>
   );
 
   if (contactError) return (
     <div className="flex flex-col items-center justify-center h-full w-full bg-bg space-y-3 p-12 text-center">
-      <h2 className="text-[18px] font-bold text-text-main">Contact failed to load</h2>
-      <p className="text-[13px] text-[var(--ds-danger)]">{(contactError as Error).message}</p>
-      <Link to="/crm/contacts" className="px-4 py-2 bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] text-[12px] font-semibold rounded-[var(--radius-control)]">
-        Back to Contacts
-      </Link>
+      <h2 className="text-[18px] font-semibold text-text-main">Contact failed to load</h2>
+      <p className="text-body text-[var(--ds-danger)]">{(contactError as Error).message}</p>
+      <Button variant="primary" onClick={() => navigate('/crm/contacts')}>Back to Contacts</Button>
     </div>
   );
 
@@ -538,17 +541,17 @@ export default function ContactDetail() {
       ]}
     >
       {/* Identity strip: who + tags + status + uniform actions */}
-      <div className="shrink-0 border-b border-border bg-bg px-4 py-2.5">
+      <div className="shrink-0 border-b border-[var(--ds-page-sidebar-border)] bg-bg px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Link to="/crm/contacts" className="flex items-center text-[12px] font-semibold text-text-muted hover:text-text-main transition-colors">
+          <Link to="/crm/contacts" className="flex items-center text-caption font-semibold text-text-muted hover:text-text-main transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)] rounded-[var(--radius-control)]">
             <ChevronLeft className="w-3.5 h-3.5 mr-0.5" aria-hidden /> Contacts
           </Link>
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface text-[12px] font-semibold text-text-main" aria-hidden>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-hover text-caption font-semibold text-text-main" aria-hidden>
             {initials}
           </span>
           <span className="min-w-0">
-            <span className="block truncate text-[14px] font-semibold leading-5 text-text-main">{contact.name}</span>
-            <span className="block truncate text-[12px] leading-4 text-text-muted">
+            <span className="block max-w-[320px] truncate text-body-lg font-semibold text-text-main" title={contact.name}>{contact.name}</span>
+            <span className="block max-w-[320px] truncate text-caption text-text-muted">
               {[contact.jobTitle, contact.businessName, contact.status].filter(Boolean).join(' · ') || 'Contact'}
             </span>
           </span>
@@ -567,9 +570,9 @@ export default function ContactDetail() {
                   placeholder="Tag, then Enter"
                   autoFocus
                   aria-label="New tag"
-                  className="w-32 rounded-[var(--radius-control)] bg-surface px-2 py-1 text-[12px] font-medium text-text-main outline-none ring-1 ring-[var(--ds-accent)] placeholder:text-text-muted/60"
+                  className="w-32 rounded-[var(--radius-control)] bg-surface px-2 py-1 text-caption font-medium text-text-main outline-none ring-1 ring-[var(--ds-accent)] placeholder:text-text-muted/60"
                 />
-                <button type="button" onClick={() => addTag(newTagText)} className="text-[12px] font-semibold text-text-main hover:underline">Add</button>
+                <button type="button" onClick={() => addTag(newTagText)} className="text-caption font-semibold text-text-main hover:underline">Add</button>
                 <button type="button" aria-label="Cancel adding tag" onClick={() => { setNewTagText(''); setIsAddingTag(false); }} className="text-text-muted hover:text-text-main">
                   <X className="w-4 h-4" aria-hidden />
                 </button>
@@ -578,18 +581,18 @@ export default function ContactDetail() {
               <button
                 type="button"
                 onClick={() => setIsAddingTag(true)}
-                className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold text-text-muted hover:bg-surface-hover hover:text-text-main transition-colors"
+                className="flex h-6 items-center gap-1 rounded-full px-2.5 text-caption font-medium text-text-muted hover:bg-surface-hover hover:text-text-main transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]"
               >
                 <Plus className="w-3 h-3" aria-hidden /> Tag
               </button>
             )}
             {contact.dndEnabled && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--ds-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--ds-danger)]">
+              <span className="inline-flex items-center gap-1 h-6 rounded-full bg-[var(--ds-danger-bg)] px-2.5 text-caption font-semibold text-[var(--ds-danger)]">
                 <Lock className="w-3 h-3" aria-hidden /> Do not contact
               </span>
             )}
             {contact.suppression && (
-              <span className="inline-flex items-center rounded-full bg-[var(--ds-warning-bg,var(--surface-hover))] px-2 py-0.5 text-[11px] font-semibold text-[var(--ds-warning)]">
+              <span className="inline-flex items-center h-6 rounded-full bg-[var(--ds-warning-bg,var(--surface-hover))] px-2.5 text-caption font-semibold text-[var(--ds-warning)]">
                 Email suppressed
               </span>
             )}
@@ -598,27 +601,17 @@ export default function ContactDetail() {
           <span className="ml-auto flex flex-wrap items-center gap-2">
             <Button icon={<Mail className="w-4 h-4" aria-hidden />} onClick={() => focusComposer('email')}>Email</Button>
             {contact.phone && (
-              <a
-                href={`tel:${contact.phone}`}
-                className="inline-flex h-[var(--ds-control-h)] items-center gap-1.5 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] px-3 text-[13px] font-medium text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors"
-              >
-                <Phone className="w-4 h-4" aria-hidden /> Call
-              </a>
+              <Button icon={<Phone className="w-4 h-4" aria-hidden />} onClick={() => { window.location.href = `tel:${contact.phone}`; }}>Call</Button>
             )}
             <Button icon={<Calendar className="w-4 h-4" aria-hidden />} onClick={() => { openRight('appointments'); setScheduleRequestKey((k) => k + 1); }}>Book</Button>
-            <Link
-              to={`/sales/estimates?new=1&contactId=${id}`}
-              className="inline-flex h-[var(--ds-control-h)] items-center gap-1.5 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] px-3 text-[13px] font-medium text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors"
-            >
-              <Plus className="w-4 h-4" aria-hidden /> Estimate
-            </Link>
+            <Button icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => navigate(`/sales/estimates?new=1&contactId=${id}`)}>Estimate</Button>
           </span>
         </div>
         {isAddingTag && workspaceTags.filter((t: string) => !(contact.tags || []).includes(t)).length > 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-1">
-            <span className="text-[11px] text-text-muted">Existing:</span>
+            <span className="text-caption text-text-muted">Existing:</span>
             {workspaceTags.filter((t: string) => !(contact.tags || []).includes(t)).slice(0, 10).map((t: string) => (
-              <button key={t} type="button" onClick={() => addTag(t)} className="rounded-full bg-surface-hover px-2 py-0.5 text-[11px] text-text-muted hover:text-text-main transition-colors">
+              <button key={t} type="button" onClick={() => addTag(t)} className="flex h-6 items-center rounded-full bg-surface-hover px-2.5 text-caption text-text-muted hover:text-text-main transition-colors">
                 + {t}
               </button>
             ))}
@@ -628,12 +621,12 @@ export default function ContactDetail() {
 
       {/* Money / next-step strip — real values only, omitted when absent */}
       {stripItems.length > 0 && (
-        <div className="shrink-0 border-b border-border/60 bg-bg px-4 py-2">
+        <div className="shrink-0 border-b border-[var(--ds-page-sidebar-border)] bg-bg px-4 py-2">
           <dl className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
             {stripItems.map((item) => (
               <div key={item.label} className="flex items-baseline gap-2">
-                <dt className="text-[11px] font-medium text-text-muted">{item.label}</dt>
-                <dd className={`text-[13px] font-semibold tabular-nums ${item.danger ? 'text-[var(--ds-danger)]' : 'text-text-main'}`}>{item.value}</dd>
+                <dt className="text-caption font-medium text-text-muted">{item.label}</dt>
+                <dd title={item.value} className={`max-w-[280px] truncate text-body font-semibold tabular-nums ${item.danger ? 'text-[var(--ds-danger)]' : 'text-text-main'}`}>{item.value}</dd>
               </div>
             ))}
           </dl>
@@ -644,20 +637,20 @@ export default function ContactDetail() {
         <div className="flex-1 flex flex-col lg:flex-row w-full bg-bg lg:overflow-hidden min-h-0">
 
           {/* Left rail: properties as rows */}
-          <div className="w-full lg:w-[320px] flex flex-col shrink-0 lg:border-r border-border lg:overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+          <div className="w-full lg:w-[320px] flex flex-col shrink-0 lg:border-r border-[var(--ds-page-sidebar-border)] lg:overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
             <Section title="About">
               {visible(aboutFields).map((f) => (
                 <PropRow key={f.label} label={f.label} value={f.value} display={f.display} type={f.type} onSave={f.save} />
               ))}
               {(showAllFields || ownerId) && (
                 <div className="flex items-center gap-3 py-[5px]">
-                  <span className="w-[104px] shrink-0 text-[12px] text-text-muted">Owner</span>
+                  <span className="w-[104px] shrink-0 text-caption text-text-muted">Owner</span>
                   <span className="relative min-w-0 flex-1">
                     <select
                       aria-label="Contact owner"
                       value={ownerId}
                       onChange={(e) => saveField({ ownerId: e.target.value || null, assignedUserId: e.target.value || null })}
-                      className="w-full cursor-pointer appearance-none truncate rounded-[var(--radius-control)] bg-transparent px-2 py-1 -ml-2 text-[13px] font-medium text-text-main outline-none hover:bg-surface-hover/60 focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]"
+                      className="w-full cursor-pointer appearance-none truncate rounded-[var(--radius-control)] bg-transparent px-2 py-1 -ml-2 text-body font-medium text-text-main outline-none hover:bg-surface-hover/60 focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)]"
                     >
                       <option value="">Unassigned</option>
                       {members.map((m: any) => (
@@ -670,10 +663,10 @@ export default function ContactDetail() {
                 </div>
               )}
               <div className="flex items-center gap-3 py-[5px]">
-                <span className="w-[104px] shrink-0 text-[12px] text-text-muted">Lead score</span>
+                <span className="w-[104px] shrink-0 text-caption text-text-muted">Lead score</span>
                 <span className="flex items-center gap-2 px-2 -ml-2">
                   <LeadScoreRing score={contactDetail?.leadScore ?? contact.leadScore ?? 0} size={26} strokeWidth={3} />
-                  <span className="text-[13px] font-medium text-text-main">
+                  <span className="text-body font-medium text-text-main">
                     {(contactDetail?.leadScore ?? contact.leadScore ?? 0) === 0
                       ? 'No signals yet'
                       : `${contactDetail?.leadScore ?? contact.leadScore}${contactDetail?.scoreBand ? ` · ${contactDetail.scoreBand}` : ''}`}
@@ -687,7 +680,7 @@ export default function ContactDetail() {
                 <PropRow key={f.label} label={f.label} value={f.value} copyable={f.copyable} onSave={f.save} />
               ))}
               {visible(contactFields).length === 0 && (
-                <p className="py-1 text-[12px] text-text-muted">No contact details yet.</p>
+                <p className="py-1 text-caption text-text-muted">No contact details yet. Use Show all fields to add them.</p>
               )}
             </Section>
 
@@ -696,7 +689,7 @@ export default function ContactDetail() {
                 <PropRow key={f.label} label={f.label} value={f.value} onSave={f.save} />
               ))}
               <div className="flex items-center gap-3 py-[5px]">
-                <span className="w-[104px] shrink-0 text-[12px] text-text-muted">Do not contact</span>
+                <span className="w-[104px] shrink-0 text-caption text-text-muted">Do not contact</span>
                 <span className="flex items-center gap-2 px-2 -ml-2">
                   <button
                     type="button"
@@ -708,14 +701,14 @@ export default function ContactDetail() {
                   >
                     <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-[var(--surface)] shadow-sm transition-all ${contact.dndEnabled ? 'left-5' : 'left-0.5'}`} />
                   </button>
-                  <span className={`text-[12px] font-medium ${contact.dndEnabled ? 'text-[var(--ds-danger)]' : 'text-text-muted'}`}>
+                  <span className={`text-caption font-medium ${contact.dndEnabled ? 'text-[var(--ds-danger)]' : 'text-text-muted'}`}>
                     {contact.dndEnabled ? 'On — 1:1 email blocked' : 'Off'}
                   </span>
                 </span>
               </div>
               <div className="flex items-center gap-3 py-[5px]">
-                <span className="w-[104px] shrink-0 text-[12px] text-text-muted">Suppression</span>
-                <span className="px-2 -ml-2 text-[12px] text-text-muted">
+                <span className="w-[104px] shrink-0 text-caption text-text-muted">Suppression</span>
+                <span className="px-2 -ml-2 text-caption text-text-muted">
                   {contact.suppression
                     ? `${contact.suppression.reason} · campaigns won't email this address`
                     : 'Not suppressed'}{' '}
@@ -723,12 +716,8 @@ export default function ContactDetail() {
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2 pt-2">
-                <Link to={`/sales/jobs?new=1&contactId=${id}`} className="inline-flex h-[var(--ds-control-h)] items-center gap-1 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] px-3 text-[13px] font-medium text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors">
-                  <Plus className="w-4 h-4" aria-hidden /> Job
-                </Link>
-                <Link to={`/sales/invoices?new=1&contactId=${id}`} className="inline-flex h-[var(--ds-control-h)] items-center gap-1 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] px-3 text-[13px] font-medium text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors">
-                  <Plus className="w-4 h-4" aria-hidden /> Invoice
-                </Link>
+                <Button icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => navigate(`/sales/jobs?new=1&contactId=${id}`)}>Job</Button>
+                <Button icon={<Plus className="w-4 h-4" aria-hidden />} onClick={() => navigate(`/sales/invoices?new=1&contactId=${id}`)}>Invoice</Button>
               </div>
             </Section>
 
@@ -749,7 +738,7 @@ export default function ContactDetail() {
                 <button
                   type="button"
                   onClick={() => setShowAllFields((v) => !v)}
-                  className="text-[12px] font-semibold text-text-muted hover:text-text-main transition-colors"
+                  className="text-caption font-semibold text-text-muted hover:text-text-main transition-colors"
                 >
                   {showAllFields ? 'Show fewer fields' : `Show all fields (${hiddenCount} empty)`}
                 </button>
@@ -758,9 +747,9 @@ export default function ContactDetail() {
           </div>
 
           {/* Center: composer pinned over one timeline */}
-          <div className="flex-1 flex flex-col bg-bg lg:border-r border-border relative min-w-0 min-h-[560px] lg:min-h-0">
-            <div ref={composerRef} className="shrink-0 border-b border-border px-4 pt-3 pb-3">
-              <div className="flex items-center gap-5" role="tablist" aria-label="Composer">
+          <div className="flex-1 flex flex-col bg-bg lg:border-r border-[var(--ds-page-sidebar-border)] relative min-w-0 min-h-[560px] lg:min-h-0">
+            <div ref={composerRef} className="shrink-0 border-b border-[var(--ds-page-sidebar-border)] px-4 pt-3 pb-3">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2" role="tablist" aria-label="Composer">
                 {([
                   { id: 'note', label: 'Note' },
                   { id: 'email', label: 'Email' },
@@ -771,9 +760,12 @@ export default function ContactDetail() {
                     role="tab"
                     aria-selected={composerMode === t.id}
                     onClick={() => setComposerMode(t.id)}
-                    className={`-mb-px border-b-2 pb-2 text-[13px] font-semibold transition-colors ${composerMode === t.id ? 'border-[var(--ds-accent)] text-text-main' : 'border-transparent text-text-muted hover:text-text-main'}`}
+                    className={`relative -mb-px pb-2 text-row transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)] rounded-[var(--radius-control)] ${composerMode === t.id ? 'font-semibold text-text-main' : 'font-medium text-text-muted hover:text-text-main'}`}
                   >
                     {t.label}
+                    {composerMode === t.id && (
+                      <span aria-hidden className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[var(--text-main)]" />
+                    )}
                   </button>
                 ))}
                 <span className="ml-auto pb-2">
@@ -793,38 +785,38 @@ export default function ContactDetail() {
               </div>
 
               {composerMode === 'email' && (
-                <div className="mt-2 flex items-center gap-3 border-b border-border/50 pb-2">
-                  <span className="shrink-0 text-[13px] font-semibold text-text-muted">Subject:</span>
+                <div className="mt-2 flex items-center gap-3 border-b border-[var(--ds-page-sidebar-border)] pb-2">
+                  <span className="shrink-0 text-body font-semibold text-text-muted">Subject:</span>
                   <input
                     type="text"
                     value={emailSubject}
                     onChange={(e) => setEmailSubject(e.target.value)}
                     placeholder={`Subject — to ${contact.email || 'no email on file'}`}
                     aria-label="Email subject"
-                    className="min-w-0 flex-1 bg-transparent text-[13px] font-medium text-text-main outline-none placeholder:text-text-muted/60"
+                    className="min-w-0 flex-1 bg-transparent text-body font-medium text-text-main outline-none placeholder:text-text-muted/60"
                   />
                 </div>
               )}
 
               {composerMode === 'task' ? (
                 <div className="mt-2 flex flex-wrap items-center gap-3">
-                  <input
+                  <TextField
                     type="text"
                     value={taskTitle}
                     onChange={(e) => setTaskTitle(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter') handleSend(); }}
                     placeholder={`Follow up with ${contact.firstName || 'contact'}…`}
                     aria-label="Task title"
-                    className="min-w-[220px] flex-1 rounded-[var(--radius-control)] bg-surface px-3 py-2 text-[13px] font-medium text-text-main outline-none ring-1 ring-border/60 focus:ring-[var(--ds-accent)] placeholder:text-text-muted/60"
+                    className="min-w-[220px] flex-1 w-auto"
                   />
-                  <label className="flex items-center gap-2 text-[12px] text-text-muted">
+                  <label className="flex items-center gap-2 text-caption text-text-muted">
                     Due
-                    <input
+                    <TextField
                       type="date"
                       value={taskDue}
                       onChange={(e) => setTaskDue(e.target.value)}
                       aria-label="Task due date"
-                      className="rounded-[var(--radius-control)] bg-surface px-2 py-1.5 text-[13px] text-text-main outline-none ring-1 ring-border/60 focus:ring-[var(--ds-accent)]"
+                      className="w-auto"
                     />
                   </label>
                 </div>
@@ -850,9 +842,9 @@ export default function ContactDetail() {
           {/* Right: management panels that can't fold into the timeline */}
           <div className="flex flex-col lg:flex-row lg:h-full shrink-0 bg-surface">
             {isRightPanelOpen && (
-              <div className="w-full lg:w-[360px] flex flex-col shrink-0 overflow-hidden lg:border-r border-border/50 max-h-[75vh] lg:max-h-none">
-                <div className="flex items-center justify-between px-4 py-3 border-b border-border/50 shrink-0">
-                  <span className="text-[14px] font-semibold text-text-main">
+              <div className="w-full lg:w-[360px] flex flex-col shrink-0 overflow-hidden lg:border-r border-[var(--ds-page-sidebar-border)] max-h-[75vh] lg:max-h-none">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--ds-page-sidebar-border)] shrink-0">
+                  <span className="text-body-lg font-semibold text-text-main">
                     {rightTab === 'notes' && isCreatingNote ? 'Add note'
                       : rightTab === 'deals' ? 'Opportunities'
                       : rightTab === 'tasks' ? 'Tasks'
@@ -861,13 +853,9 @@ export default function ContactDetail() {
                   </span>
                   <span className="flex items-center gap-3">
                     {rightTab === 'notes' && !isCreatingNote && (
-                      <button onClick={() => setIsCreatingNote(true)} className="flex items-center gap-1 text-[12px] font-semibold text-text-muted hover:text-text-main transition-colors">
-                        <Plus className="w-3.5 h-3.5" aria-hidden /> Add
-                      </button>
+                      <Button variant="quiet" icon={<Plus className="w-3.5 h-3.5" aria-hidden />} onClick={() => setIsCreatingNote(true)}>Add</Button>
                     )}
-                    <button onClick={() => setIsRightPanelOpen(false)} aria-label="Close panel" className="text-text-muted hover:text-text-main transition-colors">
-                      <X className="w-4 h-4" aria-hidden />
-                    </button>
+                    <Button variant="quiet" iconOnly aria-label="Close panel" onClick={() => setIsRightPanelOpen(false)} icon={<X className="w-4 h-4" aria-hidden />} />
                   </span>
                 </div>
 
@@ -878,13 +866,13 @@ export default function ContactDetail() {
                         {isCreatingNote ? (
                           <div className="flex flex-col space-y-4">
                             <div className="space-y-1.5">
-                              <label className="text-[13px] font-semibold text-text-main">Description <span className="text-[var(--ds-danger)]">*</span></label>
-                              <div className="border border-border/50 rounded-[8px] overflow-hidden bg-bg">
+                              <label className="text-body font-semibold text-text-main">Description <span className="text-[var(--ds-danger)]">*</span></label>
+                              <div className="border border-[var(--ds-page-sidebar-border)] rounded-[var(--radius-control)] overflow-hidden bg-bg">
                                 <NotionEditor content={newNote} onChange={(html) => setNewNote(html)} minHeight="min-h-[150px]" placeholder="Add a note" />
                               </div>
                             </div>
                             <div className="space-y-2">
-                              <label className="text-[13px] font-semibold text-text-main">Color</label>
+                              <label className="text-body font-semibold text-text-main">Color</label>
                               <div className="flex flex-wrap gap-2">
                                 {['#fef3c7', '#dcfce7', '#dbeafe', '#f3f4f6', '#ccfbf1', '#fae8ff', '#ffedd5', '#ffe4e6', '#f3e8ff', '#cffafe'].map((c) => (
                                   <button
@@ -918,21 +906,17 @@ export default function ContactDetail() {
                         ) : (
                           <>
                             <div className="shrink-0 flex items-center gap-2">
-                              <div className="relative flex-1">
-                                <Search className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
-                                <input
-                                  type="text"
-                                  placeholder="Search notes"
-                                  value={noteSearch}
-                                  onChange={(e) => setNoteSearch(e.target.value)}
-                                  aria-label="Search notes"
-                                  className="w-full bg-surface border border-border/50 rounded-[var(--radius-control)] pl-9 pr-3 py-1.5 text-[13px] text-text-main placeholder:text-text-muted focus:outline-none focus:border-[var(--ds-accent)]"
-                                />
-                              </div>
+                              <SearchInput
+                                value={noteSearch}
+                                onChange={setNoteSearch}
+                                placeholder="Search notes"
+                                ariaLabel="Search notes"
+                                className="flex-1"
+                              />
                               <button
                                 onClick={() => setNoteSort((s) => (s === 'desc' ? 'asc' : 'desc'))}
                                 aria-label="Toggle note sort order"
-                                className={`w-8 h-8 flex items-center justify-center border border-border/50 rounded-[var(--radius-control)] transition-colors ${noteSort === 'asc' ? 'bg-surface-hover text-text-main' : 'bg-surface text-text-muted hover:text-text-main'}`}
+                                className={`w-8 h-8 shrink-0 flex items-center justify-center rounded-[var(--radius-control)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)] ${noteSort === 'asc' ? 'bg-surface-hover text-text-main' : 'bg-surface text-text-muted hover:text-text-main'}`}
                               >
                                 <svg className={`w-4 h-4 transition-transform ${noteSort === 'asc' ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" /></svg>
                               </button>
@@ -946,22 +930,19 @@ export default function ContactDetail() {
                                 .map((note: any) => {
                                   const color = note.metadata?.color || (() => { try { return JSON.parse(note.metadataJson || '{}').color; } catch { return undefined; } })();
                                   return (
-                                    <div key={note.id} className="p-3.5 rounded-[8px] flex flex-col gap-2" style={{ backgroundColor: color || 'var(--surface)', border: '1px solid var(--border)' }}>
+                                    <div key={note.id} className="p-3.5 rounded-[var(--radius-control)] flex flex-col gap-2" style={{ backgroundColor: color || 'var(--surface)' }}>
                                       <div
-                                        className={`text-[13.5px] prose prose-p:my-0 font-medium leading-snug [--tw-prose-body:var(--text-main)] [--tw-prose-headings:var(--text-main)] [--tw-prose-bold:var(--text-main)] ${color ? 'text-[var(--ds-button-text)] [&_*]:!text-[var(--ds-button-text)]' : 'text-text-main'}`}
+                                        className={`text-row prose prose-p:my-0 font-medium leading-snug [--tw-prose-body:var(--text-main)] [--tw-prose-headings:var(--text-main)] [--tw-prose-bold:var(--text-main)] ${color ? 'text-[var(--ds-button-text)] [&_*]:!text-[var(--ds-button-text)]' : 'text-text-main'}`}
                                         dangerouslySetInnerHTML={{ __html: note.content }}
                                       />
-                                      <div className={`text-[12px] font-medium ${color ? 'text-[var(--ds-button-text)] opacity-60' : 'text-text-muted'}`}>
+                                      <div className={`text-caption font-medium ${color ? 'text-[var(--ds-button-text)] opacity-60' : 'text-text-muted'}`}>
                                         {new Date(note.createdAt).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}, {new Date(note.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
                                       </div>
                                     </div>
                                   );
                                 })}
                               {events.filter((e: any) => e.type === 'note').length === 0 && (
-                                <div className="text-center py-8 text-text-muted">
-                                  <FileText className="w-8 h-8 mx-auto mb-2 opacity-40" aria-hidden />
-                                  <p className="text-[13px]">No notes yet</p>
-                                </div>
+                                <EmptyState title="No notes yet" description="Notes you add here also appear on the timeline." className="py-8" />
                               )}
                             </div>
                           </>
@@ -981,7 +962,7 @@ export default function ContactDetail() {
               </div>
             )}
 
-            <div className="w-full lg:w-[52px] flex flex-row lg:flex-col items-center justify-center lg:justify-start py-2 lg:py-3 gap-1.5 shrink-0 order-first lg:order-none lg:border-l border-border">
+            <div className="w-full lg:w-[52px] flex flex-row lg:flex-col items-center justify-center lg:justify-start py-2 lg:py-3 gap-1.5 shrink-0 order-first lg:order-none lg:border-l border-[var(--ds-page-sidebar-border)]">
               {([
                 { id: 'notes', icon: FileText, label: 'Notes' },
                 { id: 'deals', icon: Briefcase, label: 'Opportunities' },
@@ -998,12 +979,12 @@ export default function ContactDetail() {
                   title={tab.label}
                   aria-label={tab.label}
                   aria-pressed={rightTab === tab.id && isRightPanelOpen}
-                  className={`w-10 h-10 rounded-[8px] flex items-center justify-center transition-colors ${rightTab === tab.id && isRightPanelOpen ? 'bg-surface-hover text-text-main' : 'text-text-muted hover:text-text-main hover:bg-surface-hover/60'}`}
+                  className={`w-10 h-10 rounded-[var(--radius-control)] flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ds-focus-ring)] ${rightTab === tab.id && isRightPanelOpen ? 'bg-surface-hover text-text-main' : 'text-text-muted hover:text-text-main hover:bg-surface-hover/60'}`}
                 >
                   <tab.icon className="w-[18px] h-[18px]" aria-hidden />
                 </button>
               ))}
-              <span className="hidden lg:block mt-auto px-1 text-center text-[10px] leading-tight text-text-muted">
+              <span className="hidden lg:block mt-auto px-1 text-center text-caption leading-tight text-text-muted">
                 <Tag className="mx-auto mb-0.5 w-3.5 h-3.5" aria-hidden />
                 {(contact.tags || []).length} tags
               </span>
