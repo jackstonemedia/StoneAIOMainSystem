@@ -157,10 +157,16 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
   const [copilotOutput, setCopilotOutput] = useState<{ title: string; content: string } | null>(null);
   const [copilotLoading, setCopilotLoading] = useState<string | null>(null);
   const [rightTab, setRightTab] = useState<'ai' | 'profile'>('ai');
-  const [showRight, setShowRight] = useState(() => {
-    try { return localStorage.getItem('inbox-context-open') !== '0'; } catch { return true; }
-  });
-  const [rightSheet, setRightSheet] = useState(false);
+  // Jack (2027-01-01): the far-right AI | Contact Profile panel starts
+  // folded on every conversation entry and opens only manually. The open
+  // state is keyed to the conversation it was opened in, so switching
+  // conversations folds it again; manual open/close is respected within
+  // that conversation's view.
+  const [rightOpenFor, setRightOpenFor] = useState<string | null>(null);
+  const [rightSheetFor, setRightSheetFor] = useState<string | null>(null);
+  const selectedKey = selected ? `${selected.source}:${selected.id}` : null;
+  const showRight = rightOpenFor !== null && rightOpenFor === selectedKey;
+  const rightSheet = rightSheetFor !== null && rightSheetFor === selectedKey;
   const [actionRequest, setActionRequest] = useState<{ action: Exclude<ContextAction, null>; nonce: number } | null>(null);
   const [newBelow, setNewBelow] = useState(0);
   const [viewDraft, setViewDraft] = useState({
@@ -507,7 +513,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
         title: action === 'summarize' ? 'Summary' : 'Action items',
         content: body.summary ?? body.actionItems ?? '',
       });
-      setRightTab('ai');
+      openRight('ai', t);
       return body.summary ?? body.actionItems ?? '';
     } catch (err: any) {
       toast('error', 'AI unavailable', err?.message || 'AI request failed');
@@ -559,24 +565,24 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
     if (!viaKeyboard) setMobileThread(true);
     if (open || (!readingPane && !viaKeyboard)) setThreadOpen(true);
   };
-  const openRight = (tab: 'ai' | 'profile') => {
+  const openRight = (tab: 'ai' | 'profile', target?: { source: UnifiedSource; id: string } | null) => {
     setRightTab(tab);
-    if (window.matchMedia('(max-width: 1499px)').matches) setRightSheet(true);
-    else setShowRight(true);
+    const key = target ? `${target.source}:${target.id}` : selectedKey;
+    if (!key) return;
+    if (window.matchMedia('(max-width: 1499px)').matches) setRightSheetFor(key);
+    else setRightOpenFor(key);
+  };
+  const closeRight = () => {
+    setRightOpenFor(null);
+    setRightSheetFor(null);
   };
   const openContextAction = (action: Exclude<ContextAction, null>) => {
     setActionRequest({ action, nonce: Date.now() });
     openRight('profile');
   };
   const toggleRight = () => {
-    if (window.matchMedia('(max-width: 1499px)').matches) {
-      setRightSheet(true);
-    } else {
-      setShowRight((v) => {
-        try { localStorage.setItem('inbox-context-open', v ? '0' : '1'); } catch { /* pref only */ }
-        return !v;
-      });
-    }
+    if (showRight || rightSheet) closeRight();
+    else openRight(rightTab);
   };
   const toggleReadingPane = () => {
     setReadingPane((v) => {
@@ -872,13 +878,13 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
           ...(t.tags ?? []).map((tag) => ({
             id: `tag-${tag}`, label: tag, hint: 'On this customer',
             icon: <TagIcon className="h-4 w-4" aria-hidden />,
-            onSelect: () => { selectThread(t); openRight('profile'); },
+            onSelect: () => { selectThread(t); openRight('profile', t); },
           })),
           {
             id: 'add-label', label: 'Add label…', shortcut: 'L',
             hint: t.contactId ? 'In Contact Profile' : 'Link a customer first',
             icon: <TagIcon className="h-4 w-4" aria-hidden />,
-            onSelect: () => { selectThread(t); openRight('profile'); },
+            onSelect: () => { selectThread(t); openRight('profile', t); },
           },
         ],
       },
@@ -1359,6 +1365,9 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
           onClick={() => setRightTab('ai')}>AI</Button>
         <Button className="mi-right-tab flex-1" role="tab" aria-selected={rightTab === 'profile'}
           onClick={() => setRightTab('profile')}>Contact Profile</Button>
+        <Button className="mi-icon-btn" iconOnly aria-label="Close AI and contact profile panel" title="Close panel"
+          onClick={closeRight}
+          icon={<X className="h-4 w-4" aria-hidden />} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {rightTab === 'ai' ? (
@@ -1468,8 +1477,10 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
         <Button className="mi-icon-btn" iconOnly aria-label="Conversation actions" title="Actions (⌘K)"
           onClick={() => setPaletteFor(thread)}
           icon={<Command className="h-4 w-4" aria-hidden />} />
-        <Button className="mi-icon-btn" iconOnly aria-label="AI and contact panel" title="AI | Contact Profile"
-          aria-pressed={showRight}
+        <Button className="mi-icon-btn" iconOnly
+          aria-label={showRight || rightSheet ? 'Hide AI and contact profile panel' : 'Show AI and contact profile panel'}
+          title={showRight || rightSheet ? 'Hide profile panel' : 'Show profile panel'}
+          aria-pressed={showRight || rightSheet}
           onClick={toggleRight}
           icon={<PanelRight className="h-4 w-4" aria-hidden />} />
       </div>
@@ -1977,7 +1988,7 @@ export default function UnifiedInbox({ initialId }: { initialId?: string | null 
         </aside>
       )}
       {selected && thread && (
-        <SidePanel open={rightSheet} title="AI | Contact Profile" onClose={() => setRightSheet(false)} width={400}>
+        <SidePanel open={rightSheet} title="AI | Contact Profile" onClose={closeRight} width={400}>
           <div className="macro-inbox -mx-4 -my-4 h-full">{rightPanel}</div>
         </SidePanel>
       )}
