@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CreateDialog } from '../../../components/ui/CreateDialog';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
@@ -262,23 +263,8 @@ export default function CustomFieldsSettingsPage() {
       </div>
 
       {/* New / Edit Custom Field Modal */}
-      <AnimatePresence>
-        {showModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.96 }}
-              className="w-full max-w-md bg-surface border border-border rounded-[20px] shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto"
-            >
-              <div className="flex items-center justify-between border-b border-border pb-3">
-                <h3 className="text-[16px] font-bold text-text-main">
-                  {editingFieldId ? 'Edit Custom Field' : 'Create Custom Field'}
-                </h3>
-                <button onClick={() => setShowModal(false)} className="text-text-muted hover:text-text-main">
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+      <CreateDialog presentation={editingFieldId ? 'side' : 'center'} isOpen={!!(showModal)} onClose={() => setShowModal(false)} title={editingFieldId ? 'Edit Custom Field' : 'Create Custom Field'}>
+              
 
               <div className="space-y-4">
                 <div className="space-y-1.5">
@@ -434,10 +420,7 @@ export default function CustomFieldsSettingsPage() {
                   {editingFieldId ? 'Save Changes' : 'Create Field'}
                 </button>
               </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      </CreateDialog>
     </div>
   );
 }

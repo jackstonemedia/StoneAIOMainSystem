@@ -6,11 +6,12 @@ import {
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../../lib/apiClient';
 import { SlideOverPanel } from '../../components/ui/SlideOverPanel';
+import { CreateDialog } from '../../components/ui/CreateDialog';
 import { ConfirmDelete } from '../../components/ui/ConfirmDelete';
 import { useToast } from '../../components/ui/Toast';
 import {
   PageFrame, Button, SearchInput, DataTable, Tag, EmptyState, SkeletonRows,
-  Field, TextField, TextAreaField, SelectField,
+  Field, TextField, TextAreaField, SelectField, useEscapeClose,
   type MenuGroup, type TableColumn,
 } from '../../components/shared';
 import { useUser } from '@clerk/react';
@@ -156,6 +157,7 @@ export default function CrmTasks() {
   const [contactSearch, setContactSearch] = useState('');
   const [contactDropOpen, setContactDropOpen] = useState(false);
   const contactRef = useRef<HTMLDivElement>(null);
+  useEscapeClose(contactDropOpen, () => setContactDropOpen(false));
 
   // Close contact dropdown on outside click
   useEffect(() => {
@@ -1031,7 +1033,7 @@ export default function CrmTasks() {
 
       {/* ── SlideOver Panels ── */}
       {(panelOpen === 'new_task' || panelOpen === 'edit_task') && (
-        <SlideOverPanel
+        <CreateDialog presentation={isEdit ? 'side' : 'center'}
           isOpen={true}
           onClose={closeFormPanel}
           title={isEdit ? 'Edit Task' : 'Create New Task'}
@@ -1053,7 +1055,7 @@ export default function CrmTasks() {
           }
         >
           {renderFormBody()}
-        </SlideOverPanel>
+        </CreateDialog>
       )}
 
       {/* Filter Panel */}

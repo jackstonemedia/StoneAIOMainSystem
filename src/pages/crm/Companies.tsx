@@ -31,7 +31,7 @@ import {
   type MenuGroup,
   type TableColumn,
 } from '../../components/shared';
-import { SlideOverPanel } from '../../components/ui/SlideOverPanel';
+import { CreateDialog } from '../../components/ui/CreateDialog';
 import { apiFetch } from '../../lib/apiClient';
 
 /**
@@ -622,7 +622,8 @@ export default function Companies() {
         />
       )}
 
-      <SlideOverPanel
+      <CreateDialog
+        presentation={panelOpen === 'new_company' ? 'center' : 'side'}
         isOpen={panelOpen !== null}
         title={panelTitle}
         onClose={() => setPanelOpen(null)}
@@ -891,7 +892,7 @@ export default function Companies() {
             {columnToggles}
           </div>
         )}
-      </SlideOverPanel>
+      </CreateDialog>
 
       <ConfirmDialog
         open={deleteTarget !== null}

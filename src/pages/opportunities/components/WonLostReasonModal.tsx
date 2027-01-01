@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { motion } from 'motion/react';
+import { SlideOverPanel } from '../../../components/ui/SlideOverPanel';
 import { Trophy, XCircle, X, Check } from '../../../components/shared/icons';
 import type { WonLostReason } from '../../../types/opportunities';
 
@@ -34,37 +34,8 @@ export function WonLostReasonModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 8 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 8 }}
-        className="w-full max-w-md bg-surface border border-border rounded-[20px] shadow-2xl overflow-hidden flex flex-col"
-      >
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-surface-hover/30">
-          <div className="flex items-center gap-2.5">
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-              isWon ? 'bg-[var(--ds-success-bg)] text-[var(--ds-success)]' : 'bg-[var(--ds-danger-bg)] text-[var(--ds-danger)]'
-            }`}>
-              {isWon ? <Trophy className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
-            </div>
-            <div>
-              <h2 className="text-[16px] font-bold text-text-main">
-                {isWon ? 'Mark as Won' : 'Mark as Lost'}
-              </h2>
-              {opportunityTitle && (
-                <p className="text-[12px] text-text-muted truncate max-w-[260px]">{opportunityTitle}</p>
-              )}
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <SlideOverPanel isOpen={isOpen} onClose={onClose} title={isWon ? 'Mark as Won' : 'Mark as Lost'}>
+        
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
@@ -125,7 +96,6 @@ export function WonLostReasonModal({
             <Check className="w-4 h-4" /> {isWon ? 'Confirm Won' : 'Confirm Lost'}
           </button>
         </div>
-      </motion.div>
-    </div>
+      </SlideOverPanel>
   );
 }

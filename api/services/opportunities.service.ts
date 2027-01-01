@@ -1,5 +1,7 @@
 import { db } from '../../infrastructure/database/client.js';
 import { emitTrigger } from './trigger-emitter.service.js';
+import { validateTagColor, TAG_COLOR_UNSET } from './tagColor.js';
+import { AppError } from '../middleware/error.js';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 export interface ListOpportunitiesParams {
@@ -1580,11 +1582,13 @@ export async function listTags(workspaceId: string) {
 }
 
 export async function createTag(workspaceId: string, data: any) {
+  const color = validateTagColor(data.color);
+  if (color === null) throw new AppError(400, 'Tag color must be one of the tag palette colors');
   return db.tag.create({
     data: {
       workspaceId,
       name: data.name.trim(),
-      color: data.color || '#52677D',
+      color: color ?? TAG_COLOR_UNSET,
       isShared: data.isShared !== undefined ? data.isShared : true,
       entityType: data.entityType || 'all',
     }
@@ -1597,12 +1601,20 @@ export async function updateTag(id: string, workspaceId: string, data: any) {
 
   const oldName = tag.name;
   const newName = data.name ? data.name.trim() : oldName;
+  let color = tag.color;
+  if (data.color !== undefined) {
+    const validated = validateTagColor(data.color);
+    if (validated === null && String(data.color).toLowerCase() !== tag.color.toLowerCase()) {
+      throw new AppError(400, 'Tag color must be one of the tag palette colors');
+    }
+    color = validated ?? data.color;
+  }
 
   const updated = await db.tag.update({
-    where: { id },
+    where: { id, workspaceId },
     data: {
       name: newName,
-      color: data.color || tag.color,
+      color,
       isShared: data.isShared !== undefined ? data.isShared : tag.isShared,
       entityType: data.entityType || tag.entityType,
     }

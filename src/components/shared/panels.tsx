@@ -1,6 +1,8 @@
-import { useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { TAG_PALETTE as TAG_PALETTE_DEFS, getTagColor, resolveTagColor } from '../../lib/tagColors';
 import { X } from './icons';
 import { Button } from './Button';
+import { Popover } from './Menu';
 import { cn } from '../../lib/utils';
 
 /** Side panel — create/edit surface for list & board pages (Outline Step 2.3). */
@@ -166,19 +168,30 @@ export function StatCard({
  * light) so the backdrop shows through; text = same hue mixed toward
  * --ds-tag-text-base (light saturated on dark, deep saturated on
  * light; >= 4.5:1 composited), no outline. Deterministic per tag
- * name (stable hash): same tag, same color everywhere. Selected
+ * name (stable hash) until the user saves a color for the tag
+ * (2027-01-01), which then wins everywhere. Selected
  * (tag picker) = stronger alpha + semibold, aria-pressed.
  */
-export const TAG_PALETTE = [
-  '#D95D43', '#D94F7A', '#A8740E', '#2E9163', '#4A7CC9', // Pastel Dream hues, deepened
-  '#8574BA', '#5B7A99', '#64829E', '#587A9B', '#6E8199', // Nordic hues, deepened
-] as const;
+export const TAG_PALETTE = TAG_PALETTE_DEFS.map((c) => c.hex);
 
 export function tagColorFor(name: string): string {
-  const key = name.trim().toLowerCase();
-  let hash = 5381;
-  for (let i = 0; i < key.length; i++) hash = ((hash << 5) + hash + key.charCodeAt(i)) >>> 0;
-  return TAG_PALETTE[hash % TAG_PALETTE.length];
+  return getTagColor(name);
+}
+
+/**
+ * Saved tag colors for the workspace (lowercased name -> saved hex),
+ * provided once by CrmLayout from GET /api/crm/tags. Tag pills read it
+ * so a color picked once is reused everywhere the tag appears; no
+ * provider (other surfaces) = derived hash color, unchanged. Saved
+ * color wins over derived; DB sentinel defaults never reach the map.
+ */
+const TagColorsContext = createContext<Record<string, string>>({});
+export function TagColorsProvider({ colors, children }: { colors: Record<string, string>; children: ReactNode }) {
+  return <TagColorsContext.Provider value={colors}>{children}</TagColorsContext.Provider>;
+}
+export function useSavedTagColor(name: string): string | undefined {
+  const colors = useContext(TagColorsContext);
+  return colors[name.trim().toLowerCase()];
 }
 
 /** Tag — fully round pill, translucent palette highlight. */
@@ -190,6 +203,7 @@ export function Tag({
   onRemove,
   removeLabel,
   title,
+  color,
 }: {
   children: ReactNode;
   tone?: 'neutral' | 'success' | 'warning' | 'danger';
@@ -199,8 +213,11 @@ export function Tag({
   onRemove?: () => void;
   removeLabel?: string;
   title?: string;
+  /** Saved tag color; wins over provider map and derived hash. */
+  color?: string | null;
 }) {
-  const paletteHex = typeof children === 'string' ? tagColorFor(children) : TAG_PALETTE[0];
+  const savedColor = useSavedTagColor(typeof children === 'string' ? children : '');
+  const paletteHex = typeof children === 'string' ? resolveTagColor(children, color ?? savedColor) : TAG_PALETTE[0];
   const toneClass = {
     neutral: `border-transparent ${selected ? 'font-semibold' : ''}`,
     success: 'bg-[var(--ds-success-bg)] text-[var(--ds-success)] border-transparent',
@@ -331,5 +348,79 @@ export function BoardCard({
       {meta && <div className="mt-0.5 text-caption text-[var(--text-muted)]">{meta}</div>}
       {footer && <div className="mt-2.5 flex items-center justify-between gap-2">{footer}</div>}
     </div>
+  );
+}
+
+/** Palette picker for a tag's saved color (named swatches, radio group). */
+export function TagColorPicker({
+  value,
+  onChange,
+  label = 'Tag color',
+}: {
+  value: string;
+  onChange: (hex: string) => void;
+  label?: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap items-center gap-1.5">
+      {TAG_PALETTE_DEFS.map((c) => {
+        const selected = value.toLowerCase() === c.hex.toLowerCase();
+        return (
+          <button
+            key={c.hex}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            aria-label={c.name}
+            title={c.name}
+            onClick={() => onChange(c.hex)}
+            className="h-6 w-6 shrink-0 cursor-pointer rounded-full transition-transform duration-100 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ds-focus-ring)]"
+            style={{
+              backgroundColor: `color-mix(in srgb, ${c.hex} 55%, transparent)`,
+              boxShadow: selected ? `0 0 0 2px var(--ds-panel), 0 0 0 4px ${c.hex}` : undefined,
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * EditableTag — a tag pill where it already lives; click it for the
+ * simple color picker (Jack 2027-01-01: no tag management page, just
+ * a simple way to change the color). Picking saves via onColorChange;
+ * the saved color then shows everywhere the tag is reused.
+ */
+export function EditableTag({
+  name,
+  onRemove,
+  onColorChange,
+}: {
+  name: string;
+  onRemove?: () => void;
+  onColorChange: (hex: string) => void;
+}) {
+  const savedColor = useSavedTagColor(name);
+  return (
+    <Popover
+      label={`Change color of tag ${name}`}
+      trigger={({ toggle }) => (
+        <Tag onClick={toggle} onRemove={onRemove} removeLabel={`Remove tag ${name}`} title={`Click to change the color of ${name}`}>
+          {name}
+        </Tag>
+      )}
+    >
+      {(close) => (
+        <div className="p-2">
+          <p className="mb-2 text-caption font-medium text-[var(--ds-text-secondary)]">{name} color</p>
+          <TagColorPicker
+            value={resolveTagColor(name, savedColor)}
+            label={`Color for tag ${name}`}
+            onChange={(hex) => { onColorChange(hex); close(); }}
+          />
+        </div>
+      )}
+    </Popover>
   );
 }

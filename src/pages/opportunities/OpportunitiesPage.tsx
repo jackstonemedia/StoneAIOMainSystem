@@ -1,9 +1,10 @@
 import React, { useState, useMemo, useRef } from 'react';
+import { CreateDialog } from '../../components/ui/CreateDialog';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
   Plus, Filter, ChevronDown, ChevronRight, MoreVertical, LayoutGrid,
-  Upload, Download, Sliders, Layers, Tag as TagIcon,
+  Upload, Download, Sliders, Layers,
   Bookmark, ArrowUpDown, Trash2, Edit2, User, Building2, Clock, AlertTriangle,
   X, Trophy, XCircle, ArrowRight, GripVertical
 } from '../../components/shared/icons';
@@ -22,7 +23,7 @@ import { ImportOpportunitiesModal } from './components/ImportOpportunitiesModal'
 import { SavedViewsModal } from './components/SavedViewsModal';
 import { FilterSlideOver } from './components/FilterSlideOver';
 import {
-  PageFrame, Button, SearchInput, Checkbox, SelectField, Tag, BoardCard,
+  PageFrame, Button, SearchInput, Checkbox, SelectField, Tag, BoardCard, ConfirmDialog, Popover, PopoverItem,
   LoadingState, type MenuGroup,
 } from '../../components/shared';
 
@@ -101,7 +102,6 @@ export default function OpportunitiesPage() {
   const [newStageName, setNewStageName] = useState('');
   const [newStageColor, setNewStageColor] = useState('#818CF8');
   const [editingStageId, setEditingStageId] = useState<string | null>(null);
-  const [activeColorPickerStageId, setActiveColorPickerStageId] = useState<string | null>(null);
   const [collapsedStageIds, setCollapsedStageIds] = useState<string[]>([]);
   const [stageToDelete, setStageToDelete] = useState<Stage | null>(null);
   const [reassignmentStageId, setReassignmentStageId] = useState<string>('');
@@ -640,12 +640,6 @@ export default function OpportunitiesPage() {
           icon: <Layers className="w-4 h-4" aria-hidden />,
           onSelect: () => navigate('/crm/opportunities/settings/fields'),
         },
-        {
-          id: 'manage-tags',
-          label: 'Manage Tags',
-          icon: <TagIcon className="w-4 h-4" aria-hidden />,
-          onSelect: () => navigate('/crm/opportunities/settings/tags'),
-        },
       ],
     },
   ];
@@ -767,7 +761,34 @@ export default function OpportunitiesPage() {
                                 >
                                   <div className="flex items-center gap-2 min-w-0 flex-1">
                                     <GripVertical className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" aria-hidden />
-                                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stage.color }} />
+                                    <span onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
+                                      <Popover
+                                        label={`Stage color for ${stage.name}`}
+                                        panelClassName="min-w-[210px] p-3"
+                                        trigger={({ toggle }) => (
+                                          <button
+                                            type="button"
+                                            aria-label={`Change color of stage ${stage.name}`}
+                                            aria-haspopup="menu"
+                                            onClick={toggle}
+                                            className="h-2.5 w-2.5 shrink-0 cursor-pointer rounded-full transition-transform hover:scale-125"
+                                            style={{ backgroundColor: stage.color }}
+                                            title="Change stage color"
+                                          />
+                                        )}
+                                      >
+                                        {(close) => (
+                                          <>
+                                            <div className="mb-2 text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">Stage Color</div>
+                                            <div className="grid grid-cols-5 gap-2">
+                                              {STAGE_COLOR_PALETTE.map(color => (
+                                                <button key={color} type="button" aria-label={`Stage color ${color}`} onClick={() => { updateStageMut.mutate({ id: stage.id, data: { color } }); close(); }} className="h-6 w-6 cursor-pointer rounded-full border border-[var(--border)] transition-transform hover:scale-110" style={{ backgroundColor: color }} />
+                                              ))}
+                                            </div>
+                                          </>
+                                        )}
+                                      </Popover>
+                                    </span>
                                     {editingStageId === stage.id ? (
                                       <input
                                         autoFocus
@@ -1081,54 +1102,41 @@ export default function OpportunitiesPage() {
                           </span>
 
                           {/* Stage Color Swatch Button */}
-                          <div className="relative">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setActiveColorPickerStageId(
-                                  activeColorPickerStageId === stage.id ? null : stage.id
-                                )
-                              }
-                              className="w-3.5 h-3.5 rounded-full border border-[var(--border)] cursor-pointer hover:scale-125 transition-transform"
-                              style={{ backgroundColor: stage.color }}
-                              title="Change stage color"
-                            />
-
-                            {/* Color Popover */}
-                            <AnimatePresence>
-                              {activeColorPickerStageId === stage.id && (
-                                <>
-                                  <div
-                                    className="fixed inset-0 z-40"
-                                    onClick={() => setActiveColorPickerStageId(null)}
-                                  />
-                                  <motion.div
-                                    initial={{ opacity: 0, scale: 0.95, y: 5 }}
-                                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                                    exit={{ opacity: 0, scale: 0.95 }}
-                                    className="absolute left-0 top-full mt-2 bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-luxury)] rounded-[var(--radius-panel)] p-3 z-50 w-[210px]"
-                                  >
-                                    <div className="text-caption font-semibold text-[var(--text-muted)] uppercase tracking-[0.06em] mb-2">
-                                      Stage Color
-                                    </div>
-                                    <div className="grid grid-cols-5 gap-2">
-                                      {STAGE_COLOR_PALETTE.map(color => (
-                                        <button
-                                          key={color}
-                                          type="button"
-                                          onClick={() => {
-                                            updateStageMut.mutate({ id: stage.id, data: { color } });
-                                          }}
-                                          className="w-6 h-6 rounded-full cursor-pointer hover:scale-110 transition-transform border border-[var(--border)]"
-                                          style={{ backgroundColor: color }}
-                                        />
-                                      ))}
-                                    </div>
-                                  </motion.div>
-                                </>
-                              )}
-                            </AnimatePresence>
-                          </div>
+                          <Popover
+                            label={`Stage color for ${stage.name}`}
+                            panelClassName="min-w-[210px] p-3"
+                            trigger={({ toggle }) => (
+                              <button
+                                type="button"
+                                aria-label={`Change color of stage ${stage.name}`}
+                                aria-haspopup="menu"
+                                onClick={toggle}
+                                className="h-3.5 w-3.5 cursor-pointer rounded-full border border-[var(--border)] transition-transform hover:scale-125"
+                                style={{ backgroundColor: stage.color }}
+                                title="Change stage color"
+                              />
+                            )}
+                          >
+                            {(close) => (
+                              <>
+                                <div className="mb-2 text-caption font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
+                                  Stage Color
+                                </div>
+                                <div className="grid grid-cols-5 gap-2">
+                                  {STAGE_COLOR_PALETTE.map(color => (
+                                    <button
+                                      key={color}
+                                      type="button"
+                                      aria-label={`Stage color ${color}`}
+                                      onClick={() => { updateStageMut.mutate({ id: stage.id, data: { color } }); close(); }}
+                                      className="h-6 w-6 cursor-pointer rounded-full border border-[var(--border)] transition-transform hover:scale-110"
+                                      style={{ backgroundColor: color }}
+                                    />
+                                  ))}
+                                </div>
+                              </>
+                            )}
+                          </Popover>
                         </div>
 
                         {/* Stage Actions */}
@@ -1516,151 +1524,58 @@ export default function OpportunitiesPage() {
           }
         }}
       />
-      <AnimatePresence>
-        {stageToDelete && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--ds-overlay)]">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              className="w-full max-w-md bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] p-6 space-y-4"
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-[var(--ds-danger)]">
-                  <Trash2 className="w-5 h-5" />
-                  <h3 className="text-body-lg font-semibold text-[var(--text-main)]">Delete Stage</h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setStageToDelete(null)}
-                  className="text-[var(--text-muted)] hover:text-[var(--text-main)] p-1 rounded-[var(--radius-control)] hover:bg-[var(--surface-hover)]"
+            <ConfirmDialog
+        open={!!stageToDelete}
+        title="Delete stage?"
+        body={stageToDelete ? (
+          <span className="block space-y-3">
+            <span className="block">Are you sure you want to delete stage <strong className="text-[var(--text-main)]">"{stageToDelete.name}"</strong>?</span>
+            {(dealsByStage[stageToDelete.id] || []).length > 0 && (
+              <span className="block space-y-2 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-hover)] p-3">
+                <span className="block text-caption font-semibold text-[var(--text-main)]">
+                  Move {dealsByStage[stageToDelete.id].length} opportunity(ies) in this stage to:
+                </span>
+                <select
+                  aria-label="Reassignment stage"
+                  value={reassignmentStageId}
+                  onChange={e => setReassignmentStageId(e.target.value)}
+                  className="w-full rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-caption text-[var(--text-main)] focus:border-[var(--ds-accent)] focus:outline-none"
                 >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <p className="text-body text-[var(--text-muted)]">
-                Are you sure you want to delete stage <strong className="text-[var(--text-main)]">"{stageToDelete.name}"</strong>?
-              </p>
-
-              {(dealsByStage[stageToDelete.id] || []).length > 0 && (
-                <div className="space-y-2 p-3 rounded-[var(--radius-control)] bg-[var(--surface-hover)] border border-[var(--border)]">
-                  <span className="text-caption font-semibold text-[var(--text-main)] block">
-                    Move {dealsByStage[stageToDelete.id].length} opportunity(ies) in this stage to:
-                  </span>
-                  <select
-                    value={reassignmentStageId}
-                    onChange={e => setReassignmentStageId(e.target.value)}
-                    className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-control)] text-caption text-[var(--text-main)] focus:outline-none focus:border-[var(--ds-accent)]"
-                  >
-                    {stages.filter(s => s.id !== stageToDelete.id).map(s => (
-                      <option key={s.id} value={s.id}>{s.name}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setStageToDelete(null)}
-                  className="h-[var(--ds-control-h)] px-3 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-medium transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const sId = stageToDelete.id;
-                    const reassignId = reassignmentStageId || stages.find(s => s.id !== sId)?.id;
-                    deleteStageMut.mutate({ id: sId, reassignmentStageId: reassignId });
-                  }}
-                  disabled={deleteStageMut.isPending}
-                  className="h-[var(--ds-control-h)] px-3 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-45"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>{deleteStageMut.isPending ? 'Deleting...' : 'Delete Stage'}</span>
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+                  {stages.filter(s => s.id !== stageToDelete.id).map(s => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+              </span>
+            )}
+          </span>
+        ) : ''}
+        confirmLabel="Delete Stage"
+        danger
+        loading={deleteStageMut.isPending}
+        onCancel={() => setStageToDelete(null)}
+        onConfirm={() => {
+          if (!stageToDelete) return;
+          const sId = stageToDelete.id;
+          const reassignId = reassignmentStageId || stages.find(s => s.id !== sId)?.id;
+          deleteStageMut.mutate({ id: sId, reassignmentStageId: reassignId });
+        }}
+      />
 
       {/* Delete Opportunity Confirmation Modal */}
-      <AnimatePresence>
-        {dealToDelete && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--ds-overlay)]">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              className="w-full max-w-md bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] p-6 space-y-4"
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-[var(--ds-danger)]">
-                  <Trash2 className="w-5 h-5" />
-                  <h3 className="text-body-lg font-semibold text-[var(--text-main)]">Delete Opportunity</h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setDealToDelete(null)}
-                  className="text-[var(--text-muted)] hover:text-[var(--text-main)] p-1 rounded-[var(--radius-control)] hover:bg-[var(--surface-hover)]"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <p className="text-body text-[var(--text-muted)]">
-                Are you sure you want to permanently delete opportunity <strong className="text-[var(--text-main)]">"{dealToDelete.title}"</strong>?
-              </p>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setDealToDelete(null)}
-                  className="h-[var(--ds-control-h)] px-3 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-medium transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => deleteDealMut.mutate(dealToDelete.id)}
-                  disabled={deleteDealMut.isPending}
-                  className="h-[var(--ds-control-h)] px-3 rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] text-body font-semibold transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-45"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>{deleteDealMut.isPending ? 'Deleting...' : 'Delete Opportunity'}</span>
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+            <ConfirmDialog
+        open={!!dealToDelete}
+        title="Delete opportunity?"
+        body={dealToDelete ? <>Are you sure you want to permanently delete opportunity <strong className="text-[var(--text-main)]">"{dealToDelete.title}"</strong>?</> : ''}
+        confirmLabel="Delete Opportunity"
+        danger
+        loading={deleteDealMut.isPending}
+        onCancel={() => setDealToDelete(null)}
+        onConfirm={() => { if (dealToDelete) deleteDealMut.mutate(dealToDelete.id); }}
+      />
 
       {/* Create New Pipeline Modal */}
-      <AnimatePresence>
-        {showNewPipelineModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--ds-overlay)]">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              className="w-full max-w-md bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] p-6 space-y-4"
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-[var(--text-main)]">
-                  <Sliders className="w-5 h-5 text-[var(--text-main)]" />
-                  <h3 className="text-body-lg font-semibold text-[var(--text-main)]">Create New Pipeline</h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowNewPipelineModal(false)}
-                  className="text-[var(--text-muted)] hover:text-[var(--text-main)] p-1 rounded-[var(--radius-control)] hover:bg-[var(--surface-hover)]"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+      <CreateDialog isOpen={!!(showNewPipelineModal)} onClose={() => setShowNewPipelineModal(false)} title={'Create New Pipeline'}>
+              
 
               <div className="space-y-3">
                 <div>
@@ -1708,10 +1623,7 @@ export default function OpportunitiesPage() {
                   <span>{createPipelineMut.isPending ? 'Creating...' : 'Create Pipeline'}</span>
                 </button>
               </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      </CreateDialog>
 
     </PageFrame>
   );
@@ -1743,10 +1655,7 @@ function KanbanCard({
   onMarkWon: () => void;
   onMarkLost: () => void;
 }) {
-  const [menuOpen, setMenuOpen] = useState(false);
   const isStale = deal.daysInStage >= staleThresholdDays;
-  const menuItem =
-    'w-full text-left px-3 min-h-[var(--ds-control-h)] text-body text-[var(--text-main)] hover:bg-[var(--surface-hover)] rounded-[var(--radius-control)] flex items-center gap-2 cursor-pointer';
 
   return (
     <Draggable draggableId={deal.id} index={index}>
@@ -1769,69 +1678,34 @@ function KanbanCard({
               title={
                 <span className="flex items-start justify-between gap-2">
                   <span className="line-clamp-2">{deal.title}</span>
-                  <span className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
-                    <button
-                      type="button"
-                      aria-label={`Actions for ${deal.title}`}
-                      aria-haspopup="menu"
-                      aria-expanded={menuOpen}
-                      onClick={() => setMenuOpen((o) => !o)}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] hover:bg-[var(--ds-button-hover)] transition-colors cursor-pointer"
-                    >
-                      <MoreVertical className="w-3.5 h-3.5" aria-hidden />
-                    </button>
-                    <AnimatePresence>
-                      {menuOpen && (
-                        <motion.div
-                          initial={{ opacity: 0, scale: 0.95 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          exit={{ opacity: 0, scale: 0.95 }}
-                          className="absolute right-0 top-full mt-1 z-50 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-panel)] shadow-[var(--shadow-luxury)] p-1 min-w-[160px]"
+                  <span className="shrink-0" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+                    <Popover
+                      label={`Actions for ${deal.title}`}
+                      align="right"
+                      panelClassName="min-w-[180px]"
+                      trigger={({ open, toggle }) => (
+                        <button
+                          type="button"
+                          aria-label={`Actions for ${deal.title}`}
+                          aria-haspopup="menu"
+                          aria-expanded={open}
+                          onClick={toggle}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-control)] bg-[var(--ds-button-bg)] text-[var(--ds-button-text)] transition-colors hover:bg-[var(--ds-button-hover)] cursor-pointer"
                         >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMenuOpen(false);
-                              onNavigate();
-                            }}
-                            className={menuItem}
-                          >
-                            <Edit2 className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden /> View / Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMenuOpen(false);
-                              onMarkWon();
-                            }}
-                            className={menuItem}
-                          >
-                            <Trophy className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden /> Mark Won
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMenuOpen(false);
-                              onMarkLost();
-                            }}
-                            className={menuItem}
-                          >
-                            <XCircle className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden /> Mark Lost
-                          </button>
-                          <div className="h-px bg-[var(--border)] my-1" />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMenuOpen(false);
-                              onDelete();
-                            }}
-                            className={`${menuItem} font-semibold`}
-                          >
-                            <Trash2 className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden /> Delete
-                          </button>
-                        </motion.div>
+                          <MoreVertical className="h-3.5 w-3.5" aria-hidden />
+                        </button>
                       )}
-                    </AnimatePresence>
+                    >
+                      {(close) => (
+                        <>
+                          <PopoverItem onSelect={() => { close(); onNavigate(); }}>View / Edit</PopoverItem>
+                          <PopoverItem onSelect={() => { close(); onMarkWon(); }}>Mark Won</PopoverItem>
+                          <PopoverItem onSelect={() => { close(); onMarkLost(); }}>Mark Lost</PopoverItem>
+                          <div className="mx-3 my-1.5 h-px bg-[var(--border)]" />
+                          <PopoverItem danger onSelect={() => { close(); onDelete(); }}>Delete</PopoverItem>
+                        </>
+                      )}
+                    </Popover>
                   </span>
                 </span>
               }

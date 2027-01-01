@@ -28,10 +28,10 @@ import {
   Radio,
   SearchInput,
   SelectField,
-  SidePanel,
   SkeletonRows,
   Spinner,
   Tag,
+  TagColorPicker,
   TextField,
   useToast,
   type MenuGroup,
@@ -40,6 +40,9 @@ import {
 import { NewContactSlideOver } from './components/NewContactSlideOver';
 import { ImportContactsModal } from './components/ImportContactsModal';
 import { apiFetch } from '../../lib/apiClient';
+import { getTagColor } from '../../lib/tagColors';
+import { saveTagColor } from '../../lib/saveTagColor';
+import { CreateDialog } from '../../components/ui/CreateDialog';
 
 /**
  * Contacts — Outline Step 2.6 proof page. Built only from the shared
@@ -117,6 +120,7 @@ export default function Contacts() {
   });
   const [newContactTagInput, setNewContactTagInput] = useState('');
   const [bulkTagInput, setBulkTagInput] = useState('');
+  const [bulkTagColor, setBulkTagColor] = useState<string | null>(null);
 
   // Duplicate scan state
   const [scanGroups, setScanGroups] = useState<DuplicateGroup[]>([]);
@@ -923,7 +927,8 @@ export default function Contacts() {
         />
       )}
 
-      <SidePanel
+      <CreateDialog
+        presentation={panelOpen === 'bulk_tags' ? 'center' : 'side'}
         open={panelOpen !== null && panelOpen !== 'new_contact'}
         title={panelTitle}
         onClose={() => setPanelOpen(null)}
@@ -950,6 +955,7 @@ export default function Contacts() {
                       contactIds: Array.from(selected),
                       payload: { tag: bulkTagInput.trim() },
                     });
+                    if (bulkTagColor) { await saveTagColor(bulkTagInput.trim(), bulkTagColor); setBulkTagColor(null); qc.invalidateQueries({ queryKey: ['workspace-tags'] }); }
                     setBulkTagInput('');
                   } catch {
                     setContactError('Failed to add tags.');
@@ -1075,6 +1081,7 @@ export default function Contacts() {
                 placeholder="Type tag name..."
               />
             </Field>
+            <TagColorPicker value={bulkTagColor ?? getTagColor(bulkTagInput || 'Tag')} onChange={setBulkTagColor} label="Tag color" />
             <div className="flex flex-wrap gap-1.5">
               {['VIP', 'Cold Lead', 'Partner', 'Needs Follow-up'].map((tag) => (
                 <Tag key={tag} tone="neutral" selected={bulkTagInput === tag} onClick={() => setBulkTagInput(tag)}>
@@ -1235,7 +1242,7 @@ export default function Contacts() {
             {columnToggles}
           </div>
         )}
-      </SidePanel>
+      </CreateDialog>
 
       <NewContactSlideOver
         isOpen={panelOpen === 'new_contact'}

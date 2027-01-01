@@ -315,3 +315,75 @@ describe('EmptyState + Tag', () => {
     expect(onRemove).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('CRM menus + saved tag colors (2027-01-01)', () => {
+  it('saved color from provider is reused by every Tag pill; sentinel stays derived', async () => {
+    const { TagColorsProvider } = await import('../panels');
+    const { container } = render(
+      <TagColorsProvider colors={{ vip: '#2E9163' }}>
+        <div>
+          <Tag>VIP</Tag>
+          <Tag>vip</Tag>
+          <Tag>Other</Tag>
+        </div>
+      </TagColorsProvider>,
+    );
+    const pills = [...container.querySelectorAll('span[data-tag-color]')];
+    expect(pills[0].getAttribute('data-tag-color')).toBe('#2E9163');
+    expect(pills[1].getAttribute('data-tag-color')).toBe('#2E9163');
+    expect(pills[2].getAttribute('data-tag-color')).not.toBe('#2E9163');
+  });
+
+  it('Menu opens, arrow keys move, Escape closes', async () => {
+    const { Menu } = await import('../Menu');
+    render(<Menu groups={[{ label: 'View', items: [
+      { id: 'a', label: 'Alpha', onSelect: () => {} },
+      { id: 'b', label: 'Beta', onSelect: () => {} },
+    ] }]} />);
+    fireEvent.click(screen.getByRole('button', { name: /Menu/ }));
+    const items = screen.getAllByRole('menuitem');
+    expect(items).toHaveLength(2);
+    items[0].focus();
+    fireEvent.keyDown(items[0], { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(items[1]);
+    fireEvent.keyDown(items[1], { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('Popover opens, item selects, outside click and Escape close', async () => {
+    const { Popover, PopoverItem } = await import('../Menu');
+    const onSelect = vi.fn();
+    render(
+      <Popover label="Actions" trigger={({ toggle }) => <button onClick={toggle}>Open actions</button>}>
+        {(close) => <PopoverItem onSelect={() => { onSelect(); close(); }}>Do it</PopoverItem>}
+      </Popover>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Do it' }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open actions' }));
+    expect(screen.getByRole('menu')).toBeTruthy();
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('TagColorPicker is a named radio group', async () => {
+    const { TagColorPicker } = await import('../panels');
+    const onChange = vi.fn();
+    render(<TagColorPicker value="#D95D43" onChange={onChange} />);
+    expect(screen.getByRole('radio', { name: 'Coral' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('radio', { name: 'Mint' }));
+    expect(onChange).toHaveBeenCalledWith('#2E9163');
+  });
+
+  it('EditableTag opens the simple color picker inline, no management page', async () => {
+    const { EditableTag } = await import('../panels');
+    const onColorChange = vi.fn();
+    render(<EditableTag name="VIP" onColorChange={onColorChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'VIP' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Mint' }));
+    expect(onColorChange).toHaveBeenCalledWith('#2E9163');
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+  });
+});

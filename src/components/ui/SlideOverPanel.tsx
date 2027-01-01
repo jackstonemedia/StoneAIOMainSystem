@@ -1,6 +1,6 @@
 import { motion, AnimatePresence } from 'motion/react';
 import { X } from '../shared/icons';
-import { ReactNode } from 'react';
+import { ReactNode, useEffect } from 'react';
 
 export interface SlideOverPanelProps {
   isOpen?: boolean;
@@ -15,6 +15,13 @@ export interface SlideOverPanelProps {
 export function SlideOverPanel({ isOpen, open, onClose, title, children, footer, width = 'w-[420px] sm:w-[480px]' }: SlideOverPanelProps) {
   const visible = Boolean(isOpen ?? open);
 
+  useEffect(() => {
+    if (!visible) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [visible, onClose]);
+
   return (
     <AnimatePresence>
       {visible && (
@@ -26,6 +33,7 @@ export function SlideOverPanel({ isOpen, open, onClose, title, children, footer,
           />
           <motion.div 
             initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            role="dialog" aria-modal="true" aria-label={title}
             className={`fixed right-0 top-0 bottom-0 ${width} max-w-[95vw] bg-[var(--ds-panel)] border-l border-[var(--ds-border)] shadow-[var(--shadow-luxury)] z-[999] flex flex-col`}
           >
             <div className="h-[var(--ds-topbar-h)] px-4 flex items-center justify-between gap-3 border-b border-[var(--border)] shrink-0">

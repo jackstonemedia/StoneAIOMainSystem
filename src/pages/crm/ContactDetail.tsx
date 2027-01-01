@@ -38,7 +38,9 @@ import { useToast } from '../../components/ui/Toast';
 import { apiFetch } from '../../lib/apiClient';
 import { NotionEditor } from '../../components/editor/NotionEditor';
 import LeadScoreRing from '../../components/crm/LeadScoreRing';
-import { Button, EmptyState, PageFrame, SearchInput, Tag as TagPill, TextField } from '../../components/shared';
+import { Button, EmptyState, PageFrame, SearchInput, Tag as TagPill, TextField, TagColorPicker, EditableTag } from '../../components/shared';
+import { getTagColor } from '../../lib/tagColors';
+import { saveTagColor } from '../../lib/saveTagColor';
 
 const money = (cents: number, currency = 'USD') =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: cents % 100 === 0 ? 0 : 2 }).format(cents / 100);
@@ -164,6 +166,7 @@ export default function ContactDetail() {
   const [noteSort, setNoteSort] = useState<'desc' | 'asc'>('desc');
   const [isAddingTag, setIsAddingTag] = useState(false);
   const [newTagText, setNewTagText] = useState('');
+  const [newTagColor, setNewTagColor] = useState<string | null>(null);
 
   // /api/crm/tags returns {id, name, color} objects — normalize to names.
   // (The old page typed these as strings and crashed rendering them.)
@@ -369,12 +372,22 @@ export default function ContactDetail() {
   const saveField = (patch: Record<string, any>) =>
     updateContact.mutate(patch, { onSuccess: () => toast('success', 'Contact updated') });
 
+
+  const commitNewTag = () => {
+    const name = newTagText.trim();
+    if (!name) return;
+    const currentTags = contact.tags || [];
+    if (!currentTags.includes(name)) {
+      updateContact.mutate({ tagsJson: JSON.stringify([...currentTags, name]) });
+    }
+    if (newTagColor) {
+      void saveTagColor(name, newTagColor).then(() => qc.invalidateQueries({ queryKey: ['workspace-tags'] }));
+      setNewTagColor(null);
+    }
+  };
   const handleAddTag = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && newTagText.trim()) {
-      const currentTags = contact.tags || [];
-      if (!currentTags.includes(newTagText.trim())) {
-        updateContact.mutate({ tagsJson: JSON.stringify([...currentTags, newTagText.trim()]) });
-      }
+      commitNewTag();
       setNewTagText('');
       setIsAddingTag(false);
     } else if (e.key === 'Escape') {
@@ -558,7 +571,7 @@ export default function ContactDetail() {
 
           <span className="flex flex-wrap items-center gap-1.5">
             {(contact.tags || []).map((t: string) => (
-              <TagPill key={t} onRemove={() => handleRemoveTag(t)} removeLabel={`Remove tag ${t}`}>{t}</TagPill>
+              <EditableTag key={t} name={t} onRemove={() => handleRemoveTag(t)} onColorChange={(hex) => { void saveTagColor(t, hex).then(() => qc.invalidateQueries({ queryKey: ['workspace-tags'] })); }} />
             ))}
             {isAddingTag ? (
               <span className="flex items-center gap-1.5">
@@ -572,7 +585,8 @@ export default function ContactDetail() {
                   aria-label="New tag"
                   className="w-32 rounded-[var(--radius-control)] bg-surface px-2 py-1 text-caption font-medium text-text-main outline-none ring-1 ring-[var(--ds-accent)] placeholder:text-text-muted/60"
                 />
-                <button type="button" onClick={() => addTag(newTagText)} className="text-caption font-semibold text-text-main hover:underline">Add</button>
+                <TagColorPicker value={newTagColor ?? getTagColor(newTagText || 'Tag')} onChange={setNewTagColor} label="New tag color" />
+                <button type="button" onClick={() => { commitNewTag(); setNewTagText(''); setIsAddingTag(false); }} className="text-caption font-semibold text-text-main hover:underline">Add</button>
                 <button type="button" aria-label="Cancel adding tag" onClick={() => { setNewTagText(''); setIsAddingTag(false); }} className="text-text-muted hover:text-text-main">
                   <X className="w-4 h-4" aria-hidden />
                 </button>

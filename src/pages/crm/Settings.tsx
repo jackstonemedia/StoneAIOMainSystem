@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Database, Shield, Webhook, ChevronRight, Tag, Plus, Trash2 } from '../../components/shared/icons';
+import { Database, Shield, Webhook, ChevronRight, Plus, Trash2 } from '../../components/shared/icons';
 import { motion, AnimatePresence } from 'motion/react';
-import { TagsSettings } from './TagsSettings';
 import { apiFetch } from '../../lib/apiClient';
 import { useToast } from '../../components/ui/Toast';
 
-type SectionId = 'data' | 'tags' | 'security' | 'integrations';
+type SectionId = 'data' | 'security' | 'integrations';
 
 interface Section {
   id: SectionId;
@@ -26,7 +25,6 @@ interface Section {
 // settings live in global Settings.
 const sections: Section[] = [
   { id: 'data',           title: 'Data Management', icon: Database,   description: 'Import, export, and manage custom fields.' },
-  { id: 'tags',           title: 'Tag Management',  icon: Tag,        description: 'Rename, delete, and merge contact tags.' },
   // Security and Integrations live in global Settings — these cards link
   // there instead of showing a "Pro" badge for a plan gate that doesn't exist.
   { id: 'security',       title: 'Security',        icon: Shield,     description: 'Permissions, audit logs, and 2FA.',         link: '/settings?tab=security' },
@@ -87,7 +85,7 @@ export default function CrmSettings() {
 
           {/* Expanded Section */}
           <AnimatePresence>
-            {activeSection && (activeSection === 'tags' || activeSection === 'data') && (
+            {activeSection === 'data' && (
               <motion.div
                 key={activeSection}
                 initial={{ opacity: 0, y: -8 }}
@@ -101,11 +99,7 @@ export default function CrmSettings() {
                 </div>
 
                 <div className="space-y-4">
-                  {activeSection === 'tags' ? (
-                    <TagsSettings />
-                  ) : (
-                    <CustomFieldsManager />
-                  )}
+                  <CustomFieldsManager />
                 </div>
 
               </motion.div>

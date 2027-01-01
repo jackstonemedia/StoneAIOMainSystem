@@ -1,4 +1,5 @@
 import React from 'react';
+import { SlideOverPanel } from '../../../components/ui/SlideOverPanel';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Filter, RotateCcw, Check, DollarSign, Calendar } from '../../../components/shared/icons';
 import type { Stage, Tag, CustomField, FilterState } from '../../../types/opportunities';
@@ -71,35 +72,8 @@ export function FilterSlideOver({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-black/40 backdrop-blur-xs flex justify-end">
-      <motion.div
-        initial={{ x: '100%' }}
-        animate={{ x: 0 }}
-        exit={{ x: '100%' }}
-        transition={{ type: 'spring', damping: 25, stiffness: 220 }}
-        className="w-full max-w-md bg-surface border-l border-border h-full flex flex-col shadow-2xl"
-      >
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-surface-hover/30">
-          <div className="flex items-center gap-2.5">
-            <Filter className="w-4 h-4 text-primary" />
-            <h2 className="text-[16px] font-bold text-text-main">Filter Opportunities</h2>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={onClearAll}
-              className="text-[12px] font-semibold text-text-muted hover:text-text-main px-2 py-1 rounded hover:bg-surface-hover transition-colors"
-            >
-              Clear all
-            </button>
-            <button
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
+    <SlideOverPanel isOpen={isOpen} onClose={onClose} title={'Filter Opportunities'}>
+        
 
         {/* Filter List Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
@@ -321,7 +295,6 @@ export function FilterSlideOver({
             Apply Filters
           </button>
         </div>
-      </motion.div>
-    </div>
+      </SlideOverPanel>
   );
 }
